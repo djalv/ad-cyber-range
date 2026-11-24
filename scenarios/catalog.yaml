@@ -1,0 +1,48 @@
+# Machine-readable index of the 32 scenario families.
+# Codenames are family labels, not the generated domain names. `status`:
+#   stable        — piloted and released
+#   experimental  — manifest exists, human pilot pending
+#   planned       — reserved in the catalog, not yet authored
+# VM counts exclude the IaC controller and the attacker/training station.
+---
+version: 1
+families:
+  # ── Fundamental (AD-01..AD-08): 1 domain, 15–40 identities, 3–4 VMs ──
+  - { id: AD-01, codename: Cerberus,     level: fundamental,  vms: 3,  status: experimental, theme: "Service accounts & Kerberoasting" }
+  - { id: AD-02, codename: Ghost,        level: fundamental,  vms: 3,  status: planned,      theme: "Kerberos pre-authentication" }
+  - { id: AD-03, codename: Echo,         level: fundamental,  vms: 4,  status: experimental, theme: "Local credential reuse" }
+  - { id: AD-04, codename: Archive,      level: fundamental,  vms: 3,  status: planned,      theme: "Share permissions (SMB/ACL/NTFS)" }
+  - { id: AD-05, codename: Sentinel,     level: fundamental,  vms: 3,  status: planned,      theme: "Account hygiene & password policy" }
+  - { id: AD-06, codename: Locksmith,    level: fundamental,  vms: 3,  status: planned,      theme: "ACLs & delegated administration" }
+  - { id: AD-07, codename: Legacy,       level: fundamental,  vms: 3,  status: planned,      theme: "Local privileges & services" }
+  - { id: AD-08, codename: Vault,        level: fundamental,  vms: 4,  status: planned,      theme: "Credential storage (DPAPI/Cred Manager)" }
+
+  # ── Intermediate (AD-09..AD-16): 1 domain, 40–100 identities, 4–5 VMs ──
+  - { id: AD-09, codename: Mirror,       level: intermediate, vms: 4,  status: planned,      theme: "NTLM & channel protection" }
+  - { id: AD-10, codename: Phantom,      level: intermediate, vms: 4,  status: planned,      theme: "NTLM auth & Pass-the-Hash" }
+  - { id: AD-11, codename: Chimera,      level: intermediate, vms: 4,  status: planned,      theme: "Kerberos sessions & tickets" }
+  - { id: AD-12, codename: Hydra,        level: intermediate, vms: 5,  status: planned,      theme: "Kerberos delegation" }
+  - { id: AD-13, codename: Monarch,      level: intermediate, vms: 4,  status: planned,      theme: "GPO administration" }
+  - { id: AD-14, codename: Oracle,       level: intermediate, vms: 5,  status: planned,      theme: "Domain-joined SQL Server" }
+  - { id: AD-15, codename: Bastion,      level: intermediate, vms: 5,  status: planned,      theme: "IIS & application identities" }
+  - { id: AD-16, codename: Bloodline,    level: intermediate, vms: 5,  status: planned,      theme: "Nested groups & transitive relations" }
+
+  # ── Advanced (AD-17..AD-24): 1–3 domains, 100–250 identities, 5–7 VMs ──
+  - { id: AD-17, codename: Crown,        level: advanced,     vms: 5,  status: planned,      theme: "AD CS certificate templates" }
+  - { id: AD-18, codename: Authority,    level: advanced,     vms: 5,  status: planned,      theme: "CA administration & security" }
+  - { id: AD-19, codename: Blacksmith,   level: advanced,     vms: 5,  status: planned,      theme: "LAPS & gMSA" }
+  - { id: AD-20, codename: Leviathan,    level: advanced,     vms: 6,  status: planned,      theme: "Endpoint management (MECM)" }
+  - { id: AD-21, codename: Doppelganger, level: advanced,     vms: 5,  status: planned,      theme: "Shadow Credentials & identity" }
+  - { id: AD-22, codename: Dominion,     level: advanced,     vms: 5,  status: planned,      theme: "Replication & critical privileges" }
+  - { id: AD-23, codename: Pandora,      level: advanced,     vms: 5,  status: planned,      theme: "Ticket trust & KRBTGT" }
+  - { id: AD-24, codename: Janus,        level: advanced,     vms: 7,  status: planned,      theme: "Cross-domain trust relationships" }
+
+  # ── Specialist (AD-25..AD-32): multiple sites, 200–1000 identities, 7–12 VMs ──
+  - { id: AD-25, codename: Citadel,      level: specialist,   vms: 7,  status: planned,      theme: "Perimeter & internal network" }
+  - { id: AD-26, codename: Nexus,        level: specialist,   vms: 8,  status: planned,      theme: "HQ & branch offices" }
+  - { id: AD-27, codename: Ouroboros,    level: specialist,   vms: 8,  status: planned,      theme: "Post-acquisition integration" }
+  - { id: AD-28, codename: Titan,        level: specialist,   vms: 8,  status: planned,      theme: "Simulated IT/OT segregation" }
+  - { id: AD-29, codename: Eclipse,      level: specialist,   vms: 7,  status: planned,      theme: "Windows/Linux integration" }
+  - { id: AD-30, codename: Watchtower,   level: specialist,   vms: 8,  status: planned,      theme: "Monitored environment (Purple Team)" }
+  - { id: AD-31, codename: Fort-Knox,    level: specialist,   vms: 10, status: planned,      theme: "Segregated administration (tiering/PAW)" }
+  - { id: AD-32, codename: Ragnarok,     level: specialist,   vms: 12, status: planned,      theme: "Full corporate simulation" }

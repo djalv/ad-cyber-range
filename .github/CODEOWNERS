@@ -1,0 +1,8 @@
+# Default owner for everything in the repo.
+*                       @djalv
+
+# Security-sensitive areas warrant extra care on review.
+/networking/            @djalv
+/docs/acceptance-gates.md @djalv
+/src/adlab/validation/  @djalv
+/SECURITY.md            @djalv

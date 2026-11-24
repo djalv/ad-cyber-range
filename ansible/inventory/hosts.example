@@ -1,0 +1,13 @@
+# Example inventory. The real inventory is derived from Terraform outputs per run and is
+# git-ignored. Secrets live in a vault or the environment, never here.
+[domain_controllers]
+# dc1 ansible_host=172.29.30.10
+
+[member_servers]
+# srv1 ansible_host=172.29.20.10
+
+[workstations]
+# ws1 ansible_host=172.29.10.10
+
+[all:vars]
+# ansible_user=... (from vault)

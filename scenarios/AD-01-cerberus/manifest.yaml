@@ -1,0 +1,26 @@
+# AD-01 — Cerberus — Service accounts & Kerberoasting
+# A services company runs an internal application that depends on service identities.
+# The exercise introduces SPNs, service tickets, and the difference between a user
+# identity and an identity that runs an application. The finding is the exposure from
+# inadequate password management — the mere existence of an SPN is not, by itself, a finding.
+---
+schema_version: 1
+scenario: AD-01
+revision: 1
+mode: guided
+seed: 82914
+topology:
+  forests: 1
+  domains: 1
+  vm_budget: 3            # domain controller, application server, workstation
+  placement: single
+identity:
+  user_count: 25
+  synthetic_only: true
+policy:
+  network_profile: isolated_single
+  reset_strategy: recreate
+  egress: deny
+assessment:
+  profile: service_account_exposure
+  instructor_manifest: private

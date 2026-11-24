@@ -1,0 +1,39 @@
+"""Unit tests for the run lifecycle state machine."""
+
+from itertools import pairwise
+
+from adlab.engine.states import RunState, access_allowed, can_transition
+
+
+def test_happy_path_transitions():
+    chain = [
+        RunState.PLANNED,
+        RunState.PROVISIONING,
+        RunState.CONFIGURING,
+        RunState.VALIDATING,
+        RunState.READY,
+        RunState.ACTIVE,
+        RunState.FINISHED,
+        RunState.DESTROYING,
+        RunState.DESTROYED,
+    ]
+    for src, dst in pairwise(chain):
+        assert can_transition(src, dst), f"{src} -> {dst} should be allowed"
+
+
+def test_access_only_in_ready_and_active():
+    for state in RunState:
+        expected = state in (RunState.READY, RunState.ACTIVE)
+        assert access_allowed(state) is expected
+
+
+def test_cannot_skip_validation_to_ready():
+    assert not can_transition(RunState.CONFIGURING, RunState.READY)
+
+
+def test_validating_can_quarantine():
+    assert can_transition(RunState.VALIDATING, RunState.QUARANTINED)
+
+
+def test_destroyed_is_terminal():
+    assert all(not can_transition(RunState.DESTROYED, s) for s in RunState)

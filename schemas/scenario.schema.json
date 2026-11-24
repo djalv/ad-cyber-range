@@ -1,0 +1,73 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/djalv/ad-cyber-range/schemas/scenario.schema.json",
+  "title": "AD Cyber Range — Scenario Manifest",
+  "description": "Declarative, reproducible description of one exercise instance. The public manifest never contains secrets; the instructor manifest (rubric/answer key) lives outside the public repo.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema_version", "scenario", "revision", "mode", "seed", "topology", "identity", "policy", "assessment"],
+  "properties": {
+    "schema_version": { "type": "integer", "const": 1 },
+    "scenario": {
+      "type": "string",
+      "pattern": "^AD-(0[1-9]|[12][0-9]|3[0-2])$",
+      "description": "Family id, AD-01 through AD-32."
+    },
+    "revision": { "type": "integer", "minimum": 1 },
+    "mode": {
+      "type": "string",
+      "enum": ["guided", "standard", "blind", "exam", "red_team", "purple_team"],
+      "description": "Disclosure level; does not change the topology."
+    },
+    "seed": {
+      "type": "integer",
+      "minimum": 0,
+      "description": "Controls reproducible logical content. Infra secrets are generated independently of this seed."
+    },
+    "topology": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["forests", "domains", "vm_budget"],
+      "properties": {
+        "forests": { "type": "integer", "minimum": 1, "maximum": 4 },
+        "domains": { "type": "integer", "minimum": 1, "maximum": 8 },
+        "vm_budget": {
+          "type": "integer", "minimum": 1, "maximum": 16,
+          "description": "Exercise VMs only; excludes IaC controller and attacker station."
+        },
+        "placement": { "type": "string", "enum": ["single", "distributed", "blue-green"], "default": "single" }
+      }
+    },
+    "identity": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["user_count"],
+      "properties": {
+        "user_count": { "type": "integer", "minimum": 1, "maximum": 5000 },
+        "synthetic_only": { "type": "boolean", "const": true, "default": true }
+      }
+    },
+    "policy": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["network_profile"],
+      "properties": {
+        "network_profile": { "type": "string", "minLength": 1 },
+        "reset_strategy": { "type": "string", "enum": ["recreate", "snapshot"], "default": "recreate" },
+        "egress": {
+          "type": "string", "enum": ["deny", "allow"], "default": "deny",
+          "description": "Default-deny is the containment baseline. 'allow' requires a reviewed exception."
+        }
+      }
+    },
+    "assessment": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["profile"],
+      "properties": {
+        "profile": { "type": "string", "minLength": 1 },
+        "instructor_manifest": { "type": "string", "enum": ["private", "public"], "default": "private" }
+      }
+    }
+  }
+}

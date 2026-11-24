@@ -1,0 +1,22 @@
+AD Cyber Range
+Copyright 2026 AD Cyber Range contributors
+
+This product includes software developed as an Active Directory security
+training platform. Licensed under the Apache License, Version 2.0.
+
+This project orchestrates, but does NOT redistribute, third-party components,
+proprietary ISOs, Microsoft Windows images, or license keys. Operators must
+supply valid media and licenses in accordance with the respective vendors'
+terms.
+
+Third-party tools referenced or integrated by this project (each under its own
+license, to be reviewed before reuse) include, among others:
+
+  - HashiCorp Packer, Terraform
+  - Red Hat Ansible and the microsoft.ad / ansible.windows collections
+  - Proxmox VE and the bpg/proxmox Terraform provider
+  - WireGuard, OPNsense (and the community OPNsense Ansible collection)
+  - Tailscale / Headscale (optional backends)
+
+Architectural inspiration is drawn from GOAD (Orange Cyberdefense) and Ludus.
+No code from those projects is included without separate license review.

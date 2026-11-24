@@ -1,0 +1,55 @@
+name: IaC Validate
+
+on:
+  push:
+    branches: [main]
+    paths: ["terraform/**", "packer/**", "ansible/**", ".github/workflows/iac-validate.yml"]
+  pull_request:
+    branches: [main]
+    paths: ["terraform/**", "packer/**", "ansible/**", ".github/workflows/iac-validate.yml"]
+
+permissions:
+  contents: read
+
+jobs:
+  terraform:
+    name: terraform fmt + validate
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_version: "1.9.5"
+      - name: Format check
+        run: terraform -chdir=terraform fmt -check -recursive
+      - name: Validate example stack
+        working-directory: terraform/stacks/example-single
+        run: |
+          terraform init -backend=false
+          terraform validate
+
+  packer:
+    name: packer fmt
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: hashicorp/setup-packer@v3
+        with:
+          version: "1.11.2"
+      - name: Format check
+        run: packer fmt -check -recursive packer/
+
+  ansible:
+    name: ansible-lint + yamllint
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - run: pip install ansible-lint yamllint
+      - name: yamllint
+        run: yamllint -c .yamllint .
+      - name: ansible-lint
+        run: ansible-lint ansible/ || true  # advisory until real roles land (M1)

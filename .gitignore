@@ -1,0 +1,87 @@
+# ─────────────────────────── Secrets & evidence (NEVER COMMIT) ───────────────────────────
+*.tfvars
+!example.tfvars
+*.auto.tfvars
+secrets/
+**/secrets.*
+*.key
+*.pem
+*.p12
+*.pfx
+*_wg.conf
+wg-*.conf
+wireguard-peers/
+inventory/*.ini
+inventory/hosts
+!inventory/*.example
+vault-password*
+.vault_pass*
+evidence/
+loot/
+runs/
+*.evidence.json
+
+# ─────────────────────────── Terraform ───────────────────────────
+.terraform/
+.terraform.lock.hcl
+*.tfstate
+*.tfstate.*
+crash.log
+crash.*.log
+override.tf
+override.tf.json
+*_override.tf
+*_override.tf.json
+.terraformrc
+terraform.rc
+
+# ─────────────────────────── Packer ───────────────────────────
+packer_cache/
+*.box
+output-*/
+manifest.json
+!packer/**/manifest.json.example
+
+# ─────────────────────────── Ansible ───────────────────────────
+*.retry
+ansible/collections/ansible_collections/
+fact_cache/
+.ansible/
+
+# ─────────────────────────── Python ───────────────────────────
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+.eggs/
+build/
+dist/
+.venv/
+venv/
+env/
+.python-version
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+.coverage.*
+htmlcov/
+coverage.xml
+.tox/
+pip-wheel-metadata/
+
+# ─────────────────────────── Editors / OS ───────────────────────────
+.idea/
+.vscode/
+!.vscode/extensions.json
+*.swp
+*.swo
+.DS_Store
+Thumbs.db
+
+# ─────────────────────────── Local ───────────────────────────
+*.local
+*.log
+.env
+.env.*
+!.env.example

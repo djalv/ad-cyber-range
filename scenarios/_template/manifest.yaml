@@ -1,0 +1,24 @@
+# Template for a scenario family manifest. Copy to scenarios/AD-XX-<codename>/manifest.yaml
+# and adjust. Validate with: make validate
+# This PUBLIC manifest never contains secrets, the rubric, or the answer key.
+---
+schema_version: 1
+scenario: AD-00            # AD-01 .. AD-32
+revision: 1
+mode: blind               # guided | standard | blind | exam | red_team | purple_team
+seed: 0                   # reproducible logical content; infra secrets are generated separately
+topology:
+  forests: 1
+  domains: 1
+  vm_budget: 3            # exercise VMs only (excludes IaC controller + attacker station)
+  placement: single       # single | distributed | blue-green
+identity:
+  user_count: 25
+  synthetic_only: true    # MUST be true — real identities are never provisioned
+policy:
+  network_profile: isolated_single
+  reset_strategy: recreate  # recreate | snapshot
+  egress: deny            # containment baseline; 'allow' needs a reviewed exception
+assessment:
+  profile: describe_the_boundary
+  instructor_manifest: private

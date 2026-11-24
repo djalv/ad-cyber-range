@@ -1,0 +1,36 @@
+name: Scenario proposal
+description: Propor ou revisar uma família de cenário (AD-XX)
+labels: [scenario]
+body:
+  - type: input
+    id: id
+    attributes:
+      label: ID e codinome propostos
+      placeholder: "AD-XX — Codinome"
+    validations: {required: true}
+  - type: dropdown
+    id: level
+    attributes:
+      label: Nível
+      options: [fundamental, intermediate, advanced, specialist]
+    validations: {required: true}
+  - type: textarea
+    id: objective
+    attributes:
+      label: Objetivo pedagógico (invariante da família)
+      description: Qual fronteira/competência o cenário comprova? (Domain Admin NÃO é objetivo universal.)
+    validations: {required: true}
+  - type: input
+    id: vms
+    attributes:
+      label: Topologia mínima (nº de VMs e papéis)
+    validations: {required: true}
+  - type: checkboxes
+    id: safety
+    attributes:
+      label: Confirmação
+      options:
+        - label: O briefing público não conterá gabarito, rubrica detalhada nem seed reveladora
+          required: true
+        - label: Dados e organizações são fictícios; egress permanece deny
+          required: true

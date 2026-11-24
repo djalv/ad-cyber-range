@@ -1,0 +1,17 @@
+# Normalize line endings
+* text=auto eol=lf
+
+# Windows-targeted scripts keep CRLF
+*.ps1  text eol=crlf
+*.bat  text eol=crlf
+*.cmd  text eol=crlf
+
+# Binary
+*.png  binary
+*.jpg  binary
+*.ico  binary
+*.box  binary
+
+# Mark generated/vendored paths for linguist
+docs/**        linguist-documentation
+ansible/collections/** linguist-vendored

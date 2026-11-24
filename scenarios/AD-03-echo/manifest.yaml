@@ -1,0 +1,26 @@
+# AD-03 — Echo — Local credential reuse
+# A small company's help desk keeps hosts with inconsistent local administration.
+# The scenario works the difference between local and domain accounts, group membership,
+# UAC and authorization limits. Similar names on different hosts do NOT mean the accounts
+# are the same identity. Remediation considers Windows LAPS and separate admin credentials.
+---
+schema_version: 1
+scenario: AD-03
+revision: 1
+mode: guided
+seed: 40519
+topology:
+  forests: 1
+  domains: 1
+  vm_budget: 4            # domain controller, two member servers, workstation
+  placement: single
+identity:
+  user_count: 30
+  synthetic_only: true
+policy:
+  network_profile: isolated_single
+  reset_strategy: recreate
+  egress: deny
+assessment:
+  profile: local_credential_reuse
+  instructor_manifest: private
