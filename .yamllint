@@ -3,7 +3,7 @@ extends: default
 
 rules:
   line-length:
-    max: 120
+    max: 160
     level: warning
   document-start: disable
   truthy:
@@ -11,6 +11,9 @@ rules:
     check-keys: false
   comments:
     min-spaces-from-content: 1
+  commas:
+    # Allow aligned columns in inline mappings (e.g. scenarios/catalog.yaml).
+    max-spaces-after: -1
   braces:
     max-spaces-inside: 1
   indentation:
