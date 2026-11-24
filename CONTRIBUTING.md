@@ -38,6 +38,13 @@ locais ainda é revisável.
   cenários entram como `status: experimental` até terem piloto humano.
 - **Docs**: toda decisão de arquitetura vira um [ADR](./docs/adr/) curto.
 
+## Roles de cenário e assistentes de IA
+
+Configurações fracas intencionais só podem existir em `ansible/roles/scenario_*`, cada uma com
+`README.md`, variante endurecida e gate G5. Os roles reutilizáveis e todo o plano de controle são
+seguros por padrão. A convenção completa, que também orienta assistentes de IA e ferramentas de
+análise, está em [AGENTS.md](./AGENTS.md).
+
 ## Propondo um novo cenário
 
 1. Use o template de issue **“Scenario proposal”**.

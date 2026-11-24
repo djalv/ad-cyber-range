@@ -212,7 +212,8 @@ Detalhe em [`docs/roadmap.md`](./docs/roadmap.md). Decisões em [`docs/adr/`](./
 Pull requests pequenos, com **revisão independente** (segurança + qualidade pedagógica) e CI
 verde. Veja [CONTRIBUTING.md](./CONTRIBUTING.md) e o
 [Código de Conduta](./CODE_OF_CONDUCT.md). Para propor um cenário, use o template de issue
-“Scenario proposal”.
+“Scenario proposal”. Assistentes de IA e ferramentas de análise: o contexto do projeto e a
+forma de classificar achados estão em [AGENTS.md](./AGENTS.md).
 
 ## Licença e créditos
 
