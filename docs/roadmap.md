@@ -32,6 +32,16 @@ aproveitam os módulos já testados.
 | M1-B | Solicitações de operações com **aprovação local** explícita |
 | Posterior | Plugin remoto, sujeito a revisão de segurança; não condiciona a publicação self-hosted |
 
+## Engajamento e avaliação (após M1)
+
+| Incremento | Entrega |
+|---|---|
+| M1-C | Modo Engajamento (ADR-0021): contrato por run, `adlab finish`, relatório verificado (`facts.json`), `adlab retest`, atividade de fundo |
+| M1-D | Avaliador de IA pós-engajamento (ADR-0022): `adlab review`, rubrica ancorada, calibração, debrief simulado |
+
+Nenhum dos dois é requisito da v0.1.0; os treinos do catálogo Fundamental posteriores já usam
+o formato de engajamento. Datas no plano diário (`docs/planning/`).
+
 ## Decisões a registrar
 
 Toda decisão arquitetural vira um [ADR](./adr/) curto: provider, estratégia de state, rede entre

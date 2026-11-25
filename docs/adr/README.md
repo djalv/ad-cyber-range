@@ -30,3 +30,7 @@ Formato: inspirado em [MADR](https://adr.github.io/madr/). Para um novo ADR, cop
 | [0016](./0016-local-mcp-first.md) | MCP local como primeira integração | Aceito |
 | [0017](./0017-typed-actions-min-privilege.md) | Ações tipadas, privilégio mínimo, aprovação vinculada ao plano | Aceito |
 | [0018](./0018-deterministic-sanitized-diagnostics.md) | Diagnósticos determinísticos e sanitizados | Aceito |
+| 0019 | Perfil Basic (host de 16 GB) | Reservado (dia 1 do plano) |
+| 0020 | Plano de endereçamento do laboratório | Reservado (dia 6 do plano) |
+| [0021](./0021-engagement-mode-realistic-evidence.md) | Modo Engajamento: objetivos e evidências realistas em vez de flags | Aceito |
+| [0022](./0022-post-engagement-ai-reviewer.md) | Avaliador de IA pós-engajamento (revisão assistida) | Aceito |
