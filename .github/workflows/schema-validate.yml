@@ -1,19 +1,40 @@
 name: Schema Validate
 
+# Runs on every push and pull request so that "schema-validate gate", a
+# required status check, always reports. The validation job is skipped when
+# no schema, scenario or engine file changed, and the gate counts a skip as a
+# pass.
 on:
   push:
     branches: [main]
-    paths: ["schemas/**", "scenarios/**", "src/adlab/**", ".github/workflows/schema-validate.yml"]
   pull_request:
     branches: [main]
-    paths: ["schemas/**", "scenarios/**", "src/adlab/**", ".github/workflows/schema-validate.yml"]
 
 permissions:
   contents: read
 
 jobs:
+  changes:
+    name: detect schema changes
+    runs-on: ubuntu-latest
+    outputs:
+      schemas: ${{ steps.schemas.outputs.relevant }}
+    env:
+      DIFF_BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0  # the diff base can be several commits behind HEAD
+      # pyproject.toml pins jsonschema and pydantic, which decide what validates.
+      - id: schemas
+        run: >-
+          .github/scripts/changed-paths.sh 'schemas/*' 'scenarios/*' 'src/adlab/*' pyproject.toml
+          .github/workflows/schema-validate.yml .github/scripts/changed-paths.sh
+
   schemas:
     name: validate JSON Schemas + manifests
+    needs: changes
+    if: needs.changes.outputs.schemas == 'true'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
@@ -38,3 +59,24 @@ jobs:
 
       - name: All scenario manifests validate
         run: adlab validate
+
+  gate:
+    name: schema-validate gate
+    # always(): this is the check branch protection requires, so it must report
+    # even when a job fails. A failed "changes" job skips the validation, which
+    # is why the gate also checks that one.
+    if: always()
+    needs: [changes, schemas]
+    runs-on: ubuntu-latest
+    steps:
+      - name: Every job passed or was skipped as irrelevant
+        env:
+          RESULTS: ${{ join(needs.*.result, ' ') }}
+        run: |
+          echo "job results: ${RESULTS}"
+          for result in ${RESULTS}; do
+            case "${result}" in
+              success | skipped) ;;
+              *) echo "::error::a schema job ended as '${result}'"; exit 1 ;;
+            esac
+          done

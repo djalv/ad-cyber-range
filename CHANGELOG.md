@@ -38,6 +38,9 @@ uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - Terraform modules follow the standard layout (`main`/`variables`/`outputs`/`versions`), and
   stacks now commit their `.terraform.lock.hcl`.
 - Quality tools are pinned to exact versions (ruff, mypy, import-linter, yamllint).
+- IaC Validate and Schema Validate run on every push and pull request and end in a gate job
+  (`iac-validate gate`, `schema-validate gate`) that branch protection can require; jobs whose
+  paths did not change are skipped by `.github/scripts/changed-paths.sh`.
 
 ### Fixed
 - `make lint` swallowed yamllint, ansible-lint and terraform failures (`cmd && lint || echo`).
