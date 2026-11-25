@@ -20,28 +20,30 @@ setup: $(VENV) ## Instala a CLI em modo dev + hooks de pre-commit
 
 .PHONY: validate
 validate: $(VENV) ## Valida todos os manifestos de cenário contra o JSON Schema
-	$(BIN)/python -m adlab.validation.manifest_check scenarios/
+	$(BIN)/adlab validate
 
 .PHONY: test
-test: $(VENV) ## Roda os testes unitários
-	$(BIN)/pytest
-
-.PHONY: cov
-cov: $(VENV) ## Testes com cobertura
+test: $(VENV) ## Testes com cobertura (falha abaixo de 90%)
 	$(BIN)/pytest --cov=adlab --cov-report=term-missing
 
+# Ferramentas opcionais localmente são puladas com aviso; quando presentes, uma falha delas
+# derruba o alvo (if/else, nunca `cmd && lint || echo`, que engoliria a falha). A CI roda todas.
 .PHONY: lint
-lint: $(VENV) ## Lint de Python, YAML e IaC (o que estiver instalado)
+lint: $(VENV) ## Lint completo: ruff, mypy, contratos de arquitetura, YAML e IaC
 	$(BIN)/ruff check src tests
 	$(BIN)/ruff format --check src tests
-	@command -v yamllint >/dev/null 2>&1 && yamllint . || echo "yamllint ausente — pulando"
-	@command -v ansible-lint >/dev/null 2>&1 && ansible-lint ansible/ || echo "ansible-lint ausente — pulando"
-	@command -v terraform >/dev/null 2>&1 && terraform -chdir=terraform fmt -check -recursive || echo "terraform ausente — pulando"
+	$(BIN)/mypy
+	$(BIN)/lint-imports
+	$(BIN)/yamllint -c .yamllint .
+	@if command -v ansible-lint >/dev/null 2>&1; then ansible-lint; \
+		else echo "ansible-lint ausente — pulando (a CI roda)"; fi
+	@if command -v terraform >/dev/null 2>&1; then terraform -chdir=terraform fmt -check -recursive; \
+		else echo "terraform ausente — pulando (a CI roda)"; fi
 
 .PHONY: format
-format: $(VENV) ## Formata o código Python
-	$(BIN)/ruff format src tests
+format: $(VENV) ## Corrige o que for automático e formata o código Python
 	$(BIN)/ruff check --fix src tests
+	$(BIN)/ruff format src tests
 
 .PHONY: catalog
 catalog: $(VENV) ## Imprime o catálogo de cenários

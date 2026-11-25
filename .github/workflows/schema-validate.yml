@@ -37,4 +37,4 @@ jobs:
           PY
 
       - name: All scenario manifests validate
-        run: python -m adlab.validation.manifest_check scenarios/
+        run: adlab validate

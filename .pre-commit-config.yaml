@@ -18,7 +18,7 @@ repos:
         args: [--fix=lf]
 
   - repo: https://github.com/astral-sh/ruff-pre-commit
-    rev: v0.4.10
+    rev: v0.17.6  # keep in sync with pyproject [dev] ruff
     hooks:
       - id: ruff
         args: [--fix]
@@ -30,7 +30,7 @@ repos:
       - id: gitleaks
 
   - repo: https://github.com/adrienverge/yamllint
-    rev: v1.35.1
+    rev: v1.38.0  # keep in sync with pyproject [dev] yamllint
     hooks:
       - id: yamllint
         args: [-c, .yamllint]
@@ -44,7 +44,19 @@ repos:
     hooks:
       - id: scenario-schema
         name: validate scenario manifests
-        entry: python -m adlab.validation.manifest_check scenarios/
+        entry: adlab validate
         language: system
         pass_filenames: false
-        files: ^scenarios/.*\.ya?ml$
+        files: ^(scenarios/.*\.ya?ml|schemas/.*\.json)$
+      - id: mypy
+        name: mypy (strict)
+        entry: mypy
+        language: system
+        pass_filenames: false
+        types: [python]
+      - id: import-linter
+        name: architecture contracts (import-linter)
+        entry: lint-imports
+        language: system
+        pass_filenames: false
+        types: [python]

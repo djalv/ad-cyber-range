@@ -11,6 +11,8 @@ from enum import Enum
 
 
 class RunState(str, Enum):
+    """Lifecycle state of a run; values are persisted, so renaming one is a breaking change."""
+
     PLANNED = "PLANNED"
     PROVISIONING = "PROVISIONING"
     CONFIGURING = "CONFIGURING"
@@ -44,10 +46,25 @@ ACCESS_OPEN_STATES: frozenset[RunState] = frozenset({RunState.READY, RunState.AC
 
 
 def can_transition(src: RunState, dst: RunState) -> bool:
-    """Return True if ``src -> dst`` is a permitted lifecycle transition."""
+    """Tell whether a lifecycle transition is permitted.
+
+    Args:
+        src: Current state.
+        dst: Requested next state.
+
+    Returns:
+        True if ``src -> dst`` is listed in ``TRANSITIONS``.
+    """
     return dst in TRANSITIONS.get(src, set())
 
 
 def access_allowed(state: RunState) -> bool:
-    """Student access is only allowed in READY/ACTIVE — never implicitly elsewhere."""
+    """Tell whether the student's access may be open in a state.
+
+    Args:
+        state: State to check.
+
+    Returns:
+        True only for READY and ACTIVE; access is never implied anywhere else (ADR-0012).
+    """
     return state in ACCESS_OPEN_STATES

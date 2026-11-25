@@ -15,7 +15,7 @@ concurrency:
 
 jobs:
   python:
-    name: lint + test (py${{ matrix.python-version }})
+    name: python quality gate (py${{ matrix.python-version }})
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
@@ -35,28 +35,49 @@ jobs:
           python -m pip install --upgrade pip
           pip install -e ".[dev]"
 
-      - name: Ruff lint
+      - name: Lint (ruff, strict rule set)
         run: ruff check src tests
 
-      - name: Ruff format check
+      - name: Format check
         run: ruff format --check src tests
 
-      - name: Validate scenario manifests
-        run: python -m adlab.validation.manifest_check scenarios/
+      - name: Type check (mypy --strict)
+        run: mypy
 
-      - name: Pytest
+      - name: Architecture contracts (import-linter)
+        run: lint-imports
+
+      - name: Validate scenario manifests
+        run: adlab validate
+
+      - name: Tests with coverage gate
         run: pytest --cov=adlab --cov-report=term-missing
 
-  typecheck:
-    name: mypy
+  shell:
+    name: shellcheck
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
-        with:
-          python-version: "3.12"
-          cache: pip
-      - run: |
-          python -m pip install --upgrade pip
-          pip install -e ".[dev]"
-          mypy || true   # advisory while the codebase is still a scaffold (M0)
+      - name: ShellCheck every shell script
+        run: |
+          mapfile -t scripts < <(git ls-files '*.sh')
+          if [ "${#scripts[@]}" -eq 0 ]; then echo "no shell scripts yet"; exit 0; fi
+          shellcheck --severity=style "${scripts[@]}"
+
+  powershell:
+    name: PSScriptAnalyzer
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Analyze every PowerShell script
+        shell: pwsh
+        run: |
+          $files = git ls-files '*.ps1' '*.psm1'
+          if (-not $files) { Write-Output 'no PowerShell scripts yet'; exit 0 }
+          Set-PSRepository PSGallery -InstallationPolicy Trusted
+          Install-Module PSScriptAnalyzer -Scope CurrentUser -Force
+          $findings = $files | ForEach-Object {
+            Invoke-ScriptAnalyzer -Path $_ -Settings ./PSScriptAnalyzerSettings.psd1
+          }
+          $findings | Format-Table -AutoSize
+          if ($findings) { exit 1 }

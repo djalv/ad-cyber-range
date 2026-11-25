@@ -9,21 +9,36 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from enum import Enum
+from typing import TYPE_CHECKING
+
+if TYPE_CHECKING:
+    from collections.abc import Iterable
 
 
 class Verdict(str, Enum):
-    PASS = "PASS"
+    """Outcome of one check."""
+
+    PASS = "PASS"  # noqa: S105  # verdict label, not a credential
     WARN = "WARN"
     FAIL = "FAIL"
     UNKNOWN = "UNKNOWN"
 
 
-# Verdicts that block release when the check is mandatory.
+# UNKNOWN blocks like FAIL: missing information is never an implied authorization (spec §13.6).
 BLOCKING: frozenset[Verdict] = frozenset({Verdict.FAIL, Verdict.UNKNOWN})
 
 
 @dataclass(frozen=True)
 class Check:
+    """Result of one preflight check.
+
+    Attributes:
+        name: Stable identifier of the check.
+        verdict: Outcome of the check.
+        detail: Sanitized explanation; never contains secrets.
+        mandatory: Whether a blocking verdict prevents release.
+    """
+
     name: str
     verdict: Verdict
     detail: str
@@ -31,9 +46,17 @@ class Check:
 
     @property
     def blocks_release(self) -> bool:
+        """Whether this result alone prevents releasing a run."""
         return self.mandatory and self.verdict in BLOCKING
 
 
-def release_blocked(checks: list[Check]) -> bool:
-    """A run is blocked if any mandatory check is FAIL/UNKNOWN."""
-    return any(c.blocks_release for c in checks)
+def release_blocked(checks: Iterable[Check]) -> bool:
+    """Tell whether a set of checks prevents releasing a run.
+
+    Args:
+        checks: Results to evaluate.
+
+    Returns:
+        True if any mandatory check is FAIL or UNKNOWN.
+    """
+    return any(check.blocks_release for check in checks)

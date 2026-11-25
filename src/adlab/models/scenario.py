@@ -1,22 +1,28 @@
 """Pydantic models mirroring ``schemas/scenario.schema.json``.
 
-The JSON Schema is the authoritative contract used by CI and pre-commit; these models
-give the Python side type-safe access and extra cross-field invariants (e.g. a topology
-that declares two domains must allow more than one controller).
+The JSON Schema is the authoritative contract checked in CI and pre-commit. These models give
+the Python side typed access and add cross-field invariants that a schema cannot express
+cleanly (for example, a topology cannot have fewer domains than forests).
 """
 
 from __future__ import annotations
 
-import re
 from enum import Enum
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
-SCENARIO_ID_RE = re.compile(r"^AD-(0[1-9]|[12][0-9]|3[0-2])$")
+SCENARIO_ID_PATTERN = r"^AD-(0[1-9]|[12][0-9]|3[0-2])$"
+SCENARIO_ID_PREFIX = "AD-"
+FAMILIES_PER_LEVEL = 8  # spec §6: four levels of eight families each
+
+MAX_FORESTS = 4
+MAX_DOMAINS = 8
+MAX_VM_BUDGET = 16
+MAX_SYNTHETIC_USERS = 5000
 
 
 class Mode(str, Enum):
-    """Disclosure level of the same topology (does not change the machines)."""
+    """Disclosure level of a run; the topology is the same in every mode (spec §8.1)."""
 
     guided = "guided"
     standard = "standard"
@@ -27,70 +33,129 @@ class Mode(str, Enum):
 
 
 class Placement(str, Enum):
+    """Where the run's VMs are placed (spec §2.2)."""
+
     single = "single"
     distributed = "distributed"
     blue_green = "blue-green"
 
 
 class TrainingLevel(str, Enum):
+    """Curriculum level; families AD-01..AD-32 map to levels in blocks of eight."""
+
     fundamental = "fundamental"
     intermediate = "intermediate"
     advanced = "advanced"
     specialist = "specialist"
 
 
+# Ordered so that index (family_number - 1) // FAMILIES_PER_LEVEL yields the level.
+LEVEL_ORDER = (
+    TrainingLevel.fundamental,
+    TrainingLevel.intermediate,
+    TrainingLevel.advanced,
+    TrainingLevel.specialist,
+)
+
+
+class ResetStrategy(str, Enum):
+    """How a run returns to a known state (spec §4.1: recreate first, snapshots later)."""
+
+    recreate = "recreate"
+    snapshot = "snapshot"
+
+
+class Egress(str, Enum):
+    """Outbound policy of the run networks."""
+
+    deny = "deny"
+    allow = "allow"
+
+
+class ManifestVisibility(str, Enum):
+    """Who may read the instructor manifest."""
+
+    private = "private"
+    public = "public"
+
+
+def level_of(scenario_id: str) -> TrainingLevel:
+    """Return the training level of a family from its identifier.
+
+    Args:
+        scenario_id: A valid family identifier, ``AD-01`` through ``AD-32``.
+
+    Returns:
+        The level the family belongs to.
+    """
+    family_number = int(scenario_id.removeprefix(SCENARIO_ID_PREFIX))
+    return LEVEL_ORDER[(family_number - 1) // FAMILIES_PER_LEVEL]
+
+
 class Topology(BaseModel):
+    """Shape of the run: forests, domains, VM budget and placement."""
+
     model_config = ConfigDict(extra="forbid")
 
-    forests: int = Field(ge=1, le=4)
-    domains: int = Field(ge=1, le=8)
+    forests: int = Field(ge=1, le=MAX_FORESTS)
+    domains: int = Field(ge=1, le=MAX_DOMAINS)
     vm_budget: int = Field(
-        ge=1, le=16, description="Upper bound of exercise VMs (excludes IaC/attacker)."
+        ge=1, le=MAX_VM_BUDGET, description="Exercise VMs only; excludes IaC and attacker."
     )
     placement: Placement = Placement.single
 
     @model_validator(mode="after")
     def _domains_fit_forests(self) -> Topology:
+        # Every forest has at least one domain, so fewer domains than forests is impossible.
         if self.domains < self.forests:
-            raise ValueError("domains must be >= forests")
+            msg = "domains must be >= forests"
+            raise ValueError(msg)
         return self
 
 
 class Identity(BaseModel):
+    """Synthetic identities created in the run."""
+
     model_config = ConfigDict(extra="forbid")
 
-    user_count: int = Field(ge=1, le=5000)
+    user_count: int = Field(ge=1, le=MAX_SYNTHETIC_USERS)
     synthetic_only: bool = True
 
     @model_validator(mode="after")
     def _no_real_identities(self) -> Identity:
+        # Real identities never enter a lab (spec §1.2); the flag exists to make that explicit.
         if not self.synthetic_only:
-            raise ValueError("synthetic_only must be true: real identities are never provisioned")
+            msg = "synthetic_only must be true: real identities are never provisioned"
+            raise ValueError(msg)
         return self
 
 
 class Policy(BaseModel):
+    """Network and lifecycle policy of the run."""
+
     model_config = ConfigDict(extra="forbid")
 
     network_profile: str = Field(min_length=1)
-    reset_strategy: str = Field(default="recreate", pattern=r"^(recreate|snapshot)$")
-    egress: str = Field(default="deny", pattern=r"^(deny|allow)$")
+    reset_strategy: ResetStrategy = ResetStrategy.recreate
+    egress: Egress = Egress.deny
 
     @model_validator(mode="after")
     def _egress_closed(self) -> Policy:
-        # Containment is a release gate: default-deny is the only accepted default.
-        if self.egress != "deny":
-            raise ValueError(
-                "egress must be 'deny'; opening egress requires an explicit, reviewed exception"
-            )
+        # Containment is a release gate (ADR-0011): default-deny is the only accepted value here;
+        # an exception would need its own reviewed contract, not a manifest flag.
+        if self.egress is not Egress.deny:
+            msg = "egress must be 'deny'; opening egress requires an explicit, reviewed exception"
+            raise ValueError(msg)
         return self
 
 
 class Assessment(BaseModel):
+    """How the run is assessed."""
+
     model_config = ConfigDict(extra="forbid")
 
     profile: str = Field(min_length=1)
-    instructor_manifest: str = Field(default="private", pattern=r"^(private|public)$")
+    instructor_manifest: ManifestVisibility = ManifestVisibility.private
 
 
 class ScenarioManifest(BaseModel):
@@ -99,7 +164,7 @@ class ScenarioManifest(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     schema_version: int = Field(ge=1, le=1)
-    scenario: str
+    scenario: str = Field(pattern=SCENARIO_ID_PATTERN)
     revision: int = Field(ge=1)
     mode: Mode
     seed: int = Field(ge=0)
@@ -108,19 +173,7 @@ class ScenarioManifest(BaseModel):
     policy: Policy
     assessment: Assessment
 
-    @model_validator(mode="after")
-    def _scenario_id_valid(self) -> ScenarioManifest:
-        if not SCENARIO_ID_RE.match(self.scenario):
-            raise ValueError(f"scenario id must match AD-01..AD-32, got {self.scenario!r}")
-        return self
-
     @property
     def level(self) -> TrainingLevel:
-        n = int(self.scenario.split("-")[1])
-        if n <= 8:
-            return TrainingLevel.fundamental
-        if n <= 16:
-            return TrainingLevel.intermediate
-        if n <= 24:
-            return TrainingLevel.advanced
-        return TrainingLevel.specialist
+        """Training level of the manifest's family."""
+        return level_of(self.scenario)

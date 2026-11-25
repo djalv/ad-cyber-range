@@ -1,0 +1,23 @@
+"""Exception hierarchy shared by every layer.
+
+Callers catch these types instead of library exceptions, so infrastructure details (YAML
+parsers, HTTP clients, Terraform) never leak across layer boundaries.
+
+This module belongs to the shared kernel: it must not import anything from ``adlab``.
+"""
+
+
+class AdlabError(Exception):
+    """Base class for every error raised on purpose by adlab."""
+
+
+class CatalogError(AdlabError):
+    """The scenario catalog is missing, unreadable or breaks its contract."""
+
+
+class SchemaError(AdlabError):
+    """A JSON Schema shipped with the repository is missing or invalid."""
+
+
+class ManifestError(AdlabError):
+    """A scenario manifest cannot be parsed as a YAML mapping."""

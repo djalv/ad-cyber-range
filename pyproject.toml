@@ -31,12 +31,17 @@ dependencies = [
 [project.optional-dependencies]
 tui = ["textual>=0.60"]
 runner = ["ansible-runner>=2.3"]
+# Quality tools are pinned exactly so lint/type results are reproducible across machines and CI.
+# Dependabot (group "python-dev") proposes upgrades as reviewable PRs.
 dev = [
-    "ruff>=0.4",
+    "ruff==0.17.6",
+    "mypy==2.4.1",
+    "import-linter==2.17",
+    "yamllint==1.38.0",
+    "types-PyYAML==6.0.12.20261122",
+    "types-jsonschema==4.26.0.20261006",
     "pytest>=8.0",
     "pytest-cov>=5.0",
-    "mypy>=1.9",
-    "types-PyYAML",
     "pre-commit>=3.7",
 ]
 
@@ -56,29 +61,162 @@ line-length = 100
 target-version = "py311"
 src = ["src", "tests"]
 
+# Strict, explicit rule set (not "ALL"): new ruff rules are adopted deliberately, so a ruff
+# upgrade never breaks CI by surprise. Rationale per rule family: docs/engineering/coding-standards.md
 [tool.ruff.lint]
-select = ["E", "F", "I", "UP", "B", "SIM", "C4", "RUF"]
-ignore = [
-    "B008",    # Typer uses function calls (Option/Argument) as defaults
-    "UP042",   # keep `str, Enum` for explicit, stable str() of enum members
-    "RUF002",  # allow en dashes in docstrings/prose
+select = [
+    "E", "W",   # pycodestyle
+    "F",        # pyflakes
+    "I",        # import order
+    "N",        # PEP 8 naming
+    "D",        # docstrings (Google convention)
+    "UP",       # modern syntax
+    "ANN",      # type annotations
+    "S",        # security (bandit)
+    "BLE",      # no blind `except Exception`
+    "B",        # likely bugs
+    "A",        # shadowing builtins
+    "C4",       # comprehensions
+    "C90",      # cyclomatic complexity
+    "DTZ",      # timezone-aware datetimes
+    "T10",      # debugger leftovers
+    "T20",      # print()
+    "ICN",      # import conventions
+    "PIE",      # misc anti-patterns
+    "PT",       # pytest style
+    "RSE",      # raise style
+    "RET",      # return style
+    "SLF",      # private member access
+    "SIM",      # simplifications
+    "TID",      # tidy imports (no relative imports, banned APIs)
+    "ARG",      # unused arguments
+    "PTH",      # pathlib over os.path
+    "ERA",      # commented-out code
+    "PL",       # pylint (size and complexity limits)
+    "TRY",      # exception handling
+    "FLY",      # f-strings
+    "PERF",     # performance anti-patterns
+    "LOG", "G", # logging
+    "INP",      # implicit namespace packages
+    "RUF",      # ruff-specific
 ]
+ignore = [
+    "B008",    # Typer declares options through call defaults (typer.Option/Argument)
+    "UP042",   # keep `str, Enum`: explicit and stable str() of members across versions
+    "RUF002",  # en dashes in docstrings/prose are intentional
+    "D105",    # magic methods are self-describing
+    "D107",    # __init__ is documented in the class docstring (Google style)
+    "TRY003",  # short context messages in raises are fine; custom classes carry the type
+]
+
+[tool.ruff.lint.per-file-ignores]
+# Interface layer: renders output and declares command stubs before behavior exists (M0).
+"src/adlab/cli/**" = ["ARG001", "TID251"]
+"src/adlab/tui/**" = ["TID251"]
+# Infrastructure adapters are the only place allowed to spawn processes or open sockets.
+"src/adlab/providers/**" = ["TID251"]
+"src/adlab/networking/**" = ["TID251"]
+"src/adlab/discovery/**" = ["TID251"]
+"src/adlab/telemetry/**" = ["TID251"]
+# Tests: plain asserts, literal expectations and descriptive names instead of docstrings.
+"tests/**" = ["S101", "PLR2004", "D", "ANN", "SLF001", "TID251"]
+
+[tool.ruff.lint.pydocstyle]
+convention = "google"
+
+[tool.ruff.lint.mccabe]
+max-complexity = 10
+
+[tool.ruff.lint.pylint]
+max-args = 5
+max-branches = 12
+max-returns = 6
+max-statements = 50
+
+[tool.ruff.lint.flake8-tidy-imports]
+ban-relative-imports = "all"
+
+[tool.ruff.lint.flake8-tidy-imports.banned-api]
+"subprocess".msg = "Only infrastructure adapters (providers/, networking/, ...) run external processes."
+"socket".msg = "Only infrastructure adapters open network connections."
+"requests".msg = "Only infrastructure adapters talk HTTP."
+"httpx".msg = "Only infrastructure adapters talk HTTP."
+"rich".msg = "Only the interface layer (cli/, tui/) renders output."
+"typer".msg = "Only the interface layer (cli/) parses command-line input."
 
 [tool.ruff.lint.isort]
 known-first-party = ["adlab"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
-addopts = "-q --strict-markers"
+addopts = "-q --strict-markers --strict-config"
 pythonpath = ["src"]
+xfail_strict = true
 
 [tool.mypy]
 python_version = "3.11"
 packages = ["adlab"]
 mypy_path = "src"
-ignore_missing_imports = true
-warn_unused_ignores = true
+strict = true
+warn_unreachable = true
+plugins = ["pydantic.mypy"]
+
+[tool.pydantic-mypy]
+init_forbid_extra = true
+init_typed = true
+warn_required_dynamic_aliases = true
 
 [tool.coverage.run]
 source = ["adlab"]
 branch = true
+
+[tool.coverage.report]
+fail_under = 90
+show_missing = true
+exclude_also = ["if TYPE_CHECKING:", "raise NotImplementedError"]
+
+# Architecture is a contract checked in CI, not a convention (docs/architecture.md#camadas).
+[tool.importlinter]
+root_package = "adlab"
+include_external_packages = true
+
+[[tool.importlinter.contracts]]
+name = "Layers: interfaces -> service -> adapters -> domain -> models"
+type = "layers"
+layers = [
+    "adlab.cli | adlab.tui | adlab.assistant",
+    "adlab.service",
+    "adlab.providers | adlab.networking | adlab.discovery | adlab.telemetry",
+    "adlab.engine : adlab.validation : adlab.preflight : adlab.scoring",
+    "adlab.models",
+]
+
+[[tool.importlinter.contracts]]
+name = "Interfaces reach only the application service and the models"
+type = "forbidden"
+# Direct imports only: interfaces -> service -> domain is the intended path.
+allow_indirect_imports = true
+source_modules = ["adlab.cli", "adlab.tui", "adlab.assistant"]
+forbidden_modules = [
+    "adlab.engine", "adlab.validation", "adlab.preflight", "adlab.scoring",
+    "adlab.providers", "adlab.networking", "adlab.discovery", "adlab.telemetry",
+]
+
+[[tool.importlinter.contracts]]
+name = "Only the interface layer renders output or parses the command line"
+type = "forbidden"
+source_modules = [
+    "adlab.service", "adlab.engine", "adlab.validation", "adlab.preflight", "adlab.scoring",
+    "adlab.providers", "adlab.networking", "adlab.discovery", "adlab.telemetry", "adlab.models",
+]
+forbidden_modules = ["rich", "typer", "textual"]
+
+[[tool.importlinter.contracts]]
+name = "Shared kernel (errors, settings) depends on nothing inside adlab"
+type = "forbidden"
+source_modules = ["adlab.errors", "adlab.settings"]
+forbidden_modules = [
+    "adlab.cli", "adlab.tui", "adlab.assistant", "adlab.service", "adlab.engine",
+    "adlab.validation", "adlab.preflight", "adlab.scoring", "adlab.providers",
+    "adlab.networking", "adlab.discovery", "adlab.telemetry", "adlab.models",
+]

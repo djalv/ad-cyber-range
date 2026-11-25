@@ -1,18 +1,30 @@
-"""`adlab` — command-line entrypoint.
+"""`adlab` command-line interface.
 
-The command surface mirrors the specification (§4.1, §13.8). At milestone **M0** most
-commands are interface stubs that exit cleanly with an explanatory message; `catalog`,
-`version` and `doctor` already do real work. Lifecycle commands land in M1.
+The command surface mirrors the specification (§4.1, §13.8, §15). This module only parses
+input, calls :mod:`adlab.service` and renders the result; it holds no business rules.
+At milestone M0, ``version``, ``catalog``, ``doctor`` and ``validate`` do real work; the
+lifecycle commands are interface stubs that exit cleanly until their milestone lands.
 """
 
 from __future__ import annotations
 
+from pathlib import Path
+from typing import NoReturn
+
 import typer
 from rich.console import Console
+from rich.markup import escape
 from rich.table import Table
 
-from adlab import __version__
-from adlab.engine.catalog import load_catalog
+from adlab import __version__, service
+from adlab.errors import AdlabError
+from adlab.models import Mode, Placement, TrainingLevel
+
+EXIT_FAILED = 1  # the command ran and found problems (invalid manifest, environment not ready)
+EXIT_ERROR = 2  # the command could not run (unreadable catalog or schema)
+
+STATUS_STYLE = {"stable": "green", "experimental": "yellow", "planned": "dim"}
+VERDICT_STYLE = {"PASS": "green", "WARN": "yellow", "FAIL": "red", "UNKNOWN": "red"}
 
 app = typer.Typer(
     name="adlab",
@@ -20,17 +32,17 @@ app = typer.Typer(
     no_args_is_help=True,
     add_completion=False,
 )
+vpn_app = typer.Typer(help="VPN access lifecycle (export/revoke/verify).", no_args_is_help=True)
+assistant_app = typer.Typer(
+    help="Optional MCP assistant (read-only by default).", no_args_is_help=True
+)
+app.add_typer(vpn_app, name="vpn")
+app.add_typer(assistant_app, name="assistant")
+
 console = Console()
 
-_NOT_YET = (
-    "[yellow]Not implemented yet[/] — this command is specified for milestone "
-    "{milestone}. See docs/roadmap.md. The interface is stable; the behavior is not wired."
-)
 
-
-def _stub(name: str, milestone: str) -> None:
-    console.print(_NOT_YET.format(milestone=milestone))
-    raise typer.Exit(code=0)
+# ── commands with behavior ──────────────────────────────────────────────────────────────
 
 
 @app.command()
@@ -41,30 +53,27 @@ def version() -> None:
 
 @app.command()
 def catalog(
-    level: str = typer.Option(
-        None, help="Filter by level: fundamental/intermediate/advanced/specialist"
+    level: TrainingLevel | None = typer.Option(
+        None, case_sensitive=False, help="Show only one training level."
     ),
 ) -> None:
     """List the scenario families from scenarios/catalog.yaml."""
-    families = load_catalog()
-    if level:
-        families = [f for f in families if f.level == level]
-    table = Table(title="AD Cyber Range — Scenario Catalog", show_lines=False)
-    table.add_column("ID", style="bold cyan", no_wrap=True)
-    table.add_column("Codename", style="bold")
-    table.add_column("Level")
-    table.add_column("VMs", justify="right")
-    table.add_column("Theme")
-    table.add_column("Status")
-    status_style = {"stable": "green", "experimental": "yellow", "planned": "dim"}
-    for f in families:
+    try:
+        families = service.list_families(level)
+    except AdlabError as exc:
+        _abort(exc)
+    table = Table(title="AD Cyber Range — Scenario Catalog")
+    for column in ("ID", "Codename", "Level", "VMs", "Theme", "Status"):
+        table.add_column(column, justify="right" if column == "VMs" else "left")
+    for family in families:
+        style = STATUS_STYLE.get(family.status.value, "white")
         table.add_row(
-            f.id,
-            f.codename,
-            f.level,
-            str(f.vms),
-            f.theme,
-            f"[{status_style.get(f.status, 'white')}]{f.status}[/]",
+            family.id,
+            family.codename,
+            family.level.value,
+            str(family.vms),
+            family.theme,
+            f"[{style}]{family.status.value}[/]",
         )
     console.print(table)
     console.print(f"[dim]{len(families)} families[/]")
@@ -72,113 +81,177 @@ def catalog(
 
 @app.command()
 def doctor() -> None:
-    """Verify the control environment and capacity (no mutation)."""
-    from importlib.util import find_spec
-
-    table = Table(title="adlab doctor", show_header=True)
-    table.add_column("Check")
-    table.add_column("Result")
-    for mod in ("typer", "rich", "pydantic", "yaml", "jinja2", "jsonschema"):
-        ok = find_spec("yaml" if mod == "yaml" else mod) is not None
-        table.add_row(f"python dep: {mod}", "[green]ok[/]" if ok else "[red]missing[/]")
-    table.add_row("catalog loads", f"[green]{len(load_catalog())} families[/]")
+    """Check the control environment without changing anything; exit 1 if not ready."""
+    checks = service.check_environment()
+    table = Table(title="adlab doctor")
+    for column in ("Check", "Verdict", "Detail"):
+        table.add_column(column)
+    for check in checks:
+        style = VERDICT_STYLE[check.verdict.value]
+        table.add_row(check.name, f"[{style}]{check.verdict.value}[/]", escape(check.detail))
     console.print(table)
-    console.print("[dim]Backend/VPN/firewall probes arrive with the provider adapters (M1).[/]")
+    console.print("[dim]Backend, VPN and firewall probes arrive with the adapters (M1).[/]")
+    if not service.environment_ready(checks):
+        raise typer.Exit(code=EXIT_FAILED)
+
+
+@app.command()
+def validate(
+    paths: list[Path] | None = typer.Argument(
+        None, help="Manifest files or directories; defaults to every scenario."
+    ),
+) -> None:
+    """Validate scenario manifests against the schema and model invariants; exit 1 on failure."""
+    try:
+        results = service.validate_manifests(tuple(paths or ()))
+    except AdlabError as exc:
+        _abort(exc)
+    if not results:
+        console.print("[yellow]no manifests found[/]")
+        return
+    for result in results:
+        if result.ok:
+            console.print(f"  [green]ok[/]   {_display_path(result.path)}")
+            continue
+        console.print(f"  [red]FAIL[/] {_display_path(result.path)}")
+        for error in result.errors:
+            console.print(f"         - {escape(error)}")
+    failed = sum(not result.ok for result in results)
+    console.print(f"\n{len(results) - failed}/{len(results)} manifests valid")
+    if failed:
+        raise typer.Exit(code=EXIT_FAILED)
+
+
+# ── interface stubs: arguments are the specified contract; behavior lands per milestone ──
 
 
 @app.command()
 def init() -> None:
     """Interactive environment configuration."""
-    _stub("init", "M0/M1")
+    _not_implemented("M0/M1")
 
 
 @app.command()
 def plan(
-    scenario: str = typer.Argument(..., help="Scenario id, e.g. AD-01"),
-    placement: str = typer.Option("single", help="single | distributed | blue-green"),
+    scenario: str = typer.Argument(..., help="Scenario id, e.g. AD-01."),
+    placement: Placement = typer.Option(Placement.single, help="Where the VMs are placed."),
 ) -> None:
     """Produce a traceable plan (VMs, memory, storage, networks) without applying it."""
-    _stub("plan", "M1")
+    _not_implemented("M1")
 
 
 @app.command()
 def deploy(
-    scenario: str = typer.Argument(..., help="Scenario id, e.g. AD-01"),
-    mode: str = typer.Option("guided", help="guided|standard|blind|exam|red_team|purple_team"),
-    seed: int = typer.Option(None, help="Reproducible seed; random if omitted"),
+    scenario: str = typer.Argument(..., help="Scenario id, e.g. AD-01."),
+    mode: Mode = typer.Option(Mode.guided, help="Disclosure level of the run."),
+    seed: int | None = typer.Option(None, help="Reproducible seed; random if omitted."),
 ) -> None:
-    """Provision + configure a run; access is released only after gates pass."""
-    _stub("deploy", "M1")
+    """Provision and configure a run; access is released only after the gates pass."""
+    _not_implemented("M1")
 
 
 @app.command()
-def status(run_id: str = typer.Argument(None, help="Run id; current run if omitted")) -> None:
+def status(
+    run_id: str | None = typer.Argument(None, help="Run id; current run if omitted."),
+) -> None:
     """Show the current phase and each gate result."""
-    _stub("status", "M1")
+    _not_implemented("M1")
 
 
 @app.command()
-def reset(run_id: str = typer.Argument(..., help="Run id")) -> None:
+def reset(run_id: str = typer.Argument(..., help="Run id.")) -> None:
     """Recreate the instance from approved images, reapplying the logical configuration."""
-    _stub("reset", "M1")
+    _not_implemented("M1")
 
 
 @app.command(name="next")
-def next_scenario(mode: str = typer.Option("blind")) -> None:
+def next_scenario(mode: Mode = typer.Option(Mode.blind, help="Disclosure level.")) -> None:
     """Advance to the next validated scenario (never destroys an active session implicitly)."""
-    _stub("next", "M6")
+    _not_implemented("M6")
 
 
 @app.command()
-def report(run_id: str = typer.Argument(..., help="Run id")) -> None:
-    """Generate the report and preserve authorized, sanitized evidence."""
-    _stub("report", "M4")
+def finish(run_id: str = typer.Argument(..., help="Run id.")) -> None:
+    """End the engagement window: revoke student access and move the run to FINISHED."""
+    _not_implemented("M1-C")
 
 
 @app.command()
-def destroy(run_id: str = typer.Argument(..., help="Run id")) -> None:
+def report(run_id: str = typer.Argument(..., help="Run id.")) -> None:
+    """Verify the structured report against lab facts and preserve sanitized evidence."""
+    _not_implemented("M1-C")
+
+
+@app.command()
+def retest(run_id: str = typer.Argument(..., help="Run id.")) -> None:
+    """After remediation, check that the risk condition is gone and the service still works."""
+    _not_implemented("M1-C")
+
+
+@app.command()
+def review(run_id: str = typer.Argument(..., help="Run id.")) -> None:
+    """Advisory AI review of a finished run's report; lab facts take precedence (ADR-0022)."""
+    _not_implemented("M1-D")
+
+
+@app.command()
+def destroy(run_id: str = typer.Argument(..., help="Run id.")) -> None:
     """Revoke access and destroy only the selected run (never the external firewall)."""
-    _stub("destroy", "M1")
-
-
-vpn_app = typer.Typer(help="VPN access lifecycle (export/revoke/verify).", no_args_is_help=True)
-app.add_typer(vpn_app, name="vpn")
+    _not_implemented("M1")
 
 
 @vpn_app.command("export")
-def vpn_export(run_id: str = typer.Argument(..., help="Run id")) -> None:
-    """Emit authorized access configuration (secrets never logged)."""
-    _stub("vpn export", "M1")
+def vpn_export(run_id: str = typer.Argument(..., help="Run id.")) -> None:
+    """Emit authorized access configuration (secrets are never logged)."""
+    _not_implemented("M1")
 
 
 @vpn_app.command("revoke")
-def vpn_revoke(run_id: str = typer.Argument(..., help="Run id")) -> None:
-    """Revoke the peer and verify effective blocking."""
-    _stub("vpn revoke", "M1")
-
-
-assistant_app = typer.Typer(
-    help="Optional MCP assistant (read-only by default).", no_args_is_help=True
-)
-app.add_typer(assistant_app, name="assistant")
+def vpn_revoke(run_id: str = typer.Argument(..., help="Run id.")) -> None:
+    """Revoke the peer and verify that blocking is effective."""
+    _not_implemented("M1")
 
 
 @assistant_app.command("setup")
 def assistant_setup() -> None:
     """Configure the local MCP integration (read-only)."""
-    _stub("assistant setup", "M1-A")
+    _not_implemented("M1-A")
 
 
 @assistant_app.command("status")
 def assistant_status() -> None:
     """Show assistant availability and exposure policy."""
-    _stub("assistant status", "M1-A")
+    _not_implemented("M1-A")
 
 
 @assistant_app.command("disable")
 def assistant_disable() -> None:
     """Revoke the adapter's access."""
-    _stub("assistant disable", "M1-A")
+    _not_implemented("M1-A")
+
+
+# ── helpers ─────────────────────────────────────────────────────────────────────────────
+
+
+def _not_implemented(milestone: str) -> None:
+    # Exit 0: calling a specified-but-unwired command is not an error for scripts probing it.
+    console.print(
+        f"[yellow]Not implemented yet[/] — specified for milestone {milestone}. "
+        "See docs/roadmap.md. The interface is stable; the behavior is not wired."
+    )
+    raise typer.Exit(code=0)
+
+
+def _abort(error: AdlabError) -> NoReturn:
+    console.print(f"[red]error:[/] {escape(str(error))}")
+    raise typer.Exit(code=EXIT_ERROR)
+
+
+def _display_path(path: Path) -> str:
+    try:
+        return str(path.resolve().relative_to(Path.cwd()))
+    except ValueError:
+        return str(path)
 
 
 if __name__ == "__main__":
