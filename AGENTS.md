@@ -93,7 +93,8 @@ make test       # pytest with a 90% coverage floor
 - New architectural decisions get an ADR in `docs/adr/`; notable changes go into
   `CHANGELOG.md` under Unreleased. The roadmap is in `docs/roadmap.md` and the daily plan in
   `docs/planning/`.
-- Conventional Commits, one PR per task, green CI before merging.
+- Conventional Commits, one PR per task, green CI before merging. `main` is protected and
+  rejects direct pushes: always work on a branch and open a PR.
 
 ## How to write code
 

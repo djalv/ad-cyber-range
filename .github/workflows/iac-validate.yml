@@ -1,19 +1,47 @@
 name: IaC Validate
 
+# Runs on every push and pull request so that "iac-validate gate", a required
+# status check, always reports. Jobs whose paths did not change are skipped,
+# and the gate counts a skip as a pass.
 on:
   push:
     branches: [main]
-    paths: ["terraform/**", "packer/**", "ansible/**", ".ansible-lint", ".yamllint", ".github/workflows/iac-validate.yml"]
   pull_request:
     branches: [main]
-    paths: ["terraform/**", "packer/**", "ansible/**", ".ansible-lint", ".yamllint", ".github/workflows/iac-validate.yml"]
 
 permissions:
   contents: read
 
 jobs:
+  changes:
+    name: detect IaC changes
+    runs-on: ubuntu-latest
+    outputs:
+      terraform: ${{ steps.terraform.outputs.relevant }}
+      packer: ${{ steps.packer.outputs.relevant }}
+      yaml: ${{ steps.yaml.outputs.relevant }}
+    env:
+      DIFF_BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
+      # A change to this workflow or to the detector re-runs every job.
+      WORKFLOW: .github/workflows/iac-validate.yml
+      DETECTOR: .github/scripts/changed-paths.sh
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0  # the diff base can be several commits behind HEAD
+      - id: terraform
+        run: .github/scripts/changed-paths.sh 'terraform/*' "$WORKFLOW" "$DETECTOR"
+      - id: packer
+        run: .github/scripts/changed-paths.sh 'packer/*' "$WORKFLOW" "$DETECTOR"
+      - id: yaml
+        run: >-
+          .github/scripts/changed-paths.sh 'ansible/*' '*.yml' '*.yaml' .yamllint .ansible-lint
+          "$WORKFLOW" "$DETECTOR"
+
   terraform:
     name: terraform fmt + validate
+    needs: changes
+    if: needs.changes.outputs.terraform == 'true'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
@@ -30,6 +58,8 @@ jobs:
 
   packer:
     name: packer fmt
+    needs: changes
+    if: needs.changes.outputs.packer == 'true'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
@@ -41,6 +71,9 @@ jobs:
 
   ansible:
     name: ansible-lint (production profile) + yamllint
+    needs: changes
+    # yamllint covers every YAML file in the repository, not only Ansible.
+    if: needs.changes.outputs.yaml == 'true'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
@@ -53,3 +86,24 @@ jobs:
         run: yamllint -c .yamllint .
       - name: ansible-lint
         run: ansible-lint  # config in .ansible-lint: profile production, strict
+
+  gate:
+    name: iac-validate gate
+    # always(): this is the check branch protection requires, so it must report
+    # even when a job fails. A failed "changes" job skips the others, which is
+    # why the gate also checks that one.
+    if: always()
+    needs: [changes, terraform, packer, ansible]
+    runs-on: ubuntu-latest
+    steps:
+      - name: Every job passed or was skipped as irrelevant
+        env:
+          RESULTS: ${{ join(needs.*.result, ' ') }}
+        run: |
+          echo "job results: ${RESULTS}"
+          for result in ${RESULTS}; do
+            case "${result}" in
+              success | skipped) ;;
+              *) echo "::error::an IaC job ended as '${result}'"; exit 1 ;;
+            esac
+          done

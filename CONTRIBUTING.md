@@ -11,7 +11,11 @@ Thanks for contributing to **AD Cyber Range**. The project ships in small increm
    (`feat:`, `fix:`, `docs:`, `refactor:`, `test:`, `build:`, `ci:`, `chore:`).
 4. Make sure the quality gate passes locally: `make lint validate test`.
 5. Open a PR with the template: context, decision and how you verified it.
-6. Every change gets **two reviews**:
+6. Merge with squash or rebase once the required checks pass. `main` is protected: no direct
+   pushes, no force pushes, and the branch must be up to date. The required checks are the CI
+   jobs plus `iac-validate gate` and `schema-validate gate`; those two workflows run on every
+   PR and skip the jobs whose paths did not change.
+7. Every change gets **two reviews**:
    - **Security and isolation**: does the change keep the containment gates intact?
    - **Teaching quality** (scenarios): do the family's invariants still hold?
 
