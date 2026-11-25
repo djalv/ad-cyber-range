@@ -1,13 +1,13 @@
 # OPNsense reference policy (ACTIVE state)
 
-| Origem → destino | Política |
+| Source → destination | Policy |
 |---|---|
-| Aluno VPN → redes do run | Permitir somente CIDRs e serviços previstos no escopo |
-| Run → aluno VPN / LAN pessoal | Negar novas conexões; permitir apenas retorno stateful |
-| Run → Internet / outros runs / gestão | **Negar** por padrão, inclusive IPv6 |
-| Run → DNS/NTP internos | Permitir apenas resolvedores/fontes aprovados |
-| Controle → run | Negar/limitar ao fluxo estritamente necessário após bootstrap |
-| Run → coletor externo | Somente ingestão autenticada; sem console reverso |
+| Student VPN → run networks | Allow only the CIDRs and services in the run's scope |
+| Run → student VPN / personal LAN | Deny new connections; allow only stateful return traffic |
+| Run → Internet / other runs / management | **Deny** by default, IPv6 included |
+| Run → internal DNS/NTP | Allow only the approved resolvers and time sources |
+| Control plane → run | Deny, or limit to the flows strictly needed after bootstrap |
+| Run → external collector | Authenticated ingestion only; no reverse console |
 
-**Kill switch**: interrupção do controlador ou do túnel mantém o bloqueio. Reabertura exige
-novo gate G2. Veja `../../docs/acceptance-gates.md`.
+**Kill switch:** losing the controller or the tunnel keeps everything blocked. Reopening access
+requires passing gate G2 again. See [`docs/acceptance-gates.md`](../../docs/acceptance-gates.md).

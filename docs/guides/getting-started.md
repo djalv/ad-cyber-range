@@ -1,64 +1,65 @@
 # Getting started
 
-> **Leia primeiro** a [Política de Segurança](../../SECURITY.md) e a
-> [matriz de suporte](../support-matrix.md). Nada deve ser provisionado em redes de produção.
+> **Read first:** the [security policy](../../SECURITY.md) and the
+> [support matrix](../support-matrix.md). Nothing in this project may be provisioned on a
+> production network.
 
-Este guia cobre o que **já funciona** no estado atual (**M0**): a CLI de controle, a validação de
-manifestos e o catálogo. O provisionamento real de laboratórios chega no **M1** (ver
-[roadmap](../roadmap.md)).
+This guide covers what **works today** (milestone **M0**): the control CLI, manifest validation
+and the catalog. Real lab provisioning arrives with **M1** (see the [roadmap](../roadmap.md)).
 
-## 1. Pré-requisitos
+## 1. Prerequisites
 
-- Python ≥ 3.11 no **controlador** (uma máquina confiável, **nunca** uma VM vulnerável).
-- Para validar IaC localmente (opcional): `terraform`, `ansible-lint`, `packer`.
-- Para o M1: um host Proxmox VE suportado, com uma conta de automação de escopo restrito.
+- Python ≥ 3.11 on the **controller**: a trusted machine, **never** a vulnerable VM.
+- Optional, to check infrastructure code locally: `terraform`, `ansible-lint`, `packer`.
+- For M1: a supported Proxmox VE host with a narrowly scoped automation account.
 
-## 2. Instalar a CLI
+## 2. Install the CLI
 
 ```bash
 git clone https://github.com/djalv/ad-cyber-range.git
 cd ad-cyber-range
-make setup          # cria venv, instala a CLI em modo dev e os hooks de pre-commit
-# ou, sem Make:
+make setup          # virtualenv, the CLI in editable mode and pre-commit hooks
+# or, without make:
 python -m venv .venv && . .venv/bin/activate
 pip install -e ".[dev]"
 ```
 
-## 3. Explorar
+## 3. Explore
 
 ```bash
 adlab version
-adlab doctor                 # verifica dependências e carrega o catálogo (sem mutação)
-adlab catalog                # lista as 32 famílias
+adlab doctor                  # checks dependencies and loads the catalog, changing nothing
+adlab catalog                 # lists the 32 families
 adlab catalog --level advanced
-make validate                # valida os manifestos de cenário contra o JSON Schema
-make test                    # testes unitários
+adlab validate                # validates the scenario manifests (same as make validate)
+make test                     # tests with the coverage floor
 ```
 
-## 4. Planejar um cenário (M1)
+## 4. Run a scenario (from M1)
 
 ```bash
-cp .env.example .env         # preencha os endpoints; NUNCA faça commit do .env
+cp .env.example .env          # fill in the endpoints; NEVER commit .env
 adlab plan   AD-01 --placement single
 adlab deploy AD-01 --mode guided --seed 82914
 adlab status
-adlab vpn export <run-id>    # recebe a configuração de acesso autorizada
-# ... treino ...
+adlab vpn export <run-id>     # get the authorized access configuration
+# ... work through the engagement ...
+adlab finish  <run-id>        # close the window and revoke access
 adlab report  <run-id>
-adlab destroy <run-id>       # revoga o acesso e destrói somente o run
+adlab destroy <run-id>        # removes only this run
 ```
 
-## 5. Criar/editar um cenário
+## 5. Create or edit a scenario
 
-1. Copie `scenarios/_template/manifest.yaml` para `scenarios/AD-XX-<codinome>/manifest.yaml`.
-2. Escreva o `briefing.md` **público** (sem gabarito).
-3. Registre a família em `scenarios/catalog.yaml` e `docs/catalog.md`.
-4. Rode `make validate && make test` e abra um PR (ver [CONTRIBUTING](../../CONTRIBUTING.md)).
+1. Copy `scenarios/_template/manifest.yaml` to `scenarios/AD-XX-<codename>/manifest.yaml`.
+2. Write the **public** `briefing.md` (no answer key).
+3. Register the family in `scenarios/catalog.yaml` and `docs/catalog.md`.
+4. Run `make lint validate test` and open a PR (see [CONTRIBUTING](../../CONTRIBUTING.md)).
 
-## Solução de problemas
+## Troubleshooting
 
-| Sintoma | Ação |
+| Symptom | Fix |
 |---|---|
-| `adlab: command not found` | Ative o venv (`. .venv/bin/activate`) ou use `make catalog` |
-| `manifests invalid` na CI | Rode `make validate` localmente e corrija os erros reportados |
-| `doctor` mostra deps faltando | `pip install -e ".[dev,tui,runner]"` |
+| `adlab: command not found` | Activate the virtualenv (`. .venv/bin/activate`) or use the `make` targets |
+| CI reports invalid manifests | Run `adlab validate` locally and fix the errors it lists |
+| `adlab doctor` reports a missing module | `pip install -e ".[dev,tui,runner]"` |

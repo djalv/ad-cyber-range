@@ -1,50 +1,50 @@
 # Roadmap
 
-A implementação segue entregas incrementais que validam as premissas de arquitetura **antes** de
-ampliar o catálogo. A primeira meta não é ter 32 ambientes; é comprovar que um ambiente simples
-consegue ser **criado, validado, usado e removido com segurança**. A partir daí, novas famílias
-aproveitam os módulos já testados.
+Delivery is incremental: each step validates an architectural assumption **before** the
+catalog grows. The first goal is not 32 environments; it is proving that one simple
+environment can be **created, validated, used and removed safely**. New families then reuse
+modules that are already tested.
 
-| Marco | Entrega e condição de avanço | Estado |
+| Milestone | Delivery and exit condition | Status |
 |---|---|---|
-| **M0 — Fundação** | Schemas, `adlab init/doctor/plan`, laboratório piloto e matriz de versões | 🟡 em andamento |
-| **M1 — MVP** | Proxmox standalone, OPNsense + WireGuard; **AD-01** e **AD-03** com deploy/reset/destroy aprovados e gates G2a–f | ⬜ |
-| **M2 — Serviços** | AD-06, AD-09, AD-14; papéis reutilizáveis (identidade, arquivos, aplicações) | ⬜ |
-| **M3 — Identidade avançada** | AD-17, AD-24: PKI/AD CS e múltiplos domínios; testes intersite | ⬜ |
-| **M4 — Observabilidade** | AD-30: logs, avaliação e repetição defensiva (Purple Team) | ⬜ |
-| **M5 — Catálogo** | 24 famílias restantes, publicadas por lotes com piloto humano | ⬜ |
-| **M6 — Otimização** | Blue-green, scheduler, quotas, snapshots coordenados, métricas | ⬜ |
+| **M0 — Foundation** | Schemas, `adlab init/doctor/plan`, pilot lab, version matrix | 🟡 in progress |
+| **M1 — MVP** | Standalone Proxmox, OPNsense + WireGuard; **AD-01** and **AD-03** with approved deploy/reset/destroy and gates G2a–f | ⬜ |
+| **M2 — Services** | AD-06, AD-09, AD-14; reusable identity, file and application roles | ⬜ |
+| **M3 — Advanced identity** | AD-17, AD-24: PKI/AD CS and multiple domains; inter-site tests | ⬜ |
+| **M4 — Observability** | AD-30: logs, evaluation and defensive replay (Purple Team) | ⬜ |
+| **M5 — Catalog** | The remaining 24 families, released in batches after human pilots | ⬜ |
+| **M6 — Optimization** | Blue-green, scheduler, quotas, coordinated snapshots, metrics | ⬜ |
 
-## Portabilidade (paralela ao catálogo)
+## Portability (in parallel with the catalog)
 
-| Marco | Entrega |
+| Milestone | Delivery |
 |---|---|
-| M1 (MVP) | Proxmox standalone, OPNsense, WireGuard; instalação/reset/destroy aprovados |
-| M2 | Cluster único multi-nó e múltiplos clusters; placement, rotas intersite |
-| M3 | Backend AWS EC2: VPC privada, imagens, IAM, custos/TTL e dois cenários piloto |
-| M4 | Tailscale, depois Headscale; compatibilidade, revogação, isolamento e falha testados |
+| M1 (MVP) | Standalone Proxmox, OPNsense, WireGuard; install/reset/destroy approved |
+| M2 | A single multi-node cluster and multiple clusters; placement, inter-site routes |
+| M3 | AWS EC2 backend: private VPC, images, IAM, cost and TTL controls, two pilot scenarios |
+| M4 | Tailscale, then Headscale; compatibility, revocation, isolation and failure tested |
 
-## Integração com IA (opcional, após M1)
+## AI integration (optional, after M1)
 
-| Incremento | Entrega |
+| Increment | Delivery |
 |---|---|
-| M1-A | MCP local **somente leitura** (diagnóstico/planejamento) |
-| M1-B | Solicitações de operações com **aprovação local** explícita |
-| Posterior | Plugin remoto, sujeito a revisão de segurança; não condiciona a publicação self-hosted |
+| M1-A | **Read-only** local MCP server (diagnostics and planning) |
+| M1-B | Operation requests that need explicit **local approval** |
+| Later | Remote plugin, subject to a security review; never a condition for the self-hosted release |
 
-## Engajamento e avaliação (após M1)
+## Engagements and evaluation (after M1)
 
-| Incremento | Entrega |
+| Increment | Delivery |
 |---|---|
-| M1-C | Modo Engajamento (ADR-0021): contrato por run, `adlab finish`, relatório verificado (`facts.json`), `adlab retest`, atividade de fundo |
-| M1-D | Avaliador de IA pós-engajamento (ADR-0022): `adlab review`, rubrica ancorada, calibração, debrief simulado |
+| M1-C | Engagement mode (ADR-0021): a contract per run, `adlab finish`, a verified report (`facts.json`), `adlab retest`, background activity |
+| M1-D | Post-engagement AI reviewer (ADR-0022): `adlab review`, anchored rubric, calibration, simulated debrief |
 
-Nenhum dos dois é requisito da v0.1.0; os treinos do catálogo Fundamental posteriores já usam
-o formato de engajamento. Datas no plano diário (`docs/planning/`).
+Neither is required for v0.1.0, but every Fundamental training run after them uses the
+engagement format. Dates are in the daily plan (`docs/planning/`).
 
-## Decisões a registrar
+## Decisions to record
 
-Toda decisão arquitetural vira um [ADR](./adr/) curto: provider, estratégia de state, rede entre
-clusters, padrão de templates, modelo de segredos, acesso do aluno, estratégia de reset e
-critérios de aceitação. As decisões podem ser revistas quando houver medições de capacidade ou
-problemas de compatibilidade, sem alterar retroativamente o significado das versões anteriores.
+Every architectural decision gets a short [ADR](./adr/): provider, state strategy, network
+between clusters, template conventions, secrets model, student access, reset strategy and
+acceptance criteria. A decision can be revisited when capacity measurements or compatibility
+problems call for it, without retroactively changing what earlier versions meant.

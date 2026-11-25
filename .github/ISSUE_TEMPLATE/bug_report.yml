@@ -1,17 +1,17 @@
 name: Bug report
-description: Relatar um defeito na CLI, nos schemas, na IaC ou nos gates
+description: Report a defect in the CLI, the schemas, the infrastructure code or the gates
 labels: [bug]
 body:
   - type: textarea
     id: what
     attributes:
-      label: O que aconteceu
-      description: Comportamento observado vs. esperado. Inclua texto de erro curto.
+      label: What happened
+      description: Observed versus expected behavior. Include short error output.
     validations: {required: true}
   - type: textarea
     id: repro
     attributes:
-      label: Passos para reproduzir
+      label: Steps to reproduce
       placeholder: |
         1. adlab ...
         2. ...
@@ -19,12 +19,12 @@ body:
   - type: input
     id: version
     attributes:
-      label: Versão / commit
+      label: Version or commit
     validations: {required: true}
   - type: checkboxes
     id: safety
     attributes:
-      label: Confirmação
+      label: Confirmation
       options:
-        - label: Não incluí segredos, evidências de exercícios reais nem dados sensíveis
+        - label: I included no secrets, no evidence from real exercises and no sensitive data
           required: true

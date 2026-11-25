@@ -1,18 +1,18 @@
-# ADR 0008 — Contenção permanente separada do cenário
+# ADR 0008 — Permanent containment, separate from the scenario
 
-- **Status:** Aceito
-- **Data:** 2026-11-23
-- **Decisores:** Mantenedor da plataforma
+- **Status:** Accepted
+- **Date:** 2026-11-23
+- **Deciders:** Platform maintainer
 
-## Contexto
+## Context
 
-O gateway de contenção não pode fazer parte do conjunto de alvos, e `adlab reset/destroy` de um cenário não deve recriar/derrubar o firewall externo.
+The containment gateway must never be part of the target set, and resetting or destroying a scenario must not rebuild or tear down the external firewall.
 
-## Decisão
+## Decision
 
-O controlador IaC, o gateway de contenção, os states e os registros de auditoria ficam **fora** das redes vulneráveis. O firewall externo é uma fronteira **permanente e descartável-independente** do run.
+The IaC controller, the containment gateway, Terraform state and audit records live **outside** the vulnerable networks. The external firewall is a **permanent** boundary, independent of any run's lifecycle.
 
-## Consequências
+## Consequences
 
-- (+) Kill switch sobrevive a falhas do run; desinstalar a plataforma é operação distinta e de maior impacto.
-- (−) Exige inventário de propriedade para nunca remover recursos permanentes por prefixo.
+- (+) The kill switch survives run failures; uninstalling the platform is a separate, higher-impact operation.
+- (−) An ownership inventory is required so that permanent resources are never removed by name prefix.

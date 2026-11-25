@@ -1,18 +1,18 @@
-# ADR 0015 — Assistência de IA opcional e independente de fornecedor
+# ADR 0015 — AI assistance is optional and vendor-independent
 
-- **Status:** Aceito
-- **Data:** 2026-11-23
-- **Decisores:** Mantenedor da plataforma
+- **Status:** Accepted
+- **Date:** 2026-11-23
+- **Deciders:** Platform maintainer
 
-## Contexto
+## Context
 
-A instalação deve ser acessível a iniciantes, mas a IA não pode ser requisito nem fonte de verdade sobre segurança.
+Installation should be approachable for beginners, but AI can be neither a requirement nor the source of truth about security.
 
-## Decisão
+## Decision
 
-A **integração com IA é opcional** e independente de fornecedor; a **instalação convencional (CLI/TUI) é obrigatória** (AI-01). O motor determinístico continua responsável por validação, planejamento, execução e liberação. Uma resposta textual da IA não é evidência de que a infraestrutura está segura.
+**AI integration is optional** and vendor-independent; the **conventional installation (CLI/TUI) is mandatory** (AI-01). The deterministic engine stays responsible for validation, planning, execution and release. An AI's text answer is never evidence that the infrastructure is safe.
 
-## Consequências
+## Consequences
 
-- (+) A plataforma funciona sem IA; superfície de confiança controlada.
-- (−) Dupla manutenção (caminho com e sem IA).
+- (+) The platform works without AI, and the trust surface stays under control.
+- (−) Two paths (with and without AI) to maintain.

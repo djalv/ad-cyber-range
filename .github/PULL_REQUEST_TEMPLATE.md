@@ -1,28 +1,28 @@
-## O que muda
+## What changes
 
-<!-- Descrição curta e objetiva. Link para a issue: Closes #___ -->
+<!-- Short and to the point. Link the issue: Closes #___ -->
 
-## Tipo
+## Type
 
-- [ ] feat  - [ ] fix  - [ ] docs  - [ ] refactor  - [ ] test  - [ ] chore  - [ ] ci
+- [ ] feat  - [ ] fix  - [ ] docs  - [ ] refactor  - [ ] test  - [ ] build  - [ ] ci  - [ ] chore
 
 ## Checklist
 
-- [ ] `make lint` passa (ruff, mypy --strict, contratos de arquitetura, yamllint, ansible-lint)
-- [ ] `make validate` passa (manifestos válidos)
-- [ ] `make test` passa (cobertura ≥ 90%)
-- [ ] Segue [`docs/engineering/coding-standards.md`](../docs/engineering/coding-standards.md): uma responsabilidade por função, nomes do glossário, docstrings Google, comentários com o porquê
-- [ ] Testes novos cobrem o comportamento novo; nenhum teste foi enfraquecido
-- [ ] Nenhuma regra foi suspensa sem justificativa na mesma linha
-- [ ] Atualizei docs/ADR quando a decisão de arquitetura mudou
-- [ ] Atualizei o `CHANGELOG.md` (seção Unreleased)
+- [ ] `make lint` passes (ruff, mypy --strict, architecture contracts, yamllint, ansible-lint)
+- [ ] `make validate` passes (manifests are valid)
+- [ ] `make test` passes (coverage ≥ 90%)
+- [ ] Follows [`docs/engineering/coding-standards.md`](../docs/engineering/coding-standards.md): one responsibility per function, glossary names, Google docstrings, comments that explain why
+- [ ] New tests cover the new behavior; no test was weakened
+- [ ] No rule was suspended without a reason on the same line
+- [ ] Docs and ADRs are updated where an architectural decision changed
+- [ ] `CHANGELOG.md` is updated (Unreleased)
 
-## Revisão de segurança / isolamento
+## Security and isolation review
 
-- [ ] A mudança **preserva** os gates de contenção (G2a–G2f) ou não os afeta
-- [ ] Não adiciona segredos, state, perfis de VPN emitidos ou evidências ao repositório
-- [ ] Para cenários: as invariantes da família continuam válidas e o briefing permanece sanitizado
+- [ ] The change **keeps** the containment gates (G2a–G2f) intact, or does not touch them
+- [ ] No secrets, state, issued VPN profiles or evidence are added to the repository
+- [ ] Scenarios: the family's invariants still hold and the briefing stays sanitized
 
-## Como foi verificado
+## How it was verified
 
-<!-- Comandos executados e saída relevante -->
+<!-- Commands you ran and the relevant output -->

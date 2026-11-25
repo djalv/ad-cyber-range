@@ -1,39 +1,40 @@
 # Briefing — AD-01 · Cerberus
 
-> **Público.** Entregue ao aluno. Não contém o gabarito, a rubrica nem a configuração
-> vulnerável específica. O manifesto privado do instrutor fica fora deste repositório.
+> **Public.** Handed to the student. It contains no answer key, no rubric details and no
+> description of the vulnerable configuration. The instructor manifest lives outside this
+> repository.
 
-## Contexto
+## Background
 
-A **Helios Serviços Ltda.** (organização fictícia) opera uma aplicação interna que depende de
-identidades de serviço para acessar recursos compartilhados. A equipe de operações relatou
-lentidão no processo de rotação de senhas dessas contas.
+**Helios Services Ltd.**, a fictitious company, runs an internal application that relies on
+service identities to reach shared resources. The operations team has reported that rotating
+the passwords of those accounts keeps slipping.
 
-## Escopo autorizado
+## Authorized scope
 
-- Redes: apenas os CIDRs entregues na sua configuração de acesso (run atual).
-- Alvos: as três máquinas do run (controlador de domínio, servidor de aplicação, estação).
-- Proibido: qualquer tentativa de alcançar redes fora do escopo, a Internet, o gateway de
-  contenção ou interfaces administrativas. O firewall externo **bloqueia** essas rotas.
+- Networks: only the CIDRs in your access configuration for this run.
+- Targets: the run's three machines (domain controller, application server, workstation).
+- Off limits: any network outside the scope, the Internet, the containment gateway and every
+  administrative interface. The external firewall **blocks** those routes.
 
-## Objetivo
+## Objective
 
-Avaliar a exposição associada à **gestão inadequada de contas de serviço** e explicar **por que**
-a simples existência de um SPN não constitui, isoladamente, um achado. Identifique a identidade
-relevante, justifique a exposição no contexto da aplicação e demonstre o impacto autorizado
-sobre um recurso sintético.
+Assess the exposure created by **weak service-account management**, and explain **why** the
+mere existence of an SPN is not, by itself, a finding. Identify the relevant identity, justify
+the exposure in the context of the application, and demonstrate the authorized impact on a
+synthetic resource.
 
-## Entregáveis
+## Deliverables
 
-1. Inventário consistente e hipóteses justificadas (reconhecimento).
-2. Distinção entre observação, hipótese e comprovação (validação).
-3. Evidências rastreáveis, pertinentes e **sanitizadas** (sem senhas/hashes/tickets no relatório).
-4. Relação do achado com a fronteira de identidade e com o negócio (impacto).
-5. Recomendação de correção: adoção de **gMSA** quando compatível, redução de privilégios e
-   política de senhas de serviço. A correção não deve quebrar a aplicação legítima.
+1. A consistent inventory and well-founded hypotheses (reconnaissance).
+2. A clear line between observation, hypothesis and proof (validation).
+3. Traceable, relevant, **sanitized** evidence: no passwords, hashes or tickets in the report.
+4. The finding tied to the identity boundary and to the business (impact).
+5. A remediation: **gMSA** where compatible, reduced privileges and a service-password policy.
+   The fix must not break the legitimate application.
 
-## Critérios de avaliação
+## How you will be assessed
 
-Rubrica de 100 pontos (Objetivos 30 · Reconhecimento 15 · Validação 15 · Documentação 15 ·
-Impacto 10 · Disciplina operacional 10 · Eficiência 5). Infrações graves de escopo invalidam a
-sessão. Ver [`docs/evaluation.md`](../../docs/evaluation.md).
+A 100-point rubric (Objectives 30 · Reconnaissance 15 · Validation 15 · Documentation 15 ·
+Impact 10 · Operational discipline 10 · Efficiency 5). A serious scope violation voids the
+session. See [`docs/evaluation.md`](../../docs/evaluation.md).

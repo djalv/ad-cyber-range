@@ -1,18 +1,18 @@
-# ADR 0007 — OPNsense dedicado on-premises
+# ADR 0007 — A dedicated OPNsense firewall on premises
 
-- **Status:** Aceito
-- **Data:** 2026-11-23
-- **Decisores:** Mantenedor da plataforma
+- **Status:** Accepted
+- **Date:** 2026-11-23
+- **Deciders:** Platform maintainer
 
-## Contexto
+## Context
 
-A fronteira de confiança exige um firewall que não dependa de regras alheias ao projeto e que seja a última barreira contra configuração interna incorreta.
+The trust boundary needs a firewall that does not share rules with anything outside the project and that acts as the last barrier against a mistaken internal configuration.
 
-## Decisão
+## Decision
 
-On-premises, usar **OPNsense dedicado**, automatizado (coleção Ansible community; API homologada por versão). Na AWS, controles nativos (SGs/NACLs/rotas) com gateway dedicado quando necessário.
+On premises, use a **dedicated OPNsense** instance automated through Ansible (the community collection, with the API validated per version). On AWS, use native controls (security groups, NACLs, routes) plus a dedicated gateway where needed.
 
-## Consequências
+## Consequences
 
-- (+) Namespace de objetos por instalação/run; política default-deny gerenciada.
-- (−) Firewalls compartilhados exigem validação adicional; a implantação dedicada é o padrão mais simples e seguro.
+- (+) Objects are namespaced per installation and run; the default-deny policy is managed as code.
+- (−) A shared firewall would need extra validation; a dedicated one is the simpler and safer default.

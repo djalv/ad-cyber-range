@@ -1,18 +1,18 @@
-# ADR 0005 — WireGuard como VPN padrão
+# ADR 0005 — WireGuard as the default VPN
 
-- **Status:** Aceito
-- **Data:** 2026-11-23
-- **Decisores:** Mantenedor da plataforma
+- **Status:** Accepted
+- **Date:** 2026-11-23
+- **Deciders:** Platform maintainer
 
-## Contexto
+## Context
 
-O acesso do aluno precisa de um canal autenticado que opere de forma independente de um serviço de coordenação de terceiros, inclusive atrás de rede residencial.
+Student access needs an authenticated channel that works without a third-party coordination service, including behind a home network.
 
-## Decisão
+## Decision
 
-**WireGuard (P0)** é a VPN padrão: autentica pares por chave e transporta pacotes cifrados. `AllowedIPs` é restrito aos CIDRs do run, **não** é rota padrão e **não** substitui o firewall stateful.
+**WireGuard (P0)** is the default VPN: it authenticates peers by key and carries encrypted traffic. `AllowedIPs` is limited to the run's CIDRs; it is **not** a default route and does **not** replace the stateful firewall.
 
-## Consequências
+## Consequences
 
-- (+) Operação independente, simples e auditável; identidade por par vinculada ao `run_id`.
-- (−) NAT traversal e endpoint alcançável precisam ser tratados (preflight valida o endpoint UDP).
+- (+) Self-contained, simple and auditable; each peer identity is bound to a `run_id`.
+- (−) NAT traversal and a reachable endpoint must be handled (preflight checks the UDP endpoint).

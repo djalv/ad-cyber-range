@@ -1,8 +1,8 @@
 # AD Cyber Range
 
-> Plataforma de treinamento em **segurança de identidade / Active Directory** construída
-> sobre instâncias **descartáveis**: cada exercício é provisionado, validado, usado e
-> destruído — e reconstruído a partir de imagens confiáveis, nunca de máquinas recém-comprometidas.
+> An **identity and Active Directory security** training platform built on **disposable**
+> instances. Every exercise is provisioned, validated, used and destroyed, then rebuilt from
+> trusted images rather than from machines that were just compromised.
 
 [![CI](https://github.com/djalv/ad-cyber-range/actions/workflows/ci.yml/badge.svg)](https://github.com/djalv/ad-cyber-range/actions/workflows/ci.yml)
 [![IaC Validate](https://github.com/djalv/ad-cyber-range/actions/workflows/iac-validate.yml/badge.svg)](https://github.com/djalv/ad-cyber-range/actions/workflows/iac-validate.yml)
@@ -12,219 +12,223 @@
 
 ---
 
-## ⚠️ Aviso de uso responsável
+## ⚠️ Responsible use
 
-Este projeto cria, de forma controlada, **ambientes deliberadamente vulneráveis**. Ele serve
-para **estudo, treinamento e defesa autorizados** em infraestrutura própria ou expressamente
-autorizada, **isolada de sistemas de produção**. Não é um manual de exploração nem um produto
-pronto para uso multi-inquilino na Internet.
+This project builds **deliberately vulnerable environments** under controlled conditions. It
+exists for **authorized study, training and defense** on infrastructure you own or are
+explicitly allowed to use, **isolated from production systems**. It is neither an exploitation
+manual nor a product ready for multi-tenant use on the Internet.
 
-- Todas as contas, dados e organizações dos cenários são **fictícios**.
-- Nenhuma VM vulnerável deve ter IP público ou rota para redes reais — o isolamento é um
-  requisito de aceitação, não uma recomendação (ver [SECURITY.md](./SECURITY.md) e
-  [gates de contenção](./docs/acceptance-gates.md)).
-- Leia a [Política de Segurança](./SECURITY.md) **antes** de provisionar qualquer coisa.
+- Every account, dataset and organization in the scenarios is **fictitious**.
+- No vulnerable VM may have a public IP or a route to real networks. Isolation is an
+  acceptance requirement, not a recommendation (see [SECURITY.md](./SECURITY.md) and the
+  [containment gates](./docs/acceptance-gates.md)).
+- Read the [security policy](./SECURITY.md) **before** provisioning anything.
 
 ---
 
-## O que é
+## Why it exists
 
-Um laboratório convencional de AD é construído uma única vez: a mesma pessoa que o monta já
-conhece a topologia antes de treinar. A proposta aqui é tratar **cada exercício como uma
-instância descartável**: a infraestrutura permanente contém apenas o necessário ao
-provisionamento; o domínio, os servidores e os dados fictícios pertencem à instância e são
-removidos ao final.
+A conventional AD lab is built once, so the person who built it already knows the topology
+before training starts, and every change made during an exercise stays on the machines. Here,
+**each exercise is a disposable instance**: the permanent infrastructure holds only what
+provisioning needs, while the domain, servers and fictitious data belong to the instance and
+are removed when it ends.
 
-O catálogo inicial tem **32 famílias de cenários** em quatro níveis (Fundamental,
-Intermediário, Avançado, Especialista). A família define as competências e as invariantes;
-cada instância concreta recebe nomes, endereços e objetos próprios a partir de uma `seed`
-reproduzível. **Domain Admin não é o objetivo universal** — a meta de cada briefing é
-comprovar uma exposição limitada, identificar uma fronteira de confiança incorreta ou
-demonstrar a eficácia de uma contramedida.
+The initial catalog has **32 scenario families** across four levels (Fundamental,
+Intermediate, Advanced, Specialist). A family defines the skills and the invariants; each
+concrete instance gets its own names, addresses and objects from a reproducible `seed`.
+**Domain Admin is not the universal goal.** Each briefing asks for something narrower: prove a
+limited exposure, find a misplaced trust boundary or show that a countermeasure works.
 
-## Arquitetura em uma imagem
+## Architecture at a glance
 
 ```
 ┌─────────────────┐     ┌──────────────────────┐     ┌──────────────────────────┐
-│ Aluno / VM de    │     │  VPN + firewall       │     │  Redes do run (exercício) │
-│ treino (Kali)    │────▶│  externo (OPNsense +  │────▶│  LAB-CLIENT / LAB-SERVER  │
-│                  │     │  WireGuard)           │     │  LAB-IDENTITY / LAB-DMZ   │
+│ Student /        │     │  VPN + external       │     │  Run networks (exercise)  │
+│ training VM      │────▶│  firewall (OPNsense + │────▶│  LAB-CLIENT / LAB-SERVER  │
+│ (Kali)           │     │  WireGuard)           │     │  LAB-IDENTITY / LAB-DMZ   │
 └─────────────────┘     └──────────────────────┘     │  LAB-TELEMETRY            │
-   plano de controle         fronteira obrigatória    └──────────────────────────┘
-   (Terraform/Ansible         (default-deny, kill        máquinas descartáveis
-    fora do alvo)              switch, egress=false)
+   control plane            mandatory boundary        └──────────────────────────┘
+   (Terraform/Ansible        (default-deny, kill         disposable machines
+    outside the targets)      switch, no egress)
 ```
 
-Três planos **separados** por regras e identidades próprias:
+Three planes, each with its own rules and identities:
 
-| Plano | Conteúdo | Quem mantém |
+| Plane | Contents | Owned by |
 |---|---|---|
-| **Controle** | Scenario Engine (`adlab`), state, inventário de runs | Mantenedor |
-| **Virtualização** | Hosts Proxmox / backend AWS EC2, storage, bridges | Mantenedor |
-| **Exercício** | Domínios, servidores e redes **descartáveis** | Gerado por instância |
+| **Control** | Scenario engine (`adlab`), state, run inventory | Maintainer |
+| **Virtualization** | Proxmox hosts or the AWS EC2 backend, storage, bridges | Maintainer |
+| **Exercise** | **Disposable** domains, servers and networks | Generated per instance |
 
-Detalhes em [`docs/architecture.md`](./docs/architecture.md).
+Details in [`docs/architecture.md`](./docs/architecture.md).
 
 ## Stack
 
-| Camada | Tecnologia | Papel |
+| Layer | Technology | Role |
 |---|---|---|
-| Imagens | **Packer** | Templates Windows Server / cliente / Linux versionados |
-| Provisionamento | **Terraform** (provider `bpg/proxmox`, AWS) | Cria/remove VMs, discos, redes declaradas |
-| Configuração | **Ansible** (`microsoft.ad`, `ansible.windows`) | AD DS, DNS, membros, dados sintéticos |
-| Orquestração | **`adlab`** — CLI/TUI em Python (Typer, Textual, Pydantic, Jinja2, Ansible Runner) | Compila manifestos, reserva capacidade, coordena fases |
-| Acesso | **WireGuard** + **OPNsense** (Tailscale/Headscale como opção futura) | Canal autenticado + fronteira de contenção |
-| Backend | **Proxmox VE** (single / cluster / multi-cluster) ou **AWS EC2** | Execução das máquinas |
-| Assistente (opcional) | **MCP local** (P1) | Diagnóstico e planejamento assistido por IA, sem executar nada por conta própria |
+| Images | **Packer** | Versioned Windows Server, Windows client and Linux templates |
+| Provisioning | **Terraform** (`bpg/proxmox` provider, AWS) | Creates and removes the declared VMs, disks and networks |
+| Configuration | **Ansible** (`microsoft.ad`, `ansible.windows`) | AD DS, DNS, domain members, synthetic data |
+| Orchestration | **`adlab`**, a Python CLI/TUI (Typer, Textual, Pydantic, Jinja2, Ansible Runner) | Compiles manifests, reserves capacity, drives the phases |
+| Access | **WireGuard** + **OPNsense** (Tailscale/Headscale later) | Authenticated channel plus containment boundary |
+| Backend | **Proxmox VE** (single host, cluster, multi-cluster) or **AWS EC2** | Runs the machines |
+| Assistant (optional) | **Local MCP** server (P1) | AI-assisted diagnostics and planning; never acts on its own |
 
-## Ciclo de vida de um run
+## Run lifecycle
 
 ```
 PLANNED → PROVISIONING → CONFIGURING → VALIDATING → READY/ACTIVE → FINISHED → DESTROYING/DESTROYED
-                                                          └── FAILED / QUARANTINED (acesso bloqueado)
+                                                          └── FAILED / QUARANTINED (access blocked)
 ```
 
-O acesso do aluno só é liberado **depois** que todos os [gates](./docs/acceptance-gates.md)
-(G0–G6 + G2a–G2f) passam. Qualquer falha de contenção coloca o run em quarentena.
+Student access opens only **after** every [gate](./docs/acceptance-gates.md) (G0–G6 and
+G2a–G2f) passes. Any containment failure quarantines the run.
 
-## Interface `adlab` (proposta)
+## The `adlab` interface
 
-> Comandos são **especificação de interface**, não de um produto já implementado. Veja o
-> estado real em [`docs/roadmap.md`](./docs/roadmap.md) (estamos em **M0**).
+> These commands are an **interface specification**, not a finished product. The roadmap in
+> [`docs/roadmap.md`](./docs/roadmap.md) shows what exists today (milestone **M0**).
 
 ```bash
-adlab init                         # configuração interativa do ambiente
-adlab doctor                       # verifica dependências e capacidade (sem mutação)
-adlab catalog                      # lista as 32 famílias, compatibilidade e estado
+adlab init                         # interactive environment setup
+adlab doctor                       # check dependencies and capacity, changing nothing
+adlab catalog                      # list the 32 families, their status and compatibility
+adlab validate                     # validate scenario manifests against the contract
 adlab plan    AD-01 --placement single
 adlab deploy  AD-01 --mode blind --seed 82914
-adlab status                       # fase corrente + resultado de cada gate
-adlab vpn export  <run-id>         # emite configuração de acesso autorizada
-adlab reset   <run-id>             # recria a instância a partir das imagens aprovadas
-adlab next    --mode blind         # avança para o próximo cenário validado
-adlab report  <run-id>             # gera relatório + evidências sanitizadas
-adlab destroy <run-id>             # revoga acesso e destrói somente o run
+adlab status                       # current phase and the result of each gate
+adlab vpn export  <run-id>         # issue authorized access configuration
+adlab finish  <run-id>             # end the engagement window and revoke access
+adlab report  <run-id>             # verify the report against lab facts
+adlab reset   <run-id>             # rebuild the instance from approved images
+adlab destroy <run-id>             # revoke access and destroy only this run
 ```
 
-## Início rápido (quando houver M1)
+## Quick start
+
+What works in the repository **today**:
 
 ```bash
-# 1. Pré-requisitos: ver docs/guides/getting-started.md e docs/support-matrix.md
-# 2. Instalar a CLI (ambiente de controle, NÃO uma VM vulnerável)
-pipx install .            # ou: pip install -e ".[dev]"
+make setup          # virtualenv, the CLI in editable mode and pre-commit hooks
+make lint           # strict ruff, mypy --strict, architecture contracts, yamllint, ansible-lint
+make validate       # validate every scenario manifest (adlab validate)
+make test           # tests with a 90% coverage floor
+adlab catalog       # print the catalog from scenarios/catalog.yaml
+```
 
-# 3. Validar o ambiente antes de qualquer provisionamento
+Once milestone M1 lands, a lab run will look like this:
+
+```bash
+# 1. Prerequisites: docs/guides/getting-started.md and docs/support-matrix.md
+# 2. Install the CLI on the control machine, NEVER on a vulnerable VM
+pipx install .
+# 3. Check the environment before provisioning anything
 adlab doctor
-
-# 4. Planejar e implantar o cenário MVP
+# 4. Plan and deploy the MVP scenario
 adlab plan   AD-01 --placement single
 adlab deploy AD-01 --mode guided
 ```
 
-Hoje, o que **já funciona** neste repositório:
-
-```bash
-make setup          # instala a CLI em modo dev + hooks de pre-commit
-make validate       # valida todos os manifestos de cenário contra o JSON Schema
-make test           # testes unitários (pytest)
-make lint           # ruff + yamllint + ansible-lint + terraform fmt -check
-adlab catalog       # imprime o catálogo a partir de scenarios/catalog.yaml
-```
-
-## Estrutura do repositório
+## Repository layout
 
 ```
 ad-cyber-range/
-├── src/adlab/           # aplicação Python: CLI, engine, preflight, validation, scoring…
-│   ├── cli/             #   superfície de comandos (Typer)
-│   ├── engine/          #   compilação de manifestos, placement, ciclo de vida
-│   ├── providers/       #   adaptadores Proxmox / AWS
-│   ├── networking/      #   adaptadores de firewall e VPN (OPNsense / WireGuard)
-│   ├── preflight/       #   verificações PASS/WARN/FAIL/UNKNOWN sem mutação
-│   ├── validation/      #   gates de contenção e testes de aceitação
-│   ├── scoring/         #   rubricas e avaliação
-│   ├── telemetry/       #   registros e observabilidade
-│   ├── assistant/       #   adaptador MCP (opcional, somente leitura por padrão)
-│   └── models/          #   contratos Pydantic (schema dos manifestos)
-├── packer/              # templates de imagem-base (Windows/Linux)
-├── terraform/           # módulos e stacks de provisionamento
-├── ansible/             # roles e playbooks por fase
-├── networking/          # configuração de referência OPNsense + WireGuard
-├── scenarios/           # catálogo + manifestos declarativos por família
-├── schemas/             # JSON Schema dos contratos (scenario, installation)
-├── docs/                # arquitetura, guias, ADRs, matriz de suporte, roadmap
-├── tests/               # unitários e de integração
-└── scripts/             # utilitários de desenvolvimento
+├── src/adlab/           # Python application (layered; see docs/architecture.md#layers)
+│   ├── cli/             #   command-line interface (Typer)
+│   ├── service/         #   application service: the use cases every interface calls
+│   ├── engine/          #   manifest compilation, placement, run lifecycle
+│   ├── validation/      #   manifest validation and containment gates
+│   ├── preflight/       #   non-mutating PASS/WARN/FAIL/UNKNOWN checks
+│   ├── scoring/         #   evaluation rubric
+│   ├── providers/       #   Proxmox and AWS adapters
+│   ├── networking/      #   firewall and VPN adapters (OPNsense, WireGuard)
+│   ├── telemetry/       #   records and observability
+│   ├── assistant/       #   optional MCP adapter (read-only by default)
+│   └── models/          #   Pydantic contracts
+├── packer/              # base image templates
+├── terraform/           # provisioning modules and stacks
+├── ansible/             # roles and per-phase playbooks
+├── networking/          # reference OPNsense and WireGuard configuration
+├── scenarios/           # catalog plus declarative manifests per family
+├── schemas/             # JSON Schemas of the contracts (scenario, installation)
+├── docs/                # architecture, guides, ADRs, specification, plan
+└── tests/               # unit and integration tests
 ```
 
-O mapeamento desta estrutura para o layout conceitual da especificação (§13.8) está em
-[`docs/architecture.md`](./docs/architecture.md#mapeamento-para-a-especificação). A estrutura
-**não** exige implementar todos os diretórios no primeiro commit: o primeiro fluxo funcional
-(imagem → remoção da VM) precede o motor completo.
+[`docs/architecture.md`](./docs/architecture.md#mapping-to-the-specification) maps this layout
+to the conceptual one in the specification (§13.8). Not every directory has to be implemented
+up front: the first working flow, from image to VM removal, comes before the full engine.
 
-## Catálogo (32 famílias)
+## Catalog
 
-| Nível | Famílias | Topologia típica |
+| Level | Families | Typical topology |
 |---|---|---|
-| Fundamental | AD-01 … AD-08 | 1 domínio; 15–40 identidades; 3–4 VMs |
-| Intermediário | AD-09 … AD-16 | 1 domínio; 40–100 identidades; 4–5 VMs |
-| Avançado | AD-17 … AD-24 | 1–3 domínios; 100–250 identidades; 5–7 VMs |
-| Especialista | AD-25 … AD-32 | Múltiplos sites; 200–1000 identidades; 7–12 VMs |
+| Fundamental | AD-01 … AD-08 | 1 domain; 15–40 identities; 3–4 VMs |
+| Intermediate | AD-09 … AD-16 | 1 domain; 40–100 identities; 4–5 VMs |
+| Advanced | AD-17 … AD-24 | 1–3 domains; 100–250 identities; 5–7 VMs |
+| Specialist | AD-25 … AD-32 | Multiple sites; 200–1,000 identities; 7–12 VMs |
 
-Lista completa, codinomes e temas em [`docs/catalog.md`](./docs/catalog.md) e no índice
-legível por máquina [`scenarios/catalog.yaml`](./scenarios/catalog.yaml).
+Codenames and themes are in [`docs/catalog.md`](./docs/catalog.md); the machine-readable index
+is [`scenarios/catalog.yaml`](./scenarios/catalog.yaml).
 
-## Avaliação
+## Evaluation
 
-Cada exercício tem um **briefing público** (contexto, escopo, objetivo) e um **manifesto
-privado do instrutor** (condições esperadas, rubrica). A rubrica soma 100 pontos:
+There are no flags. Each run delivers a **client contract** and a **public briefing**, while
+the **instructor manifest** (expected conditions, rubric) stays outside the repository. The
+engagement ends at a time limit or on `adlab finish`; the lab then measures what it can
+(evidence identifiers, audit events, out-of-scope attempts, false positives) and an optional
+AI reviewer gives advisory feedback. The rubric totals 100 points:
 
-| Dimensão | Pontos |
+| Dimension | Points |
 |---|---|
-| Objetivos | 30 |
-| Reconhecimento | 15 |
-| Validação | 15 |
-| Documentação | 15 |
-| Impacto | 10 |
-| Disciplina operacional | 10 |
-| Eficiência | 5 |
+| Objectives | 30 |
+| Reconnaissance | 15 |
+| Validation | 15 |
+| Documentation | 15 |
+| Impact | 10 |
+| Operational discipline | 10 |
+| Efficiency | 5 |
 
-Pontos **não** são atribuídos à mera execução de ferramentas — a qualidade do raciocínio e a
-avaliação de impacto exigem revisão humana. Detalhes em
-[`docs/evaluation.md`](./docs/evaluation.md).
+Running a tool earns nothing by itself; the quality of the reasoning and of the impact
+assessment needs human review. Details in [`docs/evaluation.md`](./docs/evaluation.md).
 
-## Roadmap (resumo)
+## Roadmap
 
-| Marco | Entrega |
+| Milestone | Delivery |
 |---|---|
-| **M0 — Fundação** *(atual)* | Schemas, `adlab init/doctor/plan`, laboratório piloto, matriz de versões |
-| M1 — MVP | Proxmox standalone, OPNsense + WireGuard, **AD-01** e **AD-03**: deploy/reset/destroy aprovados |
-| M2 — Serviços | AD-06, AD-09, AD-14; papéis reutilizáveis (identidade, arquivos, aplicações) |
-| M3 — Identidade avançada | AD-17, AD-24: PKI/AD CS e múltiplos domínios; testes intersite |
-| M4 — Observabilidade | AD-30: logs, avaliação e repetição defensiva (Purple Team) |
-| M5 — Catálogo | 24 famílias restantes, publicadas por lotes com piloto |
-| M6 — Otimização | Blue-green, scheduler, quotas, snapshots coordenados, métricas |
+| **M0 — Foundation** *(current)* | Schemas, `adlab init/doctor/plan`, pilot lab, version matrix |
+| M1 — MVP | Standalone Proxmox, OPNsense + WireGuard, **AD-01** and **AD-03** with approved deploy/reset/destroy |
+| M1-C / M1-D | Engagement mode and the post-engagement AI reviewer |
+| M2 — Services | AD-06, AD-09, AD-14; reusable identity, file and application roles |
+| M3 — Advanced identity | AD-17, AD-24: PKI/AD CS and multiple domains; inter-site tests |
+| M4 — Observability | AD-30: logs, evaluation and defensive replay (Purple Team) |
+| M5 — Catalog | The remaining 24 families, released in piloted batches |
+| M6 — Optimization | Blue-green, scheduler, quotas, coordinated snapshots, metrics |
 
-Detalhe em [`docs/roadmap.md`](./docs/roadmap.md). Decisões em [`docs/adr/`](./docs/adr/).
+More in [`docs/roadmap.md`](./docs/roadmap.md); decisions are recorded in
+[`docs/adr/`](./docs/adr/) and the day-by-day plan lives in [`docs/planning/`](./docs/planning/).
 
-## Como contribuir
+## Contributing
 
-Pull requests pequenos, com **revisão independente** (segurança + qualidade pedagógica) e CI
-verde. Veja [CONTRIBUTING.md](./CONTRIBUTING.md) e o
-[Código de Conduta](./CODE_OF_CONDUCT.md). Para propor um cenário, use o template de issue
-“Scenario proposal”. Assistentes de IA e ferramentas de análise: o contexto do projeto e a
-forma de classificar achados estão em [AGENTS.md](./AGENTS.md).
+Small pull requests, an **independent review** (security plus teaching quality) and a green CI.
+Start with [CONTRIBUTING.md](./CONTRIBUTING.md) and the
+[Code of Conduct](./CODE_OF_CONDUCT.md); propose scenarios with the "Scenario proposal" issue
+template. AI assistants and analysis tools: project context and how to classify findings are
+in [AGENTS.md](./AGENTS.md); coding rules are in
+[`docs/engineering/coding-standards.md`](./docs/engineering/coding-standards.md).
 
-## Licença e créditos
+## License and credits
 
-Código e dados sintéticos sob **[Apache-2.0](./LICENSE)** (ver [NOTICE](./NOTICE)). O projeto
-**não** redistribui ISOs proprietárias, imagens de Windows nem chaves de licença — o operador
-fornece mídias e licenças válidas. GOAD e Ludus inspiram decisões de arquitetura; a reutilização
-de componentes de terceiros exige revisão das respectivas licenças.
+Code and synthetic data are licensed under **[Apache-2.0](./LICENSE)** (see [NOTICE](./NOTICE)).
+The project does **not** redistribute proprietary ISOs, Windows images or license keys; the
+operator supplies valid media and licenses. GOAD and Ludus inform architectural choices, and
+reusing third-party components requires reviewing their licenses.
 
-Este projeto pode apoiar estudos de **PNPT, CRTP e CRTO**, mas não utiliza conteúdo privado de
-exames nem representa cobertura oficial dessas certificações.
+The platform can support study for **PNPT, CRTP and CRTO**, but it contains no private exam
+material and is not official coverage of those certifications.
 
-Referências técnicas completas em [`docs/references.md`](./docs/references.md). Especificação
-técnica completa (v1.1, com o capítulo 15 sobre engajamento e avaliação):
-[`docs/spec/`](./docs/spec/).
+The full technical specification (v1.2, including chapter 15 on engagements and evaluation) is
+in [`docs/spec/`](./docs/spec/); technical references are in
+[`docs/references.md`](./docs/references.md).

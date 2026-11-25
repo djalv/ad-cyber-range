@@ -1,25 +1,25 @@
-# ADR 0000 — Título curto da decisão
+# ADR 0000 — Short title of the decision
 
-- **Status:** Proposto | Aceito | Substituído por ADR-XXXX | Descontinuado
-- **Data:** AAAA-MM-DD
-- **Decisores:** (papéis, não nomes)
+- **Status:** Proposed | Accepted | Superseded by ADR-XXXX | Deprecated
+- **Date:** YYYY-MM-DD
+- **Deciders:** (roles, not names)
 
-## Contexto
+## Context
 
-Qual é o problema/força que motiva a decisão? Restrições relevantes (capacidade, segurança,
-licenciamento, compatibilidade).
+What problem or force drives this decision? Note the relevant constraints (capacity, security,
+licensing, compatibility).
 
-## Alternativas consideradas
+## Considered alternatives
 
-- Alternativa A — prós/contras
-- Alternativa B — prós/contras
+- Alternative A — pros and cons
+- Alternative B — pros and cons
 
-## Decisão
+## Decision
 
-O que foi decidido e por quê (justificativa objetiva frente às alternativas).
+What was decided, and why it beats the alternatives.
 
-## Consequências
+## Consequences
 
-- Positivas
-- Negativas / custos / dívidas assumidas
-- Impacto em gates de aceitação, se houver
+- Positive
+- Negative: costs and debt taken on
+- Effect on the acceptance gates, if any

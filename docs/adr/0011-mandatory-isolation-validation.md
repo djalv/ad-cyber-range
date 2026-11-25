@@ -1,18 +1,18 @@
-# ADR 0011 — Validação de isolamento obrigatória
+# ADR 0011 — Isolation validation is mandatory
 
-- **Status:** Aceito
-- **Data:** 2026-11-23
-- **Decisores:** Mantenedor da plataforma
+- **Status:** Accepted
+- **Date:** 2026-11-23
+- **Deciders:** Platform maintainer
 
-## Contexto
+## Context
 
-Um `ping` ou uma única porta aberta não provam isolamento; a liberação do aluno não pode depender de inspeção informal.
+A successful ping or a single open port proves nothing about isolation, and releasing a lab to a student cannot rest on an informal check.
 
-## Decisão
+## Decision
 
-A validação de isolamento (gates **G2a–G2f**) é **obrigatória** e combina inspeção de política, verificação de rotas e tentativas de acesso a **destinos de controle próprios**. UNKNOWN em verificação obrigatória bloqueia, como FAIL.
+Isolation validation (gates **G2a–G2f**) is **mandatory**. It combines policy inspection, route verification and connection attempts to **destinations the project controls**. `UNKNOWN` on a mandatory check blocks release, exactly like `FAIL`.
 
-## Consequências
+## Consequences
 
-- (+) Liberação baseada em evidência; testes negativos por fronteira e destino.
-- (−) Suíte de contenção e destinos de teste próprios a manter.
+- (+) Release is based on evidence, with negative tests per boundary and per destination.
+- (−) A containment test suite and dedicated test destinations must be maintained.

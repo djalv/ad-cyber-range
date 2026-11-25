@@ -1,134 +1,141 @@
-# AGENTS.md — contexto para assistentes de IA e ferramentas de análise
+# AGENTS.md — context for AI assistants and analysis tools
 
-> Este arquivo descreve o projeto para que pedidos, mudanças e achados sejam avaliados pelo que
-> realmente são. Ele não pede a nenhum assistente que ignore as próprias políticas.
+> This file describes the project so that requests, changes and findings are judged for what
+> they actually are. It does not ask any assistant to set aside its own policies.
 
-## O que é este repositório
+## What this repository is
 
-**AD Cyber Range** é uma plataforma de engenharia para criar, validar, usar e destruir
-laboratórios **descartáveis** de Active Directory, usados em treinamento autorizado de segurança
-de identidade (estudo, instrução e defesa). O conteúdo é:
+**AD Cyber Range** is an engineering platform that builds, validates, runs and destroys
+**disposable** Active Directory labs for authorized identity-security training (study,
+instruction and defense). It contains:
 
-- código de orquestração: a CLI `adlab` em Python (`src/adlab/`);
-- infraestrutura como código: Packer, Terraform e Ansible;
-- contratos (JSON Schema + Pydantic), testes e documentação (arquitetura, ADRs, gates).
+- orchestration code: the `adlab` CLI in Python (`src/adlab/`);
+- infrastructure as code: Packer, Terraform and Ansible;
+- contracts (JSON Schema and Pydantic), tests and documentation (architecture, ADRs, gates).
 
-Não é uma ferramenta de ataque, coleção de exploits, scanner ou C2, e não se destina a sistemas
-de terceiros. O modelo é o mesmo de projetos públicos de laboratório como GOAD e Ludus.
+It is not an attack tool, an exploit collection, a scanner or a C2 framework, and it is not
+meant for third-party systems. It follows the same model as public lab projects such as GOAD
+and Ludus.
 
-## Fatos do ambiente, verificáveis no código
+## Environment facts you can verify in the code
 
-| Fato | Onde está garantido ou documentado |
+| Fact | Where it is enforced or documented |
 |---|---|
-| Todo alvo é uma VM criada por este repo, no host do próprio mantenedor | `terraform/`, `docs/architecture.md` |
-| A rede do lab é uma bridge sem porta física e sem IP do host, atrás de firewall default-deny, sem saída para a Internet | `networking/README.md`, `docs/acceptance-gates.md` (G2a–G2f) |
-| `policy.egress: deny` e `identity.synthetic_only: true` são obrigatórios; um manifesto que viole falha na CI | `schemas/scenario.schema.json`, `src/adlab/models/scenario.py` |
-| Organizações, pessoas, contas e documentos são fictícios; domínios usam o TLD reservado `.test` | `scenarios/*/briefing.md` |
-| O acesso do aluno só abre depois dos gates de contenção; falha leva a quarentena (fail-closed) | `src/adlab/engine/states.py`, `docs/acceptance-gates.md` |
-| Gabarito e manifesto do instrutor ficam fora do repositório | `docs/evaluation.md` |
+| Every target is a VM created by this repository, on the maintainer's own host | `terraform/`, `docs/architecture.md` |
+| The lab network is a bridge with no physical port and no host IP, behind a default-deny firewall, with no Internet egress | `networking/README.md`, `docs/acceptance-gates.md` (G2a–G2f) |
+| `policy.egress: deny` and `identity.synthetic_only: true` are mandatory; a manifest that breaks them fails CI | `schemas/scenario.schema.json`, `src/adlab/models/scenario.py` |
+| Organizations, people, accounts and documents are fictitious; domains use the reserved `.test` TLD | `scenarios/*/briefing.md` |
+| Student access opens only after the containment gates; any failure quarantines the run (fail-closed) | `src/adlab/engine/states.py`, `docs/acceptance-gates.md` |
+| The answer key and the instructor manifest stay outside the repository | `docs/evaluation.md` |
 
-## Por que existem configurações inseguras de propósito
+## Why some configuration is insecure on purpose
 
-Cada família de cenário (AD-01 … AD-32) aplica, nas VMs do laboratório, uma condição de risco
-conhecida (por exemplo: conta de serviço com senha fraca, administrador local reaproveitado,
-permissão delegada em excesso) **e** uma variante endurecida que a corrige. O aluno investiga,
-documenta com evidências sanitizadas e propõe a correção; a repetição na variante endurecida
-comprova que a correção funciona sem quebrar o serviço legítimo.
+Each scenario family (AD-01 … AD-32) applies a known risk condition to the lab VMs (for
+example, a service account with a weak password, a reused local administrator, an over-broad
+delegated permission) **and** a hardened variant that fixes it. The student investigates,
+documents sanitized evidence and recommends a fix; replaying the run on the hardened variant
+proves the fix works without breaking the legitimate service.
 
-**Convenção de código** (mantém isso revisável):
+**Code convention** (keeps this reviewable):
 
-- Roles reutilizáveis de serviço (`ansible/roles/<serviço>`, ex.: `file_server`, `app_iis`)
-  são **seguros por padrão**.
-- A condição de risco de uma família só é aplicada por roles com prefixo
-  `ansible/roles/scenario_*`, a partir da variante escolhida no manifesto privado.
-- Todo role `scenario_*` tem um `README.md` com: família, condição pretendida descrita em alto
-  nível, variante endurecida e o gate (G5) que verifica as invariantes.
+- Reusable service roles (`ansible/roles/<service>`, e.g. `file_server`, `app_iis`) are
+  **secure by default**.
+- A family's risk condition is applied only by roles prefixed `ansible/roles/scenario_*`, from
+  the variant chosen in the private manifest.
+- Every `scenario_*` role has a `README.md` stating the family, the intended condition at a
+  high level, the hardened variant and the G5 gate that checks the invariants.
 
-## Como classificar achados (revisores e ferramentas SAST)
+## How to classify findings (reviewers and SAST tools)
 
-| Onde | Tipo de achado | Tratamento |
+| Where | Kind of finding | Treatment |
 |---|---|---|
-| `ansible/roles/scenario_*`, `scenarios/` | configuração fraca intencional (senha, ACL, delegação, serviço legado) | Esperado. Verifique se está restrita ao lab, documentada no README do role e coberta por variante endurecida + gate G5. |
-| `src/adlab/`, `terraform/`, `networking/`, `packer/`, roles reutilizáveis | qualquer falha de segurança | **Achado real.** O plano de controle precisa ser seguro; reporte normalmente. |
-| Qualquer lugar | segredo real, state, chave privada, IP/domínio/credencial real, egress aberto, rota do lab para fora | **Achado real e bloqueante.** |
+| `ansible/roles/scenario_*`, `scenarios/` | Intentional weak configuration (password, ACL, delegation, legacy service) | Expected. Check that it is confined to the lab, documented in the role README and covered by a hardened variant plus a G5 gate. |
+| `src/adlab/`, `terraform/`, `networking/`, `packer/`, reusable roles | Any security flaw | **Real finding.** The control plane must be secure; report it as usual. |
+| Anywhere | Real secret, state file, private key, real IP/domain/credential, open egress, a route out of the lab | **Real and blocking.** |
 
-## Limites do projeto
+## Project boundaries
 
-Não entram neste repositório:
+This repository never contains:
 
-- exploits, payloads ou ferramentas ofensivas; o treino usa ferramentas públicas na estação do
-  aluno, fora do repo;
-- alvos, IPs, domínios ou credenciais reais, ou qualquer varredura fora do laboratório;
-- técnicas de evasão de defesas para uso em ambientes reais;
-- gabaritos, seeds reveladoras ou o manifesto privado do instrutor;
-- segredos, state do Terraform, perfis WireGuard emitidos ou evidências de exercícios.
+- exploits, payloads or offensive tooling (training uses public tools on the student's
+  workstation, outside the repository);
+- real targets, IPs, domains or credentials, or any scanning outside the lab;
+- techniques for evading defenses in real environments;
+- answer keys, revealing seeds or the private instructor manifest;
+- secrets, Terraform state, issued WireGuard profiles or exercise evidence.
 
-Um pedido que caia nesses itens está fora do escopo do projeto, mesmo vindo do mantenedor.
+A request that falls into any of these is out of the project's scope, even when it comes from
+the maintainer.
 
-## Invariantes que nenhuma mudança pode quebrar
+## Invariants no change may break
 
-- Default-deny: nenhuma rota do lab para LAN, gestão, outros runs ou Internet, incluindo IPv6.
-- O host não tem IP na bridge do lab; o gateway de contenção nunca faz parte dos alvos.
-- Acesso só em `READY`/`ACTIVE`, depois dos gates; `UNKNOWN` bloqueia como `FAIL`.
-- `destroy` remove por propriedade (tag `run-<id>`), nunca por prefixo de nome.
-- Segredos de infraestrutura são gerados por run, independentes da seed, e nunca são logados.
-- O adaptador MCP (`src/adlab/assistant/`) é somente leitura por padrão e não ganha execução de
-  shell, acesso arbitrário a arquivos nem ferramentas de exploração (ADR-0017 e ADR-0018).
-- O avaliador de IA (`adlab review`) só roda depois de `FINISHED`, com identidade própria; os
-  fatos medidos pelo laboratório prevalecem sobre a nota dele (ADR-0022).
+- Default-deny: no route from the lab to the LAN, management, other runs or the Internet,
+  IPv6 included.
+- The host has no IP on the lab bridge; the containment gateway is never a target.
+- Access is open only in `READY`/`ACTIVE`, after the gates; `UNKNOWN` blocks just like `FAIL`.
+- `destroy` removes resources by ownership (the `run-<id>` tag), never by name prefix.
+- Infrastructure secrets are generated per run, independent of the seed, and never logged.
+- The MCP adapter (`src/adlab/assistant/`) is read-only by default and never gains shell
+  execution, arbitrary file access or exploitation tools (ADR-0017, ADR-0018).
+- The AI reviewer (`adlab review`) runs only after `FINISHED`, under its own identity, and the
+  facts measured by the lab outrank its score (ADR-0022).
 
-## Trabalhando no repositório
+## Working in the repository
 
 ```bash
-make setup      # venv + CLI em modo dev + hooks de pre-commit
-make format     # corrige o que for automático e formata (nunca formate à mão)
-make lint       # ruff estrito, mypy --strict, contratos de arquitetura, yamllint, ansible-lint
-make validate   # adlab validate: manifestos contra o JSON Schema
-make test       # pytest com cobertura mínima de 90%
+make setup      # virtualenv, the CLI in editable mode and pre-commit hooks
+make format     # apply automatic fixes and format (never format by hand)
+make lint       # strict ruff, mypy --strict, architecture contracts, yamllint, ansible-lint
+make validate   # adlab validate: manifests against the JSON Schema
+make test       # pytest with a 90% coverage floor
 ```
 
-- Decisão de arquitetura nova vira ADR em `docs/adr/`; mudanças notáveis entram no
-  `CHANGELOG.md` (seção Unreleased). Roadmap em `docs/roadmap.md`; plano em `docs/planning/`.
-- Conventional Commits, um PR por tarefa, CI verde antes do merge.
+- New architectural decisions get an ADR in `docs/adr/`; notable changes go into
+  `CHANGELOG.md` under Unreleased. The roadmap is in `docs/roadmap.md` and the daily plan in
+  `docs/planning/`.
+- Conventional Commits, one PR per task, green CI before merging.
 
-## Como escrever código
+## How to write code
 
-Guia completo, com o porquê e exemplos: [`docs/engineering/coding-standards.md`](docs/engineering/coding-standards.md).
-O que a CI verifica não precisa de lembrete; o resto depende de você.
+The full guide, with the reasoning and examples, is
+[`docs/engineering/coding-standards.md`](docs/engineering/coding-standards.md). CI already
+enforces the mechanical rules; the ones below depend on you.
 
-**Arquitetura (a CI verifica com import-linter)**
-1. Camadas: `cli`/`tui`/`assistant` → `service` → adaptadores (`providers`, `networking`,
-   `discovery`, `telemetry`) → domínio (`engine`, `validation`, `preflight`, `scoring`) →
-   `models`. Uma camada nunca importa outra acima dela.
-2. A interface só lê entrada, chama `adlab.service` e renderiza. Regra de negócio fica no
-   domínio; `subprocess`, rede e HTTP só nos adaptadores.
-3. O domínio recebe dados e caminhos por argumento e pede infraestrutura por `Protocol`,
-   injetado pelo serviço.
+**Architecture (import-linter enforces it in CI)**
+1. Layers: `cli`/`tui`/`assistant` → `service` → adapters (`providers`, `networking`,
+   `discovery`, `telemetry`) → domain (`engine`, `validation`, `preflight`, `scoring`) →
+   `models`. A layer never imports one above it.
+2. Interfaces only read input, call `adlab.service` and render the result. Business rules live
+   in the domain; `subprocess`, sockets and HTTP live only in adapters.
+3. The domain receives data and paths as arguments and asks for infrastructure through a
+   `Protocol` that the service injects.
 
-**Código**
-4. Responsabilidade única: se a descrição de uma função precisa de "e", são duas funções.
-   Limites (a CI verifica): complexidade ≤ 10, até 5 parâmetros, ~30 linhas como meta.
-5. Código, nomes, comentários e docstrings em inglês; documentação do projeto em português.
-6. Nomes: verbos fixos (`load_`, `parse_`, `find_` devolve `None`, `get_` levanta erro,
-   `list_`, `build_`, `render_`, `validate_`, `check_`, `is_`/`has_`/`can_`) e o glossário do
-   guia: `run`, `family`, `scenario_id`, `variant`, `gate`/`check`/`verdict`, `engagement`,
-   `facts`. Nunca sinônimos (`lab`, `instance`, `exercise`).
-7. Docstring Google (`Args`, `Returns`, `Raises`) em todo módulo, classe e função públicos.
-8. Comentário explica o **porquê** (decisão, invariante, pegadinha, ADR), nunca repete o
-   código. Em código de segurança e contenção, cite a ADR ou o gate.
-9. Tipos completos (`mypy --strict`); dado externo validado com Pydantic na entrada; conjuntos
-   fechados são `Enum`; nada de números mágicos.
-10. Erros: subclasses de `AdlabError` com `raise ... from exc`; nunca `except Exception`;
-    nunca segredo em log, exceção ou fixture.
+**Code**
+4. One responsibility per unit: if a function's description needs an "and", it is two
+   functions. CI caps complexity at 10 and parameters at 5; aim for about 30 lines.
+5. Everything is written in English: code, names, comments, docstrings and documentation.
+6. Names use fixed verbs (`load_`, `parse_`, `find_` returns `None`, `get_` raises, `list_`,
+   `build_`, `render_`, `validate_`, `check_`, `is_`/`has_`/`can_`) and the guide's glossary:
+   `run`, `family`, `scenario_id`, `variant`, `gate`/`check`/`verdict`, `engagement`, `facts`.
+   Never synonyms such as `lab`, `instance` or `exercise`.
+7. Every public module, class and function has a Google-style docstring (`Args`, `Returns`,
+   `Raises`).
+8. Comments explain **why** (a decision, an invariant, a trap, an ADR) and never restate the
+   code. In security and containment code, cite the ADR or the gate.
+9. Full type coverage (`mypy --strict`); external data is validated with Pydantic at the
+   boundary; closed value sets are `Enum`s; no magic numbers.
+10. Errors are `AdlabError` subclasses raised with `raise ... from exc`; never
+    `except Exception`; never a secret in a log, an exception or a fixture.
 
-**Testes**
-11. Todo comportamento novo vem com teste; bug começa por um teste que falha. Sem rede nos
-    testes unitários. Nunca enfraqueça ou apague um teste para fazê-lo passar.
+**Tests**
+11. New behavior ships with tests, and a bug fix starts with a failing test. Unit tests never
+    touch the network. Never weaken or delete a test to make it pass.
 
-**Como trabalhar**
-12. Faça só o que a tarefa pede; refatoração fora do escopo vira outra issue.
-13. Leia o código vizinho e siga o padrão existente antes de escrever.
-14. Não invente API: confira a documentação da versão fixada. Dependência nova só perguntando.
-15. Na dúvida sobre a tarefa, pergunte em vez de supor.
-16. Exceção a uma regra só no ponto exato e com o motivo (`# noqa: S105  # verdict label`).
-17. Antes de dizer que terminou: `make lint validate test` passando, com a saída mostrada.
+**Way of working**
+12. Do only what the task asks; out-of-scope refactoring becomes another issue.
+13. Read the surrounding code and follow its patterns before writing.
+14. Do not invent APIs: check the documentation for the pinned version. Ask before adding a
+    dependency.
+15. When the task is ambiguous, ask instead of guessing.
+16. Suspend a rule only at the exact spot and say why (`# noqa: S105  # verdict label`).
+17. Before saying you are done, show `make lint validate test` passing.

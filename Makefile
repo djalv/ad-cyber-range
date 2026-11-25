@@ -5,51 +5,51 @@ VENV := .venv
 BIN := $(VENV)/bin
 
 .PHONY: help
-help: ## Mostra esta ajuda
+help: ## Show this help
 	@grep -E '^[a-zA-Z_-]+:.*?## .*$$' $(MAKEFILE_LIST) | \
 		awk 'BEGIN {FS = ":.*?## "}; {printf "  \033[36m%-14s\033[0m %s\n", $$1, $$2}'
 
-$(VENV): pyproject.toml ## Cria o virtualenv
+$(VENV): pyproject.toml ## Create the virtualenv
 	$(PY) -m venv $(VENV)
 	$(BIN)/pip install --upgrade pip
 
 .PHONY: setup
-setup: $(VENV) ## Instala a CLI em modo dev + hooks de pre-commit
+setup: $(VENV) ## Install the CLI in editable mode plus the pre-commit hooks
 	$(BIN)/pip install -e ".[dev,tui,runner]"
 	$(BIN)/pre-commit install
 
 .PHONY: validate
-validate: $(VENV) ## Valida todos os manifestos de cenário contra o JSON Schema
+validate: $(VENV) ## Validate every scenario manifest against the JSON Schema
 	$(BIN)/adlab validate
 
 .PHONY: test
-test: $(VENV) ## Testes com cobertura (falha abaixo de 90%)
+test: $(VENV) ## Run the tests with coverage (fails below 90%)
 	$(BIN)/pytest --cov=adlab --cov-report=term-missing
 
-# Ferramentas opcionais localmente são puladas com aviso; quando presentes, uma falha delas
-# derruba o alvo (if/else, nunca `cmd && lint || echo`, que engoliria a falha). A CI roda todas.
+# Optional tools are skipped with a notice when missing locally; when present, their failure
+# fails the target (if/else, never `cmd && lint || echo`, which swallows failures). CI runs all.
 .PHONY: lint
-lint: $(VENV) ## Lint completo: ruff, mypy, contratos de arquitetura, YAML e IaC
+lint: $(VENV) ## Full lint: ruff, mypy, architecture contracts, YAML and IaC
 	$(BIN)/ruff check src tests
 	$(BIN)/ruff format --check src tests
 	$(BIN)/mypy
 	$(BIN)/lint-imports
 	$(BIN)/yamllint -c .yamllint .
 	@if command -v ansible-lint >/dev/null 2>&1; then ansible-lint; \
-		else echo "ansible-lint ausente — pulando (a CI roda)"; fi
+		else echo "ansible-lint not installed, skipping (CI runs it)"; fi
 	@if command -v terraform >/dev/null 2>&1; then terraform -chdir=terraform fmt -check -recursive; \
-		else echo "terraform ausente — pulando (a CI roda)"; fi
+		else echo "terraform not installed, skipping (CI runs it)"; fi
 
 .PHONY: format
-format: $(VENV) ## Corrige o que for automático e formata o código Python
+format: $(VENV) ## Apply automatic fixes and format the Python code
 	$(BIN)/ruff check --fix src tests
 	$(BIN)/ruff format src tests
 
 .PHONY: catalog
-catalog: $(VENV) ## Imprime o catálogo de cenários
+catalog: $(VENV) ## Print the scenario catalog
 	$(BIN)/adlab catalog
 
 .PHONY: clean
-clean: ## Remove artefatos de build e caches
+clean: ## Remove build artifacts and caches
 	rm -rf $(VENV) build dist *.egg-info .pytest_cache .ruff_cache .mypy_cache htmlcov .coverage
 	find . -type d -name __pycache__ -prune -exec rm -rf {} +

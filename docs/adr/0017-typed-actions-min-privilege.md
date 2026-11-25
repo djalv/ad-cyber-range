@@ -1,18 +1,18 @@
-# ADR 0017 — Ações tipadas, privilégio mínimo, aprovação vinculada ao plano
+# ADR 0017 — Typed actions, least privilege and plan-bound approval
 
-- **Status:** Aceito
-- **Data:** 2026-11-23
-- **Decisores:** Mantenedor da plataforma
+- **Status:** Accepted
+- **Date:** 2026-11-23
+- **Deciders:** Platform maintainer
 
-## Contexto
+## Context
 
-O adaptador de IA não pode oferecer execução de shell arbitrária nem acesso genérico ao sistema de arquivos.
+The AI adapter must never offer arbitrary shell execution or generic file-system access.
 
-## Decisão
+## Decision
 
-As operações do assistente são **tipadas**, com **privilégio mínimo** e **allowlist** de ações. Mutações exigem **aprovação local** explícita, vinculada a identidade, tipo de ação, `plan_id`, revisão, escopo, prazo e limites de custo. Mudança no plano invalida a aprovação; uma mensagem da IA não vale como confirmação humana.
+Assistant operations are **typed**, run with **least privilege** and come from an **allowlist**. Mutations need explicit **local approval**, bound to the identity, the action type, the `plan_id`, the revision, the scope, an expiry and cost limits. Any change to the plan invalidates the approval, and a message produced by an AI never counts as human confirmation.
 
-## Consequências
+## Consequences
 
-- (+) Autoridade unidirecional (cliente → MCP → serviço → engine); sem execução de exploração.
-- (−) Contrato de operações a versionar e revisar.
+- (+) Authority flows one way (client → MCP → service → engine); no exploitation tooling is exposed.
+- (−) The operations contract must be versioned and reviewed.

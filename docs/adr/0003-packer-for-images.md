@@ -1,18 +1,18 @@
-# ADR 0003 — Packer para imagens-base
+# ADR 0003 — Packer for base images
 
-- **Status:** Aceito
-- **Data:** 2026-11-23
-- **Decisores:** Mantenedor da plataforma
+- **Status:** Accepted
+- **Date:** 2026-11-23
+- **Deciders:** Platform maintainer
 
-## Contexto
+## Context
 
-Templates de Windows/Linux devem ser versionados, generalizados e preparados para bootstrap, a partir de mídia obtida legalmente.
+Windows and Linux templates must be versioned, generalized and ready for bootstrap, built from legally obtained media.
 
-## Decisão
+## Decision
 
-Usar **Packer** para imagens-base. Cada template aprovado recebe um **identificador imutável**; atualizar uma imagem gera nova revisão, nunca substituição silenciosa. O projeto não redistribui ISOs/chaves.
+Use **Packer** for base images. Every approved template gets an **immutable identifier**; updating an image produces a new revision instead of silently replacing the old one. The project never redistributes ISOs or license keys.
 
-## Consequências
+## Consequences
 
-- (+) Base funcional e endurecida; diferenças pedagógicas pertencem ao papel do cenário.
-- (−) O operador fornece mídia/licenças válidas; versões de plugins fixadas antes de publicar o instalador.
+- (+) A working, reasonably hardened base; teaching differences belong to scenario roles, not to permanently fragile images.
+- (−) The operator supplies valid media and licenses; plugin versions are pinned before an installer is published.

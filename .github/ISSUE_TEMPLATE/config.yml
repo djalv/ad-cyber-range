@@ -1,5 +1,5 @@
 blank_issues_enabled: false
 contact_links:
-  - name: Vulnerabilidade de segurança (NÃO abrir issue pública)
+  - name: Security vulnerability (do NOT open a public issue)
     url: https://github.com/djalv/ad-cyber-range/security/advisories/new
-    about: Use GitHub Security Advisories para relatar vulnerabilidades. Veja SECURITY.md.
+    about: Report vulnerabilities through GitHub Security Advisories. See SECURITY.md.

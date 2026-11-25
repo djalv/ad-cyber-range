@@ -1,18 +1,18 @@
-# ADR 0010 — Interface declarativa não interativa
+# ADR 0010 — A declarative, non-interactive interface
 
-- **Status:** Aceito
-- **Data:** 2026-11-23
-- **Decisores:** Mantenedor da plataforma
+- **Status:** Accepted
+- **Date:** 2026-11-23
+- **Deciders:** Platform maintainer
 
-## Contexto
+## Context
 
-Pipelines de CI e automação precisam de execução reprodutível com saída estruturada e códigos de saída estáveis.
+CI pipelines and automation need reproducible runs with structured output and stable exit codes.
 
-## Decisão
+## Decision
 
-A CLI aceita um **arquivo de configuração** em execução não interativa, com saída estruturada para CI. Um modo de **aprovação explícita de plano** é oferecido, mas **não** equivale a desligar o preflight.
+The CLI accepts a **configuration file** for non-interactive runs, with structured output for CI. An explicit **plan approval** mode exists, but it is never equivalent to skipping preflight.
 
-## Consequências
+## Consequences
 
-- (+) Automação reprodutível; separação entre escolha de infraestrutura e execução.
-- (−) Dois caminhos (interativo/declarativo) a manter em paridade.
+- (+) Reproducible automation; choosing infrastructure is separate from executing it.
+- (−) Two paths (interactive and declarative) must stay at parity.

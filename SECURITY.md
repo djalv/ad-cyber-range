@@ -1,61 +1,64 @@
-# Política de Segurança
+# Security Policy
 
-Este projeto constrói **ambientes deliberadamente vulneráveis** para treinamento. A segurança
-aqui tem dois lados: (1) a segurança do **código e da plataforma de controle** e (2) o
-**isolamento** dos ambientes de exercício. Ambos são requisitos, não recomendações.
+This project builds **deliberately vulnerable environments** for training. Security therefore
+has two sides here, and both are requirements: the security of the **code and the control
+plane**, and the **isolation** of the exercise environments.
 
-## Princípios de isolamento (requisitos de aceitação)
+## Isolation principles (acceptance requirements)
 
-O laboratório só pode ser liberado ao aluno quando os [gates de contenção](./docs/acceptance-gates.md)
-passam. Em particular:
+A lab is released to a student only after the [containment gates](./docs/acceptance-gates.md)
+pass. In particular:
 
-- **`internet_egress: false` por padrão.** Máquinas vulneráveis não têm IP público nem rota
-  padrão para a Internet ou redes reais.
-- **Política `default-deny`.** Só são permitidos os CIDRs e serviços previstos no escopo do run.
-- **Fronteira obrigatória.** O acesso do aluno passa por VPN (WireGuard) + firewall externo
-  (OPNsense). O gateway de contenção **não** faz parte do conjunto de alvos.
-- **Kill switch.** Falha do controlador, da VPN ou do gateway deve **manter** o bloqueio —
-  nunca produzir acesso implícito.
-- **Planos separados.** Tokens do Proxmox, state do Terraform e credenciais ficam **fora** das
-  redes vulneráveis e nunca são entregues no briefing do aluno.
-- **Dados fictícios.** Nenhum dado real de produção, credencial real ou PII entra nos cenários.
+- **No egress by default.** Vulnerable machines get no public IP and no default route to the
+  Internet or to real networks.
+- **Default-deny policy.** Only the CIDRs and services in the run's scope are allowed.
+- **A mandatory boundary.** Students reach the lab through a VPN (WireGuard) and an external
+  firewall (OPNsense). The containment gateway is never part of the target set.
+- **Kill switch.** If the controller, the VPN or the gateway fails, traffic stays blocked;
+  a failure never grants implicit access.
+- **Separate planes.** Proxmox tokens, Terraform state and credentials stay **outside** the
+  vulnerable networks and are never part of a student briefing.
+- **Fictitious data.** No real production data, real credentials or personal data ever enters
+  a scenario.
 
-Antes de provisionar qualquer coisa, confirme o escopo com a [matriz de suporte](./docs/support-matrix.md)
-e o guia [getting-started](./docs/guides/getting-started.md).
+Before provisioning anything, check the scope against the
+[support matrix](./docs/support-matrix.md) and the
+[getting-started guide](./docs/guides/getting-started.md).
 
-## Segredos
+## Secrets
 
-- **Nunca** faça commit de tokens, chaves privadas, arquivos de state do Terraform, inventários
-  com senhas, `*.tfvars` preenchidos, perfis de WireGuard emitidos ou evidências de exercícios.
-- O `.gitignore` bloqueia os padrões conhecidos; o hook de pre-commit roda
-  [gitleaks](https://github.com/gitleaks/gitleaks) para detecção de segredos.
-- Segredos de infraestrutura são gerados **independentemente** da `seed` pública do cenário.
+- **Never** commit tokens, private keys, Terraform state, inventories with passwords,
+  filled-in `*.tfvars`, issued WireGuard profiles or exercise evidence.
+- `.gitignore` blocks the known patterns, and the pre-commit hook runs
+  [gitleaks](https://github.com/gitleaks/gitleaks) to catch the rest.
+- Infrastructure secrets are generated **independently** of a scenario's public seed.
 
-## Versões suportadas
+## Supported versions
 
-Enquanto o projeto está em fase de especificação (**M0–M1**), apenas a branch `main` recebe
-correções de segurança. Uma política de versões estável será publicada a partir de M6.
+While the project is in its specification phase (**M0–M1**), only `main` receives security
+fixes. A stable version policy will be published with M6.
 
-| Versão | Suporte |
+| Version | Supported |
 |---|---|
-| `main` (pré-release) | ✅ correções de segurança |
-| tags `< v1.0.0` | ⚠️ sem garantia |
+| `main` (pre-release) | ✅ security fixes |
+| tags `< v1.0.0` | ⚠️ best effort only |
 
-## Como relatar uma vulnerabilidade
+## Reporting a vulnerability
 
-**Não** abra uma issue pública para vulnerabilidades.
+**Do not** open a public issue for a vulnerability.
 
-1. Use **GitHub Security Advisories** → aba *Security* → *Report a vulnerability* (preferencial), ou
-2. Envie um e-mail para o mantenedor com o pacote de diagnóstico sanitizado.
+1. Use **GitHub Security Advisories** (*Security* tab → *Report a vulnerability*), or
+2. email the maintainer with a sanitized diagnostic bundle.
 
-Inclua: versões afetadas, passos de reprodução, impacto e, se possível, uma correção sugerida.
-**Não** inclua evidências de exercícios reais, segredos ou um exploit funcional passo a passo —
-descreva a **classe** do problema.
+Include the affected versions, the steps to reproduce, the impact and, if you can, a suggested
+fix. **Do not** include evidence from real exercises, secrets or a step-by-step working exploit;
+describe the **class** of the problem instead.
 
-Prazo-alvo de resposta inicial: **7 dias**. Divulgação coordenada após a correção.
+Target time for a first response: **7 days**. Disclosure is coordinated after the fix.
 
-## Escopo
+## Scope
 
-Em escopo: a CLI `adlab`, os módulos de IaC, os schemas, os gates de contenção, o adaptador MCP
-e a configuração de rede de referência. Fora de escopo: a vulnerabilidade **intencional** dos
-cenários (esse é o propósito do produto) e componentes de terceiros (reporte ao projeto de origem).
+In scope: the `adlab` CLI, the infrastructure code, the schemas, the containment gates, the
+MCP adapter and the reference network configuration. Out of scope: the scenarios'
+**intentional** weaknesses, which are the product's purpose, and third-party components
+(report those upstream).

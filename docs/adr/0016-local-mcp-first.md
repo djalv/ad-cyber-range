@@ -1,18 +1,18 @@
-# ADR 0016 — MCP local como primeira integração
+# ADR 0016 — A local MCP server as the first integration
 
-- **Status:** Aceito
-- **Data:** 2026-11-23
-- **Decisores:** Mantenedor da plataforma
+- **Status:** Accepted
+- **Date:** 2026-11-23
+- **Deciders:** Platform maintainer
 
-## Contexto
+## Context
 
-Queremos integração com clientes de IA sem depender de um modelo específico nem manter um serviço público.
+The project wants AI client integration without depending on a specific model or running a public service.
 
-## Decisão
+## Decision
 
-A primeira integração é um **servidor MCP local**, iniciado pelo cliente de IA por transporte stdio, reutilizando as interfaces de aplicação existentes. Plugin remoto fica para etapa posterior, sujeito a revisão de segurança e não condiciona a publicação self-hosted.
+The first integration is a **local MCP server**, started by the AI client over stdio and reusing the existing application interfaces. A remote plugin comes later, after a security review, and never gates the self-hosted release.
 
-## Consequências
+## Consequences
 
-- (+) Sem servidor público; reutiliza a lógica da CLI.
-- (−) Disponibilidade de servidores MCP depende do cliente; não presumir que todo estudante consiga instalar um plugin.
+- (+) No public server; the CLI's logic is reused rather than duplicated.
+- (−) MCP availability depends on the client; no student should be assumed able to install a plugin.

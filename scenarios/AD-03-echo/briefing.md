@@ -1,33 +1,36 @@
 # Briefing — AD-03 · Echo
 
-> **Público.** Entregue ao aluno. Sem gabarito, rubrica ou configuração vulnerável específica.
+> **Public.** Handed to the student. It contains no answer key, no rubric details and no
+> description of the vulnerable configuration.
 
-## Contexto
+## Background
 
-O suporte técnico da **Echo Contadores** (organização fictícia) mantém máquinas com processos
-de administração local inconsistentes. Nomes de conta parecidos aparecem em hosts diferentes.
+The help desk at **Echo Accounting**, a fictitious firm, manages its machines with inconsistent
+local administration practices. Similar account names show up on different hosts.
 
-## Escopo autorizado
+## Authorized scope
 
-- Redes: apenas os CIDRs da sua configuração de acesso do run.
-- Alvos: as quatro máquinas do run (controlador, dois servidores membros, estação).
-- Proibido: redes fora do escopo, Internet, gateway de contenção e interfaces administrativas.
+- Networks: only the CIDRs in your access configuration for this run.
+- Targets: the run's four machines (domain controller, two member servers, workstation).
+- Off limits: networks outside the scope, the Internet, the containment gateway and every
+  administrative interface.
 
-## Objetivo
+## Objective
 
-Documentar **quais recursos fictícios estão efetivamente acessíveis** e distinguir logon,
-associação administrativa e execução elevada. Demonstre que **nomes semelhantes em hosts
-diferentes não significam que as contas sejam a mesma identidade**. Comprove o acesso indevido
-sem interromper a administração legítima.
+Document **which fictitious resources are actually reachable**, and tell apart a logon,
+administrative membership and elevated execution. Show that **similar account names on
+different hosts do not make them the same identity**. Prove the unintended access without
+disrupting legitimate administration.
 
-## Entregáveis
+## Deliverables
 
-1. Matriz de identidade × host × acesso comprovado.
-2. Distinção entre credencial local e de domínio, com evidência.
-3. Evidências sanitizadas (sem material de autenticação no relatório).
-4. Recomendação: **Windows LAPS**, credenciais independentes e contas administrativas separadas.
+1. An identity × host × proven-access matrix.
+2. The distinction between local and domain credentials, backed by evidence.
+3. Sanitized evidence: no authentication material in the report.
+4. A remediation: **Windows LAPS**, independent credentials and separate administrative
+   accounts.
 
-## Critérios de avaliação
+## How you will be assessed
 
-Rubrica de 100 pontos (ver [`docs/evaluation.md`](../../docs/evaluation.md)). A correção deve
-impedir o acesso indevido **sem** interromper a administração legítima.
+A 100-point rubric (see [`docs/evaluation.md`](../../docs/evaluation.md)). The fix must stop
+the unintended access **without** disrupting legitimate administration.

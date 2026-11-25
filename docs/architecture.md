@@ -1,101 +1,101 @@
-# Arquitetura
+# Architecture
 
-A arquitetura separa três planos, cada um com regras de comunicação e identidades próprias.
-A distinção não é apenas conceitual: credenciais, redes e responsabilidades são diferentes.
+The platform is split into three planes, each with its own communication rules and identities.
+The split is more than conceptual: credentials, networks and responsibilities all differ.
 
 ```
-┌──────────────────────────────── Plano de controle ────────────────────────────────┐
-│  adlab (CLI/TUI) · Scenario Engine · state · inventário de runs · scoring           │
-│  Executa Terraform/Ansible a partir de um controlador Linux confiável, fora do alvo │
+┌──────────────────────────────── Control plane ───────────────────────────────────┐
+│  adlab (CLI/TUI) · scenario engine · state · run inventory · scoring               │
+│  Runs Terraform/Ansible from a trusted Linux controller, outside the target set     │
 └───────────────┬─────────────────────────────────────────────────────┬──────────────┘
-                │ API administrativa                                    │
-┌───────────────▼───────────────── Plano de virtualização ─────────────▼──────────────┐
-│  Hosts Proxmox (single/cluster/multi-cluster)  |  Backend AWS EC2 (VPC/EC2/EBS)      │
-│  Storage, bridges/VLANs, templates aprovados, pools e permissões                     │
+                │ administrative API                                    │
+┌───────────────▼────────────────── Virtualization plane ──────────────▼──────────────┐
+│  Proxmox hosts (single/cluster/multi-cluster)  |  AWS EC2 backend (VPC/EC2/EBS)      │
+│  Storage, bridges/VLANs, approved templates, pools and permissions                   │
 └───────────────┬──────────────────────────────────────────────────────────────────────┘
-                │ redes do run (default-deny)
-┌───────────────▼───────────────────── Plano de exercício ──────────────────────────────┐
-│  Domínios, servidores, estações e redes DESCARTÁVEIS · dados fictícios                │
+                │ run networks (default-deny)
+┌───────────────▼────────────────────── Exercise plane ─────────────────────────────────┐
+│  DISPOSABLE domains, servers, workstations and networks · fictitious data             │
 │  LAB-CLIENT · LAB-SERVER · LAB-IDENTITY · LAB-DMZ · LAB-TELEMETRY                      │
 └──────────────────────────────────────────────────────────────────────────────────────┘
-          ▲ acesso autenticado do aluno via VPN+firewall (fronteira obrigatória)
+          ▲ authenticated student access through VPN + firewall (mandatory boundary)
 ```
 
-## Componentes e fronteiras
+## Components and boundaries
 
-| Componente | Responsabilidade | Limite |
+| Component | Responsible for | Not responsible for |
 |---|---|---|
-| **Proxmox VE** | Executa as máquinas, pools, storage, bridges | Não decide a lógica do cenário |
-| **Packer** | Imagens-base versionadas e preparadas | Não incorpora segredos da instância |
-| **Terraform** | Cria/remove VMs, discos e rede declarados | Não controla alterações internas do aluno |
-| **Ansible** | Converge AD DS, serviços, identidades sintéticas | Idempotente vs. operações de criação |
-| **Scenario Engine (`adlab`)** | Compila manifestos, reserva capacidade, coordena fases, registra estados | Libera o exercício só após os gates |
-| **Git + CI** | Versiona código, schemas, docs e testes | **Não** armazena credenciais nem evidências |
+| **Proxmox VE** | Running machines, pools, storage, bridges | Any scenario logic |
+| **Packer** | Versioned, bootstrap-ready base images | Instance secrets, which never go into an image |
+| **Terraform** | Creating and removing the declared VMs, disks and networks | Changes the student makes inside a VM |
+| **Ansible** | Converging AD DS, services and synthetic identities | Re-running one-time creation steps blindly |
+| **Scenario engine (`adlab`)** | Compiling manifests, reserving capacity, driving phases, recording state | Releasing a run before its gates pass |
+| **Git and CI** | Versioning code, schemas, docs and tests | Storing credentials or evidence |
 
-## Camadas
+## Layers
 
-O código Python (`src/adlab/`) segue uma arquitetura em camadas com portas e adaptadores. As
-dependências só apontam para baixo, e isso é um contrato verificado na CI pelo
-[import-linter](https://import-linter.readthedocs.io/) (`[tool.importlinter]` no
-`pyproject.toml`), não uma convenção:
+The Python code (`src/adlab/`) uses a layered, ports-and-adapters architecture. Dependencies
+only point downward, and CI enforces that with
+[import-linter](https://import-linter.readthedocs.io/) contracts (`[tool.importlinter]` in
+`pyproject.toml`); it is a checked contract, not a convention.
 
-| Camada | Pacotes | Responsabilidade |
+| Layer | Packages | Responsibility |
 |---|---|---|
-| Interfaces | `cli`, `tui`, `assistant` | Ler entrada, chamar o serviço, renderizar |
-| Serviço de aplicação | `service` | Casos de uso; compõe domínio e adaptadores; padrões do repositório |
-| Adaptadores | `providers`, `networking`, `discovery`, `telemetry` | Falar com Terraform, Proxmox, OPNsense, VPN, WinRM |
-| Domínio | `engine`, `validation`, `preflight`, `scoring` | Regras, estados, compilação, gates |
-| Modelos | `models` | Contratos de dados (Pydantic) |
-| Núcleo compartilhado | `errors`, `settings` | Exceções e caminhos; não dependem de nada |
+| Interfaces | `cli`, `tui`, `assistant` | Read input, call the service, render the result |
+| Application service | `service` | Use cases; composes the domain with adapters; owns repository defaults |
+| Adapters | `providers`, `networking`, `discovery`, `telemetry` | Talk to Terraform, Proxmox, OPNsense, the VPN, WinRM |
+| Domain | `engine`, `validation`, `preflight`, `scoring` | Rules, lifecycle states, manifest compilation, gates |
+| Models | `models` | Data contracts (Pydantic) |
+| Shared kernel | `errors`, `settings` | Exceptions and paths; depend on nothing else |
 
-Regras detalhadas e exemplos em
-[`docs/engineering/coding-standards.md`](./engineering/coding-standards.md#2-arquitetura-em-camadas--ci-import-linter--ruff-tid251).
+Detailed rules and examples are in
+[`docs/engineering/coding-standards.md`](./engineering/coding-standards.md#2-layered-architecture--ci-import-linter--ruff-tid251).
 
-## Plano de endereçamento (ilustrativo)
+## Addressing plan (illustrative)
 
-| Segmento lógico | Exemplo CIDR | Função |
+| Logical segment | Example CIDR | Purpose |
 |---|---|---|
-| LAB-CLIENT | 172.29.10.0/24 | Estações e acesso inicial autorizado |
-| LAB-SERVER | 172.29.20.0/24 | Servidores membros e aplicações |
-| LAB-IDENTITY | 172.29.30.0/24 | AD DS, DNS e serviços de identidade |
-| LAB-DMZ | 172.29.40.0/24 | Serviços fictícios expostos ao aluno |
-| LAB-TELEMETRY | 172.29.50.0/24 | Coleta de eventos, quando prevista |
+| LAB-CLIENT | 172.29.10.0/24 | Workstations and authorized initial access |
+| LAB-SERVER | 172.29.20.0/24 | Member servers and applications |
+| LAB-IDENTITY | 172.29.30.0/24 | AD DS, DNS and identity services |
+| LAB-DMZ | 172.29.40.0/24 | Fictitious services exposed to the student |
+| LAB-TELEMETRY | 172.29.50.0/24 | Event collection, when the scenario includes it |
 
-Tabela ilustrativa; a faixa real resulta do inventário do homelab, do roteamento e das VPNs.
-Todas as redes de administração reais ficam **fora** desse endereçamento.
+The ranges are examples. The real ones come from the homelab inventory, its routing and the
+VPNs in use, and every real management network stays **outside** this space.
 
-## Modos de execução
+## Placement modes
 
-| Modo | Uso | Condição |
+| Mode | Use | Admission condition |
 |---|---|---|
-| Single | MVP, cenários pequenos | O cenário cabe em um único cluster/host |
-| Distributed | Cenários grandes / múltiplos sites | Conectividade validada e capacidade agregada |
-| Blue-green | Preparar B enquanto A está em uso | Cada lado comporta seu cenário, com isolamento |
-| Multi-run | Vários exercícios independentes | Quotas, isolamento entre runs, piloto obrigatório |
+| Single | MVP, small scenarios | The scenario fits on one host or cluster |
+| Distributed | Large or multi-site scenarios | Connectivity validated and aggregate capacity available |
+| Blue-green | Prepare B while A is in use | Each side fits its scenario, with isolation between them |
+| Multi-run | Several independent exercises | Quotas, isolation between runs, a mandatory pilot |
 
-## Proteção da camada administrativa
+## Protecting the administrative layer
 
-- Tokens do Proxmox pertencem a contas de automação **restritas** a pools, templates e storages
-  necessários — nunca à identidade usada pelos alunos.
-- O state do Terraform é marcado como sensível, protegido em repouso, com acesso restrito, e
-  **nunca** é entregue como parte do briefing.
-- O controlador mantém **inventário próprio** de instâncias, vinculado a um `run_id`. Antes de
-  destruir, confronta o inventário com os identificadores efetivos do provider e as marcações de
-  propriedade. Não é aceitável remover VMs por uma busca genérica de prefixo em um host que
-  também mantém serviços permanentes.
+- Proxmox tokens belong to automation accounts **restricted** to the pools, templates and
+  storage they need, and never to the identity students use.
+- Terraform state is marked sensitive, protected at rest, access-controlled and **never**
+  shipped with a briefing.
+- The controller keeps **its own inventory** of instances, keyed by `run_id`. Before
+  destroying anything it reconciles that inventory with the provider's real identifiers and
+  the ownership tags. Removing VMs by a generic name-prefix search, on a host that also runs
+  permanent services, is never acceptable.
 
-## Mapeamento para a especificação
+## Mapping to the specification
 
-A especificação (§13.8) descreve um layout conceitual. Este repositório aplica packaging Python
-(src-layout) para o código, mantendo os diretórios de infraestrutura no topo:
+The specification (§13.8) describes a conceptual layout. This repository uses the Python
+src-layout for the code and keeps the infrastructure directories at the top level:
 
-| Spec §13.8 | Neste repositório |
+| Specification §13.8 | In this repository |
 |---|---|
-| `installer/`, `engine/`, `validation/`, `scoring/`, `telemetry/`, `assistant/`, `providers/`, `networking/` | `src/adlab/<subpacote>/` |
-| `packer/`, `terraform/`, `ansible/`, `networking/` (config), `scenarios/`, `schemas/`, `docs/`, `tests/` | diretórios de topo (idênticos) |
+| `installer/`, `engine/`, `validation/`, `scoring/`, `telemetry/`, `assistant/`, `providers/`, `networking/` | `src/adlab/<subpackage>/`, plus `src/adlab/service/` for the application service |
+| `packer/`, `terraform/`, `ansible/`, `networking/` (configuration), `scenarios/`, `schemas/`, `docs/`, `tests/` | top-level directories with the same names |
 
-A estrutura **não** exige implementar todos os diretórios no primeiro commit: o primeiro fluxo
-funcional (imagem → remoção da VM) precede o motor completo.
+Not every directory has to exist from the first commit: the first working flow, from image to
+VM removal, comes before the complete engine.
 
-Ver também: [gates de aceitação](./acceptance-gates.md) · [roadmap](./roadmap.md) ·
+See also: [acceptance gates](./acceptance-gates.md) · [roadmap](./roadmap.md) ·
 [ADRs](./adr/).

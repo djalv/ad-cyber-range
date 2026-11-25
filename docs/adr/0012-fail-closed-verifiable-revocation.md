@@ -1,18 +1,18 @@
-# ADR 0012 — Falha fechada e revogação verificável
+# ADR 0012 — Fail closed, with verifiable revocation
 
-- **Status:** Aceito
-- **Data:** 2026-11-23
-- **Decisores:** Mantenedor da plataforma
+- **Status:** Accepted
+- **Date:** 2026-11-23
+- **Deciders:** Platform maintainer
 
-## Contexto
+## Context
 
-Falha de orquestração não pode tornar o laboratório alcançável pela rede real, e a revogação de acesso precisa ser comprovável.
+An orchestration failure must never make the lab reachable from a real network, and revoking access has to be provable.
 
-## Decisão
+## Decision
 
-**Fail-closed**: interrupção do controlador, da VPN ou do gateway **mantém** o bloqueio. A revogação de peer/identidade é **verificada** (G2b/N-02): novos fluxos bloqueados, estados encerrados. States sensíveis são cifrados e nunca entram no briefing.
+**Fail closed**: if the controller, the VPN or the gateway goes down, traffic **stays** blocked. Revoking a peer or an identity is **verified** (G2b, N-02): new flows are blocked and existing state is torn down. Sensitive state is encrypted and never included in a briefing.
 
-## Consequências
+## Consequences
 
-- (+) Kill switch confiável; reabertura exige novo G2.
-- (−) Procedimento de emergência precisa funcionar sem depender da CLI, e ser testado em cenário pequeno.
+- (+) A dependable kill switch; reopening access requires passing G2 again.
+- (−) The emergency procedure must work without the CLI, and it must be tested on a small scenario.

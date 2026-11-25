@@ -1,19 +1,19 @@
-# ADR 0002 — Ansible para configuração de sistemas
+# ADR 0002 — Ansible for system configuration
 
-- **Status:** Aceito
-- **Data:** 2026-11-23
-- **Decisores:** Mantenedor da plataforma
+- **Status:** Accepted
+- **Date:** 2026-11-23
+- **Deciders:** Platform maintainer
 
-## Contexto
+## Context
 
-A convergência de AD DS, DNS, membros, aplicações e dados sintéticos precisa distinguir operações idempotentes de operações de criação única.
+Converging AD DS, DNS, domain members, applications and synthetic data has to separate idempotent tasks from one-time creation steps.
 
-## Decisão
+## Decision
 
-Usar **Ansible** (coleções `microsoft.ad`, `ansible.windows`) para configuração, com playbooks compostos por fase e papéis reutilizáveis. O inventário é derivado dos outputs do provisionamento.
+Use **Ansible** (the `microsoft.ad` and `ansible.windows` collections) for configuration, with playbooks composed per phase and reusable roles. The inventory is derived from the provisioning outputs.
 
-## Consequências
+## Consequences
 
-- (+) Idempotência e papéis reutilizáveis por serviço.
-- (−) Sleeps fixos tornam o processo frágil; usar verificações de prontidão.
-- Após a liberação, a automação não desfaz alterações legítimas do aluno.
+- (+) Idempotency and reusable, service-oriented roles.
+- (−) Fixed sleeps make runs fragile; readiness checks are required instead.
+- After release, automation never undoes the student's legitimate changes.

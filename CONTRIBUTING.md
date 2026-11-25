@@ -1,67 +1,70 @@
-# Contribuindo
+# Contributing
 
-Obrigado por contribuir com o **AD Cyber Range**. O projeto adota entregas incrementais e
-**pull requests pequenos** com revisão independente.
+Thanks for contributing to **AD Cyber Range**. The project ships in small increments, through
+**small pull requests** that get an independent review.
 
-## Fluxo de trabalho
+## Workflow
 
-1. Abra (ou pegue) uma issue descrevendo o que será feito.
-2. Crie um branch a partir de `main`: `git switch -c feat/<curto-descritivo>`.
-3. Faça commits pequenos no estilo [Conventional Commits](https://www.conventionalcommits.org/)
-   (`feat:`, `fix:`, `docs:`, `refactor:`, `test:`, `chore:`, `ci:`).
-4. Garanta CI verde: `make lint && make validate && make test`.
-5. Abra um PR usando o template; descreva contexto, decisão e como foi verificado.
-6. Toda mudança passa por **duas revisões**:
-   - **Segurança / isolamento** — a mudança preserva os gates de contenção?
-   - **Qualidade pedagógica** — para cenários: as invariantes da família continuam válidas?
+1. Open (or pick up) an issue that describes the change.
+2. Branch off `main`: `git switch -c feat/<short-description>`.
+3. Commit in small steps using [Conventional Commits](https://www.conventionalcommits.org/)
+   (`feat:`, `fix:`, `docs:`, `refactor:`, `test:`, `build:`, `ci:`, `chore:`).
+4. Make sure the quality gate passes locally: `make lint validate test`.
+5. Open a PR with the template: context, decision and how you verified it.
+6. Every change gets **two reviews**:
+   - **Security and isolation**: does the change keep the containment gates intact?
+   - **Teaching quality** (scenarios): do the family's invariants still hold?
 
-## Setup de desenvolvimento
+## Development setup
 
 ```bash
-make setup          # cria venv, instala a CLI em modo dev e os hooks de pre-commit
-make lint           # ruff, yamllint, ansible-lint, terraform fmt -check, markdownlint
-make validate       # valida todos os manifestos contra schemas/scenario.schema.json
-make test           # pytest
+make setup      # virtualenv, the CLI in editable mode and pre-commit hooks
+make format     # apply automatic fixes and format the code
+make lint       # strict ruff, mypy --strict, architecture contracts, yamllint, ansible-lint
+make validate   # validate scenario manifests against schemas/scenario.schema.json
+make test       # tests with a 90% coverage floor
 ```
 
-Requisitos: Python ≥ 3.11, e (para validar IaC localmente) `terraform`, `ansible-lint`,
-`packer`. A maioria das verificações roda também na CI, então um PR sem essas ferramentas
-locais ainda é revisável.
+Requirements: Python ≥ 3.11. To check infrastructure code locally you also need `terraform`,
+`ansible-lint` and `packer`; `make lint` skips any of them that is missing, and CI runs them
+all, so a PR made without them can still be reviewed.
 
-## Padrões
+## Standards
 
-- **Código**: siga [`docs/engineering/coding-standards.md`](./docs/engineering/coding-standards.md)
-  (camadas, nomes, docstrings Google, comentários, tipos, erros, testes). A CI reprova ruff
-  estrito, `mypy --strict`, contratos de arquitetura, cobertura abaixo de 90%, ansible-lint
-  (perfil production), ShellCheck e PSScriptAnalyzer.
-- **IaC**: Terraform `fmt` + `validate` com a estrutura padrão de módulo; Ansible idempotente;
-  versões de providers, collections e imagens **fixadas**.
-- **Cenários**: todo manifesto valida contra o JSON Schema e passa pelos gates G0–G6. Novos
-  cenários entram como `status: experimental` até terem piloto humano.
-- **Docs**: toda decisão de arquitetura vira um [ADR](./docs/adr/) curto.
+- **Code**: follow [`docs/engineering/coding-standards.md`](./docs/engineering/coding-standards.md)
+  (layers, naming, Google docstrings, comments, types, errors, tests). CI rejects violations of
+  the strict ruff rule set, `mypy --strict`, the architecture contracts, coverage below 90%,
+  ansible-lint (production profile), ShellCheck and PSScriptAnalyzer.
+- **Infrastructure code**: Terraform `fmt` and `validate` with the standard module layout;
+  idempotent Ansible; **pinned** versions of providers, collections and images.
+- **Scenarios**: every manifest validates against the JSON Schema and passes gates G0–G6. New
+  scenarios stay `status: experimental` until a human pilot run.
+- **Decisions**: every architectural decision gets a short [ADR](./docs/adr/).
+- **Language**: everything in the repository is written in English.
 
-## Roles de cenário e assistentes de IA
+## Scenario roles
 
-Configurações fracas intencionais só podem existir em `ansible/roles/scenario_*`, cada uma com
-`README.md`, variante endurecida e gate G5. Os roles reutilizáveis e todo o plano de controle são
-seguros por padrão. A convenção completa, que também orienta assistentes de IA e ferramentas de
-análise, está em [AGENTS.md](./AGENTS.md).
+Intentionally weak configuration may only live in `ansible/roles/scenario_*`, and each such role
+needs a `README.md`, a hardened variant and a G5 gate. Reusable roles and the whole control
+plane are secure by default. The full convention, which also guides AI assistants and analysis
+tools, is in [AGENTS.md](./AGENTS.md).
 
-## Propondo um novo cenário
+## Proposing a scenario
 
-1. Use o template de issue **“Scenario proposal”**.
-2. Adicione um diretório `scenarios/AD-XX-<codinome>/` com `manifest.yaml` (veja
-   [`scenarios/_template/`](./scenarios/_template/)) e um `briefing.md` público.
-3. O **manifesto privado do instrutor** (rubrica, gabarito, seed reveladora) **não** entra no
-   repositório público — veja [`docs/evaluation.md`](./docs/evaluation.md).
-4. Registre a família em [`scenarios/catalog.yaml`](./scenarios/catalog.yaml) e
+1. Use the **"Scenario proposal"** issue template.
+2. Add `scenarios/AD-XX-<codename>/` with a `manifest.yaml` (start from
+   [`scenarios/_template/`](./scenarios/_template/)) and a public `briefing.md`.
+3. The **instructor manifest** (rubric, answer key, revealing seed) never goes into the
+   repository; see [`docs/evaluation.md`](./docs/evaluation.md).
+4. Register the family in [`scenarios/catalog.yaml`](./scenarios/catalog.yaml) and
    [`docs/catalog.md`](./docs/catalog.md).
 
-## O que **não** enviar
+## Never commit
 
-- Segredos, state do Terraform, perfis de VPN emitidos, inventários com senhas, `*.tfvars`.
-- ISOs, imagens de Windows ou chaves de licença.
-- Evidências de exercícios reais em issues/PRs públicos.
-- Conteúdo privado de exames de certificação.
+- Secrets, Terraform state, issued VPN profiles, inventories with passwords, filled-in
+  `*.tfvars`.
+- ISOs, Windows images or license keys.
+- Evidence from real exercises, in the repository or in public issues and PRs.
+- Private certification exam material.
 
-Veja a [Política de Segurança](./SECURITY.md) e o [Código de Conduta](./CODE_OF_CONDUCT.md).
+See also the [security policy](./SECURITY.md) and the [Code of Conduct](./CODE_OF_CONDUCT.md).

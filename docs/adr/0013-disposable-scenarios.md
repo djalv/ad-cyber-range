@@ -1,18 +1,18 @@
-# ADR 0013 — Cenários descartáveis
+# ADR 0013 — Disposable scenarios
 
-- **Status:** Aceito
-- **Data:** 2026-11-23
-- **Decisores:** Mantenedor da plataforma
+- **Status:** Accepted
+- **Date:** 2026-11-23
+- **Deciders:** Platform maintainer
 
-## Contexto
+## Context
 
-Alterações feitas durante o exercício não devem permanecer; a reconstrução deve partir de imagens confiáveis, não de máquinas comprometidas.
+Changes made during an exercise must not linger, and rebuilding has to start from trusted images rather than from compromised machines.
 
-## Decisão
+## Decision
 
-Cada exercício é uma **instância descartável**. Na primeira versão, `reset` recria as máquinas a partir das imagens aprovadas e reaplica a configuração lógica; restauração por snapshot é otimização posterior. Não se presume que reverter um DC isolado equivale a restaurar a instância.
+Every exercise is a **disposable instance**. In the first version, `reset` recreates the machines from approved images and reapplies the logical configuration; snapshot restore is a later optimization. Rolling back a single domain controller is never assumed to restore the whole instance.
 
-## Consequências
+## Consequences
 
-- (+) Reprodutibilidade e higiene entre execuções.
-- (−) Custo de recriação; blue-green muda a premissa de espaço (duas instâncias coexistem).
+- (+) Reproducibility and a clean slate between runs.
+- (−) Recreation takes time; blue-green changes the storage assumptions, since two instances coexist.

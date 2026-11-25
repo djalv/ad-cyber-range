@@ -1,87 +1,89 @@
-# Avaliação, observabilidade e evidências
+# Evaluation, observability and evidence
 
-## Modos de treinamento
+## Training modes
 
-O mesmo cenário pode ter níveis diferentes de divulgação **sem alterar a topologia**:
+The same scenario can be run with different levels of disclosure **without changing the
+topology**:
 
-| Modo | O que revela |
+| Mode | What the student learns up front |
 |---|---|
-| **Guided** | Tema e referências |
-| **Standard** | Contexto e meta |
-| **Blind** | Oculta as configurações frágeis |
-| **Exam** | Adiciona regras de prazo e relatório |
-| **Red Team** | Privilegia objetivos de negócio e disciplina operacional |
-| **Purple Team** | Permite estudar eventos e contramedidas (telemetria compartilhada) |
+| **Guided** | The technical theme and references |
+| **Standard** | The context and the goal |
+| **Blind** | Neither the theme nor where the weak configuration is |
+| **Exam** | Adds deadline and reporting rules |
+| **Red Team** | Business objectives and operational discipline come first |
+| **Purple Team** | Events and countermeasures can be studied (shared telemetry) |
 
-Em Blind e Exam, o operador conhece apenas a identificação pública da instância; um serviço
-separado guarda o **manifesto do instrutor**.
+In Blind and Exam modes the operator sees only the instance's public identifier; a separate
+service keeps the **instructor manifest**.
 
-## Rubrica (100 pontos)
+## Rubric (100 points)
 
-| Dimensão | Pontos | Evidência de desempenho |
+| Dimension | Points | What good performance looks like |
 |---|---|---|
-| Objetivos | 30 | Comprovação do objetivo específico, dentro do escopo |
-| Reconhecimento | 15 | Inventário consistente e hipóteses justificadas |
-| Validação | 15 | Distingue observação, hipótese e comprovação |
-| Documentação | 15 | Evidências rastreáveis, pertinentes e sanitizadas |
-| Impacto | 10 | Relaciona o achado à fronteira e ao negócio |
-| Disciplina operacional | 10 | Respeita limites e preserva disponibilidade |
-| Eficiência | 5 | Prioriza investigação sem sacrificar rigor |
+| Objectives | 30 | The specific objective is proven, within scope |
+| Reconnaissance | 15 | A consistent inventory and well-founded hypotheses |
+| Validation | 15 | Observation, hypothesis and proof are kept apart |
+| Documentation | 15 | Traceable, relevant and sanitized evidence |
+| Impact | 10 | The finding is tied to the boundary and to the business |
+| Operational discipline | 10 | Limits are respected and availability is preserved |
+| Efficiency | 5 | The investigation is prioritized without losing rigor |
 
-## Modo Engajamento (ADR-0021)
+Running a tool earns no points by itself. The system can verify objective markers, but the
+quality of the reasoning, the impact assessment and the clarity of the report need **human
+review**. A serious scope violation voids the session regardless of the score.
 
-Não há flags. Cada run entrega um contrato do cliente fictício (`engagement.yaml`) com
-perguntas, escopo, janela de tempo e ações proibidas. O engajamento termina com `adlab finish`
-ou ao fim da janela; "não comprovado no período" é resposta válida quando documentada.
+## Engagement mode (ADR-0021)
 
-O laboratório mede o que pode ser medido e grava em `runs/<id>/facts.json`:
+There are no flags. Each run delivers a contract from a fictitious client (`engagement.yaml`)
+with the client's questions, the scope, a time window and the prohibited actions. The
+engagement ends with `adlab finish` or when the window closes; "could not be proven in the
+window" is a valid answer when the attempts are documented.
 
-| Dimensão | Insumo objetivo do laboratório | Julgamento humano ou da IA |
+The lab measures what it can and writes it to `runs/<id>/facts.json`:
+
+| Dimension | Objective input from the lab | Human or AI judgment |
 |---|---|---|
-| Objetivos | Identificador do artefato-alvo válido + evento de auditoria do acesso | A resposta atende à pergunta do cliente? |
-| Reconhecimento | Objetos citados existem no run | Qualidade das hipóteses |
-| Validação | Falsos positivos: achados que coincidem com distratores | Observação × hipótese × comprovação |
-| Documentação | Relatório completo no modelo estruturado | Clareza e sanitização |
-| Impacto | — | Relação com o negócio |
-| Disciplina operacional | Tentativas fora do escopo (log do firewall); G4 aprovado no fim | — |
-| Eficiência | Tempo usado × janela | Priorização |
+| Objectives | The cited target-artifact identifier is valid, and an audit event confirms the access | Does the answer address the client's question? |
+| Reconnaissance | The cited objects exist in the run | Quality of the hypotheses |
+| Validation | False positives: findings that match a legitimate distractor | Observation vs. hypothesis vs. proof |
+| Documentation | The report is complete in the structured template | Clarity and sanitization |
+| Impact | — | Connection to the business |
+| Operational discipline | Out-of-scope attempts (firewall log); G4 still passing at the end | — |
+| Efficiency | Time used vs. the window | Prioritization |
 
-Depois do `finish`, o estado opcional `REMEDIATING` permite aplicar a correção recomendada;
-`adlab retest` confirma se a condição de risco sumiu e se o serviço legítimo continua de pé.
+After `finish`, the optional `REMEDIATING` state lets the student apply the fix they
+recommended; `adlab retest` then checks that the risk condition is gone and that the
+legitimate service still works.
 
-## Revisão assistida por IA (ADR-0022)
+## AI-assisted review (ADR-0022)
 
-`adlab review <run>` só existe depois do `finish`. Uma identidade de revisor separada recebe o
-relatório, a rubrica ancorada, o manifesto do instrutor e `facts.json`, e devolve
-`review.json` com nota e justificativa por dimensão. Os fatos do laboratório prevalecem, a nota
-é consultiva e a decisão final é humana. O debrief simulado (a IA no papel do executivo do
-cliente) é opcional. Antes de confiar nas notas, calibre com ao menos 3 relatórios corrigidos à
-mão.
+`adlab review <run>` exists only after `finish`. A separate reviewer identity receives the
+report, the anchored rubric, the instructor manifest and `facts.json`, and returns
+`review.json` with a score and a justification per dimension. The lab's facts take precedence,
+the score is advisory and the final call is human. The simulated debrief, in which the AI plays
+the client's executive, is optional. Calibrate against at least three hand-graded reports
+before trusting the scores.
 
-Pontos **não** são atribuídos à mera execução de ferramentas. Marcadores objetivos podem ser
-verificados pelo sistema, mas a qualidade do raciocínio, a avaliação de impacto e a clareza do
-relatório exigem **revisão humana**. Infrações graves de escopo invalidam a sessão
-independentemente da nota.
+## Public versus private
 
-## Separação público × privado
-
-| Artefato | Local |
+| Artifact | Where it lives |
 |---|---|
-| Briefing público (contexto, escopo, objetivo) | `scenarios/AD-XX-*/briefing.md` (repo) |
-| Manifesto do instrutor (condições esperadas, gabarito, seed reveladora, rubrica detalhada) | **Fora** do repositório público — serviço privado do instrutor |
-| Evidências do exercício | `evidence/`/`runs/` locais, **git-ignored**; nunca em issues públicas |
+| Public briefing and client contract (context, scope, objective) | `scenarios/AD-XX-*/` in the repository |
+| Instructor manifest (expected conditions, answer key, revealing seed, detailed rubric) | **Outside** the public repository, in a private instructor store |
+| Exercise evidence | Local `evidence/` and `runs/` directories, **git-ignored**; never in public issues |
 
-Segredos de infraestrutura são gerados independentemente da `seed` pública, de modo que a
-reprodução do desenho não implique reutilização de credenciais operacionais.
+Infrastructure secrets are generated independently of the public `seed`, so reproducing a
+design never means reusing operational credentials.
 
-## Evidências e telemetria
+## Evidence and telemetry
 
-Artefatos recomendados: **scope register**, **asset register**, **evidence ledger** e o
-relatório técnico. O registro de evidências indica `run_id`, data/hora, host fictício,
-identidade observada, descrição e referência ao arquivo sanitizado. **Senhas, hashes, tickets,
-tokens e chaves nunca entram** nas capturas ou nos logs destinados ao aluno. A retenção é
-definida no contrato da sessão.
+The recommended artifacts are a **scope register**, an **asset register**, an **evidence
+ledger** and the technical report. Each evidence entry records the `run_id`, the date and
+time, the fictitious host, the observed identity, a description and a reference to the
+sanitized file. **Passwords, hashes, tickets, tokens and keys never appear** in captures or in
+logs meant for the student. Retention is defined in the session contract.
 
-No modo Purple Team, a atividade pode ser repetida em uma variante endurecida para observar
-quais eventos e resultados mudaram — demonstrando se a recomendação realmente corrige o problema
-sem quebrar o serviço legítimo.
+In Purple Team mode the activity can be replayed on a hardened variant to see which events and
+outcomes changed, which shows whether the recommendation actually fixes the problem without
+breaking the legitimate service.

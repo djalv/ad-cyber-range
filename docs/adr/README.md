@@ -1,36 +1,36 @@
 # Architecture Decision Records (ADRs)
 
-Cada decisão arquitetural é registrada como um ADR curto com **contexto, alternativas,
-justificativa, consequências e status**. A aceitação de um ADR **não** significa que o componente
-já esteja implementado — significa que a direção está decidida. Decisões podem ser revistas sem
-alterar retroativamente o significado das versões anteriores.
+Every architectural decision is recorded as a short ADR with its **context, the alternatives
+considered, the rationale, the consequences and a status**. An accepted ADR does **not** mean
+the component is implemented; it means the direction is settled. Decisions can be revisited
+without retroactively changing what earlier versions meant.
 
-Formato: inspirado em [MADR](https://adr.github.io/madr/). Para um novo ADR, copie
-[`0000-template.md`](./0000-template.md) e use o próximo número.
+The format is inspired by [MADR](https://adr.github.io/madr/). To add a decision, copy
+[`0000-template.md`](./0000-template.md) and use the next number.
 
-## Índice
+## Index
 
-| # | Decisão | Status |
+| # | Decision | Status |
 |---|---|---|
-| [0001](./0001-terraform-for-resources.md) | Terraform para recursos de infraestrutura | Aceito |
-| [0002](./0002-ansible-for-configuration.md) | Ansible para configuração de sistemas | Aceito |
-| [0003](./0003-packer-for-images.md) | Packer para imagens-base | Aceito |
-| [0004](./0004-proxmox-first-aws-second.md) | Proxmox como primeiro backend; AWS EC2 como segundo | Aceito |
-| [0005](./0005-wireguard-default-vpn.md) | WireGuard como VPN padrão | Aceito |
-| [0006](./0006-tailscale-headscale-optional.md) | Tailscale e Headscale como backends opcionais | Aceito |
-| [0007](./0007-opnsense-dedicated-firewall.md) | OPNsense dedicado on-premises | Aceito |
-| [0008](./0008-containment-separate-from-scenario.md) | Contenção permanente separada do cenário | Aceito |
-| [0009](./0009-python-cli-tui-installer.md) | Instalador Python com CLI/TUI | Aceito |
-| [0010](./0010-declarative-non-interactive-interface.md) | Interface declarativa não interativa | Aceito |
-| [0011](./0011-mandatory-isolation-validation.md) | Validação de isolamento obrigatória | Aceito |
-| [0012](./0012-fail-closed-verifiable-revocation.md) | Falha fechada e revogação verificável | Aceito |
-| [0013](./0013-disposable-scenarios.md) | Cenários descartáveis | Aceito |
-| [0014](./0014-curriculum-independent-of-provider.md) | Contrato curricular independente do provider | Aceito |
-| [0015](./0015-ai-optional-vendor-independent.md) | Assistência de IA opcional e independente de fornecedor | Aceito |
-| [0016](./0016-local-mcp-first.md) | MCP local como primeira integração | Aceito |
-| [0017](./0017-typed-actions-min-privilege.md) | Ações tipadas, privilégio mínimo, aprovação vinculada ao plano | Aceito |
-| [0018](./0018-deterministic-sanitized-diagnostics.md) | Diagnósticos determinísticos e sanitizados | Aceito |
-| 0019 | Perfil Basic (host de 16 GB) | Reservado (dia 1 do plano) |
-| 0020 | Plano de endereçamento do laboratório | Reservado (dia 6 do plano) |
-| [0021](./0021-engagement-mode-realistic-evidence.md) | Modo Engajamento: objetivos e evidências realistas em vez de flags | Aceito |
-| [0022](./0022-post-engagement-ai-reviewer.md) | Avaliador de IA pós-engajamento (revisão assistida) | Aceito |
+| [0001](./0001-terraform-for-resources.md) | Terraform for infrastructure resources | Accepted |
+| [0002](./0002-ansible-for-configuration.md) | Ansible for system configuration | Accepted |
+| [0003](./0003-packer-for-images.md) | Packer for base images | Accepted |
+| [0004](./0004-proxmox-first-aws-second.md) | Proxmox as the first backend, AWS EC2 as the second | Accepted |
+| [0005](./0005-wireguard-default-vpn.md) | WireGuard as the default VPN | Accepted |
+| [0006](./0006-tailscale-headscale-optional.md) | Tailscale and Headscale as optional backends | Accepted |
+| [0007](./0007-opnsense-dedicated-firewall.md) | A dedicated OPNsense firewall on premises | Accepted |
+| [0008](./0008-containment-separate-from-scenario.md) | Permanent containment, separate from the scenario | Accepted |
+| [0009](./0009-python-cli-tui-installer.md) | A Python installer with a CLI and a TUI | Accepted |
+| [0010](./0010-declarative-non-interactive-interface.md) | A declarative, non-interactive interface | Accepted |
+| [0011](./0011-mandatory-isolation-validation.md) | Isolation validation is mandatory | Accepted |
+| [0012](./0012-fail-closed-verifiable-revocation.md) | Fail closed, with verifiable revocation | Accepted |
+| [0013](./0013-disposable-scenarios.md) | Disposable scenarios | Accepted |
+| [0014](./0014-curriculum-independent-of-provider.md) | A curriculum contract independent of the provider | Accepted |
+| [0015](./0015-ai-optional-vendor-independent.md) | AI assistance is optional and vendor-independent | Accepted |
+| [0016](./0016-local-mcp-first.md) | A local MCP server as the first integration | Accepted |
+| [0017](./0017-typed-actions-min-privilege.md) | Typed actions, least privilege and plan-bound approval | Accepted |
+| [0018](./0018-deterministic-sanitized-diagnostics.md) | Deterministic, sanitized diagnostics | Accepted |
+| 0019 | The Basic profile (16 GB host) | Reserved (plan day 1) |
+| 0020 | The lab addressing plan | Reserved (plan day 6) |
+| [0021](./0021-engagement-mode-realistic-evidence.md) | Engagement mode: realistic objectives and evidence instead of flags | Accepted |
+| [0022](./0022-post-engagement-ai-reviewer.md) | Post-engagement AI reviewer (assisted review) | Accepted |

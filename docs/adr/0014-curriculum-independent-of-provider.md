@@ -1,18 +1,18 @@
-# ADR 0014 — Contrato curricular independente do provider
+# ADR 0014 — A curriculum contract independent of the provider
 
-- **Status:** Aceito
-- **Data:** 2026-11-23
-- **Decisores:** Mantenedor da plataforma
+- **Status:** Accepted
+- **Date:** 2026-11-23
+- **Deciders:** Platform maintainer
 
-## Contexto
+## Context
 
-As definições de laboratório não podem referenciar identificadores fixos de VMs que só existem em uma instalação.
+Lab definitions must not reference VM identifiers that exist only in one installation.
 
-## Decisão
+## Decision
 
-O **contrato curricular** (manifesto de família + schema) é independente do provider: referencia papéis e capacidades, não IDs de VM. O compilador resolve o manifesto em Terraform/Ansible específicos do backend.
+The **curriculum contract** (the family manifest and its schema) is provider-independent: it references roles and capabilities, never VM IDs. The compiler resolves the manifest into backend-specific Terraform and Ansible.
 
-## Consequências
+## Consequences
 
-- (+) Portabilidade entre Proxmox e AWS; um cenário pode ser validado/experimental/descontinuado independentemente da versão da plataforma.
-- (−) Camada de compilação a mais entre manifesto e execução.
+- (+) Portability between Proxmox and AWS; each scenario can be planned, experimental, validated or retired independently of the platform version.
+- (−) One extra compilation layer between the manifest and execution.

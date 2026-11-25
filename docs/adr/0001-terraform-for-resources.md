@@ -1,19 +1,19 @@
-# ADR 0001 — Terraform para recursos de infraestrutura
+# ADR 0001 — Terraform for infrastructure resources
 
-- **Status:** Aceito
-- **Data:** 2026-11-23
-- **Decisores:** Mantenedor da plataforma
+- **Status:** Accepted
+- **Date:** 2026-11-23
+- **Deciders:** Platform maintainer
 
-## Contexto
+## Context
 
-Precisamos criar e remover VMs, discos e redes de forma declarativa, auditável e reproduzível, sem acoplar a lógica do cenário à criação de recursos.
+VMs, disks and networks must be created and removed declaratively, auditably and reproducibly, without tying scenario logic to resource creation.
 
-## Decisão
+## Decision
 
-Usar **Terraform** como camada de provisionamento (provider `bpg/proxmox` e AWS). O módulo não conhece a história do exercício nem as respostas esperadas; recebe uma descrição de VM (papel, imagem, CPU, RAM, disco, redes, destino, `run_id`).
+Use **Terraform** as the provisioning layer (the `bpg/proxmox` provider and AWS). A module knows nothing about the exercise or its expected answers; it receives a VM description: role, image, CPU, RAM, disk, networks, target and `run_id`.
 
-## Consequências
+## Consequences
 
-- (+) Plano antes da aplicação; state auditável; destroy confiável.
-- (−) State sensível exige proteção em repouso e nunca é entregue ao aluno (ver ADR-0012).
-- Alterações internas feitas pelo aluno **não** são controladas pelo Terraform.
+- (+) A plan before every apply, auditable state and a reliable destroy.
+- (−) State is sensitive: it must be protected at rest and is never handed to the student (see ADR-0012).
+- Changes the student makes inside a VM are **not** tracked by Terraform.

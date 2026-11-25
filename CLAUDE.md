@@ -1,12 +1,13 @@
 # CLAUDE.md
 
-O contexto do projeto, a convenção dos roles de cenário e os limites estão em `AGENTS.md`,
-importado abaixo para manter uma única fonte.
+Project context, the scenario role convention, the boundaries and the coding rules live in
+`AGENTS.md`, imported below so there is a single source of truth.
 
 @AGENTS.md
 
-## Específico do Claude Code
+## Claude Code specifics
 
-- Rode `make lint validate test` antes de declarar uma tarefa concluída e mostre a saída.
-- Commit e push só quando pedido; mensagens no padrão Conventional Commits.
-- Ao criar um role `ansible/roles/scenario_*`, crie junto o `README.md` exigido em `AGENTS.md`.
+- Run `make lint validate test` before calling a task done, and show the output.
+- Commit and push only when asked; commit messages follow Conventional Commits.
+- When you create an `ansible/roles/scenario_*` role, create its `README.md` in the same change
+  (see `AGENTS.md`).

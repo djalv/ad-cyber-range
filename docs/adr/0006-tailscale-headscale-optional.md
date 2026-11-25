@@ -1,18 +1,18 @@
-# ADR 0006 — Tailscale e Headscale como backends opcionais
+# ADR 0006 — Tailscale and Headscale as optional backends
 
-- **Status:** Aceito
-- **Data:** 2026-11-23
-- **Decisores:** Mantenedor da plataforma
+- **Status:** Accepted
+- **Date:** 2026-11-23
+- **Deciders:** Platform maintainer
 
-## Contexto
+## Context
 
-Algumas instalações preferem malha gerenciada; não devemos acoplar o P0 a elas.
+Some installations prefer a managed mesh, but the P0 path must not depend on one.
 
-## Decisão
+## Decision
 
-**Tailscale (P1)** e **Headscale (P2)** são backends opcionais de acesso, em fases posteriores, sujeitos à mesma homologação (roteamento, autenticação, revogação, indisponibilidade do servidor de controle). Não substituem transparentemente o WireGuard.
+**Tailscale (P1)** and **Headscale (P2)** are optional access backends for later phases, subject to the same acceptance tests (routing, authentication, revocation, behavior when the control server is unavailable). They are not drop-in replacements for WireGuard.
 
-## Consequências
+## Consequences
 
-- (+) Flexibilidade de conectividade (subnet routers, grants/ACL).
-- (−) Dependência de serviço de coordenação/relays; exige validação de SNAT e de ocultação de origem.
+- (+) More connectivity options (subnet routers, grants and ACLs).
+- (−) They depend on a coordination service and relays, and need SNAT behavior and source hiding validated.

@@ -1,48 +1,49 @@
 # Changelog
 
-Todas as mudanças notáveis deste projeto são documentadas aqui.
+All notable changes to this project are documented here.
 
-O formato segue [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e o projeto adota
-[Versionamento Semântico](https://semver.org/lang/pt-BR/).
+The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project
+uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
 ### Added
-- ADR-0021 (Modo Engajamento: contrato por run, fim explícito, evidências verificáveis sem
-  flags, reteste) e ADR-0022 (avaliador de IA pós-engajamento, consultivo).
-- Comandos de interface `adlab finish`, `adlab retest` e `adlab review` (stubs).
-- Especificação técnica v1.1 com o capítulo 15 e plano diário atualizado (`docs/planning/`).
-- `AGENTS.md`, `CLAUDE.md` e instruções do Copilot com o contexto do projeto.
-- Padrões de engenharia (`docs/engineering/coding-standards.md`) e a seção "Como escrever
-  código" no `AGENTS.md`, para pessoas e agentes de IA.
-- Camada de serviço de aplicação (`adlab.service`) e comando `adlab validate`.
-- Quality gate estrito na CI: ruff com conjunto amplo e explícito de regras (docstrings Google,
-  nomes, complexidade, segurança), `mypy --strict`, contratos de arquitetura (import-linter),
-  cobertura mínima de 90%, ansible-lint no perfil production, ShellCheck e PSScriptAnalyzer.
+- Repository scaffolding for milestone **M0 — Foundation**: the `adlab` CLI skeleton with the
+  command surface from the specification, the scenario and installation JSON Schemas, Pydantic
+  manifest models, the 32-family catalog index with the AD-01 (Cerberus) and AD-03 (Echo)
+  example manifests, reference OPNsense/WireGuard configuration, reference Terraform modules
+  and Packer templates, ADRs 0001–0018, and the architecture, gates, evaluation and roadmap
+  docs.
+- DevOps foundation: CI, IaC and schema workflows, pre-commit, Dependabot, issue and PR
+  templates, CODEOWNERS, SECURITY, CONTRIBUTING and Code of Conduct.
+- `AGENTS.md`, `CLAUDE.md` and Copilot instructions describing the project for AI tools.
+- ADR-0021 (engagement mode: a client contract per run, an explicit end, evidence the lab can
+  verify, a retest of the student's fix) and ADR-0022 (advisory AI reviewer after the
+  engagement).
+- Command stubs `adlab finish`, `adlab retest` and `adlab review`.
+- Technical specification (chapter 15 included) and the day-by-day plan (`docs/planning/`).
+- Engineering standards (`docs/engineering/coding-standards.md`) and the "How to write code"
+  section in `AGENTS.md`, for people and AI agents alike.
+- Application service layer (`adlab.service`) and the `adlab validate` command.
+- A strict quality gate in CI: an explicit, broad ruff rule set (Google docstrings, naming,
+  complexity, security), `mypy --strict`, architecture contracts (import-linter), a 90%
+  coverage floor, ansible-lint with the production profile, ShellCheck and PSScriptAnalyzer.
 
 ### Changed
-- CLI passa a chamar só o serviço; o domínio não imprime nem lê caminhos globais.
-- Catálogo validado por modelo Pydantic (`Family`, `Catalog`); valores fechados viraram `Enum`.
-- Módulos Terraform na estrutura padrão (`main`/`variables`/`outputs`/`versions`); o
-  `.terraform.lock.hcl` das stacks passa a ser versionado.
-- Ferramentas de qualidade com versão fixada (ruff, mypy, import-linter, yamllint).
+- All repository content is written in English; the specification (v1.2) and the daily plan
+  were rewritten, not just translated.
+- The CLI calls only the application service; the domain never prints or reads global paths.
+- The catalog is validated by Pydantic models (`Family`, `Catalog`); closed value sets became
+  enums.
+- Terraform modules follow the standard layout (`main`/`variables`/`outputs`/`versions`), and
+  stacks now commit their `.terraform.lock.hcl`.
+- Quality tools are pinned to exact versions (ruff, mypy, import-linter, yamllint).
 
 ### Fixed
-- `make lint` engolia falhas do yamllint/ansible-lint/terraform (`cmd && lint || echo`).
+- `make lint` swallowed yamllint, ansible-lint and terraform failures (`cmd && lint || echo`).
 
 ### Removed
-- `python -m adlab.validation.manifest_check` (substituído por `adlab validate`).
-- `terraform/versions.tf` (declarava providers que nenhum módulo usa).
-- Scaffolding inicial do repositório (marco **M0 — Fundação**).
-- Esqueleto da CLI `adlab` (Typer) com a superfície de comandos da especificação.
-- Contratos declarativos: `schemas/scenario.schema.json` e `schemas/installation.schema.json`.
-- Modelos Pydantic dos manifestos de cenário e validador executável.
-- Índice do catálogo com as 32 famílias (`scenarios/catalog.yaml`) e manifestos de exemplo
-  AD-01 (Cerberus) e AD-03 (Echo).
-- Configuração de referência de OPNsense + WireGuard (stubs documentados).
-- Módulos Terraform e templates Packer de referência (stubs documentados).
-- 18 ADRs iniciais (001–018) e documentação de arquitetura, gates, avaliação, roadmap.
-- DevOps: CI (lint, schema-validate, testes), IaC validate, pre-commit, Dependabot,
-  templates de issue/PR, CODEOWNERS, SECURITY, CONTRIBUTING, Code of Conduct.
+- `python -m adlab.validation.manifest_check`, replaced by `adlab validate`.
+- `terraform/versions.tf`, which declared providers no module uses.
 
 [Unreleased]: https://github.com/djalv/ad-cyber-range/commits/main

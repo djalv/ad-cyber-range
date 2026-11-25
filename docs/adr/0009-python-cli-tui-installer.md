@@ -1,18 +1,18 @@
-# ADR 0009 — Instalador Python com CLI/TUI
+# ADR 0009 — A Python installer with a CLI and a TUI
 
-- **Status:** Aceito
-- **Data:** 2026-11-23
-- **Decisores:** Mantenedor da plataforma
+- **Status:** Accepted
+- **Date:** 2026-11-23
+- **Deciders:** Platform maintainer
 
-## Contexto
+## Context
 
-O operador não deve memorizar a ordem de dezenas de playbooks e comandos; o instalador deve ser acessível a quem não tem experiência com hipervisores.
+Operators should not have to memorize the order of dozens of playbooks and commands, and installation has to be approachable for people new to hypervisors.
 
-## Decisão
+## Decision
 
-A plataforma é uma aplicação **Python**: **Typer** (CLI), **Textual** (TUI), **Rich** (logs/tabelas), **Pydantic** (modelos), **Jinja2** (artefatos), **Ansible Runner** (execução). A TUI chama a mesma interface de aplicação que a CLI; não é um app web exposto na rede do exercício.
+The platform is a **Python** application: **Typer** (CLI), **Textual** (TUI), **Rich** (logs and tables), **Pydantic** (models), **Jinja2** (generated artifacts) and **Ansible Runner** (execution). The TUI calls the same application interface as the CLI; it is never a web app exposed on the exercise network.
 
-## Consequências
+## Consequences
 
-- (+) Interface única e testável; versões de dependências fixadas em lock.
-- (−) Acopla o projeto ao ecossistema Python (aceitável).
+- (+) A single, testable interface, with dependency versions pinned in lock files.
+- (−) The project is tied to the Python ecosystem, which is acceptable.
