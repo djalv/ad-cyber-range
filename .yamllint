@@ -11,6 +11,11 @@ rules:
     check-keys: false
   comments:
     min-spaces-from-content: 1
+  # Required by ansible-lint (production profile) to keep its yaml rule and fix mode.
+  comments-indentation: false
+  octal-values:
+    forbid-implicit-octal: true
+    forbid-explicit-octal: true
   commas:
     # Allow aligned columns in inline mappings (e.g. scenarios/catalog.yaml).
     max-spaces-after: -1

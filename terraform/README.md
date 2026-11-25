@@ -10,7 +10,11 @@ expected answers.
 
 ## Conventions
 
-- Provider versions are **pinned** (`versions.tf`). Proxmox uses [`bpg/proxmox`][bpg].
+- Every module has the standard layout: `main.tf`, `variables.tf`, `outputs.tf`, `versions.tf`;
+  every variable and output has a `description`.
+- Child modules (`modules/`) declare **minimum** versions; root stacks (`stacks/`) **pin**
+  Terraform and provider versions and commit `.terraform.lock.hcl`. Proxmox uses
+  [`bpg/proxmox`][bpg] (pinned with the first real resource, plan day 17).
 - State is **per run**, with locking when more than one operator exists. State is marked
   sensitive, encrypted at rest, and **never** handed to the student.
 - Resources carry an ownership tag/namespace per installation/run. The engine never removes VMs

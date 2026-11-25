@@ -23,7 +23,7 @@ runs/
 
 # ─────────────────────────── Terraform ───────────────────────────
 .terraform/
-.terraform.lock.hcl
+# .terraform.lock.hcl IS committed for root modules (stacks/): it pins provider checksums.
 *.tfstate
 *.tfstate.*
 crash.log

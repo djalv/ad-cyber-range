@@ -3,10 +3,10 @@ name: IaC Validate
 on:
   push:
     branches: [main]
-    paths: ["terraform/**", "packer/**", "ansible/**", ".github/workflows/iac-validate.yml"]
+    paths: ["terraform/**", "packer/**", "ansible/**", ".ansible-lint", ".yamllint", ".github/workflows/iac-validate.yml"]
   pull_request:
     branches: [main]
-    paths: ["terraform/**", "packer/**", "ansible/**", ".github/workflows/iac-validate.yml"]
+    paths: ["terraform/**", "packer/**", "ansible/**", ".ansible-lint", ".yamllint", ".github/workflows/iac-validate.yml"]
 
 permissions:
   contents: read
@@ -40,7 +40,7 @@ jobs:
         run: packer fmt -check -recursive packer/
 
   ansible:
-    name: ansible-lint + yamllint
+    name: ansible-lint (production profile) + yamllint
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -48,8 +48,8 @@ jobs:
         with:
           python-version: "3.12"
           cache: pip
-      - run: pip install ansible-lint yamllint
+      - run: pip install ansible-lint==26.11.1 yamllint==1.38.0
       - name: yamllint
         run: yamllint -c .yamllint .
       - name: ansible-lint
-        run: ansible-lint ansible/ || true  # advisory until real roles land (M1)
+        run: ansible-lint  # config in .ansible-lint: profile production, strict

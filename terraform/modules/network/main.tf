@@ -2,24 +2,4 @@
 # Invariants enforced in M1:
 #   - default policy is deny; only scoped CIDRs/services are permitted;
 #   - no route from run networks to management, other runs, or the Internet;
-#   - the external firewall (OPNsense) is the last barrier and is not a target.
-
-variable "run_id" {
-  type = string
-}
-
-variable "segments" {
-  description = "Logical lab segments to create (name => CIDR; illustrative addressing)."
-  type        = map(string)
-  default = {
-    "LAB-CLIENT"    = "172.29.10.0/24"
-    "LAB-SERVER"    = "172.29.20.0/24"
-    "LAB-IDENTITY"  = "172.29.30.0/24"
-    "LAB-DMZ"       = "172.29.40.0/24"
-    "LAB-TELEMETRY" = "172.29.50.0/24"
-  }
-}
-
-output "segments" {
-  value = var.segments
-}
+#   - the external firewall (OPNsense) is the last barrier and is never a target.

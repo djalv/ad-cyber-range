@@ -1,0 +1,21 @@
+---
+# Strictest built-in profile; warnings fail too. Rationale: docs/engineering/coding-standards.md
+profile: production
+strict: true
+
+exclude_paths:
+  - .venv/
+  - .github/
+  - ansible/collections/ansible_collections/
+  - docs/
+  - packer/
+  - scenarios/
+  - schemas/
+  - terraform/
+
+kinds:
+  - playbook: "ansible/playbooks/**/*.yml"
+  - tasks: "ansible/roles/*/tasks/*.yml"
+  - vars: "ansible/roles/*/defaults/*.yml"
+  - meta: "ansible/roles/*/meta/main.yml"
+  - requirements: "ansible/collections/requirements.yml"
