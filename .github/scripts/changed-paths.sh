@@ -28,12 +28,20 @@ if [[ -z "${base}" || "${base}" =~ ^0+$ ]] || ! git cat-file -e "${base}^{commit
   exit 0
 fi
 
-# Collect the list first: a failing `git diff` must abort the step (fail
-# closed) rather than look like "nothing changed".
-changed="$(git diff --name-only "${base}...HEAD")"
+# Collect the list into a file first: a failing `git diff` must abort the step
+# (fail closed) rather than look like "nothing changed". Two flags close ways
+# to slip a change past the patterns:
+#   -z            prints every path verbatim, NUL-terminated; without it git
+#                 quotes unusual names ("terraform/m\303\263dulo.tf").
+#   --no-renames  lists a rename as delete + add, so moving a file out of
+#                 terraform/ still counts as a terraform change.
+list="$(mktemp)"
+trap 'rm -f "${list}"' EXIT
+git diff --name-only --no-renames -z "${base}...HEAD" >"${list}"
+mapfile -d '' -t changed <"${list}"
 
 relevant=false
-while IFS= read -r path; do
+for path in "${changed[@]}"; do
   for pattern in "$@"; do
     # shellcheck disable=SC2254  # the pattern is meant to be matched as a glob
     case "${path}" in
@@ -43,7 +51,7 @@ while IFS= read -r path; do
         ;;
     esac
   done
-done <<<"${changed}"
+done
 
 echo "patterns [$*] relevant=${relevant}" >&2
 echo "relevant=${relevant}" >>"${output}"

@@ -44,6 +44,9 @@ uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Fixed
 - `make lint` swallowed yamllint, ansible-lint and terraform failures (`cmd && lint || echo`).
+- The CI path detector missed changes, skipping their checks: git quoted unusual file names
+  (`"terraform/m\303\263dulo.tf"`), and a rename listed only its destination. It now reads
+  NUL-terminated paths with `--no-renames`, with regression tests.
 
 ### Removed
 - `python -m adlab.validation.manifest_check`, replaced by `adlab validate`.
