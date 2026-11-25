@@ -225,4 +225,6 @@ de componentes de terceiros exige revisão das respectivas licenças.
 Este projeto pode apoiar estudos de **PNPT, CRTP e CRTO**, mas não utiliza conteúdo privado de
 exames nem representa cobertura oficial dessas certificações.
 
-Referências técnicas completas em [`docs/references.md`](./docs/references.md).
+Referências técnicas completas em [`docs/references.md`](./docs/references.md). Especificação
+técnica completa (v1.1, com o capítulo 15 sobre engajamento e avaliação):
+[`docs/spec/`](./docs/spec/).

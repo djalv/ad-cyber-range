@@ -11,6 +11,8 @@
 *.jpg  binary
 *.ico  binary
 *.box  binary
+*.pdf  binary
+*.xlsx binary
 
 # Mark generated/vendored paths for linguist
 docs/**        linguist-documentation
