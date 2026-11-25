@@ -13,5 +13,12 @@ Contexto completo em [`AGENTS.md`](../AGENTS.md). Resumo:
   de defesas reais, gabaritos do instrutor, segredos e state do Terraform.
 - Nunca enfraquecer: `egress: deny`, `synthetic_only: true`, fail-closed, gates antes do acesso,
   destroy por tag de propriedade.
-- Código em inglês (Python ≥ 3.11, ruff 100 colunas, Pydantic); docs em pt-BR; Conventional
-  Commits; validar com `make lint validate test`.
+- Como escrever código: [`docs/engineering/coding-standards.md`](../docs/engineering/coding-standards.md).
+  Em resumo:
+  - camadas `cli` → `service` → adaptadores → domínio → `models` (a CI verifica);
+  - uma responsabilidade por função, com nomes do glossário;
+  - docstrings Google; comentários explicando o porquê;
+  - `mypy --strict`; erros como subclasses de `AdlabError`;
+  - teste para todo comportamento novo.
+- Código, comentários e docstrings em inglês; docs em pt-BR; Conventional Commits; validar
+  com `make lint validate test` antes de declarar pronto.

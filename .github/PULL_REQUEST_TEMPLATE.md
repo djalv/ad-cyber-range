@@ -8,9 +8,12 @@
 
 ## Checklist
 
-- [ ] `make lint` passa
+- [ ] `make lint` passa (ruff, mypy --strict, contratos de arquitetura, yamllint, ansible-lint)
 - [ ] `make validate` passa (manifestos válidos)
-- [ ] `make test` passa
+- [ ] `make test` passa (cobertura ≥ 90%)
+- [ ] Segue [`docs/engineering/coding-standards.md`](../docs/engineering/coding-standards.md): uma responsabilidade por função, nomes do glossário, docstrings Google, comentários com o porquê
+- [ ] Testes novos cobrem o comportamento novo; nenhum teste foi enfraquecido
+- [ ] Nenhuma regra foi suspensa sem justificativa na mesma linha
 - [ ] Atualizei docs/ADR quando a decisão de arquitetura mudou
 - [ ] Atualizei o `CHANGELOG.md` (seção Unreleased)
 

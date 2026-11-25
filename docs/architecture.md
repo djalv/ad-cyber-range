@@ -32,6 +32,25 @@ A distinção não é apenas conceitual: credenciais, redes e responsabilidades 
 | **Scenario Engine (`adlab`)** | Compila manifestos, reserva capacidade, coordena fases, registra estados | Libera o exercício só após os gates |
 | **Git + CI** | Versiona código, schemas, docs e testes | **Não** armazena credenciais nem evidências |
 
+## Camadas
+
+O código Python (`src/adlab/`) segue uma arquitetura em camadas com portas e adaptadores. As
+dependências só apontam para baixo, e isso é um contrato verificado na CI pelo
+[import-linter](https://import-linter.readthedocs.io/) (`[tool.importlinter]` no
+`pyproject.toml`), não uma convenção:
+
+| Camada | Pacotes | Responsabilidade |
+|---|---|---|
+| Interfaces | `cli`, `tui`, `assistant` | Ler entrada, chamar o serviço, renderizar |
+| Serviço de aplicação | `service` | Casos de uso; compõe domínio e adaptadores; padrões do repositório |
+| Adaptadores | `providers`, `networking`, `discovery`, `telemetry` | Falar com Terraform, Proxmox, OPNsense, VPN, WinRM |
+| Domínio | `engine`, `validation`, `preflight`, `scoring` | Regras, estados, compilação, gates |
+| Modelos | `models` | Contratos de dados (Pydantic) |
+| Núcleo compartilhado | `errors`, `settings` | Exceções e caminhos; não dependem de nada |
+
+Regras detalhadas e exemplos em
+[`docs/engineering/coding-standards.md`](./engineering/coding-standards.md#2-arquitetura-em-camadas--ci-import-linter--ruff-tid251).
+
 ## Plano de endereçamento (ilustrativo)
 
 | Segmento lógico | Exemplo CIDR | Função |

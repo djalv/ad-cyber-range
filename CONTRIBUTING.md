@@ -30,10 +30,12 @@ locais ainda é revisável.
 
 ## Padrões
 
-- **Python**: formatado e lintado com [ruff](https://docs.astral.sh/ruff/); tipado com
-  anotações; modelos validados com **Pydantic**. Sem `print` fora da camada de apresentação.
-- **IaC**: Terraform `fmt`+`validate`; Ansible idempotente (`--check` limpo onde aplicável);
-  Packer `validate`. Versões de providers/collections/imagens **fixadas** em arquivos de lock.
+- **Código**: siga [`docs/engineering/coding-standards.md`](./docs/engineering/coding-standards.md)
+  (camadas, nomes, docstrings Google, comentários, tipos, erros, testes). A CI reprova ruff
+  estrito, `mypy --strict`, contratos de arquitetura, cobertura abaixo de 90%, ansible-lint
+  (perfil production), ShellCheck e PSScriptAnalyzer.
+- **IaC**: Terraform `fmt` + `validate` com a estrutura padrão de módulo; Ansible idempotente;
+  versões de providers, collections e imagens **fixadas**.
 - **Cenários**: todo manifesto valida contra o JSON Schema e passa pelos gates G0–G6. Novos
   cenários entram como `status: experimental` até terem piloto humano.
 - **Docs**: toda decisão de arquitetura vira um [ADR](./docs/adr/) curto.
