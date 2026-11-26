@@ -27,7 +27,13 @@ make format     # apply automatic fixes and format the code
 make lint       # strict ruff, mypy --strict, architecture contracts, yamllint, ansible-lint
 make validate   # validate scenario manifests against schemas/scenario.schema.json
 make test       # tests with a 90% coverage floor
+make plan       # regenerate the planning workbook from tools/planning/plan.py
+make plan-sync  # list plan issues that drifted from the plan (APPLY=1 updates them)
+make spec       # rebuild the specification PDF
 ```
+
+The plan, its GitHub issues and project, and the specification are generated: change their
+sources in `tools/`, never the outputs by hand ([tools/README.md](./tools/README.md)).
 
 Requirements: Python ≥ 3.11. To check infrastructure code locally you also need `terraform`,
 `ansible-lint` and `packer`; `make lint` skips any of them that is missing, and CI runs them
