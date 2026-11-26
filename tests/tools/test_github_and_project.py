@@ -79,3 +79,26 @@ def test_phase_ranges_list_the_routine_last():
 
     assert next(iter(ranges.items())) == (plan.F0, (1, 3))
     assert list(ranges)[-1] == plan.ROUTINE
+
+
+class _BoardGitHub:
+    """Answers the two progress queries with a tiny board."""
+
+    owner = "owner"
+
+    def graphql(self, query, **_variables):
+        if "projectsV2" in query:
+            return {"user": {"projectsV2": {"nodes": [{"id": "P1", "title": project.TITLE}]}}}
+        items = [
+            {"day": {"number": 1}, "status": {"name": "Done"}, "actual": {"number": 3.5}},
+            {"day": {"number": 4}, "status": {"name": "Today"}, "actual": None},
+            {"day": {"number": 5}, "status": {"name": "In review"}, "actual": None},
+            {"day": None, "status": {"name": "Done"}, "actual": None},  # not a plan item
+        ]
+        return {"node": {"items": {"nodes": items}}}
+
+
+def test_fetch_progress_maps_board_statuses_to_the_workbook():
+    progress = project.fetch_progress(_BoardGitHub())
+
+    assert progress == {1: ("Done", 3.5), 4: ("In progress", None), 5: ("In progress", None)}
