@@ -61,8 +61,11 @@ the precondition of gate G2d. Check it with `ip -br a` (no address on `vmbr1`) a
 - **Datacenter** (`cluster.fw`): inbound DROP; management (8006, 22, consoles) and ping only
   from the `management` IPSet, which is the home LAN by the maintainer's choice
   ([guide](./guides/proxmox-host.md#datacenter-firewall)).
-- **Controller** (`200.fw`): inbound DROP; SSH and ping only from the `management` IPSet. The IPSet
-  is IPv4-only, so the controller's SLAAC IPv6 address accepts nothing inbound (tested).
+- **Controller** (`200.fw`): inbound DROP; SSH and ping only from the `management` IPSet.
+- **The controller is IPv4-only.** The home router does not return IPv6 traffic to it (its SYNs
+  leave the uplink and no SYN-ACK comes back, while the laptop's IPv6 works), and a half-working
+  IPv6 made Python clients hang before falling back to IPv4. `adlab-ipv4-only.service` applies
+  `disable_ipv6` at boot, because `systemd-sysctl` does not run inside an LXC.
 - **Lab boundary**: OPNsense, default deny, from day 9.
 
 ## Overlap check (2026-11-26)

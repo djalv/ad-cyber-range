@@ -78,4 +78,13 @@ What the lab actually runs, recorded as each component is installed. The hardwar
 | LXC (`lxc-pve`) | 7.0.0-2 | 2026-11-26, day 5 | for the controller container (day 6) |
 | `pve-firewall` / `ifupdown2` | 6.0.9 / 3.3.0-1+pmx14 | 2026-11-26, day 5 | |
 
-The controller's tools (Terraform, Packer, Ansible, WireGuard, age) are added on day 7.
+On the controller (`adlab-ctl`, LXC 200, Debian 13.8):
+
+| Tool | Version | Recorded | Notes |
+|---|---|---|---|
+| Terraform | 1.9.5 | 2026-11-26, day 7 | = CI; HashiCorp zip, SHA256SUMS signature and checksum verified |
+| Packer | 1.11.2 | 2026-11-26, day 7 | = CI; verified the same way |
+| ansible-core | 2.22.0 | 2026-11-26, day 7 | pipx |
+| Collections | `microsoft.ad` 1.12.1, `ansible.windows` 2.8.0, `community.general` 10.7.9 | 2026-11-26, day 7 | from `ansible/collections/requirements.yml` |
+| Python | 3.13.5 | 2026-11-26, day 7 | the repository's virtualenv (`make setup`) |
+| age / wireguard-tools / git / jq | 1.2.1 / 1.0.20210914 / 2.47.3 / 1.7 | 2026-11-26, day 7 | Debian packages |
