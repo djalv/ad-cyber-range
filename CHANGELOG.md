@@ -44,6 +44,10 @@ uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - IaC Validate and Schema Validate run on every push and pull request and end in a gate job
   (`iac-validate gate`, `schema-validate gate`) that branch protection can require; jobs whose
   paths did not change are skipped by `.github/scripts/changed-paths.sh`.
+- Daily plan: the controller runs in an unprivileged LXC container on the host's management
+  network (created on day 6, tooled on day 7), and the laptop is only the student station, with
+  Kali installed natively in dual boot (day 12). The RAM budget counts the container (0.5 GB),
+  leaving 10.4 GB for a scenario.
 
 ### Fixed
 - `make lint` swallowed yamllint, ansible-lint and terraform failures (`cmd && lint || echo`).
