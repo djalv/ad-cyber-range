@@ -1,0 +1,50 @@
+"""The planning workbook: sheets, one row per day, formulas and the RAM budget arithmetic."""
+
+import pytest
+
+pytest.importorskip("openpyxl")
+
+from tools.planning import plan  # after the optional-dependency check
+from tools.planning.workbook import FIRST_DAY_ROW, build_workbook
+
+
+@pytest.fixture(scope="module")
+def wb():
+    return build_workbook()
+
+
+def test_sheets_in_order(wb):
+    assert wb.sheetnames == ["Dashboard", "Schedule", "RAM budget", "Downloads", "How to use"]
+
+
+def test_one_schedule_row_per_day(wb):
+    ws = wb["Schedule"]
+    last = FIRST_DAY_ROW + len(plan.DAYS) - 1
+
+    assert ws.cell(FIRST_DAY_ROW, 1).value == 1
+    assert ws.cell(last, 1).value == len(plan.DAYS)
+    assert ws.cell(last + 1, 1).value is None
+    assert ws.cell(FIRST_DAY_ROW, 7).value == plan.DAYS[0].task
+
+
+def test_formula_count_is_stable(wb):
+    formulas = sum(
+        isinstance(cell.value, str) and cell.value.startswith("=")
+        for ws in wb.worksheets
+        for row in ws.iter_rows()
+        for cell in row
+    )
+
+    assert formulas == 332
+
+
+def test_formulas_are_computed_when_opened(wb):
+    assert wb.calculation.fullCalcOnLoad is True
+
+
+def test_ram_budget_subtracts_every_reservation(wb):
+    ws = wb["RAM budget"]
+
+    assert ws["B5"].value == 15.5
+    assert ws["B11"].value == "=B5-B6-B7-B8-B10"
+    assert ws["A11"].value == "Available for the scenario"

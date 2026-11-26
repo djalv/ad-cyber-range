@@ -44,6 +44,11 @@ dev = [
     "pytest-cov>=5.0",
     "pre-commit>=3.7",
 ]
+# Generators of the plan workbook, the GitHub issues/project and the specification PDF (tools/).
+tools = [
+    "openpyxl==3.1.5",
+    "reportlab==5.1.1",
+]
 
 [project.scripts]
 adlab = "adlab.cli.main:app"
@@ -59,7 +64,7 @@ packages = ["src/adlab"]
 [tool.ruff]
 line-length = 100
 target-version = "py311"
-src = ["src", "tests"]
+src = ["src", "tests", "tools"]
 
 # Strict, explicit rule set (not "ALL"): new ruff rules are adopted deliberately, so a ruff
 # upgrade never breaks CI by surprise. Rationale per rule family: docs/engineering/coding-standards.md
@@ -120,6 +125,14 @@ ignore = [
 "src/adlab/telemetry/**" = ["TID251"]
 # Tests: plain asserts, literal expectations and descriptive names instead of docstrings.
 "tests/**" = ["S101", "PLR2004", "D", "ANN", "SLF001", "TID251"]
+# Generators (tools/README.md): command-line programs that report progress on stdout, and the
+# documents they write use typographic dashes, quotes and signs on purpose.
+"tools/**" = ["T201", "RUF001"]
+# The GitHub client is the only planning module that runs a process (the gh CLI).
+"tools/planning/github.py" = ["TID251"]
+# Content modules: one plan step or paragraph per line, with typographic quotes and dashes.
+"tools/planning/plan.py" = ["E501", "RUF001"]
+"tools/spec/part*.py" = ["E501", "RUF001", "PLR0915"]
 
 [tool.ruff.lint.pydocstyle]
 convention = "google"
@@ -145,12 +158,12 @@ ban-relative-imports = "all"
 "typer".msg = "Only the interface layer (cli/) parses command-line input."
 
 [tool.ruff.lint.isort]
-known-first-party = ["adlab"]
+known-first-party = ["adlab", "tools"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 addopts = "-q --strict-markers --strict-config"
-pythonpath = ["src"]
+pythonpath = ["src", "."]
 xfail_strict = true
 
 [tool.mypy]

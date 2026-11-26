@@ -154,6 +154,8 @@ ad-cyber-range/
 ├── scenarios/           # catalog plus declarative manifests per family
 ├── schemas/             # JSON Schemas of the contracts (scenario, installation)
 ├── docs/                # architecture, guides, ADRs, specification, plan
+├── scripts/             # operational scripts (host inventory)
+├── tools/               # generators of the plan, its GitHub issues/project and the spec PDF
 └── tests/               # unit and integration tests
 ```
 

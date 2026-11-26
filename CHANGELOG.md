@@ -31,6 +31,10 @@ uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - `scripts/host-inventory.sh`: a read-only report that checks a candidate Proxmox host against
   the Basic profile (virtualization, IOMMU, RAM, disk, wired NIC, UEFI) without printing serial
   numbers, MAC or IP addresses.
+- `tools/`: the generators of the planning workbook, the plan's labels, milestones, issues and
+  GitHub Project, and the specification PDF, with tests and `make plan`, `make plan-sync` and
+  `make spec`. Their output is unchanged by the move (cell-by-cell and page-by-page checks).
+- `.github/rulesets/protect-main.json`: the main-branch ruleset, versioned.
 
 ### Changed
 - All repository content is written in English; the specification (v1.2) and the daily plan

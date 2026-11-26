@@ -15,7 +15,7 @@ $(VENV): pyproject.toml ## Create the virtualenv
 
 .PHONY: setup
 setup: $(VENV) ## Install the CLI in editable mode plus the pre-commit hooks
-	$(BIN)/pip install -e ".[dev,tui,runner]"
+	$(BIN)/pip install -e ".[dev,tui,runner,tools]"
 	$(BIN)/pre-commit install
 
 .PHONY: validate
@@ -30,8 +30,8 @@ test: $(VENV) ## Run the tests with coverage (fails below 90%)
 # fails the target (if/else, never `cmd && lint || echo`, which swallows failures). CI runs all.
 .PHONY: lint
 lint: $(VENV) ## Full lint: ruff, mypy, architecture contracts, YAML and IaC
-	$(BIN)/ruff check src tests
-	$(BIN)/ruff format --check src tests
+	$(BIN)/ruff check src tests tools
+	$(BIN)/ruff format --check src tests tools
 	$(BIN)/mypy
 	$(BIN)/lint-imports
 	$(BIN)/yamllint -c .yamllint .
@@ -42,8 +42,20 @@ lint: $(VENV) ## Full lint: ruff, mypy, architecture contracts, YAML and IaC
 
 .PHONY: format
 format: $(VENV) ## Apply automatic fixes and format the Python code
-	$(BIN)/ruff check --fix src tests
-	$(BIN)/ruff format src tests
+	$(BIN)/ruff check --fix src tests tools
+	$(BIN)/ruff format src tests tools
+
+.PHONY: plan
+plan: $(VENV) ## Regenerate the planning workbook from tools/planning/plan.py
+	$(BIN)/python -m tools.planning workbook
+
+.PHONY: plan-sync
+plan-sync: $(VENV) ## Show plan issues that drifted from plan.py (APPLY=1 updates them)
+	$(BIN)/python -m tools.planning sync $(if $(APPLY),--apply,)
+
+.PHONY: spec
+spec: $(VENV) ## Rebuild the specification PDF (needs the Liberation fonts)
+	$(BIN)/python -m tools.spec.build
 
 .PHONY: catalog
 catalog: $(VENV) ## Print the scenario catalog
