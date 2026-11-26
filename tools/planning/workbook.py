@@ -614,7 +614,7 @@ def _ram_scenarios(ws: Worksheet) -> None:
         "left out of the math as headroom.",
         "• Provisioned disk is a ceiling: linked clones on LVM-thin use much less. Add the "
         "templates (~3 × 20–30 GB).",
-        "• The “Reference” rows show why the Intermediate level needs 32 GB (or the AWS backend).",
+        "• The “Reference” rows show why the Intermediate level needs the second node (or AWS).",
         "• The engine's compiler (day 33) uses the same math to reject plans before provisioning.",
     ]
     for k, text in enumerate(notes):
