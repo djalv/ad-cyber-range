@@ -13,11 +13,31 @@ Thanks for contributing to **AD Cyber Range**. The project ships in small increm
 5. Open a PR with the template: context, decision and how you verified it.
 6. Merge with squash or rebase once the required checks pass. `main` is protected: no direct
    pushes, no force pushes, and the branch must be up to date. The required checks are the CI
-   jobs plus `iac-validate gate` and `schema-validate gate`; those two workflows run on every
-   PR and skip the jobs whose paths did not change.
+   jobs (including `gitleaks (secret scan)`) plus `iac-validate gate` and
+   `schema-validate gate`; those two workflows run on every PR and skip the jobs whose paths
+   did not change. `gh pr merge --auto --squash` merges as soon as they pass.
 7. Every change gets **two reviews**:
    - **Security and isolation**: does the change keep the containment gates intact?
    - **Teaching quality** (scenarios): do the family's invariants still hold?
+
+## Daily routine (the build plan)
+
+Until the first release, the work follows the day-by-day plan: one issue per day (`D01`–`D69`)
+on the **AD Cyber Range** GitHub Project, generated from `tools/planning/plan.py`.
+
+1. Open the project's **This week** view and move today's issue to **Today**; only one issue is
+   in Today at a time.
+2. Create the branch named in the issue footer (`feat/dNN-…`) and tick the steps as you go.
+3. `make lint validate test`, then a PR whose description says `Closes #N`; move the item to
+   **In review** while CI runs and you reread the diff.
+4. Merge. The issue closes and the item moves to **Done** by itself; fill in **Actual (h)**.
+5. Stuck for more than an hour? Set **Blocked**, add the `blocked` label, comment what you are
+   waiting for, and pick the next issue without a pending dependency.
+6. On Sundays, the review issue closes the week: catch up, take the backups it lists, and post
+   a project status update.
+
+Falling behind is expected: move the item's **Week**, never its **Planned date** (the baseline),
+so the Roadmap shows the slip honestly.
 
 ## Development setup
 

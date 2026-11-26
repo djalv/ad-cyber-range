@@ -29,8 +29,11 @@ Before provisioning anything, check the scope against the
 
 - **Never** commit tokens, private keys, Terraform state, inventories with passwords,
   filled-in `*.tfvars`, issued WireGuard profiles or exercise evidence.
-- `.gitignore` blocks the known patterns, and the pre-commit hook runs
-  [gitleaks](https://github.com/gitleaks/gitleaks) to catch the rest.
+- `.gitignore` blocks the known patterns, and [gitleaks](https://github.com/gitleaks/gitleaks)
+  catches the rest twice: the pre-commit hook checks each commit before it is made, and the
+  required CI check `gitleaks (secret scan)` scans the whole history of every pull request.
+  (GitHub's own secret scanning is not available for this private repository.)
+- Dependabot alerts and security updates are enabled.
 - Infrastructure secrets are generated **independently** of a scenario's public seed.
 
 ## Supported versions
