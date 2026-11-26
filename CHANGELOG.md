@@ -41,6 +41,9 @@ uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - CONTRIBUTING describes the daily routine of the build plan.
 - ADR-0020 (the lab addressing plan): 10.29.<VLAN>.0/24 per segment and the 10.220.0.0/24
   WireGuard tunnel.
+- `docs/guides/proxmox-host.md`: how the lab host was hardened on day 5 (key-only SSH, the
+  datacenter firewall, rollback timers for remote changes) and the tested versions in the
+  support matrix (Proxmox VE 9.3.1, kernel 7.0.14-30-pve).
 
 ### Changed
 - All repository content is written in English; the specification (v1.2) and the daily plan

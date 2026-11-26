@@ -63,3 +63,19 @@ VPN endpoint or gateway is the only way in. IMDS is disabled where compatible, a
 needed it requires **IMDSv2**, with no privileged IAM profile attached to vulnerable instances.
 AWS use must follow the current security-testing policy, including the restrictions on denial
 of service and on third-party assets.
+
+## Tested versions
+
+What the lab actually runs, recorded as each component is installed. The hardware is in
+[ADR-0019](./adr/0019-basic-profile-16gb.md).
+
+| Component | Version | Recorded | Notes |
+|---|---|---|---|
+| Proxmox VE (`proxmox-ve` / `pve-manager`) | 9.3.0 / 9.3.1 | 2026-11-26, day 5 | no-subscription repository; ext4 + LVM-thin, no ZFS |
+| Kernel | 7.0.14-30-pve | 2026-11-26, day 5 | |
+| Debian | 13.8 (trixie) | 2026-11-26, day 5 | |
+| QEMU (`pve-qemu-kvm`) / `qemu-server` | 11.1.3-4 / 9.2.24 | 2026-11-26, day 5 | |
+| LXC (`lxc-pve`) | 7.0.0-2 | 2026-11-26, day 5 | for the controller container (day 6) |
+| `pve-firewall` / `ifupdown2` | 6.0.9 / 3.3.0-1+pmx14 | 2026-11-26, day 5 | |
+
+The controller's tools (Terraform, Packer, Ansible, WireGuard, age) are added on day 7.

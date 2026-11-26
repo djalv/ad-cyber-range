@@ -253,7 +253,7 @@ DAYS = [
             "Switch to the no-subscription repository, disable the enterprise one, run `apt update && apt full-upgrade` and reboot.",
             "Sync time with chrony; check `timedatectl`.",
             "Key-only SSH (copy your public key) and no root password logins.",
-            "Datacenter firewall: allow 8006/22 only from your development machine and the controller's reserved IP (the LXC arrives on day 6).",
+            "Datacenter firewall: policy_in DROP; management (8006, 22, consoles) only from the `management` IPSet: the home LAN here, by choice; narrow it to your machines if the LAN is shared.",
             "Check that KSM is running (`systemctl status ksmtuned`): it shares memory pages between identical Windows VMs.",
             "Record the PVE and kernel versions in docs/support-matrix.md; PR.",
         ],
