@@ -47,10 +47,13 @@ make format     # apply automatic fixes and format the code
 make lint       # strict ruff, mypy --strict, architecture contracts, yamllint, ansible-lint
 make validate   # validate scenario manifests against schemas/scenario.schema.json
 make test       # tests with a 90% coverage floor
-make plan       # regenerate the planning workbook from tools/planning/plan.py
+make plan       # regenerate the planning workbook (PROGRESS=1 copies status from the board)
 make plan-sync  # list plan issues that drifted from the plan (APPLY=1 updates them)
 make spec       # rebuild the specification PDF
 ```
+
+Commit with the virtualenv active (`source .venv/bin/activate`): the mypy and import-linter
+pre-commit hooks run the tools installed there and fail with "Executable not found" otherwise.
 
 The plan, its GitHub issues and project, and the specification are generated: change their
 sources in `tools/`, never the outputs by hand ([tools/README.md](./tools/README.md)).

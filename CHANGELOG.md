@@ -59,6 +59,9 @@ uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - Daily plan: the Downloads sheet records how each medium was verified on day 2 (vendor
   checksum, signature, independent reference or byte-for-byte comparison), and day 4 no longer
   prepares a Proxmox installation stick, since Proxmox was already installed.
+- Progress lives on the GitHub Project: `make plan PROGRESS=1` copies each day's Status and
+  Actual (h) into the workbook, so its dashboard shows real progress; the weekly review and
+  the "How to use" sheet no longer ask for hand edits that regeneration would erase.
 
 ### Fixed
 - `make lint` swallowed yamllint, ansible-lint and terraform failures (`cmd && lint || echo`).

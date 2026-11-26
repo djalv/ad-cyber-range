@@ -37,6 +37,8 @@ TOP = Alignment(vertical="top", wrap_text=True)
 CENTER_TOP = Alignment(vertical="top", horizontal="center", wrap_text=True)
 
 STATUSES = ["To do", "In progress", "Done", "Blocked", "Deferred"]
+# Plan day → (status, actual hours), mirrored from the project board (project.fetch_progress).
+Progress = dict[int, tuple[str, float | None]]
 # Status → (fill, text color); the status text is always in the cell, color only reinforces it.
 STATUS_STYLES = [
     ("Done", GOOD, INK),
@@ -120,8 +122,9 @@ def _text_lines(text: str, width: int) -> int:
 
 
 # ───────────────────────── Schedule ─────────────────────────
-def _schedule_row(ws: Worksheet, index: int, day: Day) -> None:
+def _schedule_row(ws: Worksheet, index: int, day: Day, progress: Progress) -> None:
     r = FIRST_DAY_ROW + index
+    status, actual = progress.get(index + 1, ("To do", None))
     steps = "\n".join(f"{k}) {s}" for k, s in enumerate(day.steps, start=1))
     values = [
         index + 1,
@@ -136,8 +139,8 @@ def _schedule_row(ws: Worksheet, index: int, day: Day) -> None:
         day.hours,
         day.dep,
         day.risks,
-        "To do",
-        None,
+        status,
+        actual,
         None,
     ]
     for col, value in enumerate(values, start=1):
@@ -206,12 +209,13 @@ def _schedule_rules(ws: Worksheet, first: int, last: int) -> None:
         )
 
 
-def fill_schedule(ws: Worksheet, days: list[Day]) -> int:
+def fill_schedule(ws: Worksheet, days: list[Day], progress: Progress | None = None) -> int:
     """Write one row per plan day, with validation and conditional formatting.
 
     Args:
         ws: The Schedule sheet.
         days: The plan, in order.
+        progress: Status and actual hours per day; every day is "To do" without it.
 
     Returns:
         The last day row.
@@ -219,14 +223,15 @@ def fill_schedule(ws: Worksheet, days: list[Day]) -> int:
     ws["A1"] = "AD Cyber Range · Day-by-day plan to training"
     ws["A1"].font = font(bold=True, size=14)
     ws["A2"] = (
-        "One task per day. Edit only the yellow columns (Status, Actual hours, Notes). "
+        "One task per day. Status and Actual hours mirror the GitHub Project "
+        "(make plan PROGRESS=1); edits typed here are lost when the file is regenerated. "
         "Dates come from Dashboard › Start date."
     )
     ws["A2"].font = font(italic=True, color=INK2)
     header_row(ws, 4, SCHEDULE_HEAD, SCHEDULE_WIDTHS)
     ws.row_dimensions[4].height = 30
     for index, day in enumerate(days):
-        _schedule_row(ws, index, day)
+        _schedule_row(ws, index, day, progress or {})
     last = FIRST_DAY_ROW + len(days) - 1
     ws.freeze_panes = "D5"
     ws.auto_filter.ref = f"A4:O{last}"
@@ -744,11 +749,12 @@ def _print_setup(wb: Workbook, schedule: Worksheet) -> None:
     schedule.sheet_view.zoomScale = 90
 
 
-def build_workbook(days: list[Day] | None = None) -> Workbook:
+def build_workbook(days: list[Day] | None = None, progress: Progress | None = None) -> Workbook:
     """Build the planning workbook in memory.
 
     Args:
         days: The plan to render; defaults to ``plan.DAYS``.
+        progress: Status and actual hours per day, from the project board.
 
     Returns:
         The workbook, ready to save.
@@ -761,7 +767,7 @@ def build_workbook(days: list[Day] | None = None) -> Workbook:
     ram = wb.create_sheet("RAM budget")
     downloads = wb.create_sheet("Downloads")
     howto = wb.create_sheet("How to use")
-    last = fill_schedule(schedule, days)
+    last = fill_schedule(schedule, days, progress)
     fill_dashboard(dashboard, FIRST_DAY_ROW, last)
     fill_ram_budget(ram)
     fill_downloads(downloads)
@@ -772,14 +778,15 @@ def build_workbook(days: list[Day] | None = None) -> Workbook:
     return wb
 
 
-def save_workbook(path: Path) -> Path:
+def save_workbook(path: Path, progress: Progress | None = None) -> Path:
     """Build the workbook from the plan and save it.
 
     Args:
         path: Destination ``.xlsx`` file.
+        progress: Status and actual hours per day, from the project board.
 
     Returns:
         The path written.
     """
-    build_workbook().save(path)
+    build_workbook(progress=progress).save(path)
     return path

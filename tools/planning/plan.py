@@ -150,7 +150,7 @@ def review(week: int, focus: str, extra_steps: list[str], dep: str) -> Day:
         The review day.
     """
     steps = [
-        "Update this week's Status and Actual hours in this workbook.",
+        "Update Status and Actual (h) on the project board; `make plan PROGRESS=1` mirrors them in the workbook.",
         "Catch up on late tasks (containment work first).",
         *extra_steps,
         "Back up the OPNsense XML and the secret store (encrypted, outside the repo).",
@@ -1576,14 +1576,16 @@ HOWTO = [
     ),
     (
         "What you edit",
-        "Yellow cells: Status, Actual hours and Notes (Schedule); Checksum OK?, Version downloaded "
-        "and Notes (Downloads); the blue numbers on the Dashboard and RAM budget sheets. Everything "
-        "else is a formula or plan text.",
+        "Nothing by hand, as a rule: this file is generated. The plan comes from "
+        "tools/planning/plan.py, and progress lives on the GitHub Project, whose Status and "
+        "Actual (h) `make plan PROGRESS=1` copies into the Schedule. Anything typed here is lost "
+        "when the file is regenerated; the blue numbers on the Dashboard and RAM budget sheets are "
+        "still handy for quick what-if checks.",
     ),
     (
         "Example of a filled-in row",
-        "Status: Done · Actual hours: 3.5 · Notes: “WS2022 ISO SHA-256 verified; "
-        "Windows 11 re-downloaded, the first copy was corrupted. PR #12.”",
+        "On the board: Status Done · Actual (h) 3.5. In the issue, a closing comment: “WS2022 ISO "
+        "SHA-256 verified; Windows 11 re-downloaded, the first copy was corrupted. PR #12.”",
     ),
     (
         "Status",
@@ -1597,7 +1599,7 @@ HOWTO = [
     (
         "Daily routine",
         "1) Open the day's issue. 2) Branch feat/dXX-description. 3) Follow the steps. "
-        "4) make lint validate test. 5) PR with green CI → merge. 6) Set Status and Actual hours. "
+        "4) make lint validate test. 5) PR with green CI → merge. 6) Fill in Actual (h) on the board. "
         "7) Stuck for more than an hour? Mark it Blocked with a note and pick the next task that "
         "has no pending dependency.",
     ),

@@ -19,6 +19,9 @@ def _parser() -> argparse.ArgumentParser:
     commands = parser.add_subparsers(dest="command", required=True)
     build = commands.add_parser("workbook", help="regenerate the planning workbook")
     build.add_argument("--out", type=Path, default=DEFAULT_WORKBOOK)
+    build.add_argument(
+        "--progress", action="store_true", help="copy Status and Actual (h) from the project"
+    )
     for name, text in [
         ("labels", "create, update, rename and delete labels"),
         ("milestones", "create or update the milestones"),
@@ -41,7 +44,8 @@ def main(argv: list[str] | None = None) -> None:
     """
     args = _parser().parse_args(argv)
     if args.command == "workbook":
-        print(f"saved    {workbook.save_workbook(args.out)}")
+        progress = project.fetch_progress(GitHub(args.repo)) if args.progress else None
+        print(f"saved    {workbook.save_workbook(args.out, progress)}")
         return
     gh = GitHub(args.repo)
     if not args.apply:

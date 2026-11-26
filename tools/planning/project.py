@@ -191,7 +191,21 @@ query($id: ID!) { node(id: $id) { ... on ProjectV2 { items(first: 100) { nodes {
   status: fieldValueByName(name: "Status") { ... on ProjectV2ItemFieldSingleSelectValue { name } }
   week: fieldValueByName(name: "Week") { ... on ProjectV2ItemFieldIterationValue { title } }
 } } } } }"""
+PROGRESS_QUERY = """
+query($id: ID!) { node(id: $id) { ... on ProjectV2 { items(first: 100) { nodes {
+  day: fieldValueByName(name: "Day") { ... on ProjectV2ItemFieldNumberValue { number } }
+  status: fieldValueByName(name: "Status") { ... on ProjectV2ItemFieldSingleSelectValue { name } }
+  actual: fieldValueByName(name: "Actual (h)") { ... on ProjectV2ItemFieldNumberValue { number } }
+} } } } }"""
 FIELD_SELECTION = "projectV2Field { ... on ProjectV2FieldCommon { name } }"
+# Board status → the workbook's status list (workbook.STATUSES).
+BOARD_TO_WORKBOOK = {
+    "Backlog": "To do",
+    "Today": "In progress",
+    "In review": "In progress",
+    "Blocked": "Blocked",
+    "Done": "Done",
+}
 
 
 def weeks() -> list[dict[str, JSON]]:
@@ -522,6 +536,32 @@ def describe(gh: GitHub, project_id: str) -> None:
         ],
         selection="projectV2 { id }",
     )
+
+
+def fetch_progress(gh: GitHub) -> dict[int, tuple[str, float | None]]:
+    """Each plan day's status and actual hours as recorded on the project board.
+
+    Args:
+        gh: GitHub client.
+
+    Returns:
+        Plan day → (workbook status, actual hours or None); days without an item are absent.
+    """
+    data = gh.graphql(
+        """query($login: String!) { user(login: $login) {
+      projectsV2(first: 50) { nodes { id title } } } }""",
+        login=gh.owner,
+    )
+    project = next(p for p in data["user"]["projectsV2"]["nodes"] if p["title"] == TITLE)
+    nodes = gh.graphql(PROGRESS_QUERY, id=project["id"])["node"]["items"]["nodes"]
+    progress: dict[int, tuple[str, float | None]] = {}
+    for node in nodes:
+        if not node.get("day"):
+            continue
+        board = (node.get("status") or {}).get("name", "Backlog")
+        actual = (node.get("actual") or {}).get("number")
+        progress[int(node["day"]["number"])] = (BOARD_TO_WORKBOOK.get(board, "To do"), actual)
+    return progress
 
 
 def sync_project(gh: GitHub, *, apply: bool) -> None:

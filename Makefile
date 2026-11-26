@@ -46,8 +46,8 @@ format: $(VENV) ## Apply automatic fixes and format the Python code
 	$(BIN)/ruff format src tests tools
 
 .PHONY: plan
-plan: $(VENV) ## Regenerate the planning workbook from tools/planning/plan.py
-	$(BIN)/python -m tools.planning workbook
+plan: $(VENV) ## Regenerate the planning workbook (PROGRESS=1 copies status from the project)
+	$(BIN)/python -m tools.planning workbook $(if $(PROGRESS),--progress,)
 
 .PHONY: plan-sync
 plan-sync: $(VENV) ## Show plan issues that drifted from plan.py (APPLY=1 updates them)
