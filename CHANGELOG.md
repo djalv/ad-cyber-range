@@ -47,6 +47,11 @@ uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - `docs/network-plan.md`: the lab's networks as built on day 6: `vmbr1` with no host address
   (not even IPv6 link-local), the controller LXC 200 at .240, Proxmox ID ranges, firewalls and
   the overlap check.
+- `docs/guides/proxmox-automation-account.md`: the day 7 automation accounts. `adlab@pve`
+  (Terraform) and `packer@pve` (Packer) have no password, roles only on `/pool/adlab`,
+  `local-lvm`, `vmbr1` and (Packer) the ISO storage, and privilege-separated tokens that
+  expire on 2027-06-30, kept in an age-encrypted store on the controller; 13 positive and
+  negative API tests. The controller's toolchain versions are in the support matrix.
 
 ### Changed
 - All repository content is written in English; the specification (v1.2) and the daily plan
