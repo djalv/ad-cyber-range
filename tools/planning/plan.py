@@ -1615,7 +1615,8 @@ HOWTO = [
     ),
     (
         "After day 69",
-        "The Intermediate level (AD-09…AD-16) needs 32 GB or the AWS backend. The RAM budget sheet "
-        "shows why.",
+        "The Intermediate level (AD-09…AD-16) does not fit this 16 GB host, whose board cannot take "
+        "more RAM: it runs on the second Proxmox node planned for the homelab, or on the AWS "
+        "backend. The RAM budget sheet shows why.",
     ),
 ]
