@@ -35,6 +35,10 @@ uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   GitHub Project, and the specification PDF, with tests and `make plan`, `make plan-sync` and
   `make spec`. Their output is unchanged by the move (cell-by-cell and page-by-page checks).
 - `.github/rulesets/protect-main.json`: the main-branch ruleset, versioned.
+- CI job `gitleaks (secret scan)`, a required check that scans the whole history of every pull
+  request, since GitHub secret scanning is not available for this private repository; Dependabot
+  alerts and security updates are enabled.
+- CONTRIBUTING describes the daily routine of the build plan.
 
 ### Changed
 - All repository content is written in English; the specification (v1.2) and the daily plan

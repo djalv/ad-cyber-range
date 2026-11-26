@@ -70,6 +70,10 @@
           {
             "context": "schema-validate gate",
             "integration_id": 15368
+          },
+          {
+            "context": "gitleaks (secret scan)",
+            "integration_id": 15368
           }
         ]
       }
