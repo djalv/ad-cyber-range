@@ -1,0 +1,72 @@
+# The Proxmox host: installation state and hardening
+
+How the lab host was prepared on plan day 5, so it can be rebuilt the same way. The hardware and
+the Basic profile are in [ADR-0019](../adr/0019-basic-profile-16gb.md); the installed versions are
+in [the support matrix](../support-matrix.md#tested-versions).
+
+## Base installation
+
+- Proxmox VE on **ext4 + LVM-thin** (no ZFS: its ARC competes with the VMs for RAM).
+- Static management address on the home LAN (`vmbr0`, VLAN-aware), FQDN in `/etc/hosts`.
+- Repositories: `debian.sources` and `pve-no-subscription.sources`; the enterprise ones are
+  renamed to `*.sources.disabled`, which apt ignores.
+- Time: chrony (the default) must report `System clock synchronized: yes`.
+- KSM: `ksmtuned` active; it starts sharing pages when memory gets tight.
+
+Upgrade with `apt update && apt full-upgrade`, then reboot when `/run/reboot-required` exists and
+check `uname -r` against `proxmox-boot-tool kernel list`.
+
+## Changing access remotely without locking yourself out
+
+Every change that can cut off SSH or the web UI is applied with a **rollback timer armed first**,
+then tested from a new connection, and only then made permanent:
+
+```bash
+systemd-run --unit=adlab-rollback --on-active=180 <command that undoes the change>
+# apply the change, then test from a NEW session (and from the web UI)
+systemctl stop adlab-rollback.timer   # only after every test passed
+```
+
+If the change locks you out, the timer undoes it three minutes later. Keep physical console
+access available regardless.
+
+## SSH: keys only
+
+`/etc/ssh/sshd_config.d/10-adlab-hardening.conf` (the main file includes this directory before its
+own `PermitRootLogin yes`, and OpenSSH keeps the first value it reads):
+
+```text
+PermitRootLogin prohibit-password
+PasswordAuthentication no
+KbdInteractiveAuthentication no
+```
+
+Apply with `sshd -t && systemctl reload ssh` (a reload keeps open sessions). Install your public
+key **before** this, and check that a password attempt fails with
+`Permission denied (publickey)`. The web UI still signs in through PAM.
+
+## Datacenter firewall
+
+`/etc/pve/firewall/cluster.fw`:
+
+```text
+[OPTIONS]
+enable: 1
+policy_in: DROP
+policy_out: ACCEPT
+
+[IPSET management]
+192.168.1.0/24
+
+[RULES]
+IN ACCEPT -source +management -p icmp -log nolog
+```
+
+The `management` IPSet gets the web UI (8006), SSH (22) and the console ports automatically;
+everything else inbound is dropped. Here it is the whole home LAN, by the maintainer's choice;
+on a shared network, list only your own machines. Write it with `enable: 0`, run
+`pve-firewall compile` to catch mistakes, then arm the rollback with `pve-firewall stop` and
+switch to `enable: 1`.
+
+Verification from another machine on the LAN: 22, 8006 and 3128 answer, ping replies, and a port
+that listens but is not management, such as rpcbind (111), no longer answers.
