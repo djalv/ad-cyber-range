@@ -51,18 +51,20 @@ only point downward, and CI enforces that with
 Detailed rules and examples are in
 [`docs/engineering/coding-standards.md`](./engineering/coding-standards.md#2-layered-architecture--ci-import-linter--ruff-tid251).
 
-## Addressing plan (illustrative)
+## Addressing plan
 
-| Logical segment | Example CIDR | Purpose |
+| Logical segment | CIDR (VLAN) | Purpose |
 |---|---|---|
-| LAB-CLIENT | 172.29.10.0/24 | Workstations and authorized initial access |
-| LAB-SERVER | 172.29.20.0/24 | Member servers and applications |
-| LAB-IDENTITY | 172.29.30.0/24 | AD DS, DNS and identity services |
-| LAB-DMZ | 172.29.40.0/24 | Fictitious services exposed to the student |
-| LAB-TELEMETRY | 172.29.50.0/24 | Event collection, when the scenario includes it |
+| LAB-CLIENT | 10.29.10.0/24 (10) | Workstations and authorized initial access |
+| LAB-SERVER | 10.29.20.0/24 (20) | Member servers and applications |
+| LAB-IDENTITY | 10.29.30.0/24 (30) | AD DS, DNS and identity services |
+| LAB-DMZ | 10.29.40.0/24 (40) | Fictitious services exposed to the student |
+| LAB-TELEMETRY | 10.29.50.0/24 (50) | Event collection, when the scenario includes it |
 
-The ranges are examples. The real ones come from the homelab inventory, its routing and the
-VPNs in use, and every real management network stays **outside** this space.
+[ADR-0020](./adr/0020-lab-addressing-plan.md) fixes these ranges: the third octet is the VLAN,
+the WireGuard tunnel is 10.220.0.0/24, and no range may overlap the home LAN, Docker's default
+pools (which is why the specification's 172.29.x example was dropped) or a VPN in use. Every
+real management network stays **outside** this space.
 
 ## Placement modes
 

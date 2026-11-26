@@ -39,6 +39,8 @@ uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   request, since GitHub secret scanning is not available for this private repository; Dependabot
   alerts and security updates are enabled.
 - CONTRIBUTING describes the daily routine of the build plan.
+- ADR-0020 (the lab addressing plan): 10.29.<VLAN>.0/24 per segment and the 10.220.0.0/24
+  WireGuard tunnel.
 
 ### Changed
 - All repository content is written in English; the specification (v1.2) and the daily plan
@@ -62,6 +64,10 @@ uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - Progress lives on the GitHub Project: `make plan PROGRESS=1` copies each day's Status and
   Actual (h) into the workbook, so its dashboard shows real progress; the weekly review and
   the "How to use" sheet no longer ask for hand edits that regeneration would erase.
+- The lab moved from 172.29.x to 10.29.x (ADR-0020): 172.29.0.0/16 lies inside Docker's default
+  address pools, so a Docker network on a client could capture the tunnel's traffic. Terraform
+  defaults, the reference WireGuard and Ansible examples, the architecture doc and the plan
+  follow.
 
 ### Fixed
 - `make lint` swallowed yamllint, ansible-lint and terraform failures (`cmd && lint || echo`).

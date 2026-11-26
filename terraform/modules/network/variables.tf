@@ -4,13 +4,13 @@ variable "run_id" {
 }
 
 variable "segments" {
-  description = "Logical lab segments to create (name => CIDR; illustrative addressing)."
+  description = "Logical lab segments to create (name => CIDR; ADR-0020, third octet = VLAN)."
   type        = map(string)
   default = {
-    "LAB-CLIENT"    = "172.29.10.0/24"
-    "LAB-SERVER"    = "172.29.20.0/24"
-    "LAB-IDENTITY"  = "172.29.30.0/24"
-    "LAB-DMZ"       = "172.29.40.0/24"
-    "LAB-TELEMETRY" = "172.29.50.0/24"
+    "LAB-CLIENT"    = "10.29.10.0/24"
+    "LAB-SERVER"    = "10.29.20.0/24"
+    "LAB-IDENTITY"  = "10.29.30.0/24"
+    "LAB-DMZ"       = "10.29.40.0/24"
+    "LAB-TELEMETRY" = "10.29.50.0/24"
   }
 }
