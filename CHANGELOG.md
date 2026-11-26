@@ -46,8 +46,11 @@ uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   paths did not change are skipped by `.github/scripts/changed-paths.sh`.
 - Daily plan: the controller runs in an unprivileged LXC container on the host's management
   network (created on day 6, tooled on day 7), and the laptop is only the student station, with
-  Kali installed natively in dual boot (day 12). The RAM budget counts the container (0.5 GB),
-  leaving 10.4 GB for a scenario.
+  Kali installed natively in dual boot (day 12). The RAM budget counts the container (0.5 GB)
+  and starts from the measured host, leaving 10.15 GiB for a scenario (ADR-0019).
+- Daily plan: the Downloads sheet records how each medium was verified on day 2 (vendor
+  checksum, signature, independent reference or byte-for-byte comparison), and day 4 no longer
+  prepares a Proxmox installation stick, since Proxmox was already installed.
 
 ### Fixed
 - `make lint` swallowed yamllint, ansible-lint and terraform failures (`cmd && lint || echo`).
