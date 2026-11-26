@@ -28,6 +28,9 @@ uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - A strict quality gate in CI: an explicit, broad ruff rule set (Google docstrings, naming,
   complexity, security), `mypy --strict`, architecture contracts (import-linter), a 90%
   coverage floor, ansible-lint with the production profile, ShellCheck and PSScriptAnalyzer.
+- `scripts/host-inventory.sh`: a read-only report that checks a candidate Proxmox host against
+  the Basic profile (virtualization, IOMMU, RAM, disk, wired NIC, UEFI) without printing serial
+  numbers, MAC or IP addresses.
 
 ### Changed
 - All repository content is written in English; the specification (v1.2) and the daily plan
