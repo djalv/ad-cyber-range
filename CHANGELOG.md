@@ -44,6 +44,9 @@ uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - `docs/guides/proxmox-host.md`: how the lab host was hardened on day 5 (key-only SSH, the
   datacenter firewall, rollback timers for remote changes) and the tested versions in the
   support matrix (Proxmox VE 9.3.1, kernel 7.0.14-30-pve).
+- `docs/network-plan.md`: the lab's networks as built on day 6: `vmbr1` with no host address
+  (not even IPv6 link-local), the controller LXC 200 at .240, Proxmox ID ranges, firewalls and
+  the overlap check.
 
 ### Changed
 - All repository content is written in English; the specification (v1.2) and the daily plan

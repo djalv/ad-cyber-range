@@ -1,0 +1,73 @@
+# Network plan
+
+The lab's networks as built, following [ADR-0020](./adr/0020-lab-addressing-plan.md) (ranges) and
+[ADR-0019](./adr/0019-basic-profile-16gb.md) (hardware and roles). Update this page whenever an
+address, a bridge or a VLAN changes.
+
+```text
+ Home LAN / management  192.168.1.0/24  (the ISP also announces IPv6 by SLAAC)
+ ├── router              .1     DNS and default gateway
+ ├── laptop              DHCP   development OS + Kali (student station)
+ ├── Windows PC          DHCP   optional development machine
+ └── pve01               .50    Proxmox VE, vmbr0 on the USB 1 Gb/s adapter
+      │
+      ├── vmbr0  (VLAN-aware, management)
+      │    ├── adlab-ctl   LXC 200   .240   controller: adlab, Terraform, Ansible, tokens, state
+      │    └── OPNsense    VM 201    .241   WAN of the containment gateway (day 8)
+      │                                │
+      │                                │ LAN trunk (tagged VLANs)
+      └── vmbr1  (VLAN-aware, no physical port, no host address)
+           ├── VLAN 10  LAB-CLIENT     10.29.10.0/24   gateway .1
+           ├── VLAN 20  LAB-SERVER     10.29.20.0/24   gateway .1
+           ├── VLAN 30  LAB-IDENTITY   10.29.30.0/24   gateway .1
+           ├── VLAN 40  LAB-DMZ        10.29.40.0/24   (reserved)
+           └── VLAN 50  LAB-TELEMETRY  10.29.50.0/24   (reserved, unused in the Basic profile)
+
+ WireGuard on the OPNsense WAN: 10.220.0.0/24
+   .1 OPNsense · .2 admin peer (the controller) · .10 student peer (Kali)
+```
+
+## Static addresses
+
+| Address | Host | Notes |
+|---|---|---|
+| 192.168.1.1 | Home router | DNS and gateway for management |
+| 192.168.1.50 | `pve01` (Proxmox) | `vmbr0`; FQDN `pve01.neto-lab.lan` |
+| 192.168.1.240 | `adlab-ctl` (LXC 200) | Controller; reserved in the router's DHCP |
+| 192.168.1.241 | OPNsense WAN (VM 201) | Created on day 8; reserved in the router's DHCP |
+
+## Bridges
+
+| Bridge | Port | Host address | Purpose |
+|---|---|---|---|
+| `vmbr0` | USB adapter `enx00e04c444028` | 192.168.1.50/24 | Management and the home LAN |
+| `vmbr1` | none | **none**, IPv4 or IPv6 (`ipv6-addrgen off`) | Lab trunk behind OPNsense only |
+
+`vmbr1` has no address of any kind, so nothing in the lab can reach the hypervisor through it:
+the precondition of gate G2d. Check it with `ip -br a` (no address on `vmbr1`) and
+`ip -d link show vmbr1` (`addrgenmode none`). The onboard port (`nic0`) is unused.
+
+## Proxmox IDs
+
+| Range | Use |
+|---|---|
+| 100–199 | The maintainer's own VMs (not part of the lab) |
+| 200–209 | Permanent lab infrastructure: 200 `adlab-ctl`, 201 OPNsense |
+| 1000+ | Scenario VMs, created and destroyed by the engine |
+| 9000–9099 | Image templates built by Packer |
+
+## Firewalls
+
+- **Datacenter** (`cluster.fw`): inbound DROP; management (8006, 22, consoles) and ping only
+  from the `management` IPSet, which is the home LAN by the maintainer's choice
+  ([guide](./guides/proxmox-host.md#datacenter-firewall)).
+- **Controller** (`200.fw`): inbound DROP; SSH and ping only from the `management` IPSet. The IPSet
+  is IPv4-only, so the controller's SLAAC IPv6 address accepts nothing inbound (tested).
+- **Lab boundary**: OPNsense, default deny, from day 9.
+
+## Overlap check (2026-11-26)
+
+No lab or tunnel range overlaps the home LAN (192.168.1.0/24), Docker's default pools
+(172.17.0.0/16 to 172.31.0.0/16 and 192.168.0.0/16) or any VPN on the laptop (none configured).
+The lab is IPv4-only; OPNsense disables IPv6 on the lab interfaces on day 8. Repeat this check
+when a machine gains a VPN or a container network.
