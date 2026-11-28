@@ -312,17 +312,17 @@ DAYS = [
         task="The OPNsense VM (permanent containment gateway)",
         steps=[
             "Create the VM by hand (permanent infrastructure, outside any run): 2 vCPU, 1.5 GB RAM without ballooning, 16 GB disk.",
-            "NIC1 = vmbr0 (WAN, static IP on the home LAN); NIC2 = vmbr1 (lab trunk).",
-            "Install OPNsense, assign WAN/LAN and create VLAN interfaces 10/20/30 on NIC2, each with a .1 gateway.",
+            "NIC1 = vmbr0 (WAN) created with link_down=1, NIC2 = vmbr1 (lab trunk). Keep the WAN link down until it has its static address: the default LAN is 192.168.1.1/24 with a DHCP server, which collides with most home routers.",
+            "Install OPNsense (UFS; give the VM 3 GB just for the install), assign WAN/LAN and create VLAN interfaces 10/20/30 on NIC2, each with a .1 gateway and no DHCP server.",
             "On the WAN (which is RFC 1918), untick “Block private networks”.",
-            "Restrict the OPNsense web UI and SSH to the WAN, from the controller and your development machine only (System › Settings › Administration).",
+            "Management on the WAN only: web UI and keys-only SSH listen there, the anti-lockout rule is off, and the WAN rules for 443/22 have reply-to disabled (their clients share the WAN subnet).",
             "Disable IPv6 on the lab interfaces.",
             "Export the XML backup to the secret store (outside the repo); document it in networking/opnsense/ without secrets; PR.",
         ],
         done="OPNsense up; web UI reachable only from management; lab VLANs routed.",
         hours=3.5,
         dep="6",
-        risks="This VM is never rebuilt by reset or destroy (ADR-0008). 1.5 GB because every megabyte counts in the Basic profile.",
+        risks="This VM is never rebuilt by reset or destroy (ADR-0008). 1.5 GB because every megabyte counts in the Basic profile. networking/opnsense/README.md lists the traps met on the first build.",
     ),
     # 9
     Day(

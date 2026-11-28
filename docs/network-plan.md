@@ -66,6 +66,8 @@ the precondition of gate G2d. Check it with `ip -br a` (no address on `vmbr1`) a
   leave the uplink and no SYN-ACK comes back, while the laptop's IPv6 works), and a half-working
   IPv6 made Python clients hang before falling back to IPv4. `adlab-ipv4-only.service` applies
   `disable_ipv6` at boot, because `systemd-sysctl` does not run inside an LXC.
+- **Gateway** (OPNsense, [as built](../networking/opnsense/README.md)): management (443, 22) only on
+  its WAN address, from the home LAN; IPv6 not allowed.
 - **Lab boundary**: OPNsense, default deny, from day 9.
 
 ## Overlap check (2026-11-26)

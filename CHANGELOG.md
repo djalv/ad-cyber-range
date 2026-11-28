@@ -52,6 +52,10 @@ uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   `local-lvm`, `vmbr1` and (Packer) the ISO storage, and privilege-separated tokens that
   expire on 2027-06-30, kept in an age-encrypted store on the controller; 13 positive and
   negative API tests. The controller's toolchain versions are in the support matrix.
+- `networking/opnsense/README.md` and `bootstrap.php`: the containment gateway as built on day 8
+  (VM 201, OPNsense 26.1.6, WAN 192.168.1.241, lab VLANs 10/20/30 at .1, management on the WAN
+  only, keys-only SSH, IPv6 off) and the traps met: the installer's default LAN collides with
+  the home router, the install needs 3 GB, and `reply-to` breaks management from the WAN subnet.
 
 ### Changed
 - All repository content is written in English; the specification (v1.2) and the daily plan
