@@ -12,6 +12,8 @@ in [the support matrix](../support-matrix.md#tested-versions).
   renamed to `*.sources.disabled`, which apt ignores.
 - Time: chrony (the default) must report `System clock synchronized: yes`.
 - KSM: `ksmtuned` active; it starts sharing pages when memory gets tight.
+- Kernel module `wireguard` loaded at boot (`/etc/modules-load.d/wireguard.conf`, day 10): the
+  controller's container uses the host's kernel and cannot load modules itself.
 
 Upgrade with `apt update && apt full-upgrade`, then reboot when `/run/reboot-required` exists and
 check `uname -r` against `proxmox-boot-tool kernel list`.

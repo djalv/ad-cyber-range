@@ -78,6 +78,8 @@ What the lab actually runs, recorded as each component is installed. The hardwar
 | LXC (`lxc-pve`) | 7.0.0-2 | 2026-11-26, day 5 | for the controller container (day 6) |
 | `pve-firewall` / `ifupdown2` | 6.0.9 / 3.3.0-1+pmx14 | 2026-11-26, day 5 | |
 | OPNsense (VM 201) | 26.1.6_2 (FreeBSD 14.3) | 2026-11-28, day 8 | DVD 26.1.6 installer, UFS |
+| WireGuard on OPNsense | FreeBSD 14.3 kernel `if_wg`, OPNsense core | 2026-11-28, day 10 | instance `adlab` (`wg0`) |
+| WireGuard on the host | `wireguard` module of kernel 7.0.14-30-pve | 2026-11-28, day 10 | loaded at boot, for the controller's container |
 | Alpine Linux, G2 probes (VMs 208, 209) | 3.24.4 virt (kernel 6.18.60), BusyBox 1.37.0 | 2026-11-28, day 9 | live ISO, no disk, serial console |
 
 On the controller (`adlab-ctl`, LXC 200, Debian 13.8):

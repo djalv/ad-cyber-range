@@ -63,6 +63,14 @@ uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - `docs/acceptance/`: gate evidence for the permanent infrastructure. The first record is G2 for
   that policy: 5 positive and 25 negative tests from two diskless Alpine probes (VMs 208 and 209,
   driven over their serial consoles), with zero packets leaked in three captures on the host.
+- WireGuard on day 10: `networking/opnsense/wireguard.php` builds the instance `adlab` (UDP
+  51820, 10.220.0.1/24) and the peers `admin-controller` (.2, the controller's `wg-adlab`, up at
+  boot) and `student` (.10). Each side generates its own keys. The tunnel rules in `policy.php`
+  let the student reach `RUN_SCOPE`. The controller reaches SSH, WinRM and ping only through
+  ADMIN_PATH, which is off by default; `admin-path.php` toggles it and kills open states when
+  closing. `networking/wireguard/README.md` describes the build. The N-01 record has 11 positive
+  and 38 negative tests, with a throwaway client that routed everything into the tunnel; it
+  includes a spoofed admin address and an open session cut by ADMIN_PATH.
 
 ### Changed
 - All repository content is written in English; the specification (v1.2) and the daily plan

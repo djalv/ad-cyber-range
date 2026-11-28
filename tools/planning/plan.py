@@ -353,16 +353,16 @@ DAYS = [
         steps=[
             "VPN › WireGuard: instance wg0 on the WAN, port 51820, tunnel 10.220.0.1/24.",
             "Peer `admin-controller` (10.220.0.2/32): key generated on the controller LXC; the private key never leaves it.",
-            "Peer `student` (10.220.0.10/32): a temporary key, replaced on day 12 by one generated inside Kali.",
-            "Rules on the WireGuard interface: admin → WinRM 5985/5986, SSH and ICMP to LAB_NETS (rule ADMIN_PATH, which the engine will toggle); student → only the in-scope LAB_NETS; peer-to-peer and → MGMT blocked.",
+            "Peer `student` (10.220.0.10/32): a temporary key from a throwaway test client (a network namespace on the controller, key generated in memory), replaced on day 12 by one generated inside Kali.",
+            "Rules on the WireGuard interface: admin → WinRM 5985/5986, SSH and ICMP to LAB_NETS (rule ADMIN_PATH, off by default, which the engine will toggle; closing it also kills open states); student → only the in-scope LAB_NETS; peer-to-peer and → MGMT blocked.",
             "Split tunnel on the client: AllowedIPs = 10.29.10.0/24, 10.29.20.0/24, 10.29.30.0/24 (never 0.0.0.0/0).",
-            "Test N-01: the peer reaches the probe; it does not reach the LAN, the UI or :8006.",
+            "Test N-01: the peer reaches the probe; it does not reach the LAN, the UI or :8006, even with a test client that routes 0.0.0.0/0 into the tunnel or claims the other peer's address.",
             "Update networking/wireguard/ (no keys); PR.",
         ],
         done="Two peers with distinct scopes work; N-01 recorded.",
         hours=3.5,
         dep="9",
-        risks="AllowedIPs does not replace the firewall (ADR-0005): authorization is always the stateful rule. WireGuard in the LXC uses the host kernel's module; if `wg-quick up` fails there, check `lsmod | grep wireguard` on the host.",
+        risks="AllowedIPs does not replace the firewall (ADR-0005): authorization is always the stateful rule. WireGuard in the LXC uses the host kernel's module: load it at boot on the host (/etc/modules-load.d/wireguard.conf); if `wg-quick up` fails there, check `lsmod | grep wireguard` on the host. networking/opnsense/wireguard.php and admin-path.php do the gateway side.",
     ),
     # 11
     review(

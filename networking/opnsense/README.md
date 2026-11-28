@@ -19,8 +19,10 @@ rebuilt by a run. Built on plan day 8; its addresses follow
 | LAB_IDENTITY | `vtnet1_vlan30` on `vmbr1`, 10.29.30.1/24, no DHCP server |
 | IPv6 | Not allowed anywhere |
 | Management | Web UI (443) and SSH (22, keys only) listen on the WAN address only; anti-lockout off |
-| WAN rules | Pass TCP 443 and 22 from the WAN subnet to the firewall, `reply-to` disabled |
+| WAN rules | Pass TCP 443 and 22 from the WAN subnet to the firewall, and UDP 51820 (WireGuard, day 10), all with `reply-to` disabled |
 | Lab rules | Default deny on the `LAB` group (VLANs 10, 20, 30), day 9: [policy.reference.md](./policy.reference.md) |
+| WireGuard | Instance `adlab` (`wg0`), 10.220.0.1/24, peers `admin-controller` and `student`, day 10: [networking/wireguard](../wireguard/README.md) |
+| Tunnel rules | On the `wireguard` group; ADMIN_PATH off by default ([`admin-path.php`](./admin-path.php)) |
 | Outbound NAT | Manual, with no rules |
 | DNS and DHCP | None: Unbound and dnsmasq are off; the gateway resolves through the home router |
 | NTP | `ntpd` syncs from the OPNsense pool and serves the lab gateways |
@@ -61,17 +63,28 @@ with a key and refuses passwords, `sockstat -4l` shows 22 and 443 only on 192.16
 127.0.0.1, and the router's MAC is still the one behind 192.168.1.1. Verify the SSH host key
 against the console (`ssh-keygen -lf /conf/sshd/ssh_host_ed25519_key.pub`) before trusting it.
 
-## The lab policy (day 9)
+## The policy and the tunnel (days 9 and 10)
 
-8. **[`policy.php`](./policy.php)** (run as root on the gateway, any number of times) applies the
+8. **[`wireguard.php`](./wireguard.php)** `ADMIN_PUBLIC_KEY STUDENT_PUBLIC_KEY` enables WireGuard
+   and creates or updates the instance `adlab` and its two peers, generating the gateway's key
+   pair the first time; it prints the gateway's public key. See
+   [networking/wireguard](../wireguard/README.md).
+9. **[`policy.php`](./policy.php)** (run as root on the gateway, any number of times) applies the
    default-deny policy described in [policy.reference.md](./policy.reference.md): it removes the
    installer's "allow LAN to any" rules, sets outbound NAT to manual with no rules, turns off
-   Unbound and dnsmasq, and writes the aliases, the `LAB` interface group and the eight rules.
-   Copy it over and run it behind a rollback timer: `daemon -f` (without `-f` the timer holds
-   the SSH session open until it fires).
+   Unbound and dnsmasq, and writes the aliases, the `LAB` interface group and the rules of the
+   lab, the tunnel and WireGuard's WAN port. Its tunnel rules need the WireGuard group, so it runs
+   after `wireguard.php`.
+10. **[`admin-path.php`](./admin-path.php)** `on|off|status` opens and closes ADMIN_PATH; it lives
+    in `/root` on the gateway.
+
+Copy the scripts over and run them behind a rollback timer: `daemon -f` (without `-f` the timer
+holds the SSH session open until it fires). Back up `config.xml` to the controller afterwards.
+`configctl dnsmasq stop` reports `Error (1)` when dnsmasq is already stopped; that is harmless.
 
 Two traps of the new rule model (*Firewall › Rules [new]*), both handled by the script: an
 interface group is not a valid rule interface until it is registered
 (`configctl interface invoke registration`), and the rule fields cache the aliases and
 interfaces they accept, so the rules are written by a second PHP process after the aliases and
-the group are saved. The day 8 management rules on the WAN are still legacy rules.
+the group are saved. `wireguard.php` splits the same way: an instance's peer list accepts only
+peers already saved. The day 8 management rules on the WAN are still legacy rules.

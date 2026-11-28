@@ -23,9 +23,16 @@ address, a bridge or a VLAN changes.
            ├── VLAN 40  LAB-DMZ        10.29.40.0/24   (reserved)
            └── VLAN 50  LAB-TELEMETRY  10.29.50.0/24   (reserved, unused in the Basic profile)
 
- WireGuard on the OPNsense WAN: 10.220.0.0/24
+ WireGuard on the OPNsense WAN (192.168.1.241, UDP 51820): 10.220.0.0/24
    .1 OPNsense · .2 admin peer (the controller) · .10 student peer (Kali)
 ```
+
+## WireGuard
+
+Built on day 10 ([as built](../networking/wireguard/README.md)). The instance `adlab` (`wg0`)
+listens on the gateway's WAN, reachable from the home LAN only. The controller's tunnel
+`wg-adlab` is up from boot and routes only the three lab /24s, but reaches nothing until
+ADMIN_PATH is opened. The `student` peer belongs to Kali from day 12.
 
 ## Static addresses
 
@@ -74,6 +81,9 @@ the precondition of gate G2d. Check it with `ip -br a` (no address on `vmbr1`) a
   gateway's ping and NTP; no NAT, no DNS or DHCP on the gateway
   ([policy](../networking/opnsense/policy.reference.md),
   [G2 evidence](./acceptance/2026-11-28-g2-day09-default-deny.md)).
+- **Tunnel**: since day 10, the student reaches `RUN_SCOPE` and the controller reaches SSH, WinRM
+  and ping on the lab only while ADMIN_PATH is open; no peer reaches the gateway, another peer,
+  management or the Internet ([N-01 evidence](./acceptance/2026-11-28-n01-day10-wireguard.md)).
 
 ## Overlap check (2026-11-26)
 
