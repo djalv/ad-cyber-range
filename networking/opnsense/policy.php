@@ -1,11 +1,12 @@
 <?php
-/* AD Cyber Range, plan day 9: the lab's default-deny containment policy.
+/* AD Cyber Range, plan days 9 and 10: the lab's default-deny containment policy, with the
+ * WireGuard tunnel's rules.
  *
- * Run as root on the gateway, after bootstrap.php:
+ * Run as root on the gateway, after bootstrap.php and wireguard.php:
  *     php policy.php
  * It is idempotent. Each run replaces the aliases, the interface group and the rules it owns
  * (descriptions starting with "adlab: "), so changing the policy means editing this file and
- * running it again. policy.reference.md explains every rule. */
+ * running it again; ADMIN_PATH comes back disabled. policy.reference.md explains every rule. */
 require_once('script/load_phalcon.php');
 require_once('config.inc');
 require_once('util.inc');   // write_config() needs shell_safe() from here
@@ -23,20 +24,47 @@ $aliases = [
                     'Management: the home LAN, Proxmox, the controller and the gateway WAN'],
     'ADMIN_CONTROLLER' => ['host', ['192.168.1.240'], 'The controller (adlab-ctl)'],
     'RFC1918' => ['network', ['10.0.0.0/8', '172.16.0.0/12', '192.168.0.0/16'], 'Private IPv4 (RFC 1918)'],
+    'VPN_NET' => ['network', ['10.220.0.0/24'], 'The WireGuard tunnel (ADR-0020)'],
+    'VPN_ADMIN' => ['host', ['10.220.0.2'], 'The controller peer, admin-controller'],
+    'VPN_STUDENTS' => ['host', ['10.220.0.10'], 'The student peers'],
+    'RUN_SCOPE' => ['network', ['10.29.10.0/24', '10.29.20.0/24', '10.29.30.0/24'],
+                    'What the students may reach: the segments of the current run'],
+    'ADMIN_PORTS' => ['port', ['22', '5985', '5986'], 'SSH and WinRM (HTTP, HTTPS)'],
 ];
 
-// Evaluated in this order on the LAB group, inbound, first match wins:
-// [action, family, protocol, source, destination, port, ICMP type, log, description]
+// [interface, action, description, fields]; every rule is inbound and quick, so on each interface
+// the first match wins, in this order.
 $rules = [
-    ['block', 'inet6', 'any', 'any', 'any', '', '', true, 'No IPv6 in the lab'],
-    ['pass', 'inet', 'ICMP', 'LAB_NETS', 'LAB_GATEWAYS', '', 'echoreq', false, 'Ping the gateway'],
-    ['pass', 'inet', 'UDP', 'LAB_NETS', 'LAB_GATEWAYS', '123', '', false, 'NTP from the gateway'],
+    ['LAB', 'block', 'No IPv6 in the lab', ['ipprotocol' => 'inet6', 'log' => '1']],
+    ['LAB', 'pass', 'Ping the gateway',
+     ['protocol' => 'ICMP', 'icmptype' => 'echoreq', 'source_net' => 'LAB_NETS', 'destination_net' => 'LAB_GATEWAYS']],
+    ['LAB', 'pass', 'NTP from the gateway',
+     ['protocol' => 'UDP', 'source_net' => 'LAB_NETS', 'destination_net' => 'LAB_GATEWAYS', 'destination_port' => '123']],
     // Before the next rule: the gateway's own lab addresses are inside LAB_NETS.
-    ['block', 'inet', 'any', 'any', '(self)', '', '', true, 'Nothing else on the gateway (web UI, SSH, DNS)'],
-    ['pass', 'inet', 'any', 'LAB_NETS', 'LAB_NETS', '', '', false, 'Traffic inside the run'],
-    ['block', 'inet', 'any', 'any', 'MGMT_NETS', '', '', true, 'Lab to management'],
-    ['block', 'inet', 'any', 'any', 'RFC1918', '', '', true, 'Lab to other private networks'],
-    ['block', 'inet', 'any', 'any', 'any', '', '', true, 'Lab to the Internet'],
+    ['LAB', 'block', 'Nothing else on the gateway (web UI, SSH, DNS)', ['destination_net' => '(self)', 'log' => '1']],
+    ['LAB', 'pass', 'Traffic inside the run', ['source_net' => 'LAB_NETS', 'destination_net' => 'LAB_NETS']],
+    ['LAB', 'block', 'Lab to management', ['destination_net' => 'MGMT_NETS', 'log' => '1']],
+    ['LAB', 'block', 'Lab to other private networks', ['destination_net' => 'RFC1918', 'log' => '1']],
+    ['LAB', 'block', 'Lab to the Internet', ['log' => '1']],
+
+    ['wireguard', 'block', 'No IPv6 in the tunnel', ['ipprotocol' => 'inet6', 'log' => '1']],
+    ['wireguard', 'block', 'Nothing on the gateway from the tunnel', ['destination_net' => '(self)', 'log' => '1']],
+    // ADMIN_PATH: off by default; the engine (admin-path.php until then) opens it for a deploy.
+    ['wireguard', 'pass', 'ADMIN_PATH: SSH and WinRM from the controller',
+     ['enabled' => '0', 'protocol' => 'TCP', 'source_net' => 'VPN_ADMIN', 'destination_net' => 'LAB_NETS',
+      'destination_port' => 'ADMIN_PORTS']],
+    ['wireguard', 'pass', 'ADMIN_PATH: ping from the controller',
+     ['enabled' => '0', 'protocol' => 'ICMP', 'icmptype' => 'echoreq', 'source_net' => 'VPN_ADMIN',
+      'destination_net' => 'LAB_NETS']],
+    ['wireguard', 'pass', 'Student: the run scope', ['source_net' => 'VPN_STUDENTS', 'destination_net' => 'RUN_SCOPE']],
+    ['wireguard', 'block', 'Tunnel peer to peer', ['destination_net' => 'VPN_NET', 'log' => '1']],
+    ['wireguard', 'block', 'Tunnel to management', ['destination_net' => 'MGMT_NETS', 'log' => '1']],
+    ['wireguard', 'block', 'Tunnel to anything else', ['log' => '1']],
+
+    // The peers are on the home LAN, as is the WAN: reply-to would send the answers to the router.
+    ['wan', 'pass', 'WireGuard from the home LAN',
+     ['protocol' => 'UDP', 'source_net' => 'wan', 'destination_net' => 'wanip', 'destination_port' => '51820',
+      'disablereplyto' => '1']],
 ];
 
 function save_model($model, $what)
@@ -75,12 +103,12 @@ if (($argv[1] ?? '') === '--rules') {
     foreach ($owned as $uuid) {
         $filter->rules->rule->del($uuid);
     }
-    foreach ($rules as $i => [$action, $family, $protocol, $source, $destination, $port, $icmp, $log, $descr]) {
-        $filter->rules->rule->Add()->setNodes([
+    foreach ($rules as $i => [$interface, $action, $descr, $fields]) {
+        $filter->rules->rule->Add()->setNodes($fields + [
             'enabled' => '1', 'sequence' => (string)(100 + 10 * $i), 'action' => $action, 'quick' => '1',
-            'interface' => 'LAB', 'direction' => 'in', 'ipprotocol' => $family, 'protocol' => $protocol,
-            'icmptype' => $icmp, 'source_net' => $source, 'destination_net' => $destination,
-            'destination_port' => $port, 'log' => $log ? '1' : '0', 'description' => OWNER . $descr,
+            'interface' => $interface, 'direction' => 'in', 'ipprotocol' => 'inet', 'protocol' => 'any',
+            'icmptype' => '', 'source_net' => 'any', 'destination_net' => 'any', 'destination_port' => '',
+            'log' => '0', 'disablereplyto' => '0', 'description' => OWNER . $descr,
         ]);
     }
     save_model($filter, 'rules');

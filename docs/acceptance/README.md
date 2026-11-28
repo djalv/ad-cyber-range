@@ -14,3 +14,4 @@ to the git-ignored `runs/` and `evidence/` directories ([evaluation.md](../evalu
 | Date | Gate | Subject | Result |
 |---|---|---|---|
 | 2026-11-28 | G2 | [The lab's default-deny policy (day 9)](./2026-11-28-g2-day09-default-deny.md) | PASS |
+| 2026-11-28 | N-01 | [The WireGuard tunnel and its two peers (day 10)](./2026-11-28-n01-day10-wireguard.md) | PASS |

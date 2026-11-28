@@ -14,11 +14,13 @@
 **Kill switch:** losing the controller or the tunnel keeps everything blocked. Reopening access
 requires passing gate G2 again. See [`docs/acceptance-gates.md`](../../docs/acceptance-gates.md).
 
-## As implemented (plan day 9)
+## As implemented (plan days 9 and 10)
 
-The lab half of that policy, without the VPN rows: WireGuard arrives on day 10 and the student
-rules with it. [`policy.php`](./policy.php) applies everything below and is the source of truth;
-run it again after editing it. First evidence: [G2, day 9](../../docs/acceptance/2026-11-28-g2-day09-default-deny.md).
+The lab's rules came on day 9, the tunnel's on day 10; the external collector is not built yet.
+[`policy.php`](./policy.php) applies everything below and is the source of truth; run it again
+after editing it (after [`wireguard.php`](./wireguard.php), whose WireGuard group the tunnel
+rules need). Evidence: [G2, day 9](../../docs/acceptance/2026-11-28-g2-day09-default-deny.md) and
+[N-01, day 10](../../docs/acceptance/2026-11-28-n01-day10-wireguard.md).
 
 ### Aliases
 
@@ -29,6 +31,11 @@ run it again after editing it. First evidence: [G2, day 9](../../docs/acceptance
 | `MGMT_NETS` | network | 192.168.1.0/24 (home LAN), .50 (Proxmox), .240 (controller), .241 (gateway WAN) |
 | `ADMIN_CONTROLLER` | host | 192.168.1.240, for the control-plane rules of later days |
 | `RFC1918` | network | 10.0.0.0/8, 172.16.0.0/12, 192.168.0.0/16 |
+| `VPN_NET` | network | 10.220.0.0/24: the WireGuard tunnel |
+| `VPN_ADMIN` | host | 10.220.0.2: the controller's peer, `admin-controller` |
+| `VPN_STUDENTS` | host | 10.220.0.10: the student peer |
+| `RUN_SCOPE` | network | 10.29.10.0/24, 10.29.20.0/24, 10.29.30.0/24: what students may reach in the current run |
+| `ADMIN_PORTS` | port | 22, 5985, 5986: SSH and WinRM |
 
 `MGMT_NETS` names the hosts although the home LAN contains them, so the alias stays right if
 management ever leaves the home LAN.
@@ -56,7 +63,34 @@ what rule 8 would block anyway; they exist so that the log says *which* boundary
 to cross.
 
 Nothing passes from the WAN into the lab: the WAN has only the two management rules of day 8
-(443 and 22 to the firewall itself), and everything else meets OPNsense's default deny.
+(443 and 22 to the firewall itself) and WireGuard's UDP 51820 (day 10), and everything else meets
+OPNsense's default deny. The lab cannot open connections into the tunnel either: 10.220.0.0/24 is
+private, so rule 7 drops them, while the replies to connections the peers opened pass as state.
+
+### The tunnel
+
+Rules on the `wireguard` group (every WireGuard instance), inbound and quick, in this order. The
+source of a packet is trustworthy here: WireGuard drops any packet whose source is not in its
+peer's allowed IPs, so `VPN_ADMIN` is always the controller.
+
+| # | Action | Protocol | Source → destination | Log | Why |
+|---|---|---|---|---|---|
+| 1 | block | IPv6, any | any → any | yes | The tunnel is IPv4-only |
+| 2 | block | any | any → the firewall itself | yes | No web UI, SSH or DNS from a peer (G2d) |
+| 3 | pass, **off by default** | TCP `ADMIN_PORTS` | `VPN_ADMIN` → `LAB_NETS` | | **ADMIN_PATH**: SSH and WinRM for configuring a run |
+| 4 | pass, **off by default** | ICMP echo | `VPN_ADMIN` → `LAB_NETS` | | ADMIN_PATH: ping |
+| 5 | pass | any | `VPN_STUDENTS` → `RUN_SCOPE` | | The student works on the run's segments |
+| 6 | block | any | any → `VPN_NET` | yes | No peer reaches another |
+| 7 | block | any | any → `MGMT_NETS` | yes | No peer reaches management through the tunnel |
+| 8 | block | any | any → any | yes | Everything else: other segments, the Internet |
+
+ADMIN_PATH (rules 3 and 4) opens with [`admin-path.php`](./admin-path.php) `on` and closes with
+`off`, which also kills the controller's open connections: pf keeps the states of a disabled rule.
+Running `policy.php` again leaves ADMIN_PATH off. The engine will toggle it through the API
+(plan day 38).
+
+On the WAN: pass UDP 51820 from the WAN subnet to the WAN address, `reply-to` disabled, like the
+management rules (the peers share the WAN subnet).
 
 ### Around the rules
 
@@ -72,7 +106,9 @@ Nothing passes from the WAN into the lab: the WAN has only the two management ru
 - **IPv6** stays disabled on every interface (*Allow IPv6* off, interfaces `IFDISABLED`), so the
   kernel drops IPv6 before the filter; rule 1 is the second layer, which is why its counter
   stays at zero.
-- The policy keeps no state on the controller: stopping `adlab-ctl` changes nothing here (G2e).
+- The policy keeps no state on the controller: stopping `adlab-ctl` changes nothing here, and its
+  tunnel reaches nothing while ADMIN_PATH is off (G2e).
+- **No outbound NAT for the tunnel either**: 10.220.0.x never leaves the gateway translated.
 
 ### Check it
 
@@ -80,10 +116,13 @@ On the gateway (`ssh adlab-opn "sh -s"`):
 
 ```sh
 pfctl -sr | grep ' on LAB '          # the eight rules, in order
+pfctl -sr | grep ' on wireguard '    # six rules, eight while ADMIN_PATH is on
 pfctl -sn | grep -c '^nat '          # 0: no outbound NAT
 ifconfig -g LAB                      # vtnet1_vlan10, vtnet1_vlan20, vtnet1_vlan30
 sockstat -4l | grep -E ':53 |:67 '   # nothing
 pfctl -t LAB_NETS -T show            # and the other aliases
+php admin-path.php status            # off, unless a run is being configured
 ```
 
-Then the probe tests of the [G2 evidence](../../docs/acceptance/2026-11-28-g2-day09-default-deny.md).
+Then the probe tests of the [G2](../../docs/acceptance/2026-11-28-g2-day09-default-deny.md) and
+[N-01](../../docs/acceptance/2026-11-28-n01-day10-wireguard.md) evidence.
