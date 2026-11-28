@@ -334,15 +334,15 @@ DAYS = [
             "Aliases: LAB_NETS, MGMT_NETS (home LAN + Proxmox + OPNsense + the controller), ADMIN_CONTROLLER (the controller's IP), RFC1918.",
             "Rules on the lab VLANs: allow traffic between the run's VLANs; block LAB → MGMT_NETS/RFC1918; block LAB → anything (Internet), with logging.",
             "Manual outbound NAT with NO rule for LAB_NETS, so nothing leaves even if a filter rule goes wrong.",
-            "Block inet6 on the lab interfaces; no Unbound forwarding for the lab (the VMs will use the domain controller).",
+            "Block inet6 on the lab interfaces; no DNS or DHCP on the gateway (Unbound and dnsmasq off): the VMs will use the domain controller.",
             "NTP: OPNsense serves NTP on the lab VLANs (domain controllers sync from it).",
-            "Test with a throwaway probe (Alpine live ISO on VLAN 30): the gateway answers; the home LAN, the OPNsense UI, :8006 and the Internet are BLOCKED.",
+            "Test with diskless probes (Alpine live ISO on VLAN 30, plus a peer on VLAN 10 for inter-VLAN traffic), driven over the serial console: the gateway answers; the home LAN, the OPNsense UI, :8006 and the Internet are BLOCKED, and a capture on the gateway's WAN shows nothing leaving.",
             "Record this as the first G2 evidence in docs/acceptance/ and update policy.reference.md; PR.",
         ],
         done="Negative tests blocked, positive tests passing; evidence recorded.",
         hours=4,
         dep="8",
-        risks="A ping that works proves nothing about isolation. Test each boundary against destinations YOU own, never third-party networks.",
+        risks="A ping that works proves nothing about isolation. Test each boundary against destinations YOU own, never third-party networks. Block the gateway itself before allowing LAB_NETS → LAB_NETS: its lab addresses are inside LAB_NETS. networking/opnsense/policy.php applies the policy and handles the traps of the new rule model.",
     ),
     # 10
     Day(

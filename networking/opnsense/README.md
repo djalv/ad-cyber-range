@@ -20,8 +20,12 @@ rebuilt by a run. Built on plan day 8; its addresses follow
 | IPv6 | Not allowed anywhere |
 | Management | Web UI (443) and SSH (22, keys only) listen on the WAN address only; anti-lockout off |
 | WAN rules | Pass TCP 443 and 22 from the WAN subnet to the firewall, `reply-to` disabled |
+| Lab rules | Default deny on the `LAB` group (VLANs 10, 20, 30), day 9: [policy.reference.md](./policy.reference.md) |
+| Outbound NAT | Manual, with no rules |
+| DNS and DHCP | None: Unbound and dnsmasq are off; the gateway resolves through the home router |
+| NTP | `ntpd` syncs from the OPNsense pool and serves the lab gateways |
 | Root password | Generated on the controller, stored as `OPNSENSE_ROOT_PASSWORD` in its secret store |
-| Configuration backup | `config.xml`, age-encrypted, in the controller's secret store (`backups/`) |
+| Configuration backup | `config.xml`, age-encrypted, in the controller's secret store (`backups/`), taken after every change |
 
 The WAN rules admit the whole home LAN, as the maintainer chose for Proxmox; narrow the source to
 specific hosts on a shared network.
@@ -57,8 +61,17 @@ with a key and refuses passwords, `sockstat -4l` shows 22 and 443 only on 192.16
 127.0.0.1, and the router's MAC is still the one behind 192.168.1.1. Verify the SSH host key
 against the console (`ssh-keygen -lf /conf/sshd/ssh_host_ed25519_key.pub`) before trusting it.
 
-## Until day 9
+## The lab policy (day 9)
 
-The installer leaves its default "allow LAN to any" rules (IPv4 and IPv6) on LAB_CLIENT, and
-automatic outbound NAT. Nothing runs on `vmbr1` yet; day 9 replaces them with the default-deny
-policy before the first lab VM exists.
+8. **[`policy.php`](./policy.php)** (run as root on the gateway, any number of times) applies the
+   default-deny policy described in [policy.reference.md](./policy.reference.md): it removes the
+   installer's "allow LAN to any" rules, sets outbound NAT to manual with no rules, turns off
+   Unbound and dnsmasq, and writes the aliases, the `LAB` interface group and the eight rules.
+   Copy it over and run it behind a rollback timer: `daemon -f` (without `-f` the timer holds
+   the SSH session open until it fires).
+
+Two traps of the new rule model (*Firewall › Rules [new]*), both handled by the script: an
+interface group is not a valid rule interface until it is registered
+(`configctl interface invoke registration`), and the rule fields cache the aliases and
+interfaces they accept, so the rules are written by a second PHP process after the aliases and
+the group are saved. The day 8 management rules on the WAN are still legacy rules.
