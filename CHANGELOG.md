@@ -56,6 +56,13 @@ uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   (VM 201, OPNsense 26.1.6, WAN 192.168.1.241, lab VLANs 10/20/30 at .1, management on the WAN
   only, keys-only SSH, IPv6 off) and the traps met: the installer's default LAN collides with
   the home router, the install needs 3 GB, and `reply-to` breaks management from the WAN subnet.
+- `networking/opnsense/policy.php`: the lab's default-deny policy, applied on day 9 and
+  idempotent. Aliases, a `LAB` interface group and eight rules let the lab reach only itself and
+  the gateway's ping and NTP. Outbound NAT is manual with no rules, there is no DNS or DHCP on
+  the gateway, and IPv6 is blocked. `policy.reference.md` documents each rule.
+- `docs/acceptance/`: gate evidence for the permanent infrastructure. The first record is G2 for
+  that policy: 5 positive and 25 negative tests from two diskless Alpine probes (VMs 208 and 209,
+  driven over their serial consoles), with zero packets leaked in three captures on the host.
 
 ### Changed
 - All repository content is written in English; the specification (v1.2) and the daily plan

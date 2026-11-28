@@ -1,0 +1,16 @@
+# Acceptance evidence
+
+Records of gate runs against the lab's **permanent infrastructure** (the gateway, the host, the
+controller), one file per run: `YYYY-MM-DD-<gate>-<subject>.md`. The gates are defined in
+[acceptance-gates.md](../acceptance-gates.md).
+
+A record states the gate and its result, what was tested and from where, what was observed and
+the version of the policy or code under test. It holds no secret: no keys, tokens, passwords or
+password hashes, and no configuration backups.
+
+Evidence of a training run (a scenario's gates, a student's work) does not belong here: it goes
+to the git-ignored `runs/` and `evidence/` directories ([evaluation.md](../evaluation.md)).
+
+| Date | Gate | Subject | Result |
+|---|---|---|---|
+| 2026-11-28 | G2 | [The lab's default-deny policy (day 9)](./2026-11-28-g2-day09-default-deny.md) | PASS |

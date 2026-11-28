@@ -35,6 +35,8 @@ address, a bridge or a VLAN changes.
 | 192.168.1.50 | `pve01` (Proxmox) | `vmbr0`; FQDN `pve01.neto-lab.lan` |
 | 192.168.1.240 | `adlab-ctl` (LXC 200) | Controller; reserved in the router's DHCP |
 | 192.168.1.241 | OPNsense WAN (VM 201) | Created on day 8; reserved in the router's DHCP |
+| 10.29.30.250 | `g2-probe` (VM 209), VLAN 30 | G2 probe; `.250` is reserved for test VMs on every lab VLAN |
+| 10.29.10.250 | `g2-peer` (VM 208), VLAN 10 | Peer for the probe's inter-VLAN tests |
 
 ## Bridges
 
@@ -52,7 +54,7 @@ the precondition of gate G2d. Check it with `ip -br a` (no address on `vmbr1`) a
 | Range | Use |
 |---|---|
 | 100–199 | The maintainer's own VMs (not part of the lab) |
-| 200–209 | Permanent lab infrastructure: 200 `adlab-ctl`, 201 OPNsense |
+| 200–209 | Permanent lab infrastructure: 200 `adlab-ctl`, 201 OPNsense, 208 `g2-peer` and 209 `g2-probe` (diskless G2 test VMs, stopped between tests) |
 | 1000+ | Scenario VMs, created and destroyed by the engine |
 | 9000–9099 | Image templates built by Packer |
 
@@ -68,7 +70,10 @@ the precondition of gate G2d. Check it with `ip -br a` (no address on `vmbr1`) a
   `disable_ipv6` at boot, because `systemd-sysctl` does not run inside an LXC.
 - **Gateway** (OPNsense, [as built](../networking/opnsense/README.md)): management (443, 22) only on
   its WAN address, from the home LAN; IPv6 not allowed.
-- **Lab boundary**: OPNsense, default deny, from day 9.
+- **Lab boundary**: OPNsense, default deny since day 9: the lab reaches only itself and the
+  gateway's ping and NTP; no NAT, no DNS or DHCP on the gateway
+  ([policy](../networking/opnsense/policy.reference.md),
+  [G2 evidence](./acceptance/2026-11-28-g2-day09-default-deny.md)).
 
 ## Overlap check (2026-11-26)
 
