@@ -1,6 +1,21 @@
-output "planned_name" {
-  description = "Name this VM would receive (stub until the M1 resource exists)."
-  value       = local.name
+output "vm_id" {
+  description = "Proxmox VM ID."
+  value       = proxmox_virtual_environment_vm.this.vm_id
+}
+
+output "name" {
+  description = "VM name, which is also its host name."
+  value       = proxmox_virtual_environment_vm.this.name
+}
+
+output "ip" {
+  description = "Static IPv4 address given through cloud-init, without the prefix length."
+  value       = local.ip
+}
+
+output "mac" {
+  description = "MAC address of the lab NIC."
+  value       = proxmox_virtual_environment_vm.this.network_device[0].mac_address
 }
 
 output "role" {
@@ -9,6 +24,6 @@ output "role" {
 }
 
 output "tags" {
-  description = "Effective ownership tags applied to the VM."
-  value       = local.tags
+  description = "Tags on the VM: adlab, run-<id>, role-<role>."
+  value       = proxmox_virtual_environment_vm.this.tags
 }

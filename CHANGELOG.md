@@ -121,6 +121,21 @@ uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   netcat, dig, ping, traceroute) and the guest agent, with 512 MB, and clones are set never to
   upgrade without Internet. The support matrix lists the three image templates with their
   activation limits. The M0 exit check is in `docs/roadmap.md`; day 12 moved to M1.
+- Terraform `vm` module on `bpg/proxmox` 0.124.0 (day 17), the first real resource:
+  - a linked clone of a release template in the `adlab` pool, with fixed CPU and RAM (no
+    ballooning), the system disk and one NIC on `vmbr1` in a lab VLAN;
+  - cloud-init for the address, gateway `.1`, DNS, a `.test` search domain, the host name and an
+    optional sensitive password: a config drive for Windows, NoCloud for Linux;
+  - tags `adlab`, `run-<id>` and `role-<role>`; the guest agent on, without Terraform waiting for
+    it;
+  - validations that keep the address in its VLAN's /24 and refuse base templates,
+    infrastructure VM IDs, DNS outside the lab and the host's search domain. `terraform test`
+    checks them in CI against a mocked provider;
+  - `stacks/example-single` deploys one probe as the smoke test and commits the lock file. It was
+    applied and destroyed on the host: right tags, no changes on a second plan, nothing left.
+
+  Release templates now keep their NIC on `vmbr1` with the link down
+  (`scripts/template-nic-to-lab.sh`), because the Terraform token may not use `vmbr0`.
 
 ### Changed
 - CI's Packer job also runs `packer validate -syntax-only` on every template; a full validate needs

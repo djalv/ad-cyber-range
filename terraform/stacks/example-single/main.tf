@@ -1,19 +1,21 @@
-# Minimal single-host example wiring the modules. Illustrative only — not an approved topology.
-# Fill example.tfvars (copy to terraform.tfvars, which is git-ignored) and run in a pilot.
+# The smallest real stack: one Linux probe (template 9021, tpl-probe-debian-r001) on VLAN 30.
+# It proves the vm module end to end (plan day 17): plan, apply, tags, destroy with no leftovers.
+# Runs are built by stacks/run/ from plan day 19; this one stays as the module's smoke test.
 
-module "network" {
-  source = "../../modules/network"
-  run_id = var.run_id
-}
+module "probe" {
+  source = "../../modules/vm"
 
-module "dc" {
-  source      = "../../modules/vm"
-  run_id      = var.run_id
-  role        = "dc"
-  template_id = var.windows_server_template
-  cpu         = 2
-  memory_mb   = 4096
-  disk_gb     = 60
-  networks    = ["LAB-IDENTITY"]
-  tags        = { run_id = var.run_id }
+  run_id         = var.run_id
+  role           = "probe"
+  name           = var.name
+  vm_id          = var.vm_id
+  template_vm_id = 9021
+  os_family      = "linux"
+  cores          = 1
+  memory_mb      = 512
+  disk_gb        = 3
+  vlan_id        = 30
+  ipv4_address   = var.ipv4_address
+  dns_domain     = "smoke.test"
+  password       = var.password
 }

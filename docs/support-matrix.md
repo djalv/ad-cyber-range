@@ -103,6 +103,7 @@ On the controller (`adlab-ctl`, LXC 200, Debian 13.8):
 | Tool | Version | Recorded | Notes |
 |---|---|---|---|
 | Terraform | 1.9.5 | 2026-11-26, day 7 | = CI; HashiCorp zip, SHA256SUMS signature and checksum verified |
+| Terraform provider `bpg/proxmox` | 0.124.0 | 2026-11-29, day 17 | pinned in `terraform/stacks/*/versions.tf` with a committed lock file; the module requires at least this version |
 | Packer | 1.11.2 | 2026-11-26, day 7 | = CI; verified the same way |
 | Packer plugin `hashicorp/proxmox` | 1.2.4 | 2026-11-28, day 13 | pinned in `packer/windows-server/`; installed by `packer init` |
 | xorriso | 1.5.6 | 2026-11-28, day 13 | Debian package; Packer builds its answer-file CDs with it |

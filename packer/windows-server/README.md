@@ -56,6 +56,11 @@ packer build -only='base.*' -force -timestamp-ui .     # when updates matter (30
 packer build -only='release.*' -timestamp-ui .         # bump image_revision and vm_id first
 ```
 
+Then, as root on `pve01`, move the release's NIC to the lab bridge with the link down:
+`scripts/template-nic-to-lab.sh <vm_id>`. A clone copies the template's NIC, and the Terraform token
+may not use `vmbr0`, so it cannot clone a template left there (plan day 17). The base stays on
+`vmbr0`: only Packer clones it.
+
 `WINDOWS_BUILD_PASSWORD` is generated on the controller straight into the secret store, never
 displayed, and used only by the builds.
 
