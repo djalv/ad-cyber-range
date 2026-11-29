@@ -1,5 +1,8 @@
-# Windows Server 2022 Standard Core, unattended (plan day 13). Updates, cloudbase-init and sysprep
-# come on day 14. Run on the controller; see README.md.
+# Windows Server 2022 Standard Core in two builds, run on the controller (see README.md):
+#   base     the ISO, an unattended install and Windows Update -> template 9000, never generalized,
+#            cloned only by the release build (slow; rebuilt when updates matter, plan day 14)
+#   release  a clone of the base, cloudbase-init and sysprep -> template tpl-ws2022-core-rNNN
+#            (fast; one immutable template per revision)
 
 packer {
   required_version = ">= 1.11.2"
@@ -8,15 +11,23 @@ packer {
       source  = "github.com/hashicorp/proxmox"
       version = "= 1.2.4"
     }
+    windows-update = {
+      source  = "github.com/rgl/windows-update"
+      version = "= 0.18.6"
+    }
   }
 }
 
-source "proxmox-iso" "ws2022_core" {
+locals {
+  cloudbase_init_dir = "C:/Program Files/Cloudbase Solutions/Cloudbase-Init"
+}
+
+source "proxmox-iso" "ws2022_core_base" {
   node                 = var.proxmox_node
   pool                 = var.proxmox_pool
-  vm_id                = var.vm_id
-  vm_name              = "tpl-ws2022-core-${var.image_revision}"
-  template_description = "Windows Server 2022 Standard Core, ${var.image_revision}, built by Packer on ${timestamp()}. Not generalized: do not clone before sysprep (plan day 14)."
+  vm_id                = var.base_vm_id
+  vm_name              = "tpl-ws2022-core-base"
+  template_description = "Windows Server 2022 Standard Core, updated base, built by Packer on ${timestamp()}. Not generalized: only the release build clones it."
   # No tags: Proxmox checks tag permissions on /vms/<id> alone, where a VM being created has none
   # yet; the token's rights come from the pool.
 
@@ -95,8 +106,49 @@ source "proxmox-iso" "ws2022_core" {
   task_timeout   = "10m"
 }
 
+source "proxmox-clone" "ws2022_core" {
+  node                 = var.proxmox_node
+  pool                 = var.proxmox_pool
+  clone_vm_id          = var.base_vm_id
+  full_clone           = true # a release must not depend on the base it came from
+  vm_id                = var.vm_id
+  vm_name              = "tpl-ws2022-core-${var.image_revision}"
+  template_description = "Windows Server 2022 Standard Core, ${var.image_revision}: updated, cloudbase-init ${var.cloudbase_init_version}, generalized. Built by Packer on ${timestamp()}; see packer/BUILDS.md."
+
+  # The clone builder applies its own defaults (512 MB, one core, an LSI controller the image has
+  # no driver for) to anything not set here, so the hardware is repeated in full.
+  os              = "win11"
+  bios            = "ovmf"
+  machine         = "q35"
+  cpu_type        = "x86-64-v2-AES"
+  cores           = 2
+  memory          = 4096
+  scsi_controller = "virtio-scsi-single"
+  network_adapters {
+    model    = "virtio"
+    bridge   = var.build_bridge
+    firewall = false
+  }
+  qemu_agent = true
+
+  # Clones get their host name, address and Administrator password from a configdrive2 drive,
+  # which cloudbase-init reads (Proxmox picks configdrive2 for Windows).
+  cloud_init              = true
+  cloud_init_storage_pool = "local-lvm"
+  cloud_init_disk_type    = "ide"
+
+  communicator   = "winrm"
+  winrm_username = "Administrator"
+  winrm_password = var.build_password
+  winrm_use_ssl  = true
+  winrm_insecure = true
+  winrm_timeout  = "30m"
+  task_timeout   = "10m"
+}
+
 build {
-  sources = ["source.proxmox-iso.ws2022_core"]
+  name    = "base"
+  sources = ["source.proxmox-iso.ws2022_core_base"]
 
   provisioner "powershell" {
     inline = [
@@ -110,5 +162,76 @@ build {
       "Get-NetFirewallRule -DisplayGroup 'Windows Remote Management' | Format-Table -AutoSize DisplayName, Enabled",
       "Get-NetFirewallRule -DisplayName 'WinRM over HTTPS from the controller (Packer build)' | Get-NetFirewallAddressFilter | Format-List RemoteAddress",
     ]
+  }
+
+  # First the month's cumulative update from Microsoft's catalog (Windows Update offers this image
+  # nothing newer than 2023-11); it is cumulative and carries its servicing stack. DISM's 3010 only
+  # means a restart is needed.
+  provisioner "powershell" {
+    script = "${path.root}/scripts/install-update.ps1"
+    environment_vars = [
+      "WINDOWS_CU_KB=${var.windows_cu_kb}",
+      "WINDOWS_CU_URL=${var.windows_cu_url}",
+      "WINDOWS_CU_SHA256=${var.windows_cu_sha256}",
+    ]
+    valid_exit_codes = [0, 3010]
+  }
+  provisioner "windows-restart" {
+    restart_timeout = "60m"
+  }
+
+  # Then what Windows Update offers on top: software only (no drivers: the VirtIO ones are pinned),
+  # previews left out. The plugin reboots and searches again until nothing is left.
+  provisioner "windows-update" {
+    search_criteria = "IsInstalled=0 and Type='Software'"
+    filters = [
+      "exclude:$_.Title -like '*Preview*'",
+      "include:$true",
+    ]
+    update_limit = 25
+  }
+
+  provisioner "powershell" {
+    inline = [
+      "$ProgressPreference = 'SilentlyContinue'",
+      # Superseded components out of the image; the updates can no longer be uninstalled.
+      "Dism.exe /Online /Cleanup-Image /StartComponentCleanup /ResetBase /Quiet",
+      "Get-HotFix | Sort-Object InstalledOn | Format-Table -AutoSize HotFixID, Description, InstalledOn",
+      "(Get-ItemProperty 'HKLM:/SOFTWARE/Microsoft/Windows NT/CurrentVersion') | Format-List CurrentBuild, UBR, DisplayVersion",
+    ]
+  }
+}
+
+build {
+  name    = "release"
+  sources = ["source.proxmox-clone.ws2022_core"]
+
+  provisioner "powershell" {
+    script = "${path.root}/scripts/install-cloudbase-init.ps1"
+    environment_vars = [
+      "CLOUDBASE_INIT_URL=${var.cloudbase_init_url}",
+      "CLOUDBASE_INIT_SHA256=${var.cloudbase_init_sha256}",
+    ]
+  }
+
+  # cloudbase-init's configuration and the answer file sysprep runs with
+  provisioner "file" {
+    source      = "${path.root}/cloudbase-init/"
+    destination = "${local.cloudbase_init_dir}/conf/"
+  }
+
+  # What the release contains, for packer/BUILDS.md
+  provisioner "powershell" {
+    inline = [
+      "(Get-ItemProperty 'HKLM:/SOFTWARE/Microsoft/Windows NT/CurrentVersion') | Format-List ProductName, EditionID, InstallationType, CurrentBuild, UBR",
+      "Get-HotFix | Sort-Object InstalledOn | Format-Table -AutoSize HotFixID, Description, InstalledOn",
+      "Get-Command Get-LapsADPassword | Format-Table -AutoSize Name, Source, Version",
+      "Get-ItemProperty 'HKLM:/SOFTWARE/Microsoft/Windows/CurrentVersion/Uninstall/*' | Where-Object DisplayName -Match 'Cloudbase|QEMU|Virtio' | Format-Table -AutoSize DisplayName, DisplayVersion",
+      "Get-Service cloudbase-init | Format-Table -AutoSize Name, Status, StartType",
+    ]
+  }
+
+  provisioner "powershell" {
+    script = "${path.root}/scripts/sysprep.ps1"
   }
 }
