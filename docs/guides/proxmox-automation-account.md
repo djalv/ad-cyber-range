@@ -53,6 +53,16 @@ a new VM's rights come only from the pool. The provider's own example role grant
 point, not a recommendation. If a later day needs more (for example read-only `Sys.Audit` on
 `/nodes/pve01` for the provider), add that one privilege and record why here.
 
+Day 17 confirmed the set is enough for the `vm` module, with no new grant:
+
+- **Tags work through Terraform.** `bpg/proxmox` clones first, into the pool, and sets the tags in
+  the configuration update that follows, when the pool's rights already apply.
+- **A clone needs `SDN.Use` on the template NIC's bridge.** Proxmox checks it before cloning,
+  since the clone copies that NIC. The Terraform token has `vmbr1` only, so release templates keep
+  their NIC there, link down ([`scripts/template-nic-to-lab.sh`](../../scripts/template-nic-to-lab.sh)).
+  The token's first clone of a template still on `vmbr0` was refused with a 403 and created
+  nothing. Granting `vmbr0` instead would let Terraform put lab VMs on the management network.
+
 ## Tokens
 
 - Privilege separation on (`privsep=1`), expiry **2027-06-30**. Rotate before then: create a new
