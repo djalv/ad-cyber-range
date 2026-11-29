@@ -164,19 +164,9 @@ build {
     ]
   }
 
-  # Software updates only (no drivers: the VirtIO ones are pinned), previews left out. The plugin
-  # reboots and searches again until nothing is left.
-  provisioner "windows-update" {
-    search_criteria = "IsInstalled=0 and Type='Software'"
-    filters = [
-      "exclude:$_.Title -like '*Preview*'",
-      "include:$true",
-    ]
-    update_limit = 25
-  }
-
-  # The month's cumulative update, which Windows Update does not offer this image; then whatever
-  # Windows Update offers on top of it.
+  # First the month's cumulative update from Microsoft's catalog (Windows Update offers this image
+  # nothing newer than 2023-11); it is cumulative and carries its servicing stack. DISM's 3010 only
+  # means a restart is needed.
   provisioner "powershell" {
     script = "${path.root}/scripts/install-update.ps1"
     environment_vars = [
@@ -184,10 +174,14 @@ build {
       "WINDOWS_CU_URL=${var.windows_cu_url}",
       "WINDOWS_CU_SHA256=${var.windows_cu_sha256}",
     ]
+    valid_exit_codes = [0, 3010]
   }
   provisioner "windows-restart" {
     restart_timeout = "60m"
   }
+
+  # Then what Windows Update offers on top: software only (no drivers: the VirtIO ones are pinned),
+  # previews left out. The plugin reboots and searches again until nothing is left.
   provisioner "windows-update" {
     search_criteria = "IsInstalled=0 and Type='Software'"
     filters = [
