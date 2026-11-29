@@ -71,6 +71,14 @@ uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   closing. `networking/wireguard/README.md` describes the build. The N-01 record has 11 positive
   and 38 negative tests, with a throwaway client that routed everything into the tunnel; it
   includes a spoofed admin address and an open session cut by ADMIN_PATH.
+- Weekly review 2 (day 11):
+  - G2 rerun after the week's changes: 5 positive and 28 negative tests passed;
+  - ADR-0023: the gateway's base is applied by scripts on the gateway and per-run changes go
+    through its REST API, not the Ansible collection that ADR-0007 named. This supersedes
+    specification §13.4;
+  - dated "as built" updates to ADRs 0005, 0007, 0008, 0011 and 0012;
+  - `docs/guides/backups.md`: what is backed up, where and how, with the host's configuration
+    now encrypted in the controller's store and the store copied out of the container.
 
 ### Changed
 - All repository content is written in English; the specification (v1.2) and the daily plan

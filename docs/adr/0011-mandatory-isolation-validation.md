@@ -16,3 +16,16 @@ Isolation validation (gates **G2a–G2f**) is **mandatory**. It combines policy 
 
 - (+) Release is based on evidence, with negative tests per boundary and per destination.
 - (−) A containment test suite and dedicated test destinations must be maintained.
+
+## Update — 2026-11-28 (plan day 11 review)
+
+Practised by hand since day 9, recorded in [docs/acceptance/](../acceptance/README.md); the
+automated suite comes on plan day 37.
+
+- **The dedicated test destinations** are two diskless Alpine probes on the lab VLANs, driven over
+  their serial consoles, the one path that does not cross the boundary under test.
+- **The negative tests** aim at the project's own hosts (the router, Proxmox, the controller, the
+  gateway). The project owns no host on the Internet, so the egress test uses a documentation
+  address (TEST-NET-3), and a capture on the gateway's WAN shows that nothing left.
+- **Each blocked test names the rule that dropped it** (the filter log). A "timeout" alone would
+  not distinguish a drop from a broken probe; the positive tests run first for the same reason.

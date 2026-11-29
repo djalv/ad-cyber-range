@@ -16,3 +16,25 @@ An orchestration failure must never make the lab reachable from a real network, 
 
 - (+) A dependable kill switch; reopening access requires passing G2 again.
 - (−) The emergency procedure must work without the CLI, and it must be tested on a small scenario.
+
+## Update — 2026-11-28 (plan day 11 review)
+
+What is built fails closed by construction:
+
+- The policy lives on the gateway, not on the controller. Nothing passes from the WAN, the tunnel
+  or the lab unless a rule names it, and there is no outbound NAT.
+- `vmbr1` has no uplink and no host address, so with the gateway down the lab has no route at all.
+- ADMIN_PATH, the controller's way in, is off by default, and running `policy.php` again resets it
+  to off.
+
+Tearing down existing state is built for ADMIN_PATH: closing it kills the controller's states,
+and on day 10 an open session was cut.
+
+Still to come:
+
+- revoking a peer with the same teardown (G2b, N-02: plan day 38);
+- the kill switch test (G2e, day 38);
+- the emergency runbook without the CLI (day 45).
+
+Sensitive state is age-encrypted, and the backups hold only ciphertext
+([backups](../guides/backups.md)).
