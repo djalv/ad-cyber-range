@@ -73,9 +73,15 @@ resource "proxmox_virtual_environment_vm" "this" {
     firewall = false # filtering happens on OPNsense
   }
 
-  # Every template runs the QEMU guest agent; apply waits until it reports an address.
+  # Every template runs the QEMU guest agent (clean stops, addresses in the UI). Terraform does not
+  # wait for it: while a running guest reports no routable address, the provider would wait up to
+  # 15 minutes on every refresh, destroy included, and then only warn. Readiness is checked by the
+  # configuration layer, which connects to the address (Ansible, plan day 20).
   agent {
     enabled = true
+    wait_for_ip {
+      disabled = true
+    }
   }
 
   initialization {
@@ -105,18 +111,5 @@ resource "proxmox_virtual_environment_vm" "this" {
         keys     = var.ssh_public_keys
       }
     }
-  }
-}
-
-# The provider only warns when the guest agent never reports a routable address, and apply still
-# succeeds; this names the failure. A check, not a postcondition: it warns and never blocks a
-# later plan or a destroy, whatever happens inside the VM.
-check "guest_has_its_address" {
-  assert {
-    condition = (
-      length(flatten(proxmox_virtual_environment_vm.this.ipv4_addresses)) == 0 ||
-      contains(flatten(proxmox_virtual_environment_vm.this.ipv4_addresses), local.ip)
-    )
-    error_message = "The guest agent of VM ${var.vm_id} reports addresses, but not ${local.ip}: cloud-init did not apply the network configuration."
   }
 }

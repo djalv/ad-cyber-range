@@ -51,6 +51,11 @@ run "valid_probe" {
   }
 
   assert {
+    condition     = proxmox_virtual_environment_vm.this.agent[0].enabled && proxmox_virtual_environment_vm.this.agent[0].wait_for_ip[0].disabled
+    error_message = "The agent must be on, without Terraform waiting for its addresses."
+  }
+
+  assert {
     condition     = proxmox_virtual_environment_vm.this.memory[0].floating == 0
     error_message = "Ballooning must be off."
   }

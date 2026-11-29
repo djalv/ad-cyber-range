@@ -20,7 +20,7 @@ A **linked clone** of an approved release template (`packer/BUILDS.md`) into the
 | Cloud-init | `ipv4_address` (must sit in `10.29.<vlan_id>.0/24`), gateway `.1`, DNS (the gateway unless `dns_servers` is set; never the host's), host name = `name`, optional `password` and SSH keys |
 | Format | `os_family = "windows"`: a config drive (`configdrive2`), the only source cloudbase-init reads. `linux`: NoCloud, because cloud-init 25 rejects Proxmox's config drive |
 | Tags | `adlab`, `run-<run_id>`, `role-<role>`: cleanup reconciles by them |
-| Other | QEMU guest agent on (apply waits until it reports an address); `on_boot` off; destroy stops the VM at once |
+| Other | QEMU guest agent on, but Terraform never waits for it (see below); `on_boot` off; destroy stops the VM at once |
 
 Outputs: `vm_id`, `name`, `ip`, `mac`, `role`, `tags`.
 
@@ -28,6 +28,12 @@ Variable validations refuse an address outside the VLAN's /24 (or `.0`, `.1`, `.
 outside ADR-0020, a template's base (9000, 9010, ...) or a VM ID outside 1000-8999, DNS servers
 outside the lab, and host names over 15 characters. `terraform test` in `modules/vm/` checks them
 against a mocked provider, in CI too.
+
+Terraform does not wait for the guest. With the agent on, the provider would wait up to 15 minutes
+on **every** refresh of a running VM whose guest reports no routable address, `destroy` included,
+and then only warn: on day 17 a probe whose cloud-init had failed came out of `apply` "complete".
+So `apply` ends when the VM is started, and the configuration layer checks readiness by connecting
+to `ip` (Ansible, plan day 20).
 
 The token is the only credential: no resource needs SSH to the host. BIOS, machine type, EFI disk,
 TPM and SCSI controller come from the template; for a clone the provider neither sets nor reads
