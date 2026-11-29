@@ -53,7 +53,7 @@ On the controller, `/root/.config/adlab/` (mode 700):
   without it the store cannot be read.
 - `secrets.env.age`: `NAME=value` lines encrypted to that identity: `PROXMOX_VE_API_TOKEN`
   (Terraform, `user!token=secret`) and `PROXMOX_TOKEN` (Packer). This file is what the weekly
-  backup copies.
+  backup copies ([backups](./backups.md)).
 
 ```bash
 adlab-secrets list                          # names only

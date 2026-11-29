@@ -1,0 +1,66 @@
+# Backups
+
+What the lab must not lose, where each copy lives, and the Sunday routine that refreshes them.
+The scenario VMs are never backed up: they are rebuilt from code (ADR-0013). Nothing here goes
+into the repository.
+
+## What and where
+
+| What | Encrypted copy | Taken |
+|---|---|---|
+| The secret store (`secrets.env.age`: the Proxmox tokens, the OPNsense root password) | Already age-encrypted, on the controller in `/root/.config/adlab/` | When a secret changes |
+| OPNsense `config.xml` (the gateway's whole configuration, its WireGuard key included) | `backups/opnsense-config-<date>-<day>.xml.age` in the store | After every change to the gateway |
+| The host's own configuration: `/etc/network/interfaces`, `/etc/hosts`, the Proxmox firewall, the SSH hardening, the module list, and the configs of LXC 200 and VMs 201, 208 and 209 | `backups/pve01-host-config-<date>-<day>.tar.age` in the store | Weekly, and after a change to the host |
+| **The age identity** (`age-identity.txt`) | **Not in any of these**: in the maintainer's password manager | Once |
+| The store as a whole | `pve01:/root/adlab-backups/adlab-store-<date>-<day>.tar` (only ciphertext) | Weekly |
+
+Without the age identity every copy is unreadable, which is the point; that is also why it lives
+apart from them. Keys that are cheap to replace are not backed up: the controller's WireGuard key
+(`/etc/wireguard/wg-adlab.key`) and the tokens can be regenerated (see
+[networking/wireguard](../../networking/wireguard/README.md) and
+[the automation accounts](./proxmox-automation-account.md)).
+
+The copy on `pve01` survives the loss of the controller container, not of the host's disk. An
+off-host copy (an external drive, another machine) is the maintainer's to keep, and it
+should hold ciphertext only.
+
+## The Sunday routine
+
+Run from a machine with the `adlab-*` SSH aliases (the commands move ciphertext only; nothing is
+decrypted on the way):
+
+```bash
+d=$(date +%Y%m%d)-dNN    # the review's plan day
+
+# 1. The gateway's config.xml, if it changed since the newest backup
+ssh adlab-opn 'sha256 -q /conf/config.xml'
+ssh adlab-opn 'cat /conf/config.xml' | ssh adlab-ctl "cd /root/.config/adlab && umask 077 &&
+  age -r \"\$(age-keygen -y age-identity.txt)\" -o backups/opnsense-config-$d.xml.age"
+
+# 2. The host's configuration
+ssh adlab-pve 'tar -C / -cf - etc/network/interfaces etc/hosts etc/pve/firewall \
+  etc/ssh/sshd_config.d/10-adlab-hardening.conf etc/modules-load.d/wireguard.conf \
+  etc/pve/lxc/200.conf etc/pve/qemu-server/201.conf etc/pve/qemu-server/208.conf \
+  etc/pve/qemu-server/209.conf' |
+  ssh adlab-ctl "cd /root/.config/adlab && umask 077 &&
+  age -r \"\$(age-keygen -y age-identity.txt)\" -o backups/pve01-host-config-$d.tar.age"
+
+# 3. The store, out of the container
+ssh adlab-ctl 'cd /root/.config/adlab && tar -cf - secrets.env.age backups' |
+  ssh adlab-pve "umask 077 && mkdir -p /root/adlab-backups && cat > /root/adlab-backups/adlab-store-$d.tar"
+```
+
+Check each copy, never by looking at its contents: compare the SHA-256 of the decrypted
+`config.xml` with the gateway's (`age -d -i age-identity.txt FILE | sha256sum`), list the host
+tarball (`age -d … | tar -tf -`), and compare the store tarball's hash on both ends.
+
+## Restoring
+
+- **The gateway**: *System › Configuration › Backups › Restore* with the decrypted `config.xml`, or
+  copy it to `/conf/config.xml` from the console and reboot. Then check the policy (`pfctl -sr`)
+  and the tunnel (`wg show`).
+- **The host**: compare the saved files with the live ones before copying anything back; the
+  network file in particular is applied with `ifreload -a` behind a rollback timer
+  ([proxmox-host.md](./proxmox-host.md#changing-access-remotely-without-locking-yourself-out)).
+- **The controller**: rebuild the container (day 6 and 7 guides), restore `/root/.config/adlab/`
+  from the newest store tarball, and put the age identity back from the password manager.

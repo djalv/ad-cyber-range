@@ -1,0 +1,59 @@
+# ADR 0023 — Automating OPNsense: scripts on the gateway for the base, the API for each run
+
+- **Status:** Accepted
+- **Date:** 2026-11-28
+- **Deciders:** Platform maintainer
+
+## Context
+
+[ADR-0007](./0007-opnsense-dedicated-firewall.md) chose a dedicated OPNsense automated through
+the community Ansible collection, with the API validated per version. Building the gateway on
+plan days 8–10 (OPNsense 26.1) showed two different kinds of change:
+
+- **The permanent base**, set once and rarely touched: interface names, management on the WAN,
+  the default-deny policy, the aliases, the WireGuard instance and its peers. It must exist
+  before any credential for remote automation does. Parts of it, such as the interfaces and the
+  WAN address, can only be set from the console.
+- **Per-run changes**, which the engine makes many times: the content of `RUN_SCOPE`, opening and
+  closing ADMIN_PATH, and later adding, replacing and revoking student peers.
+
+In 26.1 the web UI's only firewall rules page is the new rule model (*Firewall › Rules [new]*),
+whose fields have their own validation. The collection was never installed or tested against
+it.
+
+## Considered alternatives
+
+- **The community Ansible collection for everything** (ADR-0007): one more dependency that has to
+  follow OPNsense releases, untested on 26.1. The controller would need an API key with rights
+  over the whole configuration from day 8 on.
+- **The REST API from the controller for everything**: no extra dependency, but the same broad
+  API key from the start, before the policy that protects the lab exists.
+- **PHP scripts run on the gateway with OPNsense's own models** for the base, and **the REST API
+  from the engine** for per-run changes (chosen).
+
+## Decision
+
+- The permanent base is applied by the scripts in `networking/opnsense/`: `bootstrap.php`,
+  `wireguard.php`, `policy.php` and `admin-path.php`. They are versioned, idempotent, run as root
+  on the gateway over SSH, and validate through the same models as the web UI. They own the
+  objects whose descriptions start with `adlab: `, and the gateway's configuration history keeps
+  every revision.
+- Per-run changes go through the REST API from the engine (`networking/opnsense.py`, plan
+  day 38). It uses an API user that may touch only the per-run objects, with validated TLS.
+- Ansible configures the guests (ADR-0002), not the gateway.
+
+## Consequences
+
+- (+) No remote credential for the gateway exists until day 38, and then only with the
+  privileges of a run. Validation is the web UI's own.
+- (+) Every script can be run again to restore the intended state. Running `policy.php` again
+  also closes ADMIN_PATH (fail closed, ADR-0012).
+- (−) Two mechanisms touch the gateway. The boundary between them is explicit: the scripts own
+  the base, and the engine owns only `RUN_SCOPE`, the ADMIN_PATH rules' enabled flag and the
+  student peers.
+- (−) The scripts use OPNsense internals (model classes, configd actions), so every OPNsense
+  upgrade reruns them against the version recorded in the support matrix. ADR-0007's "API
+  validated per version" becomes "scripts and API client validated per version".
+- (−) Specification §13.4 ("Automating OPNsense with Ansible") is superseded by this ADR.
+- Gates: after any rerun of the scripts or an OPNsense upgrade, G2 runs again
+  ([ADR-0011](./0011-mandatory-isolation-validation.md)).

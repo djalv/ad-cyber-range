@@ -18,7 +18,7 @@ The format is inspired by [MADR](https://adr.github.io/madr/). To add a decision
 | [0004](./0004-proxmox-first-aws-second.md) | Proxmox as the first backend, AWS EC2 as the second | Accepted |
 | [0005](./0005-wireguard-default-vpn.md) | WireGuard as the default VPN | Accepted |
 | [0006](./0006-tailscale-headscale-optional.md) | Tailscale and Headscale as optional backends | Accepted |
-| [0007](./0007-opnsense-dedicated-firewall.md) | A dedicated OPNsense firewall on premises | Accepted |
+| [0007](./0007-opnsense-dedicated-firewall.md) | A dedicated OPNsense firewall on premises | Accepted; automation superseded by 0023 |
 | [0008](./0008-containment-separate-from-scenario.md) | Permanent containment, separate from the scenario | Accepted |
 | [0009](./0009-python-cli-tui-installer.md) | A Python installer with a CLI and a TUI | Accepted |
 | [0010](./0010-declarative-non-interactive-interface.md) | A declarative, non-interactive interface | Accepted |
@@ -34,3 +34,4 @@ The format is inspired by [MADR](https://adr.github.io/madr/). To add a decision
 | [0020](./0020-lab-addressing-plan.md) | The lab addressing plan | Accepted |
 | [0021](./0021-engagement-mode-realistic-evidence.md) | Engagement mode: realistic objectives and evidence instead of flags | Accepted |
 | [0022](./0022-post-engagement-ai-reviewer.md) | Post-engagement AI reviewer (assisted review) | Accepted |
+| [0023](./0023-opnsense-automation-scripts-and-api.md) | Automating OPNsense: scripts on the gateway for the base, the API for each run | Accepted |
