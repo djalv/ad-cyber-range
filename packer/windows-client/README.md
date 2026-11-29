@@ -20,15 +20,22 @@ Run it from `packer/windows-client` exactly like the server builds (`-only='base
 | Memory and disk | 4 GB, **64 GB** (thin) | Windows 11's minimums; below 4 GB it is unstable |
 | CPU check | `BypassCPUCheck` under `HKLM\SYSTEM\Setup\LabConfig`, set in WinPE | The host's i5-4690 (4th generation) is not on Windows 11's CPU list; every other requirement is met for real |
 | Account | the built-in **Administrator**, a local account (no Microsoft account, no user created) | The same automation as the server, and no `LocalAccountTokenFilterPolicy`, which another local account would need for remote administration (it relaxes remote UAC for every local account) |
-| WinRM | started by the first-logon script | Windows client leaves the service stopped |
+| WinRM | started by the first-logon script; a delayed-start service, up about two minutes after each boot | Windows client leaves the service stopped; wait for it before the first connection |
 | Device encryption | off (`PreventDeviceEncryption`), in the install and in every clone | BitLocker would start by itself with the TPM |
 | Consumer features, Store updates | off by policy in the specialize pass, before any network | Store updates leave per-user app versions, and sysprep fails on those |
 | Before sysprep | `scripts/remove-user-appx.ps1` removes packages installed for a user but not provisioned | Sysprep's best-known failure on Windows client |
 | Clones | `specialize.ps1` re-enables the Administrator before locking it | Sysprep's generalize disables the built-in Administrator on Windows client |
 | Windows Update | software only, no previews, **no feature update** | The release stays on 26H2 |
+| Host name | set from `SetupComplete.cmd` (cloudbase-init with `cloudbase-init-hostname.conf`), then a restart; Windows 11's own `cloudbase-init/cloudbase-init-unattend.conf` sets only the password | OOBE names a client `DESKTOP-…` after the specialize pass, overwriting a name set there |
+| Activation | `SkipRearm` in the answer file | See below |
 
-The evaluation runs for 90 days from each installation, enough for a run; a clone is new every
-time.
+## Activation
+
+The lab has no Internet. A rearmed Windows 11 evaluation clone has **no grace period**
+(`LicenseStatus` 5, "0xC004F009, grace time expired"), unlike WS2022's 10 days. So the answer file
+keeps the activation the build got online (`SkipRearm`). Every clone then starts licensed, with the
+time left on the base's 90-day evaluation. Rebuild `base` and `release` before it runs out; the
+date is in [`../BUILDS.md`](../BUILDS.md).
 
 ## Plan B
 

@@ -452,7 +452,7 @@ DAYS = [
         done="A workstation template ready (Windows 11, or a documented plan B).",
         hours=4,
         dep="14",
-        risks="Windows 11 below 4 GB is unstable; plan B is already costed on the RAM budget sheet.",
+        risks="Windows 11 below 4 GB is unstable; plan B is already costed on the RAM budget sheet. Windows 11 also needs 64 GB of disk, and the host's CPU is not on its list (BypassCPUCheck in WinPE). Sysprep disables the built-in Administrator on Windows client: re-enable it in specialize. A rearmed evaluation clone has no grace period offline: keep the build's activation (SkipRearm) and rebuild within its 90 days. OOBE renames a client after specialize: set the host name from SetupComplete.cmd. packer/windows-client/README.md lists the rest.",
     ),
     # 16
     Day(

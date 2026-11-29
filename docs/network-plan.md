@@ -63,7 +63,7 @@ the precondition of gate G2d. Check it with `ip -br a` (no address on `vmbr1`) a
 | 100–199 | The maintainer's own VMs (not part of the lab) |
 | 200–209 | Permanent lab infrastructure: 200 `adlab-ctl`, 201 OPNsense, 208 `g2-peer` and 209 `g2-probe` (diskless G2 test VMs, stopped between tests) |
 | 1000+ | Scenario VMs, created and destroyed by the engine |
-| 9000–9099 | Image templates built by Packer: 9000 the updated WS2022 Core base (never cloned by runs), 9000 + N its release rN (9001 = `tpl-ws2022-core-r001`) |
+| 9000–9099 | Image templates built by Packer. WS2022 Core: 9000 the updated base (never cloned by runs), 9000 + N its release rN (9001 = `tpl-ws2022-core-r001`). Windows 11 Enterprise: 9010 the base, 9010 + N its release rN (9011 = `tpl-win11-ent-r001`) |
 
 ## Firewalls
 

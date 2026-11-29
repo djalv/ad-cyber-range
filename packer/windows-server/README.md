@@ -100,6 +100,13 @@ ran, which then overwrote it.
   administration, which is already root on the host. Rotate `WINDOWS_BUILD_PASSWORD` before a
   build if that ever changes.
 
+## Activation
+
+The lab has no Internet, so clones never activate. A WS2022 evaluation clone starts in its grace
+period: `LicenseStatus` 2 (OOB grace) with 14,400 minutes, 10 days, checked on day 15. That outlasts
+a run, since every run starts from fresh clones. Windows 11 behaves differently
+([windows-client](../windows-client/README.md#activation)).
+
 ## Traps met on day 13
 
 - **Tags break the VM creation** with `403 … (/vms/9000, VM.Config.Options)`: Proxmox checks tag

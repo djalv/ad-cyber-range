@@ -3,6 +3,48 @@
 One entry per released template, newest first. A release is immutable: a new build gets a new
 revision and a new VM ID. No secret goes here.
 
+## `tpl-win11-ent-r001` (VM 9011)
+
+| Item | Value |
+|---|---|
+| Edition | Windows 11 Enterprise **Evaluation** (`EnterpriseEval`; the registry's `ProductName` still says "Windows 10", as on every Windows 11) |
+| Build | 10.0.26300.**9974** (26H2) |
+| Released | 2026-11-29, plan day 15; template built 2026-11-29T17:17:55Z |
+| Base | VM 9010 `tpl-win11-ent-base`, built 2026-11-29T15:14:55Z (1 h 15 min, not generalized) |
+| Code | `packer/windows-client/` and `packer/windows-common/` from the day 15 pull request (closes #20): base built at branch commit `8e3ea97`, release at `7bedff2` |
+| Media | `Win11_26H2_Enterprise_Eval_en-us.iso`, SHA-256 `bc3f24086ebadc94489066b5ad78089e2cf5c3491e90e790bb81a2b199c10e38` (build 26300.9457) |
+| VirtIO | `virtio-win-0.1.285.iso` (see r001 of WS2022 below), `w11` drivers |
+| From Windows Update | **KB5132061** (2026-11 security update, 26300.9974), KB5127694 (2026-10 .NET Framework), Windows Security platform KB5007651, MSRT KB890830, Defender intelligence; Windows Update kept this image current, so no catalog update |
+| `Get-HotFix` | KB5121794, KB5127694, KB5132061, KB5132688 |
+| cloudbase-init | 1.1.9, same MSI and checks as WS2022 r001 |
+| Native LAPS | `Get-LapsADPassword` present |
+| Activation | Activated online during the build and kept by sysprep (`SkipRearm`): a clone starts licensed with **90 days** left, counted from the base's build. **Rebuild before 2027-02-26**, or clones stop being licensed |
+| Hardware | UEFI with Secure Boot, **vTPM 2.0**, `q35`, 2 cores, 4 GB, 64 GB VirtIO SCSI, VirtIO network, empty cloud-init drive (`ide0`); Windows 11's CPU check bypassed (the host's i5-4690 is not on its list) |
+| Size | 14.6 GB written on `local-lvm` (the base: 17.8 GB) |
+
+### Verified on day 15
+
+A linked clone (VM 1099) on VLAN 10 with `ipconfig0` 10.29.10.21/24 and a `cipassword`, reached
+from the controller through the admin tunnel with ADMIN_PATH open:
+
+| Check | Result |
+|---|---|
+| Host name | `win11-r001-test`, set by `SetupComplete.cmd` after OOBE's own name (`DESKTOP-…`) |
+| Static address and gateway | 10.29.10.21, gateway 10.29.10.1 |
+| WinRM over HTTPS (5986) with the `cipassword` | connected as `win11-r001-test\administrator`, about two minutes after each boot (WinRM is a delayed-start service) |
+| WinRM with the build password; over HTTP (5985) | rejected; dropped |
+| License | `LicenseStatus` 1, 90 days left |
+| TPM, Secure Boot, BitLocker, LAPS | ready, on, fully decrypted, present |
+| Build rule and certificate, consumer features | gone, off |
+| Time zone, system volume, IPv6 | UTC, extended to 62.9 GB, unbound |
+| Cloud-init drive and `cipassword` deleted, then a power cycle | no CD-ROM left |
+
+The first build of this release, without `SkipRearm` and with the host name in the specialize
+pass, was also cloned twice. That build found two defects: clones came up unlicensed, with grace
+time expired, and named `DESKTOP-…`. The same build's clone **without** `cipassword` accepted
+neither the build password nor the test password. The password path did not change afterwards.
+All test clones were destroyed.
+
 ## `tpl-ws2022-core-r001` (VM 9001)
 
 | Item | Value |

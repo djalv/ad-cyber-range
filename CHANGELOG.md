@@ -103,6 +103,18 @@ uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
   The configdrive holds the password in clear text, so the deploy engine (plan day 34) must delete
   the drive, power-cycle the VM and rotate the password.
+- Windows 11 Enterprise workstation template `r001` (day 15), `packer/windows-client/`:
+  - the same two-stage pipeline as the server, its scripts and cloudbase-init configuration now
+    shared in `packer/windows-common/`;
+  - vTPM 2.0, Secure Boot, 4 GB and a 64 GB thin disk; Windows 11's CPU check bypassed in WinPE,
+    because the host's CPU is not on its list;
+  - the built-in Administrator as the local account;
+  - device encryption, consumer features and Store updates off before any network, and per-user
+    app packages removed before sysprep;
+  - clones keep the build's online activation (`SkipRearm`). A rearmed evaluation clone has no
+    grace period, and the lab has no Internet; rebuild before the 90 days end (`packer/BUILDS.md`);
+  - the host name is set after OOBE, by `SetupComplete.cmd`, because OOBE renames a Windows client
+    after the specialize pass.
 
 ### Changed
 - All repository content is written in English; the specification (v1.2) and the daily plan
