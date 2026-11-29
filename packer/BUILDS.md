@@ -3,6 +3,37 @@
 One entry per released template, newest first. A release is immutable: a new build gets a new
 revision and a new VM ID. No secret goes here.
 
+## `tpl-probe-debian-r001` (VM 9021)
+
+| Item | Value |
+|---|---|
+| Image | Debian 13 `genericcloud` **20261123-2671**, `debian-13-genericcloud-amd64-20261123-2671.qcow2`, SHA-512 `76488ba3…b0cda03` (from cloud.debian.org's `SHA512SUMS` for that build) |
+| Released | 2026-11-29, plan day 16 |
+| Built by | [`scripts/build-probe-template.sh`](../scripts/build-probe-template.sh), as root on `pve01` (importing a cloud image is reserved to root), from the day 16 pull request (closes #21) |
+| Added | `curl` 8.14.1, `netcat-openbsd` 1.229, `bind9-dnsutils` 9.20.30 (`dig`), `iputils-ping`, `traceroute` 2.1.6, `qemu-guest-agent` 10.0.13; `apt-get dist-upgrade` during the build |
+| Build | one boot on `vmbr0` with a cloud-init user-data snippet, no password and no SSH key; it powers off only when every tool is present; `cloud-init clean --logs --machine-id` before |
+| Hardware | 1 core, **512 MB**, 3 GB disk (VirtIO SCSI), VirtIO network, serial console, guest agent, cloud-init drive (`ide2`) with `ciupgrade 0` |
+| Expiry | none |
+
+A clone takes its address and SSH key from cloud-init (`ipconfig0`, `sshkeys`, user `debian`).
+
+### Verified on day 16
+
+A linked clone (VM 1099) on VLAN 30 at 10.29.30.24, with a throwaway SSH key generated on the
+controller in memory (`/run`) and deleted afterwards. It was reached over SSH through the admin
+tunnel with ADMIN_PATH open:
+
+- cloud-init `done`, with no upgrade attempt;
+- its own host name and machine ID;
+- the five tools present;
+- it pings its gateway, while the Internet (203.0.113.10:80) and DNS on the gateway get no answer;
+- 464 MB of memory.
+
+The first build of r001 had no `dig`: cloud-init dropped `dnsutils` from its install without an
+error. Its clones also hung retrying an upgrade without Internet, because Proxmox's default user
+data asks for one. That build was destroyed; this one names `bind9-dnsutils`, sets `ciupgrade 0`,
+and checks the tools before powering off.
+
 ## `tpl-win11-ent-r001` (VM 9011)
 
 | Item | Value |

@@ -80,9 +80,23 @@ What the lab actually runs, recorded as each component is installed. The hardwar
 | OPNsense (VM 201) | 26.1.6_2 (FreeBSD 14.3) | 2026-11-28, day 8 | DVD 26.1.6 installer, UFS |
 | WireGuard on OPNsense | FreeBSD 14.3 kernel `if_wg`, OPNsense core | 2026-11-28, day 10 | instance `adlab` (`wg0`) |
 | WireGuard on the host | `wireguard` module of kernel 7.0.14-30-pve | 2026-11-28, day 10 | loaded at boot, for the controller's container |
-| Windows 11 Enterprise evaluation (templates 9010, 9011) | 26H2, build 26300.9457, updated on day 15 (see `packer/BUILDS.md`) | 2026-11-29, day 15 | vTPM 2.0, Secure Boot; CPU check bypassed (the host's CPU is not on Windows 11's list) |
 | Alpine Linux, G2 probes (VMs 208, 209) | 3.24.4 virt (kernel 6.18.60), BusyBox 1.37.0 | 2026-11-28, day 9 | live ISO, no disk, serial console |
-| Windows Server 2022 Standard Core (templates 9000, 9001) | evaluation media, build 20348.587, updated on day 14 (see `packer/BUILDS.md`) | 2026-11-29, day 14 | image index 1; virtio-win 0.1.285; cloudbase-init 1.1.9 |
+
+## Image templates
+
+What scenarios clone, one immutable revision per VM ID (plan days 13–16). Each revision's media,
+updates, hashes and tests are in [`packer/BUILDS.md`](../packer/BUILDS.md).
+
+| Template | VM | OS and build | Built | Evaluation and activation |
+|---|---|---|---|---|
+| `tpl-ws2022-core-r001` | 9001 | Windows Server 2022 Standard Core (evaluation), 20348.5870 | 2026-11-29 | Clones start in a **10-day** activation grace (the lab is offline); a run is shorter, and every run starts from new clones |
+| `tpl-win11-ent-r001` | 9011 | Windows 11 Enterprise 26H2 (evaluation), 26300.9974 | 2026-11-29 | Clones keep the build's activation: licensed until **2027-02-26**; rebuild before then |
+| `tpl-probe-debian-r001` | 9021 | Debian 13 genericcloud 20261123-2671 | 2026-11-29 | None |
+
+The Windows templates are released from updated bases that runs never clone: 9000
+`tpl-ws2022-core-base` and 9010 `tpl-win11-ent-base`. All Windows images use virtio-win 0.1.285
+and cloudbase-init 1.1.9. Windows 11 has a vTPM 2.0 and Secure Boot, with its CPU check bypassed:
+the host's CPU is not on Windows 11's list.
 
 On the controller (`adlab-ctl`, LXC 200, Debian 13.8):
 

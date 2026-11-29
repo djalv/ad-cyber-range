@@ -57,7 +57,7 @@ jobs:
           terraform validate
 
   packer:
-    name: packer fmt
+    name: packer fmt + validate
     needs: changes
     if: needs.changes.outputs.packer == 'true'
     runs-on: ubuntu-latest
@@ -68,6 +68,15 @@ jobs:
           version: "1.11.2"
       - name: Format check
         run: packer fmt -check -recursive packer/
+      # Syntax only: a full validate needs the plugins, the Proxmox endpoint and the build password,
+      # none of which CI has (builds run on the controller). It needs no plugin.
+      - name: Syntax check of every template
+        run: |
+          for dir in packer/*/; do
+            ls "${dir}"*.pkr.hcl >/dev/null 2>&1 || continue
+            echo "== ${dir}"
+            packer validate -syntax-only "${dir}"
+          done
 
   ansible:
     name: ansible-lint (production profile) + yamllint

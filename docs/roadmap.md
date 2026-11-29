@@ -7,13 +7,33 @@ modules that are already tested.
 
 | Milestone | Delivery and exit condition | Status |
 |---|---|---|
-| **M0 — Foundation** | Schemas, `adlab init/doctor/plan`, pilot lab, version matrix | 🟡 in progress |
+| **M0 — Foundation** | Schemas, `adlab init/doctor/plan`, pilot lab, version matrix | ✅ closed 2026-11-29 ([exit check](#m0-exit-check-2026-11-29)) |
 | **M1 — MVP** | Standalone Proxmox, OPNsense + WireGuard; **AD-01** and **AD-03** with approved deploy/reset/destroy and gates G2a–f | ⬜ |
 | **M2 — Services** | AD-06, AD-09, AD-14; reusable identity, file and application roles | ⬜ |
 | **M3 — Advanced identity** | AD-17, AD-24: PKI/AD CS and multiple domains; inter-site tests | ⬜ |
 | **M4 — Observability** | AD-30: logs, evaluation and defensive replay (Purple Team) | ⬜ |
 | **M5 — Catalog** | The remaining 24 families, released in batches after human pilots | ⬜ |
 | **M6 — Optimization** | Blue-green, scheduler, quotas, coordinated snapshots, metrics | ⬜ |
+
+## M0 exit check (2026-11-29)
+
+Against the specification (chapter 10: inventory, network plan, restricted API account, state,
+isolation ADR) and the row above. The work is plan days 1–16.
+
+| Deliverable | Where | Status |
+|---|---|---|
+| Host inventory and the Basic profile | `scripts/host-inventory.sh`, ADR-0019 | Done |
+| Network plan | `docs/network-plan.md`, ADR-0020 | Done |
+| Restricted API account | `docs/guides/proxmox-automation-account.md` (tokens with least privilege, 13 API tests) | Done |
+| State | The controller's age-encrypted secret store and backups (`docs/guides/backups.md`) | Done for secrets; per-run Terraform state comes on day 19 (M1) |
+| Isolation ADRs and evidence | ADRs 0007, 0008, 0011, 0012, 0023; G2 and N-01 records in `docs/acceptance/` | Done |
+| Schemas | `schemas/`, `adlab validate` | Done |
+| `adlab init/doctor/plan` | The CLI | Interface only; `doctor` checks the control environment. The behavior comes on day 44 (M1) |
+| Pilot lab | Gateway, tunnel and three image templates (`packer/BUILDS.md`) | The infrastructure is done; the AD-01 pilot run is day 27 (M1) |
+| Version matrix | `docs/support-matrix.md`, image templates included | Done |
+
+Day 12, the student station (Kali on the laptop), moved to M1: it needs the maintainer at the
+laptop, and the station is first needed for the day 28 training session.
 
 ## Portability (in parallel with the catalog)
 

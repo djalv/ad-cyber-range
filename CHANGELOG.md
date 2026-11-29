@@ -116,7 +116,15 @@ uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   - the host name is set after OOBE, by `SetupComplete.cmd`, because OOBE renames a Windows client
     after the specialize pass.
 
+- Linux probe template `tpl-probe-debian-r001` (day 16), built by `scripts/build-probe-template.sh`
+  from Debian 13's genericcloud image, pinned by SHA-512. It holds only harmless test tools (curl,
+  netcat, dig, ping, traceroute) and the guest agent, with 512 MB, and clones are set never to
+  upgrade without Internet. The support matrix lists the three image templates with their
+  activation limits. The M0 exit check is in `docs/roadmap.md`; day 12 moved to M1.
+
 ### Changed
+- CI's Packer job also runs `packer validate -syntax-only` on every template; a full validate needs
+  the Proxmox endpoint and the build password, which only the controller has.
 - All repository content is written in English; the specification (v1.2) and the daily plan
   were rewritten, not just translated.
 - The CLI calls only the application service; the domain never prints or reads global paths.
