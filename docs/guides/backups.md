@@ -10,7 +10,7 @@ into the repository.
 |---|---|---|
 | The secret store (`secrets.env.age`: the Proxmox tokens, the OPNsense root password) | Already age-encrypted, on the controller in `/root/.config/adlab/` | When a secret changes |
 | OPNsense `config.xml` (the gateway's whole configuration, its WireGuard key included) | `backups/opnsense-config-<date>-<day>.xml.age` in the store | After every change to the gateway |
-| The host's own configuration: `/etc/network/interfaces`, `/etc/hosts`, the Proxmox firewall, the SSH hardening, the module list, and the configs of LXC 200 and VMs 201, 208 and 209 | `backups/pve01-host-config-<date>-<day>.tar.age` in the store | Weekly, and after a change to the host |
+| The host's own configuration: `/etc/network/interfaces`, `/etc/hosts`, the Proxmox firewall, storages, users, roles and ACLs (`user.cfg`: no token secrets, those are in `priv/`), the SSH hardening, the module list, and the configs of LXC 200 and VMs 201, 208 and 209 | `backups/pve01-host-config-<date>-<day>.tar.age` in the store | Weekly, and after a change to the host |
 | **The age identity** (`age-identity.txt`) | **Not in any of these**: in the maintainer's password manager | Once |
 | The store as a whole | `pve01:/root/adlab-backups/adlab-store-<date>-<day>.tar` (only ciphertext) | Weekly |
 
@@ -38,7 +38,7 @@ ssh adlab-opn 'cat /conf/config.xml' | ssh adlab-ctl "cd /root/.config/adlab && 
   age -r \"\$(age-keygen -y age-identity.txt)\" -o backups/opnsense-config-$d.xml.age"
 
 # 2. The host's configuration
-ssh adlab-pve 'tar -C / -cf - etc/network/interfaces etc/hosts etc/pve/firewall \
+ssh adlab-pve 'tar -C / -cf - etc/network/interfaces etc/hosts etc/pve/firewall etc/pve/storage.cfg etc/pve/user.cfg \
   etc/ssh/sshd_config.d/10-adlab-hardening.conf etc/modules-load.d/wireguard.conf \
   etc/pve/lxc/200.conf etc/pve/qemu-server/201.conf etc/pve/qemu-server/208.conf \
   etc/pve/qemu-server/209.conf' |

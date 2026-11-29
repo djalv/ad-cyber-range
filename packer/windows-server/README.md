@@ -8,8 +8,8 @@ template is **not generalized**: never clone it.
 |---|---|
 | `windows-server.pkr.hcl` | The `proxmox-iso` source and the provisioning |
 | `variables.pkr.hcl` | Node, pool, VM ID (9000), media, the build bridge and the sensitive build password |
-| `autounattend.pkrtpl.xml` | Rendered onto a generated CD: VirtIO drivers in WinPE, UEFI partitions, Standard Core, the Administrator password, one automatic logon |
-| `setup-winrm.pkrtpl.ps1` | Runs at that first logon: VirtIO drivers and the QEMU guest agent, IPv6 off, WinRM over HTTPS from the controller only |
+| `autounattend.pkrtpl.xml` | Rendered onto a generated CD: the VirtIO disk driver in WinPE, UEFI partitions, Standard Core, WinRM over HTTP closed, the Administrator password, one automatic logon |
+| `setup-winrm.pkrtpl.ps1` | Runs at that first logon: closes WinRM over HTTP, installs the VirtIO drivers (the network starts here) and the QEMU guest agent, turns IPv6 off, opens WinRM over HTTPS to the controller only |
 
 ## The VM
 
@@ -50,3 +50,26 @@ displayed. It lives only during the build: day 14's sysprep and cloudbase-init r
 - **"Press any key to boot from CD or DVD"** lasts a few seconds: the boot command presses Enter
   six times from two seconds after power-on. The boot order puts the disk first, so later reboots
   skip the DVD.
+- **WinRM over HTTP was briefly open to the whole home LAN.** Windows Server lets WinRM in from the
+  local subnet by default. Setup carries any driver loaded in WinPE into the installed system, so
+  with NetKVM among the WinPE drivers the network came up during the specialize pass, before
+  anything could close the port. A probe from `pve01` found 5985 open: until the first-logon script
+  ran in the first build, and for about 15 seconds after closing it in specialize. Now WinPE loads
+  only the disk driver. The network starts when the first-logon script installs the VirtIO
+  drivers, after it has closed WinRM over HTTP. The specialize pass closes it too, as a second
+  layer.
+
+## Verified on day 13
+
+The fourth build (3 min 51 s), watched from `pve01`, a host on the build network that is not the
+controller. Each round probed 5985 and 5986, from the VM's first DHCP lease until it became a
+template: no WinRM port ever answered. Packer still connected from the controller. The build log
+records the result of the provisioning:
+
+- Windows Server 2022 Standard Evaluation 10.0.20348, time zone UTC;
+- `QEMU-GA` and `WinRM` running;
+- IPv6 unbound from the adapter;
+- both "Windows Remote Management (HTTP-In)" rules disabled;
+- the HTTPS rule limited to 192.168.1.240.
+
+The generated CD was deleted from `adlab-build` and nothing was left on `local`.

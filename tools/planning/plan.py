@@ -405,15 +405,15 @@ DAYS = [
         steps=[
             "In packer/windows-server/: a proxmox-iso source (hashicorp/proxmox plugin, pinned), UEFI (OVMF) + q35, VirtIO SCSI disk.",
             "Attach the WS2022 evaluation ISO, virtio-win and a generated CD with autounattend.xml (Standard Core edition).",
-            "autounattend: vioscsi/NetKVM drivers in WinPE, UEFI partitioning, a temporary build password from a sensitive variable.",
-            "Provisioning: WinRM for the Packer communicator, qemu-guest-agent, hibernation off, time zone.",
-            "Builds run on vmbr0 (a controlled infrastructure phase), never on the lab network.",
-            "`packer fmt` + `packer validate`, then a first full build.",
+            "autounattend: the vioscsi driver in WinPE (not NetKVM: no network before the first logon), UEFI partitioning, a temporary build password from a sensitive variable.",
+            "Provisioning: WinRM over HTTPS from the controller only (HTTP closed first), qemu-guest-agent, hibernation off, time zone.",
+            "Builds run on vmbr0 (a controlled infrastructure phase), never on the lab network; the generated CD goes to a storage where the Packer token may delete it.",
+            "`packer fmt` + `packer validate`, then a first full build; probe WinRM from another LAN host while it runs.",
         ],
         done="The build installs Windows unattended and Packer connects over WinRM.",
         hours=4,
         dep="2, 7",
-        risks="Windows builds are slow: document while they run. Without VirtIO drivers the installer cannot see the disk.",
+        risks="Windows builds are slow: document while they run. Without VirtIO drivers the installer cannot see the disk. Windows opens WinRM over HTTP to the local subnet by default, and any driver loaded in WinPE reaches the installed system. packer/windows-server/README.md lists the traps met.",
     ),
     # 14
     Day(
