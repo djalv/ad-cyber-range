@@ -1,6 +1,7 @@
-# AD Cyber Range, plan day 13: the first logon of the Windows Server build, run by autounattend.xml.
-# Installs the VirtIO drivers and the QEMU guest agent (Packer finds the VM's address through it),
-# turns IPv6 off (the lab is IPv4-only), and opens WinRM over HTTPS to ${allowed_from} only.
+# AD Cyber Range, plan days 13 and 15: the first logon of a Windows build (Server or client), run by
+# autounattend.xml. Installs the VirtIO drivers and the QEMU guest agent (Packer finds the VM's
+# address through it), turns IPv6 off (the lab is IPv4-only), and opens WinRM over HTTPS to
+# ${allowed_from} only.
 # A Packer template: the address is filled in at build time. Log: C:\Windows\Temp\setup-winrm.log
 $ErrorActionPreference = 'Stop'
 Start-Transcript -Path 'C:\Windows\Temp\setup-winrm.log'
@@ -40,8 +41,12 @@ while (-not (Get-NetConnectionProfile -ErrorAction SilentlyContinue)) {
 Get-NetAdapter | Disable-NetAdapterBinding -ComponentID 'ms_tcpip6'
 Get-NetConnectionProfile | Set-NetConnectionProfile -NetworkCategory Private
 
-# The HTTPS listener's certificate is self-signed and lives only for the build; Packer
-# authenticates with Basic, which TLS protects.
+# Windows Server runs WinRM by default; Windows client leaves the service stopped.
+Set-Service -Name WinRM -StartupType Automatic
+Start-Service -Name WinRM
+
+# The HTTPS listener's certificate is self-signed and lives only for the build (specialize.ps1
+# removes it from every clone); Packer authenticates with Basic, which TLS protects.
 $certificate = New-SelfSignedCertificate -DnsName $env:COMPUTERNAME -CertStoreLocation 'Cert:\LocalMachine\My'
 $listener = @{
     Path                  = 'WSMan:\localhost\Listener'

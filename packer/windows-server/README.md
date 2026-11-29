@@ -16,10 +16,17 @@ a new revision gets a new VM ID, and every release is recorded in [`../BUILDS.md
 | `windows-server.pkr.hcl` | Both sources (`proxmox-iso`, `proxmox-clone`) and both builds |
 | `variables.pkr.hcl` | Node, pool, VM IDs, media, the cloudbase-init release and its SHA-256, the build bridge, the sensitive build password |
 | `autounattend.pkrtpl.xml` | Rendered onto a generated CD: the VirtIO disk driver in WinPE, UEFI partitions, Standard Core, WinRM over HTTP closed, the Administrator password, one automatic logon |
-| `setup-winrm.pkrtpl.ps1` | Runs at that first logon: closes WinRM over HTTP, installs the VirtIO drivers (the network starts here) and the QEMU guest agent, turns IPv6 off, opens WinRM over HTTPS to the controller only |
+| `sysprep/Unattend.xml` | The answer file sysprep generalizes the release with |
+
+Shared with [windows-client](../windows-client/README.md), in `../windows-common/` (since day 15):
+
+| File | What it does |
+|---|---|
+| `setup-winrm.pkrtpl.ps1` | Runs at that first logon: closes WinRM over HTTP, installs the VirtIO drivers (the network starts here) and the QEMU guest agent, turns IPv6 off, starts WinRM and opens it over HTTPS to the controller only |
+| `scripts/install-update.ps1` | Installs a cumulative update from Microsoft's catalog, when one is pinned |
 | `scripts/install-cloudbase-init.ps1` | Downloads the pinned cloudbase-init MSI, checks its SHA-256 and Authenticode signature, installs it as LocalSystem |
-| `cloudbase-init/` | Its configuration (service and specialize stage) and the answer file sysprep uses |
-| `scripts/sysprep.ps1` | `sysprep /generalize /oobe /quit` with that answer file; fails unless the image is sealed |
+| `cloudbase-init/` | Its configuration (service and specialize stage) and `specialize.ps1` |
+| `scripts/sysprep.ps1` | `sysprep /generalize /oobe /quit` with the answer file; fails unless the image is sealed |
 
 ## The VM
 
@@ -92,6 +99,13 @@ ran, which then overwrote it.
 - **The template's disk holds the build password's hash.** Reading it needs Proxmox
   administration, which is already root on the host. Rotate `WINDOWS_BUILD_PASSWORD` before a
   build if that ever changes.
+
+## Activation
+
+The lab has no Internet, so clones never activate. A WS2022 evaluation clone starts in its grace
+period: `LicenseStatus` 2 (OOB grace) with 14,400 minutes, 10 days, checked on day 15. That outlasts
+a run, since every run starts from fresh clones. Windows 11 behaves differently
+([windows-client](../windows-client/README.md#activation)).
 
 ## Traps met on day 13
 

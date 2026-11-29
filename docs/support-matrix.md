@@ -80,6 +80,7 @@ What the lab actually runs, recorded as each component is installed. The hardwar
 | OPNsense (VM 201) | 26.1.6_2 (FreeBSD 14.3) | 2026-11-28, day 8 | DVD 26.1.6 installer, UFS |
 | WireGuard on OPNsense | FreeBSD 14.3 kernel `if_wg`, OPNsense core | 2026-11-28, day 10 | instance `adlab` (`wg0`) |
 | WireGuard on the host | `wireguard` module of kernel 7.0.14-30-pve | 2026-11-28, day 10 | loaded at boot, for the controller's container |
+| Windows 11 Enterprise evaluation (templates 9010, 9011) | 26H2, build 26300.9457, updated on day 15 (see `packer/BUILDS.md`) | 2026-11-29, day 15 | vTPM 2.0, Secure Boot; CPU check bypassed (the host's CPU is not on Windows 11's list) |
 | Alpine Linux, G2 probes (VMs 208, 209) | 3.24.4 virt (kernel 6.18.60), BusyBox 1.37.0 | 2026-11-28, day 9 | live ISO, no disk, serial console |
 | Windows Server 2022 Standard Core (templates 9000, 9001) | evaluation media, build 20348.587, updated on day 14 (see `packer/BUILDS.md`) | 2026-11-29, day 14 | image index 1; virtio-win 0.1.285; cloudbase-init 1.1.9 |
 
