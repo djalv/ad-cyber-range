@@ -213,9 +213,22 @@ build {
     source      = "${local.common}/cloudbase-init/"
     destination = "${local.cloudbase_init_dir}/conf/"
   }
+  # Windows 11's own: the answer file, a specialize stage without the host name, and the host name
+  # set from SetupComplete.cmd, after OOBE has renamed the computer.
   provisioner "file" {
     source      = "${path.root}/sysprep/Unattend.xml"
     destination = "${local.cloudbase_init_dir}/conf/Unattend.xml"
+  }
+  provisioner "file" {
+    source      = "${path.root}/cloudbase-init/"
+    destination = "${local.cloudbase_init_dir}/conf/"
+  }
+  provisioner "powershell" {
+    inline = ["New-Item -ItemType Directory -Path C:/Windows/Setup/Scripts -Force | Out-Null"]
+  }
+  provisioner "file" {
+    source      = "${path.root}/SetupComplete.cmd"
+    destination = "C:/Windows/Setup/Scripts/SetupComplete.cmd"
   }
 
   # What the release contains, for packer/BUILDS.md
@@ -226,6 +239,7 @@ build {
       "Get-Command Get-LapsADPassword | Format-Table -AutoSize Name, Source, Version",
       "Get-ItemProperty 'HKLM:/SOFTWARE/Microsoft/Windows/CurrentVersion/Uninstall/*' | Where-Object DisplayName -Match 'Cloudbase|QEMU|Virtio' | Format-Table -AutoSize DisplayName, DisplayVersion",
       "Get-BitLockerVolume -MountPoint C: | Format-List VolumeStatus, ProtectionStatus",
+      "Get-CimInstance SoftwareLicensingProduct -Filter 'PartialProductKey IS NOT NULL' | Format-List Name, LicenseStatus, GracePeriodRemaining",
     ]
   }
 
