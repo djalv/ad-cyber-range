@@ -15,6 +15,7 @@ variables {
   disk_gb        = 3
   vlan_id        = 30
   ipv4_address   = "10.29.30.25/24"
+  dns_domain     = "smoke.test"
 }
 
 run "valid_probe" {
@@ -38,6 +39,11 @@ run "valid_probe" {
   assert {
     condition     = tolist(proxmox_virtual_environment_vm.this.initialization[0].dns[0].servers) == tolist(["10.29.30.1"])
     error_message = "With no DNS servers given, the VM must get the gateway, never the host's resolvers."
+  }
+
+  assert {
+    condition     = proxmox_virtual_environment_vm.this.initialization[0].dns[0].domain == "smoke.test"
+    error_message = "The search domain must be the run's, never the host's."
   }
 
   assert {
@@ -180,4 +186,14 @@ run "long_name_is_refused" {
   }
 
   expect_failures = [var.name]
+}
+
+run "management_domain_is_refused" {
+  command = plan
+
+  variables {
+    dns_domain = "neto-lab.lan" # the management network's domain
+  }
+
+  expect_failures = [var.dns_domain]
 }

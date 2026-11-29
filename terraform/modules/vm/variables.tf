@@ -153,9 +153,13 @@ variable "dns_servers" {
 }
 
 variable "dns_domain" {
-  description = "DNS search domain (the run's domain, e.g. helios.test), or null for none."
+  description = "DNS search domain: the run's domain under the reserved .test TLD (e.g. helios.test). Required: without one, Proxmox hands the VM the host's own search domain."
   type        = string
-  default     = null
+
+  validation {
+    condition     = can(regex("^([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\\.)+test$", var.dns_domain))
+    error_message = "dns_domain must be a lowercase name under the reserved .test TLD (e.g. helios.test)."
+  }
 }
 
 variable "username" {

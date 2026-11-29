@@ -16,5 +16,6 @@ module "probe" {
   disk_gb        = 3
   vlan_id        = 30
   ipv4_address   = var.ipv4_address
+  dns_domain     = "smoke.test"
   password       = var.password
 }

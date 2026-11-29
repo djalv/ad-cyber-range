@@ -17,7 +17,7 @@ A **linked clone** of an approved release template (`packer/BUILDS.md`) into the
 | CPU, RAM | `cores` on one socket, type `x86-64-v2-AES`; `memory_mb` dedicated, **no ballooning** |
 | Disk | the template's `scsi0`, grown to `disk_gb` (it can only grow) |
 | NIC | one, on `vmbr1` in `vlan_id` (10, 20, 30, 40 or 50); no Proxmox firewall, OPNsense filters |
-| Cloud-init | `ipv4_address` (must sit in `10.29.<vlan_id>.0/24`), gateway `.1`, DNS (the gateway unless `dns_servers` is set; never the host's), host name = `name`, optional `password` and SSH keys |
+| Cloud-init | `ipv4_address` (must sit in `10.29.<vlan_id>.0/24`), gateway `.1`, DNS (the gateway unless `dns_servers` is set) and a search domain under `.test`, never the host's, host name = `name`, optional `password` and SSH keys |
 | Format | `os_family = "windows"`: a config drive (`configdrive2`), the only source cloudbase-init reads. `linux`: NoCloud, because cloud-init 25 rejects Proxmox's config drive |
 | Tags | `adlab`, `run-<run_id>`, `role-<role>`: cleanup reconciles by them |
 | Other | QEMU guest agent on, but Terraform never waits for it (see below); `on_boot` off; destroy stops the VM at once |
@@ -26,7 +26,7 @@ Outputs: `vm_id`, `name`, `ip`, `mac`, `role`, `tags`.
 
 Variable validations refuse an address outside the VLAN's /24 (or `.0`, `.1`, `.255`), a VLAN
 outside ADR-0020, a template's base (9000, 9010, ...) or a VM ID outside 1000-8999, DNS servers
-outside the lab, and host names over 15 characters. `terraform test` in `modules/vm/` checks them
+outside the lab, a search domain outside `.test`, and host names over 15 characters. `terraform test` in `modules/vm/` checks them
 against a mocked provider, in CI too.
 
 Terraform does not wait for the guest. With the agent on, the provider would wait up to 15 minutes
@@ -49,7 +49,10 @@ set -a; . /root/ad-cyber-range/.env; set +a   # PROXMOX_VE_ENDPOINT
 eval "$(adlab-secrets env)"                   # PROXMOX_VE_API_TOKEN (adlab@pve!terraform)
 umask 077; mkdir -p /run/adlab/tf             # tmpfs: the state and the plan hold the password
 terraform init -backend-config="path=/run/adlab/tf/example-single.tfstate"
-export TF_VAR_password="$(openssl rand -base64 24)"   # never echoed, never in a file
+# A throwaway password, never echoed. It stays in a 0600 file on tmpfs for the test's length, so
+# the second plan gets the same value.
+openssl rand -base64 24 >/run/adlab/tf/password
+export TF_VAR_password="$(cat /run/adlab/tf/password)"
 terraform plan -var-file=example.tfvars -out=/run/adlab/tf/example-single.plan
 terraform apply /run/adlab/tf/example-single.plan
 terraform plan -var-file=example.tfvars       # must say "No changes"
