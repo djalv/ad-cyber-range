@@ -175,6 +175,28 @@ build {
     update_limit = 25
   }
 
+  # The month's cumulative update, which Windows Update does not offer this image; then whatever
+  # Windows Update offers on top of it.
+  provisioner "powershell" {
+    script = "${path.root}/scripts/install-update.ps1"
+    environment_vars = [
+      "WINDOWS_CU_KB=${var.windows_cu_kb}",
+      "WINDOWS_CU_URL=${var.windows_cu_url}",
+      "WINDOWS_CU_SHA256=${var.windows_cu_sha256}",
+    ]
+  }
+  provisioner "windows-restart" {
+    restart_timeout = "60m"
+  }
+  provisioner "windows-update" {
+    search_criteria = "IsInstalled=0 and Type='Software'"
+    filters = [
+      "exclude:$_.Title -like '*Preview*'",
+      "include:$true",
+    ]
+    update_limit = 25
+  }
+
   provisioner "powershell" {
     inline = [
       "$ProgressPreference = 'SilentlyContinue'",

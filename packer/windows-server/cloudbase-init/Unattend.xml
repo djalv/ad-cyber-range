@@ -25,8 +25,16 @@
           <Description>Remove the build's self-signed WinRM certificate</Description>
           <Path>powershell.exe -NoProfile -Command "Get-ChildItem Cert:\LocalMachine\My | Where-Object { $_.Subject -eq 'CN=WS2022-BUILD' } | Remove-Item"</Path>
         </RunSynchronousCommand>
+        <!-- Fail closed: the build password must not survive into a clone. The Administrator gets a
+             random password nobody keeps; only cloudbase-init sets a usable one, from the
+             clone's configuration drive. A clone deployed without one stays locked. -->
         <RunSynchronousCommand wcm:action="add">
           <Order>3</Order>
+          <Description>Replace the build password with a random one nobody keeps</Description>
+          <Path>powershell.exe -NoProfile -Command "$b = New-Object byte[] 32; [Security.Cryptography.RandomNumberGenerator]::Create().GetBytes($b); Set-LocalUser -Name Administrator -Password (ConvertTo-SecureString ([Convert]::ToBase64String($b) + 'aA1!') -AsPlainText -Force)"</Path>
+        </RunSynchronousCommand>
+        <RunSynchronousCommand wcm:action="add">
+          <Order>4</Order>
           <Description>Run Cloudbase-Init to set the hostname</Description>
           <Path>cmd.exe /c ""C:\Program Files\Cloudbase Solutions\Cloudbase-Init\Python\Scripts\cloudbase-init.exe" --config-file "C:\Program Files\Cloudbase Solutions\Cloudbase-Init\conf\cloudbase-init-unattend.conf" &amp;&amp; exit 1 || exit 2"</Path>
           <WillReboot>OnRequest</WillReboot>

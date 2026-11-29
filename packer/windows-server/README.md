@@ -1,15 +1,25 @@
 # Windows Server 2022 Standard Core
 
-An unattended install of the evaluation media into a Proxmox template (plan day 13). Updates,
-cloudbase-init, sysprep and the first released revision (`r001`) come on day 14. Until then the
-template is **not generalized**: never clone it.
+Two Packer builds, run on the controller (plan days 13 and 14):
+
+| Build | From | Does | Template |
+|---|---|---|---|
+| `base` | the evaluation ISO | unattended install, Windows Update, component cleanup | 9000 `tpl-ws2022-core-base`: **not generalized**, cloned only by `release` |
+| `release` | a full clone of 9000 | cloudbase-init, sysprep | `tpl-ws2022-core-rNNN` at 9000 + NNN (`r001` = 9001): what scenarios clone |
+
+The slow part (updates) lives in `base`, rebuilt when updates matter. `release` takes minutes, so
+cloudbase-init and sysprep can change without waiting for Windows Update. A release is immutable:
+a new revision gets a new VM ID, and every release is recorded in [`../BUILDS.md`](../BUILDS.md).
 
 | File | What it does |
 |---|---|
-| `windows-server.pkr.hcl` | The `proxmox-iso` source and the provisioning |
-| `variables.pkr.hcl` | Node, pool, VM ID (9000), media, the build bridge and the sensitive build password |
+| `windows-server.pkr.hcl` | Both sources (`proxmox-iso`, `proxmox-clone`) and both builds |
+| `variables.pkr.hcl` | Node, pool, VM IDs, media, the cloudbase-init release and its SHA-256, the build bridge, the sensitive build password |
 | `autounattend.pkrtpl.xml` | Rendered onto a generated CD: the VirtIO disk driver in WinPE, UEFI partitions, Standard Core, WinRM over HTTP closed, the Administrator password, one automatic logon |
 | `setup-winrm.pkrtpl.ps1` | Runs at that first logon: closes WinRM over HTTP, installs the VirtIO drivers (the network starts here) and the QEMU guest agent, turns IPv6 off, opens WinRM over HTTPS to the controller only |
+| `scripts/install-cloudbase-init.ps1` | Downloads the pinned cloudbase-init MSI, checks its SHA-256 and Authenticode signature, installs it as LocalSystem |
+| `cloudbase-init/` | Its configuration (service and specialize stage) and the answer file sysprep uses |
+| `scripts/sysprep.ps1` | `sysprep /generalize /oobe /quit` with that answer file; fails unless the image is sealed |
 
 ## The VM
 
@@ -18,9 +28,10 @@ template is **not generalized**: never clone it.
 | Firmware | OVMF (UEFI) with Microsoft's Secure Boot keys, machine `q35` |
 | CPU / RAM | 2 cores `x86-64-v2-AES`, 4 GB |
 | Disk | 40 GB on `local-lvm`, VirtIO SCSI (single), raw, discard, SSD, I/O thread |
-| Network | VirtIO on `vmbr0`, address from the home router's DHCP; Packer reads it from the guest agent |
+| Network | VirtIO on `vmbr0` during the builds, address from the home router's DHCP; Packer reads it from the guest agent |
 | Media | `sata0` the Windows ISO, `sata1` virtio-win 0.1.285, `sata2` the generated CD; all removed from the template |
-| Image | `Windows Server 2022 SERVERSTANDARDCORE`, index 1 of the evaluation ISO (build 20348.587) |
+| Cloud-init | The release template carries an empty cloud-init drive (`ide`); Proxmox fills it as configdrive2 for Windows |
+| Image | `Windows Server 2022 SERVERSTANDARDCORE`, index 1 of the evaluation ISO (build 20348.587, updated by `base`) |
 
 ## Run it
 
@@ -32,12 +43,44 @@ set -a; . ./.env; set +a          # PROXMOX_URL, PROXMOX_USERNAME
 eval "$(adlab-secrets env)"       # PROXMOX_TOKEN, WINDOWS_BUILD_PASSWORD
 cd packer/windows-server
 packer init .
-PKR_VAR_build_password="$WINDOWS_BUILD_PASSWORD" packer validate .
-PKR_VAR_build_password="$WINDOWS_BUILD_PASSWORD" packer build -timestamp-ui .
+export PKR_VAR_build_password="$WINDOWS_BUILD_PASSWORD"
+packer validate .
+packer build -only='base.*' -force -timestamp-ui .     # when updates matter (30 min or more)
+packer build -only='release.*' -timestamp-ui .         # bump image_revision and vm_id first
 ```
 
 `WINDOWS_BUILD_PASSWORD` is generated on the controller straight into the secret store, never
-displayed. It lives only during the build: day 14's sysprep and cloudbase-init replace it.
+displayed, and used only by the builds.
+
+## What a clone gets
+
+Proxmox attaches a configdrive2 drive. Cloudbase-init reads it in two stages:
+
+- **sysprep's specialize pass**, before the first logon:
+  - remove the build's WinRM firewall rule and certificate;
+  - replace the Administrator password with a random one nobody keeps;
+  - set the host name (the VM's name, cut to 15 characters).
+- **the service, at the first boot**:
+  - set the Administrator password from `cipassword`;
+  - set the static address from `ipconfig0` (`NetworkConfigPlugin`);
+  - extend the system volume;
+  - create an HTTPS WinRM listener (5986, self-signed certificate, Basic over TLS; HTTP stays
+    closed).
+
+## Security notes
+
+- **Fail closed on the password.** The build password exists in the base and in the release
+  template, but never survives into a clone. A clone deployed without `cipassword`, or whose
+  cloudbase-init fails, keeps an unknown random password.
+- **The configuration drive holds the password in clear text** (`openstack/latest/meta_data.json`,
+  `admin_pass`), and any local user can read a CD. On a pentest lab that is an unintended path to
+  administrator. After the first boot, the deployment must detach the drive and rotate the
+  password: the day 14 test clone did it by hand, and the engine owns it from plan day 34.
+  Proxmox also keeps `cipassword` in clear text in the VM's configuration, which only
+  administrators of the host can read.
+- **The template's disk holds the build password's hash.** Reading it needs Proxmox
+  administration, which is already root on the host. Rotate `WINDOWS_BUILD_PASSWORD` before a
+  build if that ever changes.
 
 ## Traps met on day 13
 
@@ -59,17 +102,12 @@ displayed. It lives only during the build: day 14's sysprep and cloudbase-init r
   drivers, after it has closed WinRM over HTTP. The specialize pass closes it too, as a second
   layer.
 
-## Verified on day 13
-
-The fourth build (3 min 51 s), watched from `pve01`, a host on the build network that is not the
+The fourth day 13 build was watched from `pve01`, a host on the build network that is not the
 controller. Each round probed 5985 and 5986, from the VM's first DHCP lease until it became a
-template: no WinRM port ever answered. Packer still connected from the controller. The build log
-records the result of the provisioning:
+template: no WinRM port ever answered.
 
-- Windows Server 2022 Standard Evaluation 10.0.20348, time zone UTC;
-- `QEMU-GA` and `WinRM` running;
-- IPv6 unbound from the adapter;
-- both "Windows Remote Management (HTTP-In)" rules disabled;
-- the HTTPS rule limited to 192.168.1.240.
+## Traps met on day 14
 
-The generated CD was deleted from `adlab-build` and nothing was left on `local`.
+- **The clone builder fills in its own defaults** (512 MB, one core, an LSI controller the image
+  has no driver for) for anything the source does not set, so `release` repeats the hardware in
+  full.
