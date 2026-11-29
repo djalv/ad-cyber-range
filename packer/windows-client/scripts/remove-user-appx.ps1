@@ -1,5 +1,5 @@
 # AD Cyber Range, plan day 15: before sysprep on Windows 11. Sysprep fails on an app package that was
-# installed for a user but is not provisioned for every new user ("…was installed for a user, but
+# installed for a user but is not provisioned for every new user ("...was installed for a user, but
 # not provisioned for all users"). Store updates are off from the specialize pass, so this should
 # find nothing; it lists and removes whatever slipped through. Frameworks are left alone: they are
 # provisioned as dependencies of provisioned apps, never by name, and cannot be removed under them.
