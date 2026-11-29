@@ -490,7 +490,7 @@ DAYS = [
         done="One VM applied and destroyed with no leftovers and correct tags.",
         hours=4,
         dep="7, 16",
-        risks="In the MVP, avoid provider resources that need SSH to the host (such as snippet uploads); the token stays the only credential.",
+        risks="In the MVP, avoid provider resources that need SSH to the host (such as snippet uploads); the token stays the only credential. A clone copies the template's NIC and Proxmox checks SDN.Use on its bridge: release templates keep their NIC on vmbr1, link down (scripts/template-nic-to-lab.sh), since the token may not use vmbr0. Proxmox's config drive breaks Debian 13's cloud-init (empty vendor_data.json): configdrive2 for Windows only, NoCloud for Linux. Always set a search domain, or Proxmox hands the VM the host's. Turn off the agent's IP wait: otherwise every refresh of a VM without an address waits 15 minutes, destroy included, and apply only warns.",
     ),
     # 18
     review(
@@ -499,7 +499,7 @@ DAYS = [
         [
             "Start a cloned domain controller, server and workstation by hand and measure real RAM (PVE UI and `free -h`) with KSM on.",
             "Enter the measured values on the “RAM budget” sheet and reassess AD-03 and AD-08.",
-            "Destroy the clones and confirm no orphaned VM carries the adlab tag.",
+            "Destroy the clones and confirm no orphaned VM carries a run-<id> tag (the controller and OPNsense carry `adlab;infra`).",
         ],
         "17",
     ),
