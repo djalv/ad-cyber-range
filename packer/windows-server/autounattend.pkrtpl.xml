@@ -70,6 +70,17 @@
       <ComputerName>WS2022-BUILD</ComputerName>
       <TimeZone>UTC</TimeZone>
     </component>
+    <!-- Windows Server opens WinRM over HTTP to the local subnet by default; the build VM sits on
+         the management network, so close it before the first logon, not during it. -->
+    <component name="Microsoft-Windows-Deployment" processorArchitecture="amd64" publicKeyToken="31bf3856ad364e35" language="neutral" versionScope="nonSxS">
+      <RunSynchronous>
+        <RunSynchronousCommand wcm:action="add">
+          <Order>1</Order>
+          <Description>Close WinRM over HTTP</Description>
+          <Path>netsh.exe advfirewall firewall set rule group="Windows Remote Management" new enable=no</Path>
+        </RunSynchronousCommand>
+      </RunSynchronous>
+    </component>
   </settings>
   <settings pass="oobeSystem">
     <component name="Microsoft-Windows-International-Core" processorArchitecture="amd64" publicKeyToken="31bf3856ad364e35" language="neutral" versionScope="nonSxS">

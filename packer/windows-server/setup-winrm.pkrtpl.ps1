@@ -5,6 +5,10 @@
 $ErrorActionPreference = 'Stop'
 Start-Transcript -Path 'C:\Windows\Temp\setup-winrm.log'
 
+# First, before anything can bring the network up: WinRM over HTTP stays closed (autounattend.xml
+# already closed it in the specialize pass; this makes sure).
+Get-NetFirewallRule -DisplayGroup 'Windows Remote Management' | Disable-NetFirewallRule
+
 $virtio = Get-PSDrive -PSProvider FileSystem |
     Where-Object { Test-Path -Path (Join-Path -Path $_.Root -ChildPath 'virtio-win-gt-x64.msi') } |
     Select-Object -First 1
@@ -36,9 +40,8 @@ while (-not (Get-NetConnectionProfile -ErrorAction SilentlyContinue)) {
 Get-NetAdapter | Disable-NetAdapterBinding -ComponentID 'ms_tcpip6'
 Get-NetConnectionProfile | Set-NetConnectionProfile -NetworkCategory Private
 
-# WinRM over HTTP stays closed. The HTTPS listener's certificate is self-signed and lives only for
-# the build; Packer authenticates with Basic, which TLS protects.
-Get-NetFirewallRule -DisplayGroup 'Windows Remote Management' | Disable-NetFirewallRule
+# The HTTPS listener's certificate is self-signed and lives only for the build; Packer
+# authenticates with Basic, which TLS protects.
 $certificate = New-SelfSignedCertificate -DnsName $env:COMPUTERNAME -CertStoreLocation 'Cert:\LocalMachine\My'
 $listener = @{
     Path                  = 'WSMan:\localhost\Listener'
