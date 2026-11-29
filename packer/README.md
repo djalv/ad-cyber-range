@@ -13,8 +13,10 @@ checksum (when available), code revision, and installed tools.
 > This project does **not** redistribute Windows ISOs or license keys. The operator supplies
 > valid media/licenses. Provider/plugin versions are pinned before publishing an installer.
 > Status: `windows-server/` builds Windows Server 2022 Core (days 13–14) and `windows-client/`
-> Windows 11 Enterprise (day 15), sharing `windows-common/`; `linux/` is still a reference stub.
-> Released templates are recorded in [BUILDS.md](./BUILDS.md).
+> Windows 11 Enterprise (day 15), sharing `windows-common/`. The Linux probe (day 16) comes from
+> Debian's cloud image through `scripts/build-probe-template.sh`, not Packer: importing a cloud image
+> is reserved to root on the host. `linux/` is still a reference stub. Released templates are
+> recorded in [BUILDS.md](./BUILDS.md).
 
 ## Where builds run
 

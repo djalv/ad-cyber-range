@@ -378,7 +378,7 @@ DAYS = [
     # 12
     Day(
         phase=F1,
-        milestone="M0",
+        milestone="M1",
         kind=BUILD,
         task="Student station: Kali on the laptop (dual boot)",
         steps=[
@@ -470,7 +470,7 @@ DAYS = [
         done="Three templates recorded; CI green; M0 milestone closed.",
         hours=3,
         dep="14, 15",
-        risks="The probe is disposable and only tests reachability against destinations you own. No scanning.",
+        risks="The probe is disposable and only tests reachability against destinations you own. No scanning. Name `bind9-dnsutils` (Debian 13), set `ciupgrade 0` (the lab has no Internet, and Proxmox's default user data asks clones to upgrade), and check the tools before powering off the build.",
     ),
     # 17
     Day(
