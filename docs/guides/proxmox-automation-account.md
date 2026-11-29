@@ -28,13 +28,28 @@ intersection of both.
 |---|---|---|---|
 | `/pool/adlab` | `AdlabTerraform` | `AdlabPacker` | Every lab VM and template lives in this pool |
 | `/storage/local-lvm` | `PVEDatastoreUser` | `PVEDatastoreUser` | Disks of lab VMs and templates |
-| `/storage/local` | — | `AdlabIsoUser` | Read the ISOs, upload the generated answer-file CD |
-| `/sdn/zones/localnetwork/vmbr1` | `PVESDNUser` | `PVESDNUser` | Attach NICs to the lab bridge, and only to it |
+| `/storage/local` | — | `AdlabIsoUser` | Read the ISOs |
+| `/storage/adlab-build` | — | `PVEDatastoreAdmin` | Upload the generated answer-file CD and delete it after the build (day 13) |
+| `/sdn/zones/localnetwork/vmbr1` | `PVESDNUser` | `PVESDNUser` | Attach NICs to the lab bridge |
+| `/sdn/zones/localnetwork/vmbr0` | — | `PVESDNUser` | Image builds run on the management network (day 13) |
 
 **Deliberately not granted:** anything on `/` or `/nodes`, every `Sys.*` privilege (`Sys.Console`
 is a root shell on the node, `Sys.Modify` changes its network), `Permissions.Modify`,
-`User.Modify`, `Realm.*`, `Pool.Allocate`, `SDN.Allocate`, the `vmbr0` bridge, snapshots,
-backups and migration. The provider's own example role grants most of these; it is a starting
+`User.Modify`, `Realm.*`, `Pool.Allocate`, `SDN.Allocate`, the `vmbr0` bridge to Terraform,
+`Datastore.Allocate` on `local` (it would delete any ISO or backup there), snapshots, backups and
+migration.
+
+Day 13 added two grants for Packer:
+
+- **The `vmbr0` bridge**, because image builds run on the management network.
+- **The storage `adlab-build`** (a directory, `/var/lib/adlab-build`, ISO content only). Packer
+  uploads the answer-file CD there, and that CD holds the build password, so Packer must be able
+  to delete it. Deleting a volume needs `Datastore.Allocate`, and `adlab-build` is the only
+  storage where it has that right. A directory storage's path cannot be changed after creation,
+  so the right cannot be pointed at the ISO library.
+
+Tags cannot be set when a VM is created: Proxmox checks tag permissions on `/vms/<id>` alone, and
+a new VM's rights come only from the pool. The provider's own example role grants most of these; it is a starting
 point, not a recommendation. If a later day needs more (for example read-only `Sys.Audit` on
 `/nodes/pve01` for the provider), add that one privilege and record why here.
 

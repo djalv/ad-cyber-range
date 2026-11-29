@@ -12,4 +12,14 @@ checksum (when available), code revision, and installed tools.
 
 > This project does **not** redistribute Windows ISOs or license keys. The operator supplies
 > valid media/licenses. Provider/plugin versions are pinned before publishing an installer.
-> Status: **reference stubs** (M0); real builds land in M1.
+> Status: `windows-server/` builds Windows Server 2022 Core since plan day 13 (see its README);
+> the others are still reference stubs.
+
+## Where builds run
+
+On the controller (`adlab-ctl`), with the `packer@pve!packer` token, never from a workstation.
+Build VMs sit on `vmbr0`, the management network: a controlled infrastructure phase, with WinRM
+accepted from the controller only. They never touch the lab bridge (`vmbr1`), and the build
+variables refuse it. CDs that Packer generates (they carry the build password) go to the storage
+`adlab-build`, where the token may delete them after the build
+([automation accounts](../docs/guides/proxmox-automation-account.md)).

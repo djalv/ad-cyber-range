@@ -79,6 +79,15 @@ uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   - dated "as built" updates to ADRs 0005, 0007, 0008, 0011 and 0012;
   - `docs/guides/backups.md`: what is backed up, where and how, with the host's configuration
     now encrypted in the controller's store and the store copied out of the container.
+- `packer/windows-server/`: the first real image build (day 13), Windows Server 2022 Standard
+  Core from the evaluation ISO. It uses the `proxmox-iso` builder (plugin pinned at 1.2.4) with
+  UEFI and Secure Boot, `q35` and VirtIO SCSI. A generated CD carries `autounattend.xml` and a
+  first-logon script that installs the VirtIO drivers and the guest agent, turns IPv6 off and
+  opens WinRM over HTTPS to the controller only. Builds run on `vmbr0`, never on the lab bridge.
+  The Packer token gained that bridge and a dedicated storage, `adlab-build`, where it can delete
+  the CD that carries the build password. A probe from another host on the build network found
+  WinRM over HTTP briefly open by Windows' default. It now stays closed from the first DHCP lease
+  on, because the network driver installs only after the first-logon script has closed the port.
 
 ### Changed
 - All repository content is written in English; the specification (v1.2) and the daily plan
