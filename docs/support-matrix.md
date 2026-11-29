@@ -81,7 +81,7 @@ What the lab actually runs, recorded as each component is installed. The hardwar
 | WireGuard on OPNsense | FreeBSD 14.3 kernel `if_wg`, OPNsense core | 2026-11-28, day 10 | instance `adlab` (`wg0`) |
 | WireGuard on the host | `wireguard` module of kernel 7.0.14-30-pve | 2026-11-28, day 10 | loaded at boot, for the controller's container |
 | Alpine Linux, G2 probes (VMs 208, 209) | 3.24.4 virt (kernel 6.18.60), BusyBox 1.37.0 | 2026-11-28, day 9 | live ISO, no disk, serial console |
-| Windows Server 2022 Standard Core (template 9000) | evaluation media, build 20348.587 | 2026-11-28, day 13 | image index 1; virtio-win 0.1.285 |
+| Windows Server 2022 Standard Core (templates 9000, 9001) | evaluation media, build 20348.587, updated on day 14 (see `packer/BUILDS.md`) | 2026-11-29, day 14 | image index 1; virtio-win 0.1.285; cloudbase-init 1.1.9 |
 
 On the controller (`adlab-ctl`, LXC 200, Debian 13.8):
 
@@ -91,6 +91,8 @@ On the controller (`adlab-ctl`, LXC 200, Debian 13.8):
 | Packer | 1.11.2 | 2026-11-26, day 7 | = CI; verified the same way |
 | Packer plugin `hashicorp/proxmox` | 1.2.4 | 2026-11-28, day 13 | pinned in `packer/windows-server/`; installed by `packer init` |
 | xorriso | 1.5.6 | 2026-11-28, day 13 | Debian package; Packer builds its answer-file CDs with it |
+| Packer plugin `rgl/windows-update` | 0.18.6 | 2026-11-29, day 14 | pinned in `packer/windows-server/` |
+| pywinrm | 0.5.0 | 2026-11-29, day 14 | injected into the ansible-core pipx environment (WinRM for Ansible and tests) |
 | ansible-core | 2.22.0 | 2026-11-26, day 7 | pipx |
 | Collections | `microsoft.ad` 1.12.1, `ansible.windows` 2.8.0, `community.general` 10.7.9 | 2026-11-26, day 7 | from `ansible/collections/requirements.yml` |
 | Python | 3.13.5 | 2026-11-26, day 7 | the repository's virtualenv (`make setup`) |

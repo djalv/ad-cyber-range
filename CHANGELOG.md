@@ -88,6 +88,21 @@ uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   the CD that carries the build password. A probe from another host on the build network found
   WinRM over HTTP briefly open by Windows' default. It now stays closed from the first DHCP lease
   on, because the network driver installs only after the first-logon script has closed the port.
+- WS2022 Core template `r001` (day 14), built in two stages:
+  - `base` (template 9000) installs the 2026-11 cumulative update from Microsoft's catalog (Windows
+    Update offered nothing newer than 2023-11), pinned and signature-checked, then what Windows
+    Update offers on top;
+  - `release` (template 9001) clones the base, installs cloudbase-init 1.1.9 (pinned and
+    signature-checked) and runs sysprep with cloudbase-init's answer file. Clones get their host
+    name, static address, Administrator password and an HTTPS WinRM listener from Proxmox's
+    configdrive2;
+  - the build password never survives into a clone: a clone without `cipassword` stays locked
+    (tested);
+  - native Windows LAPS is present;
+  - `packer/BUILDS.md` records the release and how it was verified.
+
+  The configdrive holds the password in clear text, so the deploy engine (plan day 34) must delete
+  the drive, power-cycle the VM and rotate the password.
 
 ### Changed
 - All repository content is written in English; the specification (v1.2) and the daily plan

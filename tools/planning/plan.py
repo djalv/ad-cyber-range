@@ -433,7 +433,7 @@ DAYS = [
         done="Immutable template r001, and a test clone answering over WinRM.",
         hours=4,
         dep="13",
-        risks="Updating the image produces r002; it never silently replaces r001 (ADR-0003).",
+        risks="Updating the image produces r002; it never silently replaces r001 (ADR-0003). Windows Update stopped at 2023-11 for the evaluation image: the cumulative update comes from Microsoft's catalog, pinned and signature-checked. Split the build: a slow updated base and a fast release (cloudbase-init + sysprep) cloned from it. packer/windows-server/README.md lists the traps met.",
     ),
     # 15
     Day(
@@ -769,6 +769,7 @@ DAYS = [
             "Adapter providers/proxmox.py: terraform init/plan/apply through subprocess with JSON output; record created IDs even on partial failure.",
             "Playbooks per phase through ansible-runner (PROVISIONING → CONFIGURING).",
             "Per-run secrets (independent of the seed) in runs/<id>/secrets/ with mode 0600, plus a filter that masks secrets in logs.",
+            "Windows VMs: once cloudbase-init has run, delete the cloud-init drive and cipassword, power-cycle the VM (the drive cannot go live) and rotate the bootstrap Administrator password (the configdrive holds it in clear text, readable by any local user: an unintended privilege escalation).",
             "One log per phase in runs/<id>/logs/<phase>.log.",
             "A failure means FAILED with access blocked; `adlab deploy --resume <run_id>` only for resumable phases.",
             "End-to-end test of AD-01 through CONFIGURING; PR.",

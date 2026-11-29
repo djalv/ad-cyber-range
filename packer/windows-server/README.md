@@ -54,18 +54,24 @@ displayed, and used only by the builds.
 
 ## What a clone gets
 
-Proxmox attaches a configdrive2 drive. Cloudbase-init reads it in two stages:
+Proxmox attaches a configdrive2 drive: the address and the password in `meta_data.json` and
+`openstack/content/0000`, the host name only in the cloud-config `user_data`. Cloudbase-init reads it
+in two stages:
 
-- **sysprep's specialize pass**, before the first logon:
-  - remove the build's WinRM firewall rule and certificate;
-  - replace the Administrator password with a random one nobody keeps;
-  - set the host name (the VM's name, cut to 15 characters).
-- **the service, at the first boot**:
-  - set the Administrator password from `cipassword`;
-  - set the static address from `ipconfig0` (`NetworkConfigPlugin`);
-  - extend the system volume;
-  - create an HTTPS WinRM listener (5986, self-signed certificate, Basic over TLS; HTTP stays
-    closed).
+- **sysprep's specialize pass** (`Unattend.xml`), before the first logon:
+  1. `specialize.ps1` removes the build's WinRM firewall rule and certificate, and replaces the
+     Administrator password with a random one nobody keeps. If that cannot be confirmed, the account
+     is disabled.
+  2. cloudbase-init (`cloudbase-init-unattend.conf`) sets the Administrator password from
+     `cipassword` (`SetUserPasswordPlugin`) and the host name from the user data (`UserDataPlugin`,
+     the VM's name cut to 15 characters).
+- **the service, at the first boot** (`cloudbase-init.conf`): the static address from `ipconfig0`,
+  the extended system volume, and an HTTPS WinRM listener (5986, self-signed certificate, Basic
+  over TLS). WinRM over HTTP stays closed by the firewall.
+
+The password is set in the specialize stage, not by the service, because the service can start
+while specialize is still running. In the first test it set the password before `specialize.ps1`
+ran, which then overwrote it.
 
 ## Security notes
 
@@ -74,10 +80,15 @@ Proxmox attaches a configdrive2 drive. Cloudbase-init reads it in two stages:
   cloudbase-init fails, keeps an unknown random password.
 - **The configuration drive holds the password in clear text** (`openstack/latest/meta_data.json`,
   `admin_pass`), and any local user can read a CD. On a pentest lab that is an unintended path to
-  administrator. After the first boot, the deployment must detach the drive and rotate the
-  password: the day 14 test clone did it by hand, and the engine owns it from plan day 34.
-  Proxmox also keeps `cipassword` in clear text in the VM's configuration, which only
-  administrators of the host can read.
+  administrator. Proxmox also writes it into `user_data` (`password:`), and keeps `cipassword` in
+  clear text in the VM's configuration, which only administrators of the host can read. After the
+  first boot, the deployment must:
+  - delete the drive and `cipassword` (`qm set <id> --delete ide0,cipassword`);
+  - power-cycle the VM, because the drive cannot be removed or ejected live and the deletion stays
+    pending until then;
+  - rotate the password.
+
+  The day 14 test clone did the first two by hand; the engine owns all three from plan day 34.
 - **The template's disk holds the build password's hash.** Reading it needs Proxmox
   administration, which is already root on the host. Rotate `WINDOWS_BUILD_PASSWORD` before a
   build if that ever changes.
@@ -128,3 +139,12 @@ template: no WinRM port ever answered.
   `/quiet`.
 - **A release cannot be tried while `base` rebuilds:** `-force` deletes template 9000 when the
   base build starts.
+- **A `RunSynchronous` command longer than 259 characters invalidates the whole answer file.**
+  Setup stops on "Windows could not parse or process unattend answer file … for pass
+  [specialize]", and no command runs. The cleanup and the lock therefore live in `specialize.ps1`.
+- **Proxmox's configdrive2 has no host name in `meta_data.json`**, so `SetHostNamePlugin` finds
+  none ("Hostname not found in metadata"). The cloud-config `hostname:` in the user data is read by
+  `UserDataPlugin`, which skips the other keys Proxmox writes there (`users: [default]`,
+  `password:`).
+- **`CreateUserPlugin` fails on the existing Administrator** ("Cannot load user profile: The device
+  is not ready") and is not used.
