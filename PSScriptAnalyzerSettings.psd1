@@ -13,13 +13,16 @@
             PipelineIndentation = 'IncreaseIndentationForFirstPipeline'
         }
         PSUseConsistentWhitespace  = @{
-            Enable          = $true
-            CheckOpenBrace  = $true
-            CheckOpenParen  = $true
-            CheckOperator   = $true
-            CheckSeparator  = $true
-            CheckInnerBrace = $true
-            CheckPipe       = $true
+            Enable                                  = $true
+            CheckOpenBrace                          = $true
+            CheckOpenParen                          = $true
+            CheckOperator                           = $true
+            CheckSeparator                          = $true
+            CheckInnerBrace                         = $true
+            CheckPipe                               = $true
+            # PSAlignAssignmentStatement aligns the = of a hashtable; without this the two rules
+            # contradict each other on any hashtable whose keys differ in length.
+            IgnoreAssignmentOperatorInsideHashTable = $true
         }
         PSPlaceOpenBrace           = @{
             Enable             = $true
