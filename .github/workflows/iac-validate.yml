@@ -55,6 +55,12 @@ jobs:
         run: |
           terraform init -backend=false
           terraform validate
+      # The vm module's guard rails against a mocked provider: no Proxmox, no credentials.
+      - name: Test the vm module
+        working-directory: terraform/modules/vm
+        run: |
+          terraform init -backend=false
+          terraform test
 
   packer:
     name: packer fmt + validate

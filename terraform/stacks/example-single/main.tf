@@ -10,6 +10,7 @@ module "probe" {
   name           = var.name
   vm_id          = var.vm_id
   template_vm_id = 9021
+  os_family      = "linux"
   cores          = 1
   memory_mb      = 512
   disk_gb        = 3

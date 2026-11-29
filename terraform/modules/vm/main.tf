@@ -1,6 +1,6 @@
 # One lab VM on Proxmox: a linked clone of an approved template, in the `adlab` pool, on the lab
-# bridge, set up by cloud-init (configdrive2, which cloud-init reads on Linux and cloudbase-init
-# on Windows).
+# bridge, set up by cloud-init: a config drive (configdrive2) for cloudbase-init on Windows,
+# NoCloud on Linux.
 #
 # Design constraints enforced here:
 #   - every VM carries the tags adlab, run-<id> and role-<role>; cleanup reconciles by them, never
@@ -14,11 +14,15 @@
 locals {
   segment_cidr = "10.29.${var.vlan_id}.0/24"
   gateway      = cidrhost(local.segment_cidr, 1)
+  ip           = split("/", var.ipv4_address)[0]
   # Never empty: with neither a name server nor a search domain, Proxmox hands the VM the host's
   # own resolvers, which are on the management network.
   dns_servers = coalesce(var.dns_servers, [local.gateway])
   # Proxmox stores tags sorted; sorting them here keeps plans free of spurious diffs.
   tags = sort(["adlab", "run-${var.run_id}", "role-${var.role}"])
+  # cloudbase-init reads only the config drive. cloud-init 25 (Debian 13) rejects Proxmox's config
+  # drive, whose vendor_data.json is empty, and falls back to DHCP; NoCloud works.
+  cloud_init_type = var.os_family == "windows" ? "configdrive2" : "nocloud"
 }
 
 resource "proxmox_virtual_environment_vm" "this" {
@@ -75,7 +79,7 @@ resource "proxmox_virtual_environment_vm" "this" {
   }
 
   initialization {
-    type         = "configdrive2"
+    type         = local.cloud_init_type
     datastore_id = var.datastore_id
     # No interface: the provider reuses the template's cloud-init drive (ide0 on the Windows
     # templates, ide2 on the probe).
@@ -101,5 +105,18 @@ resource "proxmox_virtual_environment_vm" "this" {
         keys     = var.ssh_public_keys
       }
     }
+  }
+}
+
+# The provider only warns when the guest agent never reports a routable address, and apply still
+# succeeds; this names the failure. A check, not a postcondition: it warns and never blocks a
+# later plan or a destroy, whatever happens inside the VM.
+check "guest_has_its_address" {
+  assert {
+    condition = (
+      length(flatten(proxmox_virtual_environment_vm.this.ipv4_addresses)) == 0 ||
+      contains(flatten(proxmox_virtual_environment_vm.this.ipv4_addresses), local.ip)
+    )
+    error_message = "The guest agent of VM ${var.vm_id} reports addresses, but not ${local.ip}: cloud-init did not apply the network configuration."
   }
 }

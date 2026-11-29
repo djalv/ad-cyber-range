@@ -9,6 +9,7 @@ variables {
   name           = "probe-01"
   vm_id          = 1001
   template_vm_id = 9021
+  os_family      = "linux"
   cores          = 1
   memory_mb      = 512
   disk_gb        = 3
@@ -45,6 +46,11 @@ run "valid_probe" {
   }
 
   assert {
+    condition     = proxmox_virtual_environment_vm.this.initialization[0].type == "nocloud"
+    error_message = "Linux templates must get NoCloud: cloud-init 25 rejects Proxmox's config drive."
+  }
+
+  assert {
     condition     = proxmox_virtual_environment_vm.this.memory[0].floating == 0
     error_message = "Ballooning must be off."
   }
@@ -70,6 +76,23 @@ run "password_sets_an_account" {
   assert {
     condition     = length(proxmox_virtual_environment_vm.this.initialization[0].user_account) == 1
     error_message = "A password must produce a cloud-init user account."
+  }
+}
+
+run "windows_gets_a_config_drive" {
+  command = plan
+
+  variables {
+    template_vm_id = 9001
+    os_family      = "windows"
+    cores          = 2
+    memory_mb      = 4096
+    disk_gb        = 40
+  }
+
+  assert {
+    condition     = proxmox_virtual_environment_vm.this.initialization[0].type == "configdrive2"
+    error_message = "Windows templates must get a config drive, the only source cloudbase-init reads."
   }
 }
 

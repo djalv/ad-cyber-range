@@ -3,6 +3,12 @@
 One entry per released template, newest first. A release is immutable: a new build gets a new
 revision and a new VM ID. No secret goes here.
 
+Every release's NIC is on `vmbr1`, untagged, with the link down. The build runs on `vmbr0`, and
+the last step moves the NIC with [`scripts/template-nic-to-lab.sh`](../scripts/template-nic-to-lab.sh).
+A clone copies the template's NIC, and the Terraform token may not use `vmbr0`, so it could not
+clone a template left there. The three releases below were moved on 2026-11-29 (plan day 17); only
+`net0` changed, and the bases stay on `vmbr0` for Packer.
+
 ## `tpl-probe-debian-r001` (VM 9021)
 
 | Item | Value |
@@ -15,7 +21,9 @@ revision and a new VM ID. No secret goes here.
 | Hardware | 1 core, **512 MB**, 3 GB disk (VirtIO SCSI), VirtIO network, serial console, guest agent, cloud-init drive (`ide2`) with `ciupgrade 0` |
 | Expiry | none |
 
-A clone takes its address and SSH key from cloud-init (`ipconfig0`, `sshkeys`, user `debian`).
+A clone takes its address and SSH key from cloud-init (`ipconfig0`, `sshkeys`, user `debian`), in
+the NoCloud format. Its cloud-init (25.x) rejects Proxmox's config drive (`configdrive2`), whose
+empty `vendor_data.json` is not valid JSON, and falls back to DHCP (found on day 17).
 
 ### Verified on day 16
 

@@ -7,8 +7,9 @@
 # boots once on vmbr0 (a build, never the lab bridge) with a cloud-init user-data snippet that
 # installs the packages, clears cloud-init's state and powers off; it has no password and no SSH
 # key, so nobody can log in during the build. Clones get `ciupgrade 0`: the lab has no Internet,
-# and Proxmox's default user data would have them retry an upgrade forever. A revision is
-# immutable: the script refuses an existing VM ID.
+# and Proxmox's default user data would have them retry an upgrade forever. The template's NIC
+# then moves to vmbr1, link down, so the Terraform token can clone it. A revision is immutable:
+# the script refuses an existing VM ID.
 set -euo pipefail
 
 REVISION="${REVISION:-r001}"
@@ -91,4 +92,8 @@ fi
 log "converting to a template"
 qm set "$VMID" --delete cicustom >/dev/null
 qm template "$VMID"
-log "template ${VMID} tpl-probe-debian-${REVISION} ready"
+# Clones start from the lab bridge with the link down: the Terraform token may not use vmbr0.
+# scripts/template-nic-to-lab.sh does the same for Packer's releases.
+mac="$(qm config "$VMID" | sed -n 's/^net0: virtio=\([0-9A-F:]*\),.*/\1/p')"
+qm set "$VMID" --net0 "virtio=${mac},bridge=vmbr1,firewall=0,link_down=1" >/dev/null
+log "template ${VMID} tpl-probe-debian-${REVISION} ready, NIC on vmbr1 with the link down"

@@ -10,7 +10,7 @@ output "name" {
 
 output "ip" {
   description = "Static IPv4 address given through cloud-init, without the prefix length."
-  value       = split("/", var.ipv4_address)[0]
+  value       = local.ip
 }
 
 output "mac" {

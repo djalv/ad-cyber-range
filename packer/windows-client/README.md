@@ -10,7 +10,8 @@ files (`../windows-common/`):
 | `release` | a full clone of 9010 | cloudbase-init, sysprep | `tpl-win11-ent-rNNN` at 9010 + NNN (`r001` = 9011) |
 
 Run it from `packer/windows-client` exactly like the server builds (`-only='base.*'`, then
-`-only='release.*'`). Every release is recorded in [`../BUILDS.md`](../BUILDS.md).
+`-only='release.*'`, then `scripts/template-nic-to-lab.sh <vm_id>` as root on `pve01`). Every
+release is recorded in [`../BUILDS.md`](../BUILDS.md).
 
 ## What differs from Windows Server
 

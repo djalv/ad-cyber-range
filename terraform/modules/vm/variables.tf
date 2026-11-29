@@ -53,6 +53,16 @@ variable "template_vm_id" {
   }
 }
 
+variable "os_family" {
+  description = "The template's OS family: windows (cloudbase-init, config drive) or linux (cloud-init, NoCloud)."
+  type        = string
+
+  validation {
+    condition     = contains(["windows", "linux"], var.os_family)
+    error_message = "os_family must be windows or linux."
+  }
+}
+
 variable "node_name" {
   description = "Proxmox node that holds the template and the VM."
   type        = string
