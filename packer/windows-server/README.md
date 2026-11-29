@@ -108,6 +108,18 @@ template: no WinRM port ever answered.
 
 ## Traps met on day 14
 
+- **Windows Update stopped at 2023-11.** It installed KB5032198 (build 20348.2113), the .NET and
+  Defender updates, then reported nothing more, while Microsoft's catalog lists monthly cumulative
+  updates up to 2026-11. `base` therefore installs the month's cumulative update from the catalog,
+  pinned by KB, URL and SHA-256 and checked for Microsoft's signature (`install-update.ps1`), then
+  runs Windows Update again for what depends on it. DISM installs it: `wusa.exe` refuses to run in
+  a WinRM session, and BITS fails there too.
 - **The clone builder fills in its own defaults** (512 MB, one core, an LSI controller the image
   has no driver for) for anything the source does not set, so `release` repeats the hardware in
   full.
+- **Sysprep cannot take an `/unattend` path with spaces**, even quoted ("Malformed command line"
+  in `setuperr.log`), and without `/quiet` it waits on an error dialog nobody sees in a WinRM
+  session. `sysprep.ps1` copies the answer file to `System32\Sysprep\unattend.xml` and passes
+  `/quiet`.
+- **A release cannot be tried while `base` rebuilds:** `-force` deletes template 9000 when the
+  base build starts.

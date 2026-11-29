@@ -1,7 +1,9 @@
 # AD Cyber Range, plan day 14: install a cumulative update from Microsoft's catalog. Windows Update
 # offered this image nothing newer than the 2023-11 update (KB5032198). The package must match the
-# pinned SHA-256 (WINDOWS_CU_SHA256) and carry Microsoft's signature. DISM, not wusa.exe: wusa
-# refuses to run in a WinRM session. A restart must follow.
+# pinned SHA-256 (WINDOWS_CU_SHA256) and carry Microsoft's signature. The .msu is expanded and its
+# cabinets added with DISM, the servicing stack (SSU-*.cab) first: wusa.exe refuses to run in a
+# WinRM session, and this DISM does not take an .msu ("The request is not supported"). A restart
+# must follow.
 $ErrorActionPreference = 'Stop'
 $ProgressPreference = 'SilentlyContinue'
 
@@ -18,16 +20,21 @@ if ($signature.Status -ne 'Valid' -or $signature.SignerCertificate.Subject -notl
 }
 Write-Output "Verified $env:WINDOWS_CU_KB`: SHA-256 $hash, signed by $($signature.SignerCertificate.Subject)"
 
-$dism = @{
-    FilePath     = 'dism.exe'
-    ArgumentList = '/Online', '/Add-Package', "/PackagePath:`"$package`"", '/NoRestart', '/Quiet'
-    Wait         = $true
-    PassThru     = $true
-    NoNewWindow  = $true
+$extracted = Join-Path -Path $env:TEMP -ChildPath $env:WINDOWS_CU_KB
+New-Item -ItemType Directory -Path $extracted -Force | Out-Null
+& expand.exe '-f:*' $package $extracted | Out-Null
+if ($LASTEXITCODE -ne 0) {
+    throw "expand.exe failed on $env:WINDOWS_CU_KB with exit code $LASTEXITCODE."
 }
-$run = Start-Process @dism
-if ($run.ExitCode -notin 0, 3010) {
-    throw "DISM failed to add $env:WINDOWS_CU_KB with exit code $($run.ExitCode)."
+$cabinets = Get-ChildItem -Path $extracted -Filter '*.cab' |
+    Where-Object { $_.Name -ne 'WSUSSCAN.cab' } |
+    Sort-Object -Property @{ Expression = { $_.Name -notlike 'SSU-*' } }, Name
+foreach ($cabinet in $cabinets) {
+    & dism.exe /Online /Add-Package "/PackagePath:$($cabinet.FullName)" /NoRestart /Quiet
+    if ($LASTEXITCODE -notin 0, 3010) {
+        throw "DISM failed to add $($cabinet.Name) with exit code $LASTEXITCODE."
+    }
+    Write-Output "Added $($cabinet.Name) (DISM exit code $LASTEXITCODE)"
 }
-Remove-Item -Path $package
-Write-Output "$env:WINDOWS_CU_KB added (DISM exit code $($run.ExitCode)); restarting next."
+Remove-Item -Path $package, $extracted -Recurse
+Write-Output "$env:WINDOWS_CU_KB installed; restarting next."
