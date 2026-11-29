@@ -1,5 +1,6 @@
-# AD Cyber Range, plan day 14: install a cumulative update from Microsoft's catalog. Windows Update
-# offered this image nothing newer than the 2023-11 update (KB5032198). The package must match the
+# AD Cyber Range, plan day 14: install a cumulative update from Microsoft's catalog, for an image
+# Windows Update does not keep current (the WS2022 evaluation stopped at 2023-11, KB5032198). Does
+# nothing when WINDOWS_CU_URL is empty. The package must match the
 # pinned SHA-256 (WINDOWS_CU_SHA256) and carry Microsoft's signature. The .msu is expanded and its
 # cabinets added with DISM, the servicing stack (SSU-*.cab) first: wusa.exe refuses to run in a
 # WinRM session, and this DISM does not take an .msu ("The request is not supported"). A restart
@@ -7,6 +8,10 @@
 $ErrorActionPreference = 'Stop'
 $ProgressPreference = 'SilentlyContinue'
 
+if (-not $env:WINDOWS_CU_URL) {
+    Write-Output 'No cumulative update from the catalog for this image.'
+    exit 0
+}
 $package = Join-Path -Path $env:TEMP -ChildPath "$env:WINDOWS_CU_KB.msu"
 Invoke-WebRequest -Uri $env:WINDOWS_CU_URL -OutFile $package -UseBasicParsing
 

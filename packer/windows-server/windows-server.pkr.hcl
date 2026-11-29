@@ -19,6 +19,7 @@ packer {
 }
 
 locals {
+  common             = "${path.root}/../windows-common" # shared with windows-client
   cloudbase_init_dir = "C:/Program Files/Cloudbase Solutions/Cloudbase-Init"
 }
 
@@ -86,7 +87,7 @@ source "proxmox-iso" "ws2022_core_base" {
         # Escaped for XML: & and < would break the file.
         password = replace(replace(replace(var.build_password, "&", "&amp;"), "<", "&lt;"), ">", "&gt;")
       })
-      "setup-winrm.ps1" = templatefile("${path.root}/setup-winrm.pkrtpl.ps1", {
+      "setup-winrm.ps1" = templatefile("${local.common}/setup-winrm.pkrtpl.ps1", {
         allowed_from = var.winrm_allowed_from
       })
     }
@@ -168,7 +169,7 @@ build {
   # nothing newer than 2023-11); it is cumulative and carries its servicing stack. DISM's 3010 only
   # means a restart is needed.
   provisioner "powershell" {
-    script = "${path.root}/scripts/install-update.ps1"
+    script = "${local.common}/scripts/install-update.ps1"
     environment_vars = [
       "WINDOWS_CU_KB=${var.windows_cu_kb}",
       "WINDOWS_CU_URL=${var.windows_cu_url}",
@@ -207,17 +208,21 @@ build {
   sources = ["source.proxmox-clone.ws2022_core"]
 
   provisioner "powershell" {
-    script = "${path.root}/scripts/install-cloudbase-init.ps1"
+    script = "${local.common}/scripts/install-cloudbase-init.ps1"
     environment_vars = [
       "CLOUDBASE_INIT_URL=${var.cloudbase_init_url}",
       "CLOUDBASE_INIT_SHA256=${var.cloudbase_init_sha256}",
     ]
   }
 
-  # cloudbase-init's configuration and the answer file sysprep runs with
+  # cloudbase-init's configuration (shared) and the answer file sysprep runs with (Server's own)
   provisioner "file" {
-    source      = "${path.root}/cloudbase-init/"
+    source      = "${local.common}/cloudbase-init/"
     destination = "${local.cloudbase_init_dir}/conf/"
+  }
+  provisioner "file" {
+    source      = "${path.root}/sysprep/Unattend.xml"
+    destination = "${local.cloudbase_init_dir}/conf/Unattend.xml"
   }
 
   # What the release contains, for packer/BUILDS.md
@@ -232,6 +237,6 @@ build {
   }
 
   provisioner "powershell" {
-    script = "${path.root}/scripts/sysprep.ps1"
+    script = "${local.common}/scripts/sysprep.ps1"
   }
 }
