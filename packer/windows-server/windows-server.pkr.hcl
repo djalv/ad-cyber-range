@@ -105,6 +105,10 @@ build {
       "Get-CimInstance Win32_OperatingSystem | Format-List Caption, Version, OSArchitecture",
       "Get-TimeZone | Format-List Id",
       "Get-Service QEMU-GA, WinRM | Format-Table -AutoSize Name, Status, StartType",
+      # The build VM's exposure on the management network, recorded in the build log
+      "Get-NetAdapterBinding -ComponentID ms_tcpip6 | Format-Table -AutoSize Name, ComponentID, Enabled",
+      "Get-NetFirewallRule -DisplayGroup 'Windows Remote Management' | Format-Table -AutoSize DisplayName, Enabled",
+      "Get-NetFirewallRule -DisplayName 'WinRM over HTTPS from the controller (Packer build)' | Get-NetFirewallAddressFilter | Format-List RemoteAddress",
     ]
   }
 }
