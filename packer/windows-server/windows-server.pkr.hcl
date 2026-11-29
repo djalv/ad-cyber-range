@@ -17,7 +17,8 @@ source "proxmox-iso" "ws2022_core" {
   vm_id                = var.vm_id
   vm_name              = "tpl-ws2022-core-${var.image_revision}"
   template_description = "Windows Server 2022 Standard Core, ${var.image_revision}, built by Packer on ${timestamp()}. Not generalized: do not clone before sysprep (plan day 14)."
-  tags                 = "adlab;packer;ws2022"
+  # No tags: Proxmox checks tag permissions on /vms/<id> alone, where a VM being created has none
+  # yet; the token's rights come from the pool.
 
   os       = "win11" # Proxmox's type for Windows 11, Server 2022 and 2025
   bios     = "ovmf"
@@ -60,11 +61,12 @@ source "proxmox-iso" "ws2022_core" {
     iso_file = var.virtio_iso
     unmount  = true
   }
-  # Generated on the controller (needs xorriso) and uploaded for the build only.
+  # Generated on the controller (needs xorriso) and uploaded for the build only, to a storage where
+  # the Packer token may delete what it uploads (it holds the build password).
   additional_iso_files {
     type             = "sata"
     index            = "2"
-    iso_storage_pool = "local"
+    iso_storage_pool = "adlab-build"
     unmount          = true
     cd_label         = "UNATTEND"
     cd_content = {
