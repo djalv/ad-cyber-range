@@ -14,17 +14,15 @@
       <UserLocale>en-US</UserLocale>
     </component>
     <!-- Without the VirtIO SCSI driver Setup sees no disk. The virtio-win CD's drive letter is not
-         fixed, so every likely letter is listed; Setup skips the ones that do not exist. -->
+         fixed, so every likely letter is listed; Setup skips the ones that do not exist. The
+         network driver (NetKVM) is left out on purpose: Setup would carry it into the installed
+         system, whose network would come up before the first logon closes WinRM over HTTP. -->
     <component name="Microsoft-Windows-PnpCustomizationsWinPE" processorArchitecture="amd64" publicKeyToken="31bf3856ad364e35" language="neutral" versionScope="nonSxS">
       <DriverPaths>
         <PathAndCredentials wcm:action="add" wcm:keyValue="1"><Path>D:\vioscsi\2k22\amd64</Path></PathAndCredentials>
         <PathAndCredentials wcm:action="add" wcm:keyValue="2"><Path>E:\vioscsi\2k22\amd64</Path></PathAndCredentials>
         <PathAndCredentials wcm:action="add" wcm:keyValue="3"><Path>F:\vioscsi\2k22\amd64</Path></PathAndCredentials>
         <PathAndCredentials wcm:action="add" wcm:keyValue="4"><Path>G:\vioscsi\2k22\amd64</Path></PathAndCredentials>
-        <PathAndCredentials wcm:action="add" wcm:keyValue="5"><Path>D:\NetKVM\2k22\amd64</Path></PathAndCredentials>
-        <PathAndCredentials wcm:action="add" wcm:keyValue="6"><Path>E:\NetKVM\2k22\amd64</Path></PathAndCredentials>
-        <PathAndCredentials wcm:action="add" wcm:keyValue="7"><Path>F:\NetKVM\2k22\amd64</Path></PathAndCredentials>
-        <PathAndCredentials wcm:action="add" wcm:keyValue="8"><Path>G:\NetKVM\2k22\amd64</Path></PathAndCredentials>
       </DriverPaths>
     </component>
     <component name="Microsoft-Windows-Setup" processorArchitecture="amd64" publicKeyToken="31bf3856ad364e35" language="neutral" versionScope="nonSxS">
