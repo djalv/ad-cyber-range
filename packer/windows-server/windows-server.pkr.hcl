@@ -196,7 +196,6 @@ build {
       "$ProgressPreference = 'SilentlyContinue'",
       # Superseded components out of the image; the updates can no longer be uninstalled.
       "Dism.exe /Online /Cleanup-Image /StartComponentCleanup /ResetBase /Quiet",
-      "Optimize-Volume -DriveLetter C -ReTrim",
       "Get-HotFix | Sort-Object InstalledOn | Format-Table -AutoSize HotFixID, Description, InstalledOn",
       "(Get-ItemProperty 'HKLM:/SOFTWARE/Microsoft/Windows NT/CurrentVersion') | Format-List CurrentBuild, UBR, DisplayVersion",
     ]

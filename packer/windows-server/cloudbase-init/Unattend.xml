@@ -1,8 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- AD Cyber Range, plan day 14: the answer file sysprep generalizes the release with. It is
-     cloudbase-init's own Unattend.xml (installer 1.1.9) with its placeholders resolved, plus the
-     removal of what only the build needed, a fixed time zone and no automatic protection settings
-     (the lab has no Internet). -->
+     cloudbase-init's own Unattend.xml (installer 1.1.9) with its placeholders resolved, plus
+     specialize.ps1, a fixed time zone and no automatic protection settings (the lab has no
+     Internet). -->
 <unattend xmlns="urn:schemas-microsoft-com:unattend" xmlns:wcm="http://schemas.microsoft.com/WMIConfig/2002/State">
   <settings pass="generalize">
     <component name="Microsoft-Windows-PnpSysprep" processorArchitecture="amd64" publicKeyToken="31bf3856ad364e35" language="neutral" versionScope="nonSxS">
@@ -15,26 +15,16 @@
     </component>
     <component name="Microsoft-Windows-Deployment" processorArchitecture="amd64" publicKeyToken="31bf3856ad364e35" language="neutral" versionScope="nonSxS">
       <RunSynchronous>
+        <!-- Removes what only the build needed and replaces the build password with a random one
+             nobody keeps (fail closed). A script: a RunSynchronous command is limited to 259
+             characters, and a longer one makes the whole answer file invalid. -->
         <RunSynchronousCommand wcm:action="add">
           <Order>1</Order>
-          <Description>Remove the build's WinRM firewall rule</Description>
-          <Path>netsh.exe advfirewall firewall delete rule name="WinRM over HTTPS from the controller (Packer build)"</Path>
+          <Description>Remove the build's WinRM rule and certificate; lock the Administrator</Description>
+          <Path>powershell.exe -NoProfile -ExecutionPolicy Bypass -File "C:\Program Files\Cloudbase Solutions\Cloudbase-Init\conf\specialize.ps1"</Path>
         </RunSynchronousCommand>
         <RunSynchronousCommand wcm:action="add">
           <Order>2</Order>
-          <Description>Remove the build's self-signed WinRM certificate</Description>
-          <Path>powershell.exe -NoProfile -Command "Get-ChildItem Cert:\LocalMachine\My | Where-Object { $_.Subject -eq 'CN=WS2022-BUILD' } | Remove-Item"</Path>
-        </RunSynchronousCommand>
-        <!-- Fail closed: the build password must not survive into a clone. The Administrator gets a
-             random password nobody keeps; only cloudbase-init sets a usable one, from the
-             clone's configuration drive. A clone deployed without one stays locked. -->
-        <RunSynchronousCommand wcm:action="add">
-          <Order>3</Order>
-          <Description>Replace the build password with a random one nobody keeps</Description>
-          <Path>powershell.exe -NoProfile -Command "$b = New-Object byte[] 32; [Security.Cryptography.RandomNumberGenerator]::Create().GetBytes($b); Set-LocalUser -Name Administrator -Password (ConvertTo-SecureString ([Convert]::ToBase64String($b) + 'aA1!') -AsPlainText -Force)"</Path>
-        </RunSynchronousCommand>
-        <RunSynchronousCommand wcm:action="add">
-          <Order>4</Order>
           <Description>Run Cloudbase-Init to set the hostname</Description>
           <Path>cmd.exe /c ""C:\Program Files\Cloudbase Solutions\Cloudbase-Init\Python\Scripts\cloudbase-init.exe" --config-file "C:\Program Files\Cloudbase Solutions\Cloudbase-Init\conf\cloudbase-init-unattend.conf" &amp;&amp; exit 1 || exit 2"</Path>
           <WillReboot>OnRequest</WillReboot>

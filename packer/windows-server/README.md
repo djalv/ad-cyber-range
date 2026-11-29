@@ -110,10 +110,15 @@ template: no WinRM port ever answered.
 
 - **Windows Update stopped at 2023-11.** It installed KB5032198 (build 20348.2113), the .NET and
   Defender updates, then reported nothing more, while Microsoft's catalog lists monthly cumulative
-  updates up to 2026-11. `base` therefore installs the month's cumulative update from the catalog,
-  pinned by KB, URL and SHA-256 and checked for Microsoft's signature (`install-update.ps1`), then
-  runs Windows Update again for what depends on it. DISM installs it: `wusa.exe` refuses to run in
-  a WinRM session, and BITS fails there too.
+  updates up to 2026-11. `base` therefore installs the month's cumulative update from the catalog
+  first (`install-update.ps1`): pinned by KB, URL and SHA-256, checked for Microsoft's signature,
+  cumulative, and carrying its own servicing stack. Windows Update then adds what it offers on top
+  (.NET, Defender).
+- **Installing an `.msu` over WinRM**: `wusa.exe` refuses to run in a WinRM session, BITS fails
+  there, and this DISM rejects an `.msu` with exit code 50 ("The request is not supported"). The
+  script downloads with `Invoke-WebRequest`, expands the package and adds its cabinets with DISM,
+  the servicing stack (`SSU-*.cab`) first. DISM's 3010 means "restart needed", so the provisioner
+  accepts it, and a `windows-restart` follows.
 - **The clone builder fills in its own defaults** (512 MB, one core, an LSI controller the image
   has no driver for) for anything the source does not set, so `release` repeats the hardware in
   full.
