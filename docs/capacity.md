@@ -1,0 +1,78 @@
+# Capacity measurements
+
+Measured RAM and CPU on `pve01`, newest first. The budget itself is the "RAM budget" sheet of the
+daily plan and [ADR-0019](./adr/0019-basic-profile-16gb.md); this file holds the measurements
+behind it. Values in MiB unless stated; 1 GiB = 1024 MiB.
+
+## 2026-11-29 — plan day 18: a domain controller, a member and a workstation
+
+**Setup.** Three linked clones made by the Terraform `vm` module (a throwaway stack, run tag
+`d18-ram-0001`, no password: each Administrator kept specialize's random one):
+
+| VM | Template | VLAN, address | vCPU | RAM |
+|---|---|---|---|---|
+| 1001 `dc01` | 9001 `tpl-ws2022-core-r001` | 30, 10.29.30.10 | 2 | 2 GB |
+| 1002 `srv01` | 9001 | 20, 10.29.20.10 | 2 | 2 GB |
+| 1003 `ws01` | 9011 `tpl-win11-ent-r001` | 10, 10.29.10.10 | 2 | 4 GB |
+
+`dc01` was promoted to the first domain controller of a throwaway forest, `d18.test`
+(`Install-ADDSForest` with DNS, through the guest agent), and rebooted. OPNsense (201) and the
+controller (LXC 200) ran as usual; nothing else did. Host figures come from `/proc/meminfo` and
+each VM's `smaps_rollup`, guest figures from `Win32_OperatingSystem` and the memory counters,
+all read through the guest agent (no logon, no WinRM).
+
+### Host side: every Windows VM costs its whole allocation
+
+| | Baseline (OPNsense + controller) | 3 VMs, settled, KSM off | 3 VMs, KSM forced (3 full scans) |
+|---|---|---|---|
+| Host available | 12,445–12,889 | 4,581 | 5,975 |
+| OPNsense RSS (1,536 allocated) | 1,464 | 1,464 | 1,398 |
+| `dc01` RSS (2,048) | — | 2,036 | 1,847 |
+| `srv01` RSS (2,048) | — | 2,035 | 1,870 |
+| `ws01` RSS (4,096) | — | 4,085 | 3,952 |
+| KSM saving (`pages_sharing`) | — | 0 (`run=0`) | 1,041 |
+
+- **Resident equals allocated.** Windows touches all of its memory at boot, so each VM's RSS is
+  its allocation within 12 MiB. The budget's arithmetic by allocation is exact, not pessimistic.
+- **KSM stays off on its own here.** `ksmtuned` starts it only below 20% free memory (about
+  3.1 GiB), and the three VMs left 4.5 GiB. A full AD-03 (10 GB of VMs) would leave about 2.6 GiB,
+  so it would start there.
+- **Forced on, KSM saved 1,041 MiB in 7 minutes**: 563 from `dc01`, 580 from `srv01`, 255 from
+  `ws01`, 249 from OPNsense. That is less than the guests' free memory because most of it sits in
+  transparent huge pages (3.5 of `ws01`'s 4 GB), which KSM must split before it can merge. It
+  stays out of the budget, as ADR-0019 says: a cushion, not capacity.
+- **Proxmox's own use**, re-measured with only OPNsense and the controller up: **1.5 GiB
+  resident**, plus about 0.55 GiB of host pages already in swap. The budget keeps 1.8 GiB,
+  because the swapped pages come back when the services wake and the specification forbids
+  relying on swap.
+- **The controller** used 11–15 MiB of anonymous memory and 22 MiB of kernel memory, plus page
+  cache, against its 0.5 GB limit, while idle. Terraform and Ansible runs will use more.
+
+### Guest side: what each one uses of its allocation
+
+| VM | In use | Available | Committed | Top working sets |
+|---|---|---|---|---|
+| `dc01`, 16 min after promotion | 1,259 of 1,980 | 688 | 1,182 | Defender 266, lsass 76, DNS 70 |
+| `dc01`, 24 min | 1,109 | 849 | 1,089 | Defender 245, lsass 73, DNS 70 |
+| `srv01`, 23–31 min after boot | 879–900 | 1,060–1,076 | 852–862 | Defender 241–261 |
+| `ws01`, 21–29 min after boot | 1,925–2,251 | 1,753–2,101 | 1,532–1,752 | Defender 452–578 |
+
+- A fresh **domain controller** fits 2 GB with 0.7–0.85 GiB to spare; its own services (lsass,
+  DNS, ADWS) add about 0.2 GiB to a plain Core server.
+- A **member** uses under 0.9 GiB, so 1.75 GB (AD-03's fallback) would still leave 0.85 GiB.
+- The **workstation** still had Defender scanning after its first boot, at up to 2.25 GiB in use
+  and up to 13,500 page reads per second. 4 GB holds it; 2.75 GB would leave about 0.5 GiB at
+  that peak.
+
+### CPU
+
+Settled, with KSM off, the host ran at about 44% busy (load 1.3–1.9 on 4 threads). Most of it was
+`ws01` at about 90% of one core, Defender's first-boot scan. With `ksmd` forced to scan quickly,
+system time rose to 40%. Ten vCPUs on four threads was not a problem with these VMs mostly idle.
+
+### Clean-up
+
+`terraform destroy` removed the three VMs in 5 seconds. Afterwards no VM carried a `run-*` tag, no
+`vm-100x` volume was left, and the pool held only the five templates. The guests carrying `adlab`
+were the controller and OPNsense, both tagged `adlab;infra`. KSM was handed back to `ksmtuned`
+(`run=0`, `pages_to_scan` 100).

@@ -86,3 +86,22 @@ daily plan, and the engine's plan compiler (plan day 33) enforces the same arith
   not reach, and the kill switch (G2e) is tested by stopping the container.
 - Gates: G0 (contract) reserves capacity against this profile's budget; G2 gains the controller
   as a negative target.
+
+## Update — 2026-11-29 (plan day 18)
+
+A domain controller, a member and a Windows 11 workstation were measured
+([capacity.md](../capacity.md)). The decision stands, and the budget's numbers do not change:
+
+- **Allocation is the real cost.** Each Windows VM was resident for its whole allocation within
+  12 MiB, so the budget, which adds up allocations, matches the host.
+- **AD-03 holds**, with its 0.15 GiB of headroom on paper. In the guests, a fresh domain
+  controller used 1.1–1.26 GiB of its 2 GB and a member under 0.9 GiB, so the members keep 2 GB.
+  The 1.75 GB fallback stays available. On the host, Proxmox used 1.5 GiB, not the budgeted 1.8,
+  and a full AD-03 would push memory low enough for `ksmtuned` to start KSM. Forced on, KSM saved
+  about 1 GiB with three VMs. Both stay out of the arithmetic as unbudgeted cushions; the AD-03
+  pilot (plan days 42–45) measures the whole scenario.
+- **AD-08 is unchanged.** Two 4 GB workstations do not fit. A workstation used up to 2.25 GiB
+  while Defender scanned after its first boot, so 2.75 GB would leave about 0.5 GiB at that
+  peak. The plan day 60 decision should weigh that against plan B.
+- **CPU**: ten vCPUs on four threads idled at about 44% busy, mostly the workstation's first-boot
+  scan.

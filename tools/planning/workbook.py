@@ -615,8 +615,10 @@ def _ram_scenarios(ws: Worksheet) -> None:
     )
     notes = [
         "Notes:",
-        "• KSM (page sharing between identical Windows VMs) usually frees some extra RAM; it is "
-        "left out of the math as headroom.",
+        "• Each Windows VM is resident for its whole allocation (measured on day 18), so the "
+        "totals are the host's real cost.",
+        "• KSM (page sharing between identical Windows VMs) freed about 1 GiB with three VMs on "
+        "day 18, forced on; it is left out of the math as headroom.",
         "• Provisioned disk is a ceiling: linked clones on LVM-thin use much less. Add the "
         "templates (~3 × 20–30 GB).",
         "• The “Reference” rows show why the Intermediate level needs the second node (or AWS).",

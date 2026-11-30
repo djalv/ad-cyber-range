@@ -37,7 +37,9 @@ to `ip` (Ansible, plan day 20).
 
 The token is the only credential: no resource needs SSH to the host. BIOS, machine type, EFI disk,
 TPM and SCSI controller come from the template; for a clone the provider neither sets nor reads
-them back while they stay at its defaults.
+them back while they stay at its defaults. Day 18 confirmed it with two WS2022 clones and a
+Windows 11 clone: OVMF, q35, the EFI disk and the TPM were inherited, and a second plan showed no
+changes.
 
 ## Run the smoke test
 
