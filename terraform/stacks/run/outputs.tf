@@ -3,6 +3,11 @@ output "run_id" {
   value       = var.run_id
 }
 
+output "dns_domain" {
+  description = "The run's domain: every VM's search domain and the Active Directory forest's name."
+  value       = var.dns_domain
+}
+
 output "vms" {
   description = "The run's VMs by host name: VM ID, role, OS family, node, address and MAC (the source of the Ansible inventory, `run.sh inventory`)."
   value = {
@@ -20,5 +25,11 @@ output "vms" {
 output "bootstrap_passwords" {
   description = "Each VM's bootstrap password, for the configuration layer only; `terraform output -json` shows it, nothing else does."
   value       = { for name, p in random_password.bootstrap : name => p.result }
+  sensitive   = true
+}
+
+output "dsrm_password" {
+  description = "The run's Directory Services Restore Mode password, for the configuration layer only."
+  value       = random_password.dsrm.result
   sensitive   = true
 }

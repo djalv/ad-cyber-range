@@ -1,0 +1,15 @@
+---
+galaxy_info:
+  role_name: ad_ds
+  namespace: adlab
+  author: AD Cyber Range maintainers
+  description: >-
+    Promote the run's first domain controller: a new forest named after the scenario's seed, DNS
+    with no forwarders or recursion, and a reverse zone per segment.
+  license: Apache-2.0
+  min_ansible_version: "2.17"
+  platforms:
+    - name: Windows
+      versions:
+        - all
+dependencies: []

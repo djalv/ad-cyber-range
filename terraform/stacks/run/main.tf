@@ -16,6 +16,17 @@ resource "random_password" "bootstrap" {
   override_special = "!#%*+-=?@^_"
 }
 
+# The run's Directory Services Restore Mode password, for its domain controllers (plan day 21).
+# Same rules and same home as the bootstrap passwords: generated here, kept only in the state.
+resource "random_password" "dsrm" {
+  length           = 24
+  min_lower        = 2
+  min_upper        = 2
+  min_numeric      = 2
+  min_special      = 2
+  override_special = "!#%*+-=?@^_"
+}
+
 module "vm" {
   source   = "../../modules/vm"
   for_each = var.vms
