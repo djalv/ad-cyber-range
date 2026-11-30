@@ -1,0 +1,15 @@
+---
+galaxy_info:
+  role_name: target_artifact
+  namespace: adlab
+  author: AD Cyber Range maintainers
+  description: >-
+    The run's believable target object — a fictitious contracts register on the application server,
+    stamped with a per-run identifier and audited (SACL on), so the lab can confirm authorized
+    access without flags.
+  license: Apache-2.0
+  min_ansible_version: "2.17"
+  platforms:
+    - name: Windows
+      versions: [all]
+dependencies: []

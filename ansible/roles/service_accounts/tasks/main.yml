@@ -1,0 +1,57 @@
+---
+# gMSA needs the KDS root key. In a single-DC lab the 10-hour replication wait does not apply, so
+# backdate the effective time to use the key at once (documented lab shortcut, not production).
+- name: Ensure the KDS root key exists
+  ansible.windows.win_powershell:
+    script: |
+      $Ansible.Changed = $false
+      if (-not (Get-KdsRootKey)) {
+          $null = Add-KdsRootKey -EffectiveTime ((Get-Date).AddHours(-10))
+          $Ansible.Changed = $true
+      }
+
+- name: A group of hosts allowed to use the application gMSA
+  microsoft.ad.group:
+    name: "{{ service_accounts_app_gmsa }}-hosts"
+    scope: global
+    category: security
+    path: "{{ service_accounts_group_dn }}"
+    members:
+      set: "{{ service_accounts_app_hosts | map('regex_replace', '$', '$') | list }}"
+
+- name: The application's group managed service account
+  ansible.windows.win_powershell:
+    parameters:
+      Name: "{{ service_accounts_app_gmsa }}"
+      Domain: "{{ adlab_domain }}"
+      HostGroup: "{{ service_accounts_app_gmsa }}-hosts"
+    script: |
+      param([string]$Name, [string]$Domain, [string]$HostGroup)
+      $Ansible.Changed = $false
+      $dns = "$Name.$Domain"
+      if (-not (Get-ADServiceAccount -Filter "Name -eq '$Name'")) {
+          New-ADServiceAccount -Name $Name -DNSHostName $dns `
+              -PrincipalsAllowedToRetrieveManagedPassword $HostGroup `
+              -ManagedPasswordIntervalInDays 30
+          $Ansible.Changed = $true
+      }
+
+# Register the application's HTTP SPN on the gMSA, from the domain controller (a member server's
+# computer account cannot write another object's SPN). An SPN on the service identity is ordinary
+# deployment; the exercise turns on the student explaining that.
+- name: Register the application HTTP SPNs on the gMSA
+  ansible.windows.win_powershell:
+    parameters:
+      Name: "{{ service_accounts_app_gmsa }}"
+      AppHosts: "{{ service_accounts_app_hosts }}"
+      Domain: "{{ adlab_domain }}"
+    script: |
+      param([string]$Name, [string[]]$AppHosts, [string]$Domain)
+      $Ansible.Changed = $false
+      $existing = @((Get-ADServiceAccount -Identity $Name -Properties servicePrincipalName).servicePrincipalName)
+      $want = foreach ($h in $AppHosts) { "HTTP/$h"; "HTTP/$h.$Domain" }
+      $add = @($want | Where-Object { $existing -notcontains $_ })
+      if ($add.Count) {
+          Set-ADServiceAccount -Identity $Name -ServicePrincipalNames @{Add = $add}
+          $Ansible.Changed = $true
+      }

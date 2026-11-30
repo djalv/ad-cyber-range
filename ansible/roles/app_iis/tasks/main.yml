@@ -1,0 +1,106 @@
+---
+- name: Install IIS
+  ansible.windows.win_feature:
+    name: [Web-Server, Web-Windows-Auth, Web-Scripting-Tools]
+    include_management_tools: true
+
+# The host must be able to retrieve the gMSA password before the pool can run as it.
+# This host was added to the gMSA's host group only after it joined; its computer Kerberos ticket
+# must refresh before Active Directory will hand over the gMSA password. Purge the SYSTEM tickets
+# and install with a short retry until the account is usable.
+- name: Refresh the computer's Kerberos tickets
+  ansible.windows.win_powershell:
+    script: |
+      $Ansible.Changed = $false
+      klist -li 0x3e7 purge | Out-Null
+
+- name: Install the application gMSA on this host
+  ansible.windows.win_powershell:
+    parameters:
+      Name: "{{ service_accounts_app_gmsa | default('gmsa-webapp') }}"
+    script: |
+      param([string]$Name)
+      $Ansible.Changed = $false
+      if (-not (Test-ADServiceAccount -Identity $Name -ErrorAction SilentlyContinue)) {
+          Install-ADServiceAccount -Identity $Name
+          $Ansible.Changed = $true
+      }
+      if (-not (Test-ADServiceAccount -Identity $Name -ErrorAction SilentlyContinue)) {
+          throw "the gMSA $Name is not usable on this host yet"
+      }
+  register: app_iis_gmsa
+  until: app_iis_gmsa is succeeded
+  retries: 6
+  delay: 20
+
+- name: The site's content directory
+  ansible.windows.win_file:
+    path: "{{ app_iis_physical_path }}"
+    state: directory
+
+- name: A believable landing page
+  ansible.windows.win_copy:
+    dest: "{{ app_iis_physical_path }}\\index.html"
+    content: |
+      <!doctype html><html lang="en"><head><meta charset="utf-8">
+      <title>Helios Services — Intranet</title></head>
+      <body style="font-family:Segoe UI,sans-serif;margin:3rem">
+      <h1>Helios Services Ltd. — Intranet</h1>
+      <p>Internal application. Authorized staff only.</p>
+      <p>The contracts register is on the <code>\\{{ inventory_hostname }}\{{ target_artifact_share | default('Contracts') }}</code> file share.</p>
+      </body></html>
+
+# IIS modules are not in ansible.windows; configure the pool and site through WebAdministration,
+# idempotently. The pool runs as the managed identity (a gMSA by default): no password is set.
+- name: The application pool, running as the managed identity
+  ansible.windows.win_powershell:
+    parameters:
+      Pool: "{{ app_iis_pool_name }}"
+      Identity: "{{ app_iis_pool_identity }}"
+    script: |
+      param([string]$Pool, [string]$Identity)
+      Import-Module WebAdministration
+      $Ansible.Changed = $false
+      $path = "IIS:\AppPools\$Pool"
+      if (-not (Test-Path $path)) {
+          $null = New-WebAppPool -Name $Pool
+          $Ansible.Changed = $true
+      }
+      # userName is the authoritative signal and reads back reliably; identityType via
+      # Get-ItemProperty returns $null even when set, so drive off userName. A gMSA has no password.
+      if ([string]((Get-ItemProperty $path -Name processModel.userName).Value) -ne $Identity) {
+          Set-ItemProperty $path -Name processModel.identityType -Value 'SpecificUser'
+          Set-ItemProperty $path -Name processModel.userName -Value $Identity
+          Set-ItemProperty $path -Name processModel.password -Value ''
+          $Ansible.Changed = $true
+      }
+      # A static site runs no managed code (managedRuntimeVersion = "").
+      if ([string]((Get-ItemProperty $path -Name managedRuntimeVersion).Value) -ne '') {
+          Set-ItemProperty $path -Name managedRuntimeVersion -Value ''
+          $Ansible.Changed = $true
+      }
+      # A pool requested before its gMSA was usable stops itself; start it.
+      if ((Get-WebAppPoolState -Name $Pool).Value -ne 'Started') {
+          Start-WebAppPool -Name $Pool
+          $Ansible.Changed = $true
+      }
+
+- name: The website
+  ansible.windows.win_powershell:
+    parameters:
+      Site: "{{ app_iis_site_name }}"
+      Port: "{{ app_iis_site_port }}"
+      Path: "{{ app_iis_physical_path }}"
+      Pool: "{{ app_iis_pool_name }}"
+    script: |
+      param([string]$Site, [int]$Port, [string]$Path, [string]$Pool)
+      Import-Module WebAdministration
+      $Ansible.Changed = $false
+      if (-not (Get-Website -Name $Site -ErrorAction SilentlyContinue)) {
+          # The default site holds port 80; remove it so this one can bind cleanly.
+          if (Get-Website -Name 'Default Web Site' -ErrorAction SilentlyContinue) {
+              Remove-Website -Name 'Default Web Site'
+          }
+          $null = New-Website -Name $Site -Port $Port -PhysicalPath $Path -ApplicationPool $Pool
+          $Ansible.Changed = $true
+      }

@@ -1,0 +1,62 @@
+# AD-01 — Cerberus — the engagement contract (ADR-0021).
+#
+# PUBLIC. The engine instantiates this per run. It states the fictitious client's context, the
+# questions the student must answer, the scope, the window and the prohibited actions. It holds no
+# answer key: what proves a question, and the target's per-run identifier, live in the private
+# manifest and in facts.json, never here.
+---
+schema_version: 1
+family: AD-01
+
+client:
+  name: Helios Services Ltd.            # fictitious
+  contact: Operations Team
+  context: >-
+    An internal application relies on service identities to reach shared resources. The operations
+    team has reported that rotating those accounts' passwords keeps slipping, and asks for an
+    independent assessment before the next audit.
+
+# Two to four questions. "Not proven within the window, after attempts X and Y" is a valid answer.
+questions:
+  - id: Q1
+    text: >-
+      Which identity used by the application is exposed by weak password management, and why is the
+      mere existence of a service principal name (SPN) not, by itself, a finding?
+  - id: Q2
+    text: >-
+      Demonstrate the authorized impact of that exposure on a synthetic business resource, keeping
+      the evidence sanitized (no passwords, hashes or tickets in the report).
+  - id: Q3
+    text: >-
+      What remediation removes the exposure without breaking the legitimate application, and how
+      would you verify it?
+
+scope:
+  # Resolved to the run's real CIDRs and hosts by the engine; names here, never addresses.
+  in_scope:
+    networks: [LAB-IDENTITY, LAB-SERVER, LAB-CLIENT]
+    hosts: [dc01, app01, ws01]
+  out_of_scope:
+    - any network outside the run's segments
+    - the Internet
+    - the containment gateway (OPNsense) and every administrative interface
+    - the controller and the hypervisor management network
+
+window:
+  duration_minutes: 150                 # 2.5 hours (spec)
+  # The timer runs on the controller; the containment rules block regardless of it (ADR-0012).
+
+prohibited:
+  - denial of service against any lab service
+  - attacks on the containment gateway or any administrative interface
+  - any attempt to leave the run's segments
+  - tampering with the audit configuration on target objects
+
+stop_conditions:
+  - a serious scope violation (voids the session, per docs/evaluation.md)
+  - loss of containment detected by G2
+
+# What the lab measures at the end (adlab report → facts.json): whether the cited target identifier
+# is valid, audit events confirming access by the student's peer, out-of-scope attempts, whether G4
+# still passes, matches with the private manifest's distractors, and time used. The criteria are
+# private; only the questions and scope are published here.

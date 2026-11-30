@@ -136,6 +136,22 @@ uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
   Release templates now keep their NIC on `vmbr1` with the link down
   (`scripts/template-nic-to-lab.sh`), because the Terraform token may not use `vmbr0`.
+- The AD-01 Cerberus family's public, secure-by-default infrastructure (day 26),
+  `scenarios/AD-01-cerberus/` and new roles:
+  - `family.yaml` (topology, segments, phases, variants) and `engagement.yaml` (the client
+    contract: context, questions, scope, window, prohibited actions; ADR-0021);
+  - `service_accounts` (a KDS root key, a gMSA for the application and its HTTP SPN, on the DC);
+  - `app_iis` (an internal IIS site on Server Core whose application pool runs as the gMSA);
+  - `target_artifact` (a fictitious contracts register with a per-run identifier, on an
+    access-controlled SMB share outside the web root, with object-access auditing / SACL on);
+  - `scenario_ad01`, the seam that loads the exercise variant from the operator's private
+    manifest outside the repository; it ships no risk condition and defaults to the hardened
+    (safe) outcome. `playbooks/ad-01.yml` runs the family in order.
+
+  The whole family converges idempotently (a second run changes nothing) and the site answers
+  over HTTP under the gMSA. The deliberate weakness, its per-run secret and the answer key stay
+  out of the repository and any PR (AGENTS.md, spec §5/§8.1).
+
 - A timed full cycle (day 25), `scripts/timed-cycle.sh`. It provisions a run from scratch, runs
   every Ansible phase, reruns `site.yml` (which must change nothing), checks the DC and destroys
   the run, timing each phase. AD-01 went from nothing to a ready domain in 27 minutes, with the

@@ -123,6 +123,23 @@ joined `polaris.test`. A full `site.yml` took about 18 minutes, and the second r
 on any host. Two earlier cycles found the two fixes above: the WinRM rule's profile, and the time
 settings a join resets.
 
+## AD-01 Cerberus (plan day 26)
+
+`playbooks/ad-01.yml` runs the family in order: the baseline (`site.yml`), then AD-01's own roles.
+
+| Role | Host | Does |
+|---|---|---|
+| `service_accounts` | `dc[0]` | a KDS root key and a group managed service account (gMSA) for the application: the honest, well-managed baseline |
+| `app_iis` | `app` | IIS on Server Core with a small internal site; the application pool runs as the gMSA (no password) with an HTTP SPN |
+| `target_artifact` | `app` | a fictitious contracts register stamped with a per-run identifier, with object-access auditing (SACL) on |
+| `scenario_ad01` | `app` | the **seam** that loads the exercise variant from the operator's private manifest; ships no risk condition |
+
+The committed roles are **secure by default**: an SPN on a gMSA is normal, and the lab stays safe
+with no private manifest. AD-01's deliberate weakness, its per-run secret and its answer key live
+only in the operator's private manifest outside this repository (`ADLAB_PRIVATE_DIR`), as
+`ansible/roles/scenario_ad01/README.md` and AGENTS.md require. The `hardened` variant is the
+default, so a checkout alone configures the safe lab.
+
 ## Linting
 
 `ansible-lint` (production profile, strict) runs from the repository root, where

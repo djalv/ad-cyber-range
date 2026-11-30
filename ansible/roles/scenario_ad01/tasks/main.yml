@@ -1,0 +1,23 @@
+---
+# Load the selected variant from the private manifest, if the operator has placed it on the
+# controller. The repository ships no variant: the risk condition and its per-run secret are
+# private (AGENTS.md, spec §5/§8.1).
+- name: Look for the variant's private tasks
+  ansible.builtin.stat:
+    path: "{{ scenario_ad01_private_tasks }}"
+  delegate_to: localhost
+  register: scenario_ad01_private
+
+- name: Apply the variant from the private manifest
+  ansible.builtin.include_tasks: "{{ scenario_ad01_private_tasks }}"
+  when: scenario_ad01_private.stat.exists
+
+# With no private variant present, the secure baseline (service_accounts + app_iis, gMSA) stands.
+# This is the hardened outcome, and a valid state for building or testing the public infrastructure.
+- name: Note that no private variant was applied
+  ansible.builtin.debug:
+    msg: >-
+      scenario_ad01: no private variant at {{ scenario_ad01_private_tasks }}; the secure baseline
+      stands. Provide the variant in the private manifest (ADLAB_PRIVATE_DIR) to apply AD-01's
+      exercise condition.
+  when: not scenario_ad01_private.stat.exists

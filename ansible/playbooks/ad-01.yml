@@ -1,0 +1,25 @@
+---
+# AD-01 Cerberus: the full family, in dependency order (plan day 26).
+#   ansible/run-playbook.sh RUN_ID playbooks/ad-01.yml
+# Run `adlab identities MANIFEST --out RUN_DIR` first (phase 3 needs identities.json).
+- name: Baseline — time, the forest, the organization, the members
+  ansible.builtin.import_playbook: site.yml
+
+- name: AD-01 — legitimate service identities (gMSA)
+  hosts: dc[0]
+  gather_facts: false
+  roles:
+    - role: service_accounts
+
+- name: AD-01 — the internal application and its target artifact
+  hosts: app
+  gather_facts: false
+  roles:
+    - role: app_iis
+    - role: target_artifact
+
+- name: AD-01 — the exercise variant (from the private manifest)
+  hosts: app
+  gather_facts: false
+  roles:
+    - role: scenario_ad01
