@@ -72,7 +72,9 @@
           'processModel.userName'       = $Identity
       }
       foreach ($name in $want.Keys) {
-          if ((Get-ItemProperty $path -Name $name).Value -ne $want[$name]) {
+          # An empty property (managedRuntimeVersion = "No Managed Code") reads back as $null, not
+          # '': coerce both sides to string so an already-empty value is not seen as a difference.
+          if ([string](Get-ItemProperty $path -Name $name).Value -ne [string]$want[$name]) {
               Set-ItemProperty $path -Name $name -Value $want[$name]
               $Ansible.Changed = $true
           }
