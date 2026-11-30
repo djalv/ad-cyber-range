@@ -20,8 +20,9 @@ F6 = "F6 · Gates and access"
 F7 = "F7 · Automated MVP"
 F8 = "F8 · Engagement + AI review"
 F9 = "F9 · Fundamental catalog"
+F10 = "F10 · Second node"
 ROUTINE = "Routine (review/light)"
-PHASES = [F0, F1, F2, F3, F4, F5, F6, F7, F8, F9, ROUTINE]
+PHASES = [F0, F1, F2, F3, F4, F5, F6, F7, F8, F9, F10, ROUTINE]
 
 BUILD, TRAINING, REVIEW, LIGHT = "Build", "Training", "Review", "Light"
 
@@ -169,7 +170,9 @@ def review(week: int, focus: str, extra_steps: list[str], dep: str) -> Day:
     )
 
 
-# ───────────────────────── the 69 days ─────────────────────────
+# ───────────────────────── the 74 days ─────────────────────────
+# Days 70 to 74 (the second node, ADR-0024) come last, so no day is renumbered. They are done
+# when the laptop arrives, outside the baseline order; the board's Week records when.
 DAYS = [
     # 1
     Day(
@@ -749,7 +752,7 @@ DAYS = [
         steps=[
             "Create schemas/family.schema.json (roles, template, CPU, RAM, disk, segment) and validate every family.yaml in CI.",
             "Compiler: manifest + family + installation → CompiledRun (names and IPs derived from the seed, segments).",
-            "Capacity check BEFORE provisioning: total RAM ≤ the Basic profile's available RAM (the same math as the RAM budget sheet); if it does not fit, fail and say what is missing.",
+            "Capacity check BEFORE provisioning, per node: the RAM placed on each node ≤ that node's available RAM (the same math as the RAM budget sheet; one node in the Basic profile, two once ADR-0024 is accepted, pve01 first); if it does not fit, fail and say what is missing.",
             "Render run.auto.tfvars.json and inventory.yml (Jinja2).",
             "`adlab plan AD-01 --placement single` prints VMs, RAM, disk, networks, revisions and the estimated time.",
             "Tests: the same seed yields the same plan; insufficient capacity is an error; PR.",
@@ -1184,7 +1187,7 @@ DAYS = [
         9,
         "the AD-08 RAM decision",
         [
-            "RAM budget sheet: AD-08 with two Windows 11 workstations does not fit, and plan B (two WS2022 Desktop) is 0.35 GB short on the measured host. Decide: trim plan B (e.g. 2.75 GB per workstation) or wait for the RAM upgrade; record an ADR.",
+            "RAM budget sheet: AD-08 with two Windows 11 workstations does not fit on pve01 alone, and plan B (two WS2022 Desktop) is 0.35 GB short. With the second node (ADR-0024, days 70–74), place one workstation on pve02; without it, trim plan B (e.g. 2.75 GB per workstation). Record the decision in an ADR.",
             "Confirm that the reusable roles do not depend on any one family (spec §3.3).",
         ],
         "54–59",
@@ -1263,13 +1266,106 @@ DAYS = [
             "AD-01…AD-08 with the right catalog status (stable or experimental, per the pilots).",
             "Version 0.2.0, CHANGELOG, tag and a published release (engagement mode and AI reviewer included).",
             "Overall retrospective on the Dashboard: estimated vs. actual hours, and the engagement history (facts + review).",
-            "Decide the next phase: a 32 GB upgrade (unlocks Intermediate AD-09…16) or the AWS EC2 backend (spec §12.5, with budget and TTL).",
+            "Decide the next phase: the Intermediate families the two-node budget fits (ADR-0024, days 70–74), or the AWS EC2 backend (spec §12.5, with budget and TTL).",
             "Build the next workbook from this one.",
         ],
         done="v0.2.0 published; next phase decided.",
         hours=3,
         dep="68",
         risks="—",
+    ),
+    # 70
+    Day(
+        phase=F10,
+        milestone="M2-N",
+        kind=BUILD,
+        task="Second node: inventory and a hardened Proxmox on the laptop (pve02)",
+        steps=[
+            "Run `scripts/host-inventory.sh` on the laptop from a live USB: CPU model and threads, VT-x and VT-d, RAM, disk, NICs; resolve every FAIL and record the results in ADR-0024.",
+            "Firmware: virtualization and VT-d on, UEFI boot, power-on with AC if offered. Decide which wired port takes management and which takes the lab trunk (a USB adapter if the laptop has one port); never Wi-Fi.",
+            "Install Proxmox VE at pve01's version from the verified ISO (ext4 + LVM-thin, no ZFS): `pve02.neto-lab.lan`, 192.168.1.51 reserved in the router's DHCP, `vmbr0` VLAN-aware on the management port.",
+            "Day 5 hardening: keys-only SSH (the maintainer's key and the agent's), the no-subscription repository, updates; the lid switch ignored (`HandleLidSwitch=ignore`), Wi-Fi off.",
+            "With no guest running, measure Proxmox's own RAM (`free -h`, `/proc/meminfo`) and record it in docs/capacity.md.",
+            "docs/network-plan.md (address, ports) and docs/support-matrix.md (pve02); PR.",
+        ],
+        done="pve02 installed, hardened and inventoried; ADR-0024's hardware facts confirmed.",
+        hours=3.5,
+        dep="5, 18",
+        risks="The laptop's disk is wiped: nothing personal may stay on it. A 6th-generation laptop i5 is usually 2 cores / 4 threads; check VT-d in the inventory. Corosync needs a stable wired link: no Wi-Fi, no sleep.",
+    ),
+    # 71
+    Day(
+        phase=F10,
+        milestone="M2-N",
+        kind=BUILD,
+        task="Second node: the cluster, with pve01 keeping quorum alone",
+        steps=[
+            "Before: no run up; take the Sunday backups and a tarball of pve01's /etc/pve (encrypted, as in docs/guides/backups.md).",
+            "`pvecm create adlab` on pve01 (link 0 on 192.168.1.50), then `pvecm add 192.168.1.50` from the empty pve02.",
+            "Quorum: give pve01 `quorum_votes: 2` in corosync.conf (bump `config_version`); `pvecm status` shows 3 expected votes and quorum. Power pve02 off and confirm pve01 stays quorate and can still start and stop a VM.",
+            "Firewall: the datacenter rules now cover pve02; allow corosync between the two node addresses only (alias `local_network` = 192.168.1.50/31) and check from another LAN machine that pve02 answers like pve01.",
+            "Access: re-run the automation tokens' API tests against pve02 (docs/guides/proxmox-automation-account.md); record that root SSH now works between the nodes and that the shared `authorized_keys` reaches pve02.",
+            "docs/guides/proxmox-host.md gains a cluster section (with how to remove pve02); the backup routine adds pve02's host configuration; N-01 retest; PR.",
+        ],
+        done="Cluster `adlab` quorate with pve02 off; tokens verified on both nodes; backups taken.",
+        hours=3.5,
+        dep="70",
+        risks="Creating a cluster rewrites /etc/pve and is not undone by a revert: back up first, and remove a node only by Proxmox's procedure. A plain two-node cluster freezes pve01 whenever the laptop is off; the extra vote prevents it. Never enable HA.",
+    ),
+    # 72
+    Day(
+        phase=F10,
+        milestone="M2-N",
+        kind=BUILD,
+        task="Second node: the lab trunk over a direct cable, and G2 on both nodes",
+        steps=[
+            "Cable pve01's onboard port (`nic0`) straight to pve02's trunk port; nothing else on that cable, labelled at both ends.",
+            "Make that port `vmbr1`'s only member on both nodes: VLAN-aware, no host address of any kind (`addrgenmode none`). On pve01, apply it behind the rollback timer (docs/guides/proxmox-host.md).",
+            "A probe cloned on pve02 (VLAN 30, then VLAN 10) reaches its gateway on OPNsense and, per policy, a probe on pve01; full 1500-byte frames pass.",
+            "G2 from pve02: the Internet, the management network (pve01, pve02, the controller), other VLANs per policy and DNS get nothing; G2d (no host address on `vmbr1`) on both nodes; record docs/acceptance/<date>-g2-day72-second-node.md.",
+            "docs/network-plan.md: the cable, the ports and both nodes' bridges; PR.",
+        ],
+        done="VMs on pve02 sit behind OPNsense exactly like those on pve01; G2 PASS recorded.",
+        hours=4,
+        dep="71",
+        risks="Plugged into the home switch by mistake, the cable would put the lab VLANs on the home LAN: G2 tests the management network from pve02 for that reason. Bridge names must match on both nodes, or a VM's configuration means different things on each.",
+    ),
+    # 73
+    Day(
+        phase=F10,
+        milestone="M2-N",
+        kind=BUILD,
+        task="Second node: template copies and placement in Terraform",
+        steps=[
+            "Copy each release to pve02 with a node-coded ID: a full clone of 9001, 9011 and 9021 on pve01, migrated offline with its disks, made a template → 9101, 9111, 9121, NIC on `vmbr1` with the link down; packer/BUILDS.md records each copy and its source.",
+            "docs/network-plan.md: 9100–9199 are pve02's copies; Packer keeps building on pve01 only.",
+            "vm module: accept 9101–9199 and refuse a template that is not on the VM's node (90xx on pve01, 91xx on pve02); tests.",
+            "Run stack: `node_name` per VM in the definition; the run.sh summary adds the RAM per node.",
+            "AD-01 with the workstation on pve02: plan → apply → it reaches the DC on pve01 through OPNsense per policy → destroy with nothing left on either node.",
+            "terraform/README.md; PR.",
+        ],
+        done="A run spanning both nodes comes up and goes down; templates recorded on both nodes.",
+        hours=4,
+        dep="19, 72",
+        risks="A linked clone needs its template on the same node, and IDs are cluster-wide: a copy cannot reuse 9001. Every new release needs its pve02 copy, or runs placed there fail at plan time.",
+    ),
+    # 74
+    Day(
+        phase=F10,
+        milestone="M2-N",
+        kind=BUILD,
+        task="Second node: capacity per node, and ADR-0024 accepted",
+        steps=[
+            "Measure pve02 as on day 18: Proxmox's own use, then a Windows 11 workstation and a Core member resident, KSM natural and forced; docs/capacity.md.",
+            "RAM budget sheet: inputs per node and each scenario's fit with placement (pve01 first, pve02 takes the rest, workstations first): AD-08 with two Windows 11, AD-09 and AD-12 as references.",
+            "Check day 33's capacity step against the per-node budget.",
+            "ADR-0024 accepted with the measured numbers; ADR-0019's update points to it; the index and the roadmap follow.",
+            "The Sunday backup routine includes pve02; CHANGELOG; PR.",
+        ],
+        done="Per-node budget measured; ADR-0024 accepted; the AD-08 decision has its numbers.",
+        hours=3,
+        dep="18, 73",
+        risks="Measure pve02 as it will run: lid closed, on AC. Same rules as pve01: no swap, no ballooning, KSM only as an unbudgeted cushion.",
     ),
 ]
 
@@ -1379,6 +1475,7 @@ MILESTONE_MARKERS = [
     ("Release v0.1.0 · MVP (M1)", 47),
     ("Engagement mode + AI reviewer ready", 54),
     ("Fundamental catalog in engagement mode · v0.2.0", 69),
+    ("Second node in the cluster (ADR-0024)", 74),
 ]
 
 # Downloads sheet: (item, used for, official source, suggested version, approximate size).
@@ -1623,12 +1720,14 @@ HOWTO = [
         "Milestones",
         "Day 12 containment ready · day 16 templates (closes M0) · day 28 FIRST TRAINING · day 40 "
         "adlab deploy with gates · day 47 release v0.1.0 (M1) · day 54 engagement + AI reviewer · "
-        "day 69 Fundamental catalog (v0.2.0).",
+        "day 69 Fundamental catalog (v0.2.0) · days 70–74 the second node (ADR-0024), when it "
+        "arrives.",
     ),
     (
-        "After day 69",
+        "The second node",
         "The Intermediate level (AD-09…AD-16) does not fit this 16 GB host, whose board cannot take "
-        "more RAM: it runs on the second Proxmox node planned for the homelab, or on the AWS "
-        "backend. The RAM budget sheet shows why.",
+        "more RAM. Days 70–74 add a second Proxmox node for capacity (ADR-0024); they come last in "
+        "the list so no day is renumbered, and are done when the node arrives. The AWS backend "
+        "stays the other way out. The RAM budget sheet shows why.",
     ),
 ]

@@ -10,14 +10,14 @@ from tools.planning.issues import parse_deps
 DAYS = list(enumerate(plan.DAYS, start=1))
 
 
-def test_the_plan_has_69_days():
-    assert len(plan.DAYS) == 69
+def test_the_plan_has_74_days():
+    assert len(plan.DAYS) == 74
 
 
 def test_day_kinds_add_up():
     kinds = [day.kind for day in plan.DAYS]
 
-    assert kinds.count(plan.BUILD) == 47
+    assert kinds.count(plan.BUILD) == 52
     assert kinds.count(plan.TRAINING) == 8
     assert kinds.count(plan.REVIEW) == 10
     assert kinds.count(plan.LIGHT) == 4
@@ -42,7 +42,7 @@ def test_a_day_fits_the_daily_budget(number, day):
 
 
 def test_total_estimate():
-    assert sum(day.hours for day in plan.DAYS) == 239
+    assert sum(day.hours for day in plan.DAYS) == 257
 
 
 def test_download_results_refer_to_listed_items():

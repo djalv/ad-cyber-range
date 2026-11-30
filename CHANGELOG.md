@@ -152,8 +152,16 @@ uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   day 60, and KSM, forced on, saved about 1 GiB. ADR-0019 has a dated update, and the RAM budget
   sheet carries the measured values. The week's backups were taken (gateway, host configuration,
   store).
+- ADR-0024 (proposed): a second Proxmox node, a laptop with 8 GB, for capacity only. It joins
+  `pve01` in a cluster where `pve01` keeps quorum alone (two of three votes). The lab trunk runs
+  on a direct cable between the nodes, with no host address on `vmbr1` on either. Templates are
+  copied per node with node-coded IDs (91xx on `pve02`), and the RAM budget is counted per node.
 
 ### Changed
+- Daily plan: days 70–74 build the second node (milestone "M2-N — Second node", phase F10). They
+  come after day 69 so no day is renumbered, and are done when the node arrives. Days 33, 60 and
+  69 now count capacity per node. The project generator adds a new phase option without
+  touching existing values.
 - CI's Packer job also runs `packer validate -syntax-only` on every template; a full validate needs
   the Proxmox endpoint and the build password, which only the controller has.
 - All repository content is written in English; the specification (v1.2) and the daily plan

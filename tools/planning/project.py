@@ -21,7 +21,7 @@ TITLE = "AD Cyber Range"
 SHORT_DESCRIPTION = (
     "Daily build and training plan: 65 tasks from 2026-12-03 to 2027-02-09 across four milestones."
 )
-END = dt.date(2027, 2, 9)
+END = dt.date(2027, 2, 14)
 
 # (name, color, description, GitHub default it replaces). Keeping the default option ids keeps
 # the built-in "item closed" and "pull request merged" workflows landing on Done.
@@ -43,6 +43,7 @@ PHASE_COLORS = [
     "PURPLE",
     "BLUE",
     "GREEN",
+    "ORANGE",
     "GRAY",
 ]
 KIND_OPTIONS = [
@@ -122,10 +123,11 @@ VIEWS = [
 README = """\
 # AD Cyber Range — build and training plan
 
-One issue per plan day, **D01 to D69** (Thu 2026-12-03 → Tue 2027-02-09), generated from
+One issue per plan day, **D01 to D74** (Thu 2026-12-03 → Sun 2027-02-14), generated from
 `docs/planning/AD-Cyber-Range_Daily-Plan.xlsx`. The issue says *what* to do (steps, done-when,
 dependencies, risks); this project says *when* and *where it stands*. The four holiday days
-(Dec 24–25, Dec 31–Jan 1) have no issue.
+(Dec 24–25, Dec 31–Jan 1) have no issue. Days 70–74, the second node (ADR-0024), come last so
+no day is renumbered: do them when the node arrives and move their **Week** to when you do.
 
 ## Daily routine (3–4 h)
 
@@ -152,10 +154,10 @@ instead, so the Roadmap shows the slip honestly. Light days and Sunday reviews a
 | Field | Meaning |
 |---|---|
 | Status | Backlog → Today → In review → Done, or Blocked |
-| Day | Plan day number (1–69); the issue title starts with it |
+| Day | Plan day number (1–74); the issue title starts with it |
 | Planned date | Baseline date from the plan; never edited |
 | Week | Mon–Sun iteration; week 1 is the short Thu–Sun start. Move this when you slip |
-| Phase | F0 Preparation … F9 Fundamental catalog, plus the review routine |
+| Phase | F0 Preparation … F10 Second node, plus the review routine |
 | Kind | Build, Training or Review |
 | Estimate (h) / Actual (h) | Planned vs. real effort, to calibrate later phases |
 
@@ -341,7 +343,7 @@ def _wanted_fields() -> list[dict[str, JSON]]:
 
 
 def setup_fields(gh: GitHub, project_id: str) -> dict[str, dict[str, JSON]]:
-    """Customize Status and create the plan's fields that do not exist yet.
+    """Customize Status, create the plan's missing fields and add options the plan gained.
 
     Args:
         gh: GitHub client.
@@ -359,14 +361,39 @@ def setup_fields(gh: GitHub, project_id: str) -> dict[str, dict[str, JSON]]:
         selection=FIELD_SELECTION,
     )
     for field in _wanted_fields():
-        if field["name"] not in fields:
+        name = str(field["name"])
+        if name not in fields:
             gh.mutate_many(
                 "createProjectV2Field",
                 [{"projectId": project_id, **field}],
                 selection=FIELD_SELECTION,
             )
-            print(f"created  field {field['name']}")
+            print(f"created  field {name}")
+        elif options := _options_with_new(field, fields[name]):
+            gh.mutate_many(
+                "updateProjectV2Field",
+                [{"fieldId": fields[name]["id"], "singleSelectOptions": options}],
+                selection=FIELD_SELECTION,
+            )
+            print(f"updated  field {name}: new options")
     return _fields(gh, project_id)
+
+
+def _options_with_new(wanted: dict[str, JSON], existing: dict[str, JSON]) -> list[JSON]:
+    """A single-select field's options when the plan gained one (a new phase), else ``[]``.
+
+    Existing options keep their ids, so items keep their values.
+    """
+    if wanted["dataType"] != "SINGLE_SELECT":
+        return []
+    ids = {str(o["name"]): str(o["id"]) for o in existing.get("options") or []}
+    options: list[JSON] = []
+    for option in wanted["singleSelectOptions"]:
+        entry = dict(option)
+        if entry["name"] in ids:
+            entry["id"] = ids[str(entry["name"])]
+        options.append(entry)
+    return options if any("id" not in o for o in options) else []
 
 
 def _plan_issue_ids(gh: GitHub) -> dict[int, str]:

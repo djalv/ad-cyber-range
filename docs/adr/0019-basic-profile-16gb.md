@@ -105,3 +105,10 @@ A domain controller, a member and a Windows 11 workstation were measured
   peak. The plan day 60 decision should weigh that against plan B.
 - **CPU**: ten vCPUs on four threads idled at about 44% busy, mostly the workstation's first-boot
   scan.
+
+## Update — 2026-11-29 (a second node)
+
+A laptop with 8 GB will join `pve01` as a capacity node. [ADR-0024](./0024-second-node-capacity-cluster.md)
+(proposed) keeps this profile on `pve01` unchanged and adds a per-node budget, a cluster where
+`pve01` holds the quorum, a direct cable for the lab trunk and per-node template copies. Plan
+days 70–74 build it; AD-08's decision (day 60) takes its measurements into account.
