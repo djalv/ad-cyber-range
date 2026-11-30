@@ -115,10 +115,11 @@ apply)
     [ -f "$plan" ] || die "no saved plan: run.sh plan $run_id first"
     tf apply -input=false -no-color "$plan"
     rm -f "$plan" "$dir/plan.txt"
-    # After a destruction the state is empty, but its backup still holds the run, passwords included.
+    # After a destruction the state is empty, but its backup and the Ansible files still hold the
+    # run's passwords.
     if [ -z "$(tf state list)" ]; then
-        rm -f "$dir/terraform.tfstate.backup"
-        echo "run '$run_id' holds no resource; its state backup was removed"
+        rm -f "$dir/terraform.tfstate.backup" "$dir/credentials.yml" "$dir/inventory.yml"
+        echo "run '$run_id' holds no resource; its state backup and Ansible files were removed"
     fi
     ;;
 output)
