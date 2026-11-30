@@ -1,0 +1,25 @@
+---
+- name: Point DNS at the domain controllers
+  ansible.windows.win_dns_client:
+    adapter_names: "*"
+    dns_servers: "{{ domain_member_dns_servers }}"
+
+- name: Join the domain and reboot
+  microsoft.ad.membership:
+    dns_domain_name: "{{ domain_member_domain }}"
+    domain_admin_user: "{{ domain_member_admin_user }}"
+    domain_admin_password: "{{ domain_member_admin_password }}"
+    state: domain
+    reboot: true
+
+- name: Wait until the secure channel to the domain works
+  ansible.windows.win_powershell:
+    script: |
+      $Ansible.Changed = $false
+      if (-not (Test-ComputerSecureChannel)) {
+          throw 'the secure channel to the domain is not up yet'
+      }
+  register: domain_member_ready
+  until: domain_member_ready is succeeded
+  retries: "{{ domain_member_ready_retries }}"
+  delay: "{{ domain_member_ready_delay }}"

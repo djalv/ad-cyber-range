@@ -1,0 +1,11 @@
+---
+domain_member_domain: "{{ adlab_domain }}"
+# The run's domain controllers answer DNS for the domain.
+domain_member_dns_servers: "{{ groups['dc'] | map('extract', hostvars, 'ansible_host') | list }}"
+# The first domain controller's Administrator, whose password is that VM's bootstrap password.
+domain_member_admin_user: "Administrator@{{ adlab_domain }}"
+domain_member_admin_password: "{{ adlab_bootstrap_passwords[groups['dc'][0]] }}"
+
+# Readiness after the join's reboot: poll the secure channel, never sleep a fixed time.
+domain_member_ready_retries: 20
+domain_member_ready_delay: 15

@@ -1,0 +1,8 @@
+---
+# Join every Windows host that is not a domain controller (plan day 24):
+#   ansible/run-playbook.sh RUN_ID playbooks/domain_members.yml
+- name: Join the domain
+  hosts: windows:!dc
+  gather_facts: false
+  roles:
+    - role: domain_member

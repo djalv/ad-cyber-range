@@ -1,0 +1,120 @@
+"""Unit tests for the seed-driven synthetic identities and the use case that writes them."""
+
+import json
+import stat
+
+import pytest
+from typer.testing import CliRunner
+
+from adlab.cli.main import EXIT_ERROR, app
+from adlab.engine.identities import DEPARTMENTS, SAM_MAX, generate
+from adlab.errors import ManifestError
+from adlab.service.identities import IDENTITIES_FILE, PASSWORDS_FILE, write_identities
+
+runner = CliRunner()
+
+
+def test_the_same_seed_gives_the_same_people():
+    assert generate(82914, 25, "polaris.test") == generate(82914, 25, "polaris.test")
+
+
+def test_another_seed_gives_other_people():
+    assert generate(82914, 25, "polaris.test")["users"] != generate(1, 25, "polaris.test")["users"]
+
+
+def test_ad01_first_user_is_pinned():
+    # A changed derivation would silently change every existing run's directory.
+    first = generate(82914, 25, "polaris.test")["users"][0]
+    assert (first["sam"], first["department"], first["title"]) == (
+        "ateixeira",
+        "Information Technology",
+        "Help Desk Technician",
+    )
+
+
+def test_users_are_unique_and_well_formed():
+    org = generate(82914, 200, "polaris.test")
+    users = org["users"]
+    assert len(users) == 200
+    assert len({u["sam"] for u in users}) == 200
+    assert len({(u["given_name"], u["surname"]) for u in users}) == 200
+    assert all(len(u["sam"]) <= SAM_MAX and u["sam"].isascii() for u in users)
+    assert all(u["upn"] == f"{u['sam']}@polaris.test" for u in users)
+    titles = {d.name: d.titles for d in DEPARTMENTS}
+    assert all(u["title"] in titles[u["department"]] for u in users)
+
+
+def test_the_organization_describes_itself():
+    org = generate(7, 3, "helios.test")
+    assert org["company"] == "Helios"
+    assert org["user_count"] == 3
+    assert [d["group"] for d in org["departments"]] == [d.group for d in DEPARTMENTS]
+
+
+def test_more_users_than_names_still_get_unique_names():
+    users = generate(5, 2500, "polaris.test")["users"]
+    assert len({(u["given_name"], u["surname"]) for u in users}) == 2500
+
+
+@pytest.mark.parametrize(("seed", "count"), [(-1, 5), (5, 0)])
+def test_bad_input_is_refused(seed, count):
+    with pytest.raises(ValueError, match="seed must be non-negative"):
+        generate(seed, count, "polaris.test")
+
+
+def test_write_identities_keeps_passwords_across_reruns(tmp_path, write_manifest, valid_manifest):
+    manifest = write_manifest(valid_manifest)
+    first = write_identities(manifest, tmp_path)
+    passwords = (tmp_path / PASSWORDS_FILE).read_text()
+    second = write_identities(manifest, tmp_path)
+
+    assert first.new_passwords == first.users
+    assert second.new_passwords == 0
+    assert (tmp_path / PASSWORDS_FILE).read_text() == passwords
+    for name in (IDENTITIES_FILE, PASSWORDS_FILE):
+        assert stat.S_IMODE((tmp_path / name).stat().st_mode) == 0o600
+    data = json.loads((tmp_path / IDENTITIES_FILE).read_text())
+    assert "password" not in json.dumps(data).lower()
+    assert passwords.count("!unsafe") == first.users
+
+
+def test_write_identities_adds_passwords_for_new_users(tmp_path, write_manifest, valid_manifest):
+    write_identities(write_manifest(valid_manifest), tmp_path)
+    bigger = {**valid_manifest, "identity": {**valid_manifest["identity"], "user_count": 30}}
+    result = write_identities(write_manifest(bigger, name="bigger.yaml"), tmp_path)
+
+    assert result.new_passwords == 30 - valid_manifest["identity"]["user_count"]
+
+
+def test_write_identities_rejects_a_bad_manifest(tmp_path):
+    bad = tmp_path / "manifest.yaml"
+    bad.write_text("scenario: [not, a, manifest]\n")
+    with pytest.raises(ManifestError, match="cannot read the manifest"):
+        write_identities(bad, tmp_path)
+
+
+def test_cli_writes_identities(tmp_path, write_manifest, valid_manifest):
+    result = runner.invoke(
+        app, ["identities", str(write_manifest(valid_manifest)), "--out", str(tmp_path)]
+    )
+
+    assert result.exit_code == 0, result.output
+    assert "identities for" in result.output
+    assert (tmp_path / IDENTITIES_FILE).exists()
+
+
+def test_cli_needs_an_existing_directory(tmp_path, write_manifest, valid_manifest):
+    missing = tmp_path / "nope"
+    result = runner.invoke(
+        app, ["identities", str(write_manifest(valid_manifest)), "--out", str(missing)]
+    )
+
+    assert result.exit_code == EXIT_ERROR
+
+
+def test_cli_reports_a_bad_manifest(tmp_path):
+    bad = tmp_path / "manifest.yaml"
+    bad.write_text("not: valid\n")
+    result = runner.invoke(app, ["identities", str(bad), "--out", str(tmp_path)])
+
+    assert result.exit_code == EXIT_ERROR
