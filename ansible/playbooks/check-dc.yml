@@ -1,0 +1,67 @@
+---
+# The first domain controller's health, read-only (plan day 21; a preview of gate G3):
+#   ansible/run-playbook.sh RUN_ID playbooks/check-dc.yml
+- name: Check the first domain controller
+  hosts: dc[0]
+  gather_facts: false
+  vars:
+    # Tests that report the last 24 hours of event-log entries rather than the directory's health.
+    # A fresh forest always has some: DFS Replication's warnings while SYSVOL is first shared, and
+    # in the System log Netlogon's 5516 (logged once while the first DC's machine SID becomes the
+    # domain's) and cloudbase-init stopped by the promotion's reboot (plan day 21).
+    check_dc_event_tests: [DFSREvent, SystemLog]
+    check_dc_gateway: "{{ (ansible_host.split('.')[:3] + ['1']) | join('.') }}"
+  tasks:
+    - name: Run dcdiag
+      ansible.windows.win_command: dcdiag /q
+      register: check_dc_dcdiag
+      changed_when: false
+      failed_when: false
+
+    - name: No dcdiag test failed, event-log tests aside
+      ansible.builtin.assert:
+        that: check_dc_failed | difference(check_dc_event_tests) | length == 0
+        fail_msg: "dcdiag failed: {{ check_dc_failed | join(', ') }}. {{ check_dc_dcdiag.stdout }}"
+        success_msg: "dcdiag: no critical failure ({{ check_dc_failed | join(', ') or 'nothing' }} reported)"
+      vars:
+        check_dc_failed: "{{ check_dc_dcdiag.stdout | regex_findall('failed test (\\w+)') | unique }}"
+
+    - name: Read the time service's status
+      ansible.windows.win_command: w32tm /query /status
+      register: check_dc_time
+      changed_when: false
+
+    - name: The clock is synchronized from the segment's gateway
+      ansible.builtin.assert:
+        that:
+          - "('Source: ' ~ check_dc_gateway) in check_dc_time.stdout"
+          - "'Leap Indicator: 0' in check_dc_time.stdout"
+        fail_msg: "{{ check_dc_time.stdout }}"
+        success_msg: "time: synchronized from {{ check_dc_gateway }}"
+
+    - name: Read the DNS server's settings
+      ansible.windows.win_powershell:
+        parameters:
+          Domain: "{{ adlab_domain }}"
+        script: |
+          param([string]$Domain)
+          $Ansible.Changed = $false
+          [ordered]@{
+              forwarders = @((Get-DnsServerForwarder).IPAddress | Where-Object { $_ } | ForEach-Object { "$_" })
+              recursion = [bool](Get-DnsServerRecursion).Enable
+              reverse_zones = @(Get-DnsServerZone | Where-Object IsReverseLookupZone |
+                  Where-Object { -not $_.IsAutoCreated } | ForEach-Object ZoneName | Sort-Object)
+              srv = @(Resolve-DnsName "_ldap._tcp.dc._msdcs.$Domain" -Type SRV -Server 127.0.0.1 -DnsOnly |
+                  Where-Object Type -eq 'SRV' | ForEach-Object NameTarget)
+          }
+      register: check_dc_dns
+
+    - name: DNS has no forwarders or recursion, a reverse zone per segment, and the DC's records
+      ansible.builtin.assert:
+        that:
+          - check_dc_dns.output[0].forwarders | length == 0
+          - not check_dc_dns.output[0].recursion
+          - check_dc_dns.output[0].reverse_zones | length >= 1
+          - check_dc_dns.output[0].srv | length >= 1
+        fail_msg: "{{ check_dc_dns.output[0] | to_json }}"
+        success_msg: "dns: {{ check_dc_dns.output[0] | to_json }}"

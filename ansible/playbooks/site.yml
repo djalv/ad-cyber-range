@@ -1,14 +1,9 @@
 ---
 # Phase composition. Each phase maps to a lifecycle gate (G3/G4); later phases land with their
-# roles (AD DS on plan day 21).
+# roles (domain join on plan day 22).
 #   ansible/run-playbook.sh RUN_ID playbooks/site.yml
 - name: Phase 1 — the common baseline (time, NTP, updates, firewall)
   ansible.builtin.import_playbook: common.yml
 
-- name: Phase 2 — AD DS and domain join
-  hosts: dc
-  gather_facts: false
-  tasks:
-    - name: Placeholder (role ad_ds arrives on plan day 21)
-      ansible.builtin.debug:
-        msg: "adlab: AD DS phase not yet implemented"
+- name: Phase 2 — the first domain controller
+  ansible.builtin.import_playbook: ad_ds.yml

@@ -1,0 +1,16 @@
+---
+# The forest: the run's domain, derived from the scenario's seed (adlab.engine.naming), and its
+# NetBIOS name, the first label in capitals (the same rule as adlab.engine.naming.netbios_name).
+ad_ds_domain: "{{ adlab_domain }}"
+ad_ds_netbios_name: "{{ ad_ds_domain.split('.') | first | upper }}"
+# Directory Services Restore Mode password: one per run, from the run's state (credentials.yml).
+ad_ds_dsrm_password: "{{ adlab_dsrm_password }}"
+
+# A reverse lookup zone for every lab segment the run uses: each host's /24.
+ad_ds_reverse_networks: >-
+  {{ groups['all'] | map('extract', hostvars, 'ansible_host')
+     | map('regex_replace', '[.][0-9]+$', '.0/24') | unique | sort }}
+
+# Readiness after the promotion's reboot: poll, never sleep a fixed time (spec §3.3).
+ad_ds_ready_retries: 40
+ad_ds_ready_delay: 15

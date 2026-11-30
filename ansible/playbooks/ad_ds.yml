@@ -1,0 +1,8 @@
+---
+# Promote the run's first domain controller (plan day 21):
+#   ansible/run-playbook.sh RUN_ID playbooks/ad_ds.yml
+- name: Promote the first domain controller
+  hosts: dc[0]
+  gather_facts: false
+  roles:
+    - role: ad_ds

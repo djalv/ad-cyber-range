@@ -7,7 +7,7 @@ variable "run_id" {
 }
 
 variable "dns_domain" {
-  description = "The run's domain under the reserved .test TLD; every VM's search domain."
+  description = "The run's domain under the reserved .test TLD, derived from the scenario's seed (adlab.engine.naming): every VM's search domain and the AD forest's name."
   type        = string
 }
 

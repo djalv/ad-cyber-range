@@ -553,7 +553,7 @@ DAYS = [
         task="Ansible: the `ad_ds` role (promote the first domain controller)",
         steps=[
             "A fictitious domain name derived from the seed, under the reserved .test TLD (e.g. helios.test).",
-            "Create the forest with microsoft.ad.domain; the DSRM password is generated per run in the secret store.",
+            "Create the forest with microsoft.ad.domain; the DSRM password is generated per run (a random password in the run's state, passed through credentials.yml).",
             "Let the module handle reboots and wait for AD readiness with a polling check.",
             "DNS with no forwarders (no Internet in the lab) plus reverse zones for the VLANs.",
             "Checks: dcdiag with no critical failures; `w32tm /query /status` synced to OPNsense.",
@@ -562,7 +562,7 @@ DAYS = [
         done="Domain controller promoted automatically; DNS, time and dcdiag healthy (a preview of G3).",
         hours=4,
         dep="20",
-        risks="Fixed sleeps make runs fragile (spec §3.3); use readiness checks.",
+        risks="Fixed sleeps make runs fragile (spec §3.3); use readiness checks. microsoft.ad.domain does not install the AD DS role: install it first. Promotion resets the time service's settings, so apply the time tasks again afterwards or the second run is not clean. A fresh forest always fails dcdiag's event-log tests (DFSREvent, SystemLog: Netlogon 5516 once, cloudbase-init stopped by the reboot); treat them apart. In check mode win_powershell reports changed without running, so judge idempotency with real runs.",
     ),
     # 22
     Day(

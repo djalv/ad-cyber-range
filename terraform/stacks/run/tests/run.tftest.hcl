@@ -26,6 +26,11 @@ run "ad01_plans_three_vms" {
     condition     = length(random_password.bootstrap) == 3
     error_message = "Every VM gets its own bootstrap password."
   }
+
+  assert {
+    condition     = output.dns_domain == "polaris.test"
+    error_message = "The run's domain comes from its definition (AD-01's seed gives polaris.test)."
+  }
 }
 
 run "duplicate_vm_id_is_refused" {

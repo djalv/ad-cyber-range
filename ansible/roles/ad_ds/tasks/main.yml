@@ -1,0 +1,74 @@
+---
+- name: Install the AD DS role
+  ansible.windows.win_feature:
+    name: AD-Domain-Services
+    include_management_tools: true
+
+- name: Create the forest and reboot into it
+  microsoft.ad.domain:
+    dns_domain_name: "{{ ad_ds_domain }}"
+    domain_netbios_name: "{{ ad_ds_netbios_name }}"
+    safe_mode_password: "{{ ad_ds_dsrm_password }}"
+    install_dns: true
+    reboot: true
+
+# The reboot is over when WinRM answers; the directory takes longer. Poll until it serves.
+- name: Wait until the directory, SYSVOL and DNS answer
+  ansible.windows.win_powershell:
+    parameters:
+      Domain: "{{ ad_ds_domain }}"
+    script: |
+      param([string]$Domain)
+      $Ansible.Changed = $false
+      $null = Get-ADDomain -Identity $Domain -ErrorAction Stop
+      $null = Get-SmbShare -Name SYSVOL, NETLOGON -ErrorAction Stop
+      $null = Resolve-DnsName -Name "_ldap._tcp.dc._msdcs.$Domain" -Type SRV -Server 127.0.0.1 -DnsOnly -ErrorAction Stop
+  register: ad_ds_ready
+  until: ad_ds_ready is succeeded
+  retries: "{{ ad_ds_ready_retries }}"
+  delay: "{{ ad_ds_ready_delay }}"
+
+# Becoming a domain controller resets the time service's settings, so a single run would leave
+# the next one to put them back (plan day 21). Apply common's time tasks again now.
+- name: Take the time from the segment's gateway again
+  ansible.builtin.include_role:
+    name: common
+    tasks_from: time
+
+# The lab has no Internet: no forwarders, and no recursion, so a lookup outside the run's zones
+# fails at once instead of timing out against the root servers.
+- name: Remove every DNS forwarder
+  ansible.windows.win_powershell:
+    script: |
+      $forwarders = (Get-DnsServerForwarder).IPAddress
+      if ($forwarders) {
+          Remove-DnsServerForwarder -IPAddress $forwarders -Force
+      } else {
+          $Ansible.Changed = $false
+      }
+
+- name: Answer only for the run's own zones
+  ansible.windows.win_powershell:
+    script: |
+      if ((Get-DnsServerRecursion).Enable) {
+          Set-DnsServerRecursion -Enable $false
+      } else {
+          $Ansible.Changed = $false
+      }
+
+- name: Create a reverse lookup zone for each segment
+  ansible.windows.win_powershell:
+    parameters:
+      Network: "{{ ad_ds_network }}"
+    script: |
+      param([string]$Network)
+      $octets = $Network.Split('/')[0].Split('.')
+      $zone = '{0}.{1}.{2}.in-addr.arpa' -f $octets[2], $octets[1], $octets[0]
+      if (Get-DnsServerZone -Name $zone -ErrorAction SilentlyContinue) {
+          $Ansible.Changed = $false
+      } else {
+          Add-DnsServerPrimaryZone -NetworkId $Network -ReplicationScope Domain -DynamicUpdate Secure
+      }
+  loop: "{{ ad_ds_reverse_networks }}"
+  loop_control:
+    loop_var: ad_ds_network
