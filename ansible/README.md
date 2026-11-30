@@ -24,6 +24,8 @@ set -a; . ./.env; set +a; eval "$(adlab-secrets env)"
 terraform/stacks/run/run.sh inventory lab-local-01-ad01-0001
 ansible/run-playbook.sh lab-local-01-ad01-0001 playbooks/ping.yml
 ansible/run-playbook.sh lab-local-01-ad01-0001 playbooks/common.yml
+.venv/bin/adlab identities scenarios/AD-01-cerberus/manifest.yaml --out ~/.local/share/adlab/runs/lab-local-01-ad01-0001
+ansible/run-playbook.sh lab-local-01-ad01-0001 playbooks/site.yml   # every phase
 ```
 
 Close the path afterwards (`php /root/admin-path.php off`, which also kills the controller's
@@ -52,7 +54,9 @@ contain the risk ([ADR-0002](../docs/adr/0002-ansible-for-configuration.md)).
 | `playbooks/ping.yml` | `windows` | `ansible.windows.win_ping` over WinRM |
 | `playbooks/common.yml` | `windows` | the `common` role |
 | `playbooks/ad_ds.yml` | `dc[0]` | the `ad_ds` role: the run's first domain controller |
-| `playbooks/site.yml` | phases | phase 1 `common.yml`; phase 2 `ad_ds.yml` |
+| `playbooks/identities.yml` | `dc[0]` | the `synthetic_identities` role |
+| `playbooks/domain_members.yml` | `windows:!dc` | the `domain_member` role |
+| `playbooks/site.yml` | phases | 1 `common.yml`, 2 `ad_ds.yml`, 3 `identities.yml`, 4 `domain_members.yml` |
 | `playbooks/check-dc.yml` | `dc[0]` | read-only health checks (a preview of gate G3): dcdiag, time, DNS |
 
 **`roles/common`**: the baseline every Windows host gets before its own role.
@@ -60,9 +64,9 @@ contain the risk ([ADR-0002](../docs/adr/0002-ansible-for-configuration.md)).
 | Task | Setting |
 |---|---|
 | Time zone | `common_time_zone`, `UTC` |
-| Time source | `NtpServer` = the segment's gateway (`.1`, OPNsense, stratum 2) with flag `0x8`, `Type` = `NTP`; W32Time automatic (`tasks/time.yml`, which `ad_ds` applies again). Members move to the domain hierarchy after they join |
+| Time source | `NtpServer` = the segment's gateway (`.1`, OPNsense, stratum 2) with flag `0x8`, `Type` = `NTP`; W32Time automatic (`tasks/time.yml`, which `ad_ds` applies again). Members keep the gateway after they join: switching them to the domain hierarchy would need `common` to know who is a member, or each run would undo the other |
 | Windows Update | automatic updates off (`NoAutoUpdate` policy): the lab has no Internet |
-| Windows Firewall | on in every profile |
+| Windows Firewall | on in every profile, and the `WinRM HTTPS` rule open in every profile (cloudbase-init limits it to Public, which a domain join leaves) |
 
 On day 20 it ran twice against AD-01 (`dc01`, `app01`, `ws01`). The first run made 4–5 changes
 per host; the second made none (`changed=0`). Afterwards every host was in UTC, synchronized
@@ -90,6 +94,34 @@ found:
 - the clock synchronized from 10.29.30.1;
 - no forwarders, recursion off, reverse zones `10.29.10`, `20.29.10` and `30.29.10.in-addr.arpa`,
   and the SRV record pointing at `dc01.polaris.test`.
+
+**`roles/domain_member`**: points DNS at the run's domain controllers, joins the domain with
+`microsoft.ad.membership` (as the first DC's Administrator, whose password is that VM's bootstrap
+password) and reboots, then polls `Test-ComputerSecureChannel` until the channel is up. A join
+resets the time service like a promotion does, so the role applies `common`'s time tasks again.
+Ansible keeps reaching the member as its local Administrator, over the WinRM rule `common` opened
+in every firewall profile: cloudbase-init opens it for the Public profile only, and a joined
+host's network is in the Domain profile.
+
+**`roles/synthetic_identities`**: the run's fictitious organization, from `identities.json`.
+`adlab identities MANIFEST --out RUN_DIR` writes that file from the scenario's seed
+(`adlab.engine.identities`). People, departments and job titles come from the project's own
+lists, and the same seed always gives the same people. Next to it goes
+`identity-passwords.yml` (owner-only): one random password per user, per run, independent of the
+seed, created once and kept on reruns. The role creates:
+
+- an OU named after the company (`OU=Polaris`) and an OU per department under it;
+- a global security group per department (`SG-FIN`, `SG-HR`, `SG-IT`, `SG-OPS`, `SG-SALES`,
+  `SG-LEGAL`);
+- each user in their department's OU, with title, department and company, in the department's
+  group. The password is set only on creation (`update_password: on_create`);
+- a final check that the company OU holds exactly `identity.user_count` users.
+
+On day 24, AD-01's seed gave 25 people in six departments (FIN 3, HR 3, IT 6, LEGAL 4, OPS 3,
+SALES 6), each in their OU and group with title, department and company. `app01` and `ws01`
+joined `polaris.test`. A full `site.yml` took about 18 minutes, and the second run changed nothing
+on any host. Two earlier cycles found the two fixes above: the WinRM rule's profile, and the time
+settings a join resets.
 
 ## Linting
 

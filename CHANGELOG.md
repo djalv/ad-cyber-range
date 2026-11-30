@@ -136,6 +136,19 @@ uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
   Release templates now keep their NIC on `vmbr1` with the link down
   (`scripts/template-nic-to-lab.sh`), because the Terraform token may not use `vmbr0`.
+- Domain members and a synthetic organization (day 24):
+  - `adlab.engine.identities` derives a run's fictitious people, departments and job titles from
+    the scenario's seed, using the project's own name lists. The hidden engine step
+    `adlab identities` writes `identities.json` and an owner-only file of random per-run
+    passwords, which survive reruns;
+  - the `synthetic_identities` role creates an OU per department, a security group each, and the
+    users (password set only on creation), then checks the count against the manifest;
+  - the `domain_member` role points DNS at the domain controllers, joins with a reboot and polls
+    the secure channel;
+  - `common` opens WinRM over HTTPS in every firewall profile (cloudbase-init limits it to
+    Public, which a join leaves), and both promotion and join re-apply the time settings they
+    reset.
+
 - The run's first domain controller (day 21):
   - the forest is named from the scenario's seed under `.test` (`adlab.engine.naming`; AD-01's
     seed gives `polaris.test`);

@@ -8,6 +8,14 @@ import-linter, see ``pyproject.toml``).
 
 from adlab.service.catalog import list_families
 from adlab.service.environment import check_environment, environment_ready
+from adlab.service.identities import IdentitiesResult, write_identities
 from adlab.service.manifests import validate_manifests
 
-__all__ = ["check_environment", "environment_ready", "list_families", "validate_manifests"]
+__all__ = [
+    "IdentitiesResult",
+    "check_environment",
+    "environment_ready",
+    "list_families",
+    "validate_manifests",
+    "write_identities",
+]

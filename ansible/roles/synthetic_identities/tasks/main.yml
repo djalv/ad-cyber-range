@@ -1,0 +1,77 @@
+---
+- name: Read the run's identities
+  ansible.builtin.set_fact:
+    synthetic_identities_org: "{{ lookup('ansible.builtin.file', synthetic_identities_file) | from_json }}"
+
+- name: Place them under the company's OU
+  ansible.builtin.set_fact:
+    synthetic_identities_root: "OU={{ synthetic_identities_org.company }},{{ synthetic_identities_domain_dn }}"
+    synthetic_identities_groups: "{{ synthetic_identities_org.departments | items2dict(key_name='name', value_name='group') }}"
+
+- name: Create the company's OU
+  microsoft.ad.ou:
+    name: "{{ synthetic_identities_org.company }}"
+    path: "{{ synthetic_identities_domain_dn }}"
+
+- name: Create an OU per department
+  microsoft.ad.ou:
+    name: "{{ synthetic_identities_department.name }}"
+    path: "{{ synthetic_identities_root }}"
+  loop: "{{ synthetic_identities_org.departments }}"
+  loop_control:
+    loop_var: synthetic_identities_department
+    label: "{{ synthetic_identities_department.name }}"
+
+- name: Create each department's security group
+  microsoft.ad.group:
+    name: "{{ synthetic_identities_department.group }}"
+    scope: global
+    category: security
+    description: "{{ synthetic_identities_department.name }} staff"
+    path: "OU={{ synthetic_identities_department.name }},{{ synthetic_identities_root }}"
+  loop: "{{ synthetic_identities_org.departments }}"
+  loop_control:
+    loop_var: synthetic_identities_department
+    label: "{{ synthetic_identities_department.group }}"
+
+# The password is set only when the account is created: a rerun never resets it.
+- name: Create the users
+  microsoft.ad.user:
+    name: "{{ synthetic_identities_user.display_name }}"
+    sam_account_name: "{{ synthetic_identities_user.sam }}"
+    upn: "{{ synthetic_identities_user.upn }}"
+    firstname: "{{ synthetic_identities_user.given_name }}"
+    surname: "{{ synthetic_identities_user.surname }}"
+    display_name: "{{ synthetic_identities_user.display_name }}"
+    company: "{{ synthetic_identities_org.company }}"
+    path: "OU={{ synthetic_identities_user.department }},{{ synthetic_identities_root }}"
+    password: "{{ synthetic_identities_passwords[synthetic_identities_user.sam] }}"
+    update_password: on_create
+    enabled: true
+    attributes:
+      set:
+        title: "{{ synthetic_identities_user.title }}"
+        department: "{{ synthetic_identities_user.department }}"
+    groups:
+      add:
+        - "{{ synthetic_identities_groups[synthetic_identities_user.department] }}"
+  loop: "{{ synthetic_identities_org.users }}"
+  loop_control:
+    loop_var: synthetic_identities_user
+    label: "{{ synthetic_identities_user.sam }}"
+
+- name: Count the users in the company's OU
+  ansible.windows.win_powershell:
+    parameters:
+      SearchBase: "{{ synthetic_identities_root }}"
+    script: |
+      param([string]$SearchBase)
+      $Ansible.Changed = $false
+      @(Get-ADUser -Filter * -SearchBase $SearchBase).Count
+  register: synthetic_identities_count
+
+- name: The directory holds exactly the manifest's users
+  ansible.builtin.assert:
+    that: synthetic_identities_count.output[0] | int == synthetic_identities_org.user_count
+    fail_msg: "{{ synthetic_identities_count.output[0] }} users in the OU, {{ synthetic_identities_org.user_count }} in the manifest"
+    success_msg: "{{ synthetic_identities_org.user_count }} users, as the manifest says"

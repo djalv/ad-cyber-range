@@ -88,8 +88,8 @@ RAM of the run after this plan: 8704 MiB (8.50 GiB)
 Other resources: 3 to create
 ```
 
-When an apply leaves the state empty, `run.sh` deletes the state's backup and the Ansible files,
-which would still hold the run's passwords. On day 19, AD-01 came up in 9 seconds (the guests then take 1–3 minutes
+When an apply leaves the state empty, `run.sh` deletes the state's backup, the Ansible files and
+the synthetic users' passwords, which would still hold the run's secrets. On day 19, AD-01 came up in 9 seconds (the guests then take 1–3 minutes
 to finish their first boot), a second plan showed no change, and the destruction took 5 seconds
 and left nothing in the pool.
 

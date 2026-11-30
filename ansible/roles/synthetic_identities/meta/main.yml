@@ -1,0 +1,15 @@
+---
+galaxy_info:
+  role_name: synthetic_identities
+  namespace: adlab
+  author: AD Cyber Range maintainers
+  description: >-
+    Create a run's fictitious organization from identities.json: an OU per department, its
+    security group and its users.
+  license: Apache-2.0
+  min_ansible_version: "2.17"
+  platforms:
+    - name: Windows
+      versions:
+        - all
+dependencies: []

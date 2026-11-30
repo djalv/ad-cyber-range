@@ -32,3 +32,16 @@
       } else {
           $Ansible.Changed = $false
       }
+
+# cloudbase-init opens WinRM over HTTPS for the Public profile only, the one a fresh clone is in.
+# A domain join moves the network to the Domain profile, where 5986 would close and Ansible would
+# lose the host at the join's reboot (plan day 24). Open the rule in every profile beforehand.
+- name: Keep WinRM over HTTPS open in every profile
+  ansible.windows.win_powershell:
+    script: |
+      $rule = Get-NetFirewallRule -DisplayName 'WinRM HTTPS' -ErrorAction Stop
+      if ($rule.Profile -eq 'Any') {
+          $Ansible.Changed = $false
+      } else {
+          $rule | Set-NetFirewallRule -Profile Any
+      }

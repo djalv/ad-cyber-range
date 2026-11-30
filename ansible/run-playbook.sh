@@ -30,5 +30,9 @@ for f in inventory.yml credentials.yml; do
     [ -f "$dir/$f" ] || die "no $dir/$f: run terraform/stacks/run/run.sh inventory $run_id"
 done
 
+# The synthetic users' passwords exist once `adlab identities` has run for the run (plan day 24).
+extra=(-e "@$dir/credentials.yml")
+[ -f "$dir/identity-passwords.yml" ] && extra+=(-e "@$dir/identity-passwords.yml")
+
 cd "$HERE" # ansible.cfg lives here
-exec ansible-playbook -i "$dir/inventory.yml" -e "@$dir/credentials.yml" "$playbook" "$@"
+exec ansible-playbook -i "$dir/inventory.yml" "${extra[@]}" "$playbook" "$@"

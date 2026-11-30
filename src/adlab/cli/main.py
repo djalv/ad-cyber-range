@@ -122,6 +122,27 @@ def validate(
         raise typer.Exit(code=EXIT_FAILED)
 
 
+# An engine step, hidden until `adlab deploy` (plan day 34) runs it as part of a run.
+@app.command(hidden=True)
+def identities(
+    manifest: Path = typer.Argument(..., help="The scenario manifest (seed, identity.user_count)."),
+    out: Path = typer.Option(..., "--out", help="The run's directory, which must exist."),
+) -> None:
+    """Write a run's synthetic identities (from the seed) and any missing user passwords."""
+    if not out.is_dir():
+        console.print(f"[red]error:[/] {escape(str(out))} is not a directory")
+        raise typer.Exit(code=EXIT_ERROR)
+    try:
+        result = service.write_identities(manifest, out)
+    except AdlabError as exc:
+        _abort(exc)
+    identities_file = _display_path(result.identities_path)
+    console.print(
+        f"{result.users} identities for {result.domain} in {identities_file}; "
+        f"{result.new_passwords} new passwords in {_display_path(result.passwords_path)}"
+    )
+
+
 # ── interface stubs: arguments are the specified contract; behavior lands per milestone ──
 
 

@@ -1,0 +1,9 @@
+---
+# Create the run's synthetic organization on its first domain controller (plan day 24). Run
+# `adlab identities MANIFEST --out RUN_DIR` first, then:
+#   ansible/run-playbook.sh RUN_ID playbooks/identities.yml
+- name: Create the synthetic identities
+  hosts: dc[0]
+  gather_facts: false
+  roles:
+    - role: synthetic_identities

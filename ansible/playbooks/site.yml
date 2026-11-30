@@ -1,9 +1,14 @@
 ---
-# Phase composition. Each phase maps to a lifecycle gate (G3/G4); later phases land with their
-# roles (domain join on plan day 22).
+# Phase composition. Each phase maps to a lifecycle gate (G3/G4).
 #   ansible/run-playbook.sh RUN_ID playbooks/site.yml
 - name: Phase 1 — the common baseline (time, NTP, updates, firewall)
   ansible.builtin.import_playbook: common.yml
 
 - name: Phase 2 — the first domain controller
   ansible.builtin.import_playbook: ad_ds.yml
+
+- name: Phase 3 — the synthetic organization
+  ansible.builtin.import_playbook: identities.yml
+
+- name: Phase 4 — domain members
+  ansible.builtin.import_playbook: domain_members.yml

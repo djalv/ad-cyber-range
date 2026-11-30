@@ -1,0 +1,6 @@
+---
+# Written by `adlab identities` from the scenario's seed into the run's directory (no secret).
+synthetic_identities_file: "{{ adlab_run_dir }}/identities.json"
+# Random per run, from identity-passwords.yml (ansible/run-playbook.sh passes it).
+synthetic_identities_passwords: "{{ adlab_identity_passwords }}"
+synthetic_identities_domain_dn: "DC={{ adlab_domain.split('.') | join(',DC=') }}"
