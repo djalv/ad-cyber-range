@@ -643,7 +643,7 @@ DAYS = [
         done="AD-01 configurable as the default and the hardened variant, with a contract and an audited target artifact.",
         hours=4,
         dep="24",
-        risks="The answer key never enters the repository or the briefing (spec §5 and §8.1).",
+        risks="The answer key never enters the repository or the briefing (spec §5 and §8.1); scenario_ad01 is only the seam that loads the private variant, and defaults to hardened so a checkout is safe. gMSA gotchas: the app host joins the gMSA host group only after it joins the domain, so purge its computer Kerberos ticket (klist -li 0x3e7 purge) and retry until usable; register the SPN on the DC (a member cannot write another object's SPN); Get-ItemProperty on an IIS app pool returns $null for identityType and for an empty managedRuntimeVersion, so judge idempotency by userName. Keep the target artifact OUT of the web root (a review caught it under inetpub), on an ACL'd share, audited.",
     ),
     # 27
     Day(
