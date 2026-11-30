@@ -31,7 +31,7 @@
       <body style="font-family:Segoe UI,sans-serif;margin:3rem">
       <h1>Helios Services Ltd. — Intranet</h1>
       <p>Internal application. Authorized staff only.</p>
-      <ul><li><a href="/contracts/">Contracts register</a></li></ul>
+      <p>The contracts register is on the <code>\\{{ inventory_hostname }}\{{ target_artifact_share | default('Contracts') }}</code> file share.</p>
       </body></html>
 
 # IIS modules are not in ansible.windows; configure the pool and site through WebAdministration,

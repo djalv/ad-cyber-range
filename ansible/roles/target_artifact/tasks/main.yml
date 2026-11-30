@@ -1,8 +1,40 @@
 ---
-- name: The contracts directory
+- name: The contracts directory, outside any web root
   ansible.windows.win_file:
     path: "{{ target_artifact_dir }}"
     state: directory
+
+# Reset the directory to least privilege: drop inherited permissions (do not copy them), then
+# grant only Administrators, SYSTEM and the readers. Inheritable, so the register below gets them.
+- name: Stop inheriting permissions
+  ansible.windows.win_acl_inheritance:
+    path: "{{ target_artifact_dir }}"
+    state: absent
+    reorganize: false
+
+- name: Administrators keep full control
+  ansible.windows.win_acl:
+    path: "{{ target_artifact_dir }}"
+    user: BUILTIN\Administrators
+    rights: FullControl
+    type: allow
+    inherit: ContainerInherit, ObjectInherit
+
+- name: SYSTEM keeps full control
+  ansible.windows.win_acl:
+    path: "{{ target_artifact_dir }}"
+    user: NT AUTHORITY\SYSTEM
+    rights: FullControl
+    type: allow
+    inherit: ContainerInherit, ObjectInherit
+
+- name: The readers may read only
+  ansible.windows.win_acl:
+    path: "{{ target_artifact_dir }}"
+    user: "{{ target_artifact_readers }}"
+    rights: ReadAndExecute
+    type: allow
+    inherit: ContainerInherit, ObjectInherit
 
 # A fictitious register. The per-run identifier is embedded so the lab can confirm the student
 # reached THIS object in THIS run, not a guess. No real company, person or secret appears.
@@ -14,6 +46,15 @@
       C-1001,Northwind Freight,2026-01-15,48250,Finance,{{ target_artifact_id }}
       C-1002,Vega Logistics,2026-03-02,91500,Finance,{{ target_artifact_id }}
       C-1003,Meridian Supply,2026-05-20,37600,Operations,{{ target_artifact_id }}
+
+- name: A read-only share, limited to the readers
+  ansible.windows.win_share:
+    name: "{{ target_artifact_share }}"
+    path: "{{ target_artifact_dir }}"
+    description: Contracts register (internal)
+    list: false
+    full: Administrators
+    read: "{{ target_artifact_readers }}"
 
 # Turn on object-access auditing so the lab records who reads the register (ADR-0021: SACL on
 # target objects; facts.json later attributes reads to the student's peer).

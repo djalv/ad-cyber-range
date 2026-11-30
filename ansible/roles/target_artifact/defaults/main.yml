@@ -1,7 +1,10 @@
 ---
-# The believable target object (ADR-0021): a fictitious "contracts register" on the app server.
-target_artifact_dir: 'C:\inetpub\helios\contracts'
+# The believable target object (ADR-0021): a fictitious "contracts register" the application's
+# service identity reaches on a FILE SHARE. It is deliberately NOT under the IIS web root, so it is
+# never served anonymously over HTTP: access is authenticated SMB, access-controlled and audited.
+target_artifact_dir: 'C:\Shares\Contracts'
 target_artifact_file: contracts-register.csv
+target_artifact_share: Contracts
 
 # A UNIQUE per-run identifier, derived by the engine from the RUN SECRET — never from the public
 # seed — and recorded in the private manifest. `adlab report` later checks the student cited this
@@ -9,5 +12,6 @@ target_artifact_file: contracts-register.csv
 # in a bare test.
 target_artifact_id: "LAB-PLACEHOLDER-{{ adlab_run_id | default('test') }}"
 
-# Who may read the register (the application's own identity, plus staff). Kept least-privilege.
+# Least-privilege readers of the register: the staff who legitimately use it. Applied as both NTFS
+# and share permissions, with NTFS inheritance turned off so nothing broader leaks in.
 target_artifact_readers: "{{ ad_ds_netbios_name | default(adlab_domain.split('.')[0] | upper) }}\\Domain Users"
