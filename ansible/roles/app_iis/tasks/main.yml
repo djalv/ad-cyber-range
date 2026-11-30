@@ -79,6 +79,11 @@
       }
       # A gMSA carries no password; set it empty whenever the identity line changed.
       if ($Ansible.Changed) { Set-ItemProperty $path -Name 'processModel.password' -Value '' }
+      # A pool that was requested before its gMSA became usable stops itself; start it.
+      if ((Get-WebAppPoolState -Name $Pool).Value -ne 'Started') {
+          Start-WebAppPool -Name $Pool
+          $Ansible.Changed = $true
+      }
 
 - name: The website
   ansible.windows.win_powershell:
