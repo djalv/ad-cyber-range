@@ -1,0 +1,103 @@
+---
+- name: Install IIS
+  ansible.windows.win_feature:
+    name: [Web-Server, Web-Windows-Auth, Web-Scripting-Tools]
+    include_management_tools: true
+
+# The host must be able to retrieve the gMSA password before the pool can run as it.
+- name: Install the application gMSA on this host
+  ansible.windows.win_powershell:
+    parameters:
+      Name: "{{ service_accounts_app_gmsa | default('gmsa-webapp') }}"
+    script: |
+      param([string]$Name)
+      $Ansible.Changed = $false
+      if (-not (Test-ADServiceAccount -Identity $Name -ErrorAction SilentlyContinue)) {
+          Install-ADServiceAccount -Identity $Name
+          $Ansible.Changed = $true
+      }
+
+- name: The site's content directory
+  ansible.windows.win_file:
+    path: "{{ app_iis_physical_path }}"
+    state: directory
+
+- name: A believable landing page
+  ansible.windows.win_copy:
+    dest: "{{ app_iis_physical_path }}\\index.html"
+    content: |
+      <!doctype html><html lang="en"><head><meta charset="utf-8">
+      <title>Helios Services — Intranet</title></head>
+      <body style="font-family:Segoe UI,sans-serif;margin:3rem">
+      <h1>Helios Services Ltd. — Intranet</h1>
+      <p>Internal application. Authorized staff only.</p>
+      <ul><li><a href="/contracts/">Contracts register</a></li></ul>
+      </body></html>
+
+# IIS modules are not in ansible.windows; configure the pool and site through WebAdministration,
+# idempotently. The pool runs as the managed identity (a gMSA by default): no password is set.
+- name: The application pool, running as the managed identity
+  ansible.windows.win_powershell:
+    parameters:
+      Pool: "{{ app_iis_pool_name }}"
+      Identity: "{{ app_iis_pool_identity }}"
+    script: |
+      param([string]$Pool, [string]$Identity)
+      Import-Module WebAdministration
+      $Ansible.Changed = $false
+      $path = "IIS:\AppPools\$Pool"
+      if (-not (Test-Path $path)) {
+          $null = New-WebAppPool -Name $Pool
+          $Ansible.Changed = $true
+      }
+      $want = @{
+          'managedRuntimeVersion'       = ''
+          'processModel.identityType'   = 'SpecificUser'
+          'processModel.userName'       = $Identity
+      }
+      foreach ($name in $want.Keys) {
+          if ((Get-ItemProperty $path -Name $name).Value -ne $want[$name]) {
+              Set-ItemProperty $path -Name $name -Value $want[$name]
+              $Ansible.Changed = $true
+          }
+      }
+      # A gMSA carries no password; set it empty whenever the identity line changed.
+      if ($Ansible.Changed) { Set-ItemProperty $path -Name 'processModel.password' -Value '' }
+
+- name: The website
+  ansible.windows.win_powershell:
+    parameters:
+      Site: "{{ app_iis_site_name }}"
+      Port: "{{ app_iis_site_port }}"
+      Path: "{{ app_iis_physical_path }}"
+      Pool: "{{ app_iis_pool_name }}"
+    script: |
+      param([string]$Site, [int]$Port, [string]$Path, [string]$Pool)
+      Import-Module WebAdministration
+      $Ansible.Changed = $false
+      if (-not (Get-Website -Name $Site -ErrorAction SilentlyContinue)) {
+          # The default site holds port 80; remove it so this one can bind cleanly.
+          if (Get-Website -Name 'Default Web Site' -ErrorAction SilentlyContinue) {
+              Remove-Website -Name 'Default Web Site'
+          }
+          $null = New-Website -Name $Site -Port $Port -PhysicalPath $Path -ApplicationPool $Pool
+          $Ansible.Changed = $true
+      }
+
+- name: Register the HTTP SPN on the pool identity
+  ansible.windows.win_powershell:
+    parameters:
+      Identity: "{{ app_iis_pool_identity }}"
+      HostName: "{{ inventory_hostname }}"
+      Domain: "{{ adlab_domain }}"
+    script: |
+      param([string]$Identity, [string]$HostName, [string]$Domain)
+      $Ansible.Changed = $false
+      $account = ($Identity -split '\\')[-1].TrimEnd('$')
+      $spn = "HTTP/$HostName.$Domain"
+      $existing = (Get-ADServiceAccount -Identity $account -Properties servicePrincipalName).servicePrincipalName
+      if ($existing -notcontains $spn) {
+          Set-ADServiceAccount -Identity $account -ServicePrincipalNames @{Add=$spn}
+          $Ansible.Changed = $true
+      }
+  when: app_iis_register_spn | bool

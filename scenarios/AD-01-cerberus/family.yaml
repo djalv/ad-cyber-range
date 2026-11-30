@@ -1,0 +1,67 @@
+# AD-01 — Cerberus — the family's VMs, segments and roles.
+#
+# This file is PUBLIC: it describes the topology the engine builds, not the risk condition. The
+# deliberate weakness and its per-run secret live only in the private instructor manifest, outside
+# this repository (AGENTS.md, ADR-0021). The engine's compiler reads this file (plan day 33); the
+# schema is formalized there, so keep it declarative.
+---
+schema_version: 1
+family: AD-01
+codename: Cerberus
+theme: Service accounts — the boundary between a user identity and an application identity.
+
+# One run's machines. role → the Ansible groups and roles applied to it; template → the image.
+vms:
+  dc01:
+    role: dc
+    template: ws2022-core
+    segment: LAB-IDENTITY
+    cpu: 2
+    memory_gb: 2
+    disk_gb: 50
+  app01:
+    role: app
+    template: ws2022-core
+    segment: LAB-SERVER
+    cpu: 2
+    memory_gb: 2.5
+    disk_gb: 60
+  ws01:
+    role: workstation
+    template: win11-ent
+    segment: LAB-CLIENT
+    cpu: 2
+    memory_gb: 4
+    disk_gb: 64
+
+# Lab segments this family uses (ADR-0020). The gateway of each is OPNsense at .1; containment is
+# the gateway's, never a host's.
+segments:
+  - LAB-IDENTITY   # VLAN 30, the domain controller
+  - LAB-SERVER     # VLAN 20, the application server
+  - LAB-CLIENT     # VLAN 10, the workstation
+
+# The Ansible phases that configure the family, in order. `common`, `ad_ds`, `synthetic_identities`
+# and `domain_member` are the shared baseline (plan days 20-24). The rest belong to this family:
+#   service_accounts  — legitimate, well-managed service identities (gMSA): the honest baseline.
+#   app_iis           — the internal application on IIS, its app pool under a managed identity.
+#   target_artifact   — the believable target object, with auditing (SACL) on.
+#   scenario_ad01     — applies the variant chosen in the PRIVATE manifest; absent from the repo's
+#                       committed content. In the hardened variant it changes nothing.
+phases:
+  - common
+  - ad_ds
+  - synthetic_identities
+  - service_accounts
+  - app_iis
+  - target_artifact
+  - domain_member
+  - scenario_ad01
+
+# The variants the private manifest may select. Public names only: what each one *does* to the
+# risk condition is private.
+variants:
+  - default      # the exposure described in the briefing is present
+  - hardened     # the exposure is removed; the application keeps working
+
+# The engagement contract (ADR-0021) lives next to this file, in engagement.yaml.

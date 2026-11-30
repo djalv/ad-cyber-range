@@ -1,0 +1,13 @@
+---
+# The believable target object (ADR-0021): a fictitious "contracts register" on the app server.
+target_artifact_dir: 'C:\inetpub\helios\contracts'
+target_artifact_file: contracts-register.csv
+
+# A UNIQUE per-run identifier, derived by the engine from the RUN SECRET — never from the public
+# seed — and recorded in the private manifest. `adlab report` later checks the student cited this
+# exact value. The engine overrides it; this default is only a lab placeholder so the role can run
+# in a bare test.
+target_artifact_id: "LAB-PLACEHOLDER-{{ adlab_run_id | default('test') }}"
+
+# Who may read the register (the application's own identity, plus staff). Kept least-privilege.
+target_artifact_readers: "{{ ad_ds_netbios_name | default(adlab_domain.split('.')[0] | upper) }}\\Domain Users"

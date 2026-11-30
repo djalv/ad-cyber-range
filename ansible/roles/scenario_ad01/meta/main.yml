@@ -1,0 +1,14 @@
+---
+galaxy_info:
+  role_name: scenario_ad01
+  namespace: adlab
+  author: AD Cyber Range maintainers
+  description: >-
+    The seam that applies AD-01's exercise variant from the operator's PRIVATE manifest. Ships no
+    risk condition: the committed repository stays safe and the answer key never enters it.
+  license: Apache-2.0
+  min_ansible_version: "2.17"
+  platforms:
+    - name: Windows
+      versions: [all]
+dependencies: []

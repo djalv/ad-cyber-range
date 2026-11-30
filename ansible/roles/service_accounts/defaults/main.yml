@@ -1,0 +1,9 @@
+---
+# The managed service account the internal application runs as, by default. A gMSA has no password
+# a human ever sets or knows: Active Directory rotates it, and only approved hosts can retrieve it.
+# This is the honest, well-managed baseline. The private scenario role may, in its default variant,
+# introduce a *separate* badly-managed account as the exercise's subject; it never weakens this one.
+service_accounts_app_gmsa: gmsa-webapp
+service_accounts_group_dn: "OU=Polaris,{{ 'DC=' + adlab_domain.split('.') | join(',DC=') }}"
+# Hosts allowed to retrieve the gMSA password: the application server(s).
+service_accounts_app_hosts: "{{ groups['app'] | default([]) }}"

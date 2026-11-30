@@ -1,0 +1,17 @@
+---
+# The internal application: a small static intranet site on IIS (Server Core).
+app_iis_site_name: Helios Intranet
+app_iis_site_port: 80
+app_iis_physical_path: 'C:\inetpub\helios'
+app_iis_pool_name: HeliosAppPool
+
+# The application-pool identity. By DEFAULT the pool runs as the gMSA (service_accounts role):
+# a managed password Active Directory rotates, that no one knows. This is secure by design.
+# The private scenario_ad01 role may override this for its exercise; this role never sets a weak
+# one. `<gmsa>$` with no password is how IIS consumes a group managed service account.
+app_iis_pool_identity: "{{ ad_ds_netbios_name | default(adlab_domain.split('.')[0] | upper) }}\\{{ service_accounts_app_gmsa | default('gmsa-webapp') }}$"
+
+# An HTTP SPN lets clients reach the site over Kerberos. An SPN is ordinary deployment hygiene,
+# NOT a weakness: the briefing turns on the student explaining exactly that. Registered on the
+# identity the pool runs as.
+app_iis_register_spn: true
