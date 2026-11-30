@@ -136,6 +136,15 @@ uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
   Release templates now keep their NIC on `vmbr1` with the link down
   (`scripts/template-nic-to-lab.sh`), because the Terraform token may not use `vmbr0`.
+- Per-run Terraform stack (day 19), `terraform/stacks/run/`:
+  - a run is a JSON definition (`examples/ad-01.tfvars.json` is AD-01 by hand) turned into VMs by
+    the `vm` module, with one random bootstrap password per VM kept only in the run's state;
+  - `run.sh` gives every run its own directory under `~/.local/share/adlab/runs/<run_id>/`
+    (definition, state, saved plan and provider data, owner-only), and drives each change as a
+    saved plan, a summary from `terraform show -json`, then the apply of that plan;
+  - CI validates the stack and tests it against mocked providers.
+
+  AD-01 came up through it in 9 seconds and went down in 5, leaving nothing in the pool.
 - Capacity measurements (day 18), in `docs/capacity.md`. A domain controller (a throwaway forest),
   a member and a Windows 11 workstation were cloned by the `vm` module and measured on the host
   and in the guests. Each Windows VM is resident for its whole allocation, so the RAM budget's

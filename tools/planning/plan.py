@@ -520,7 +520,7 @@ DAYS = [
         done="AD-01 comes up and goes down through Terraform with isolated state.",
         hours=4,
         dep="17",
-        risks="State holds sensitive data: it never goes into the repo or to the student (ADR-0001).",
+        risks="State holds sensitive data: it never goes into the repo or to the student (ADR-0001). Keep each run's provider data apart too (TF_DATA_DIR in the run's directory), or two runs share one backend configuration. The stack generates one bootstrap password per VM (random_password), kept only in the run's state. On Windows, cloudbase-init leaves the DNS suffix empty until the domain join.",
     ),
     # 20
     Day(
@@ -531,7 +531,7 @@ DAYS = [
         steps=[
             "A script that builds runs/<id>/inventory.yml from `terraform output -json` (groups by role).",
             "HTTPS WinRM (5986) through the admin peer; certificate validation is off only on this lab path (record it in the ADR).",
-            "Credentials from the secret store through a 0600 extra-vars file (never plain text in the inventory).",
+            "Credentials from the run's state (the sensitive output `bootstrap_passwords`, one per VM) through a 0600 extra-vars file (never plain text in the inventory).",
             "Playbook ping.yml with ansible.windows.win_ping against every host.",
             "Role `common`: time zone, NTP from OPNsense, automatic Windows Update off (no Internet in the lab), Windows Firewall on.",
             "Run it twice: the second run must report changed=0.",

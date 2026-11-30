@@ -55,6 +55,13 @@ jobs:
         run: |
           terraform init -backend=false
           terraform validate
+      # The per-run stack, with the hand-written AD-01 definition, against mocked providers.
+      - name: Validate and test the run stack
+        working-directory: terraform/stacks/run
+        run: |
+          terraform init -backend=false
+          terraform validate
+          terraform test -var-file=examples/ad-01.tfvars.json
       # The vm module's guard rails against a mocked provider: no Proxmox, no credentials.
       - name: Test the vm module
         working-directory: terraform/modules/vm
