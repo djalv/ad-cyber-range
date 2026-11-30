@@ -66,22 +66,20 @@
           $null = New-WebAppPool -Name $Pool
           $Ansible.Changed = $true
       }
-      $want = @{
-          'managedRuntimeVersion'       = ''
-          'processModel.identityType'   = 'SpecificUser'
-          'processModel.userName'       = $Identity
+      # userName is the authoritative signal and reads back reliably; identityType via
+      # Get-ItemProperty returns $null even when set, so drive off userName. A gMSA has no password.
+      if ([string]((Get-ItemProperty $path -Name processModel.userName).Value) -ne $Identity) {
+          Set-ItemProperty $path -Name processModel.identityType -Value 'SpecificUser'
+          Set-ItemProperty $path -Name processModel.userName -Value $Identity
+          Set-ItemProperty $path -Name processModel.password -Value ''
+          $Ansible.Changed = $true
       }
-      foreach ($name in $want.Keys) {
-          # An empty property (managedRuntimeVersion = "No Managed Code") reads back as $null, not
-          # '': coerce both sides to string so an already-empty value is not seen as a difference.
-          if ([string]((Get-ItemProperty $path -Name $name).Value) -ne [string]$want[$name]) {
-              Set-ItemProperty $path -Name $name -Value $want[$name]
-              $Ansible.Changed = $true
-          }
+      # A static site runs no managed code (managedRuntimeVersion = "").
+      if ([string]((Get-ItemProperty $path -Name managedRuntimeVersion).Value) -ne '') {
+          Set-ItemProperty $path -Name managedRuntimeVersion -Value ''
+          $Ansible.Changed = $true
       }
-      # A gMSA carries no password; set it empty whenever the identity line changed.
-      if ($Ansible.Changed) { Set-ItemProperty $path -Name 'processModel.password' -Value '' }
-      # A pool that was requested before its gMSA became usable stops itself; start it.
+      # A pool requested before its gMSA was usable stops itself; start it.
       if ((Get-WebAppPoolState -Name $Pool).Value -ne 'Started') {
           Start-WebAppPool -Name $Pool
           $Ansible.Changed = $true
