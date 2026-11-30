@@ -35,7 +35,7 @@ lint: $(VENV) ## Full lint: ruff, mypy, architecture contracts, YAML and IaC
 	$(BIN)/mypy
 	$(BIN)/lint-imports
 	$(BIN)/yamllint -c .yamllint .
-	@if command -v ansible-lint >/dev/null 2>&1; then ansible-lint; \
+	@if command -v ansible-lint >/dev/null 2>&1; then ANSIBLE_ROLES_PATH=ansible/roles ansible-lint; \
 		else echo "ansible-lint not installed, skipping (CI runs it)"; fi
 	@if command -v terraform >/dev/null 2>&1; then terraform -chdir=terraform fmt -check -recursive; \
 		else echo "terraform not installed, skipping (CI runs it)"; fi

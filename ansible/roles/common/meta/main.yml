@@ -1,0 +1,15 @@
+---
+galaxy_info:
+  role_name: common
+  namespace: adlab
+  author: AD Cyber Range maintainers
+  description: >-
+    The baseline of every lab Windows host: time zone, NTP from the segment's gateway, automatic
+    Windows Update off, Windows Firewall on.
+  license: Apache-2.0
+  min_ansible_version: "2.17"
+  platforms:
+    - name: Windows
+      versions:
+        - all
+dependencies: []

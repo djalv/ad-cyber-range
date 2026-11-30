@@ -1,0 +1,52 @@
+---
+- name: Set the time zone
+  ansible.windows.win_powershell:
+    parameters:
+      Id: "{{ common_time_zone }}"
+    script: |
+      param([string]$Id)
+      if ((Get-TimeZone).Id -eq $Id) {
+          $Ansible.Changed = $false
+      } else {
+          Set-TimeZone -Id $Id
+      }
+
+- name: Take the time from the segment's gateway
+  ansible.windows.win_regedit:
+    path: HKLM:\SYSTEM\CurrentControlSet\Services\W32Time\Parameters
+    name: NtpServer
+    data: "{{ common_ntp_server }},0x8"
+    type: string
+  notify: Restart the time service
+
+- name: Use NTP as the time protocol
+  ansible.windows.win_regedit:
+    path: HKLM:\SYSTEM\CurrentControlSet\Services\W32Time\Parameters
+    name: Type
+    data: "{{ common_ntp_type }}"
+    type: string
+  notify: Restart the time service
+
+- name: Run the time service at boot
+  ansible.windows.win_service:
+    name: W32Time
+    start_mode: auto
+    state: started
+
+# The lab has no Internet: an update agent left on only retries and fills the logs.
+- name: Turn automatic Windows Update off
+  ansible.windows.win_regedit:
+    path: HKLM:\SOFTWARE\Policies\Microsoft\Windows\WindowsUpdate\AU
+    name: NoAutoUpdate
+    data: 1
+    type: dword
+
+- name: Keep Windows Firewall on in every profile
+  ansible.windows.win_powershell:
+    script: |
+      $off = Get-NetFirewallProfile | Where-Object Enabled -ne 'True'
+      if ($off) {
+          $off | Set-NetFirewallProfile -Enabled True
+      } else {
+          $Ansible.Changed = $false
+      }

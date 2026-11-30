@@ -4,14 +4,15 @@ output "run_id" {
 }
 
 output "vms" {
-  description = "The run's VMs by host name: VM ID, role, node, address and MAC (the configuration layer's inventory, plan day 20)."
+  description = "The run's VMs by host name: VM ID, role, OS family, node, address and MAC (the source of the Ansible inventory, `run.sh inventory`)."
   value = {
     for name, vm in module.vm : name => {
-      vm_id = vm.vm_id
-      role  = vm.role
-      node  = var.vms[name].node_name
-      ip    = vm.ip
-      mac   = vm.mac
+      vm_id     = vm.vm_id
+      role      = vm.role
+      os_family = var.vms[name].os_family
+      node      = var.vms[name].node_name
+      ip        = vm.ip
+      mac       = vm.mac
     }
   }
 }

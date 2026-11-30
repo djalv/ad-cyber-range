@@ -106,7 +106,12 @@ jobs:
       - run: pip install ansible-lint==26.11.1 yamllint==1.38.0
       - name: yamllint
         run: yamllint -c .yamllint .
+      # ansible-lint looks for requirements.yml only in the standard places at the root.
+      - name: Collections the playbooks use
+        run: ansible-galaxy collection install -r ansible/collections/requirements.yml
       - name: ansible-lint
+        env:
+          ANSIBLE_ROLES_PATH: ansible/roles  # ansible/ansible.cfg is not read from the root
         run: ansible-lint  # config in .ansible-lint: profile production, strict
 
   gate:
