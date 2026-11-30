@@ -51,20 +51,45 @@ contain the risk ([ADR-0002](../docs/adr/0002-ansible-for-configuration.md)).
 |---|---|---|
 | `playbooks/ping.yml` | `windows` | `ansible.windows.win_ping` over WinRM |
 | `playbooks/common.yml` | `windows` | the `common` role |
-| `playbooks/site.yml` | phases | phase 1 `common.yml`; phase 2 AD DS (plan day 21) |
+| `playbooks/ad_ds.yml` | `dc[0]` | the `ad_ds` role: the run's first domain controller |
+| `playbooks/site.yml` | phases | phase 1 `common.yml`; phase 2 `ad_ds.yml` |
+| `playbooks/check-dc.yml` | `dc[0]` | read-only health checks (a preview of gate G3): dcdiag, time, DNS |
 
 **`roles/common`**: the baseline every Windows host gets before its own role.
 
 | Task | Setting |
 |---|---|
 | Time zone | `common_time_zone`, `UTC` |
-| Time source | `NtpServer` = the segment's gateway (`.1`, OPNsense, stratum 2) with flag `0x8`, `Type` = `NTP`; W32Time automatic. Members move to the domain hierarchy after they join (day 21 onward) |
+| Time source | `NtpServer` = the segment's gateway (`.1`, OPNsense, stratum 2) with flag `0x8`, `Type` = `NTP`; W32Time automatic (`tasks/time.yml`, which `ad_ds` applies again). Members move to the domain hierarchy after they join |
 | Windows Update | automatic updates off (`NoAutoUpdate` policy): the lab has no Internet |
 | Windows Firewall | on in every profile |
 
 On day 20 it ran twice against AD-01 (`dc01`, `app01`, `ws01`). The first run made 4–5 changes
 per host; the second made none (`changed=0`). Afterwards every host was in UTC, synchronized
 from its own gateway at stratum 3, with automatic updates off and all three firewall profiles on.
+
+**`roles/ad_ds`**: the run's first domain controller.
+
+| Step | How |
+|---|---|
+| Forest name | `adlab_domain`: the run's domain, derived from the scenario's seed under `.test` (`adlab.engine.naming`; AD-01's seed 82914 gives `polaris.test`), NetBIOS name its first label in capitals |
+| DSRM password | `adlab_dsrm_password`: a random password per run in the run's state, passed through `credentials.yml` |
+| Promotion | the AD DS role (`win_feature`), then `microsoft.ad.domain` with DNS, which reboots the host itself |
+| Readiness | polls (40 × 15 s at most) until `Get-ADDomain`, the SYSVOL and NETLOGON shares and the DC's `_ldap._tcp.dc._msdcs` SRV record all answer; never a fixed sleep |
+| Time | `common`'s time tasks again: the promotion resets `NtpServer` and `Type`, so without them the second run would not be clean |
+| DNS | no forwarders and no recursion (the lab has no Internet: a lookup outside the run's zones fails at once), and an AD-integrated reverse zone per segment the run uses (secure dynamic updates) |
+
+On day 21, against AD-01, the first run of `site.yml` took 13–14 minutes, the promotion and its
+reboot included. The second took about 75 seconds and changed nothing on any host. `check-dc.yml`
+found:
+
+- dcdiag with no critical failure. A fresh forest always fails the two event-log tests: DFS
+  Replication warns while SYSVOL is first shared, and the System log holds Netlogon's 5516 (once,
+  while the machine SID becomes the domain SID) and cloudbase-init stopped by the reboot. Every
+  clone's SID was checked unique, so 5516 is not a cloning problem;
+- the clock synchronized from 10.29.30.1;
+- no forwarders, recursion off, reverse zones `10.29.10`, `20.29.10` and `30.29.10.in-addr.arpa`,
+  and the SRV record pointing at `dc01.polaris.test`.
 
 ## Linting
 

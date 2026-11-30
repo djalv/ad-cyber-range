@@ -136,6 +136,18 @@ uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
   Release templates now keep their NIC on `vmbr1` with the link down
   (`scripts/template-nic-to-lab.sh`), because the Terraform token may not use `vmbr0`.
+- The run's first domain controller (day 21):
+  - the forest is named from the scenario's seed under `.test` (`adlab.engine.naming`; AD-01's
+    seed gives `polaris.test`);
+  - its DSRM password is one more random password in the run's state;
+  - the `ad_ds` role installs AD DS, creates the forest with `microsoft.ad.domain` (which reboots
+    the host), and polls until the directory, SYSVOL and the DC's SRV records answer. It puts the
+    time settings the promotion resets back, removes DNS forwarders, turns recursion off and adds
+    a reverse zone per segment;
+  - `check-dc.yml` (a preview of gate G3) checks dcdiag, the time source and DNS.
+
+  Against AD-01, the first run took 13–14 minutes. The second changed nothing, and dcdiag
+  reported no critical failure: only the two event-log tests a fresh forest always fails.
 - Ansible reaches a run (day 20):
   - `run.sh inventory` writes the run's `inventory.yml` from the Terraform outputs, grouped by OS
     family and role, with no secret in it. It also writes an owner-only `credentials.yml` with
