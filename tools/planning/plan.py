@@ -605,7 +605,7 @@ DAYS = [
             "Role `domain_member`: DNS pointed at the domain controller, join with microsoft.ad.membership, controlled reboot.",
             "An OU structure per fictitious department.",
             "A deterministic generator in the engine: seed → identities.json (synthetic names from our own list, departments, job titles); the same seed yields the same data.",
-            "Regular users' passwords are generated per run in the secret store, independent of the seed.",
+            "Regular users' passwords are generated per run, independent of the seed (identity-passwords.yml in the run's directory, owner-only, kept on reruns).",
             "Role `synthetic_identities`: create users and groups in bulk (microsoft.ad.user/group) and compare the count with identity.user_count.",
             "Unit test for the generator (determinism) and an idempotent playbook; PR.",
         ],
