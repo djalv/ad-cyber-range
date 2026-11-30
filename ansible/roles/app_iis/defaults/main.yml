@@ -11,7 +11,5 @@ app_iis_pool_name: HeliosAppPool
 # one. `<gmsa>$` with no password is how IIS consumes a group managed service account.
 app_iis_pool_identity: "{{ ad_ds_netbios_name | default(adlab_domain.split('.')[0] | upper) }}\\{{ service_accounts_app_gmsa | default('gmsa-webapp') }}$"
 
-# An HTTP SPN lets clients reach the site over Kerberos. An SPN is ordinary deployment hygiene,
-# NOT a weakness: the briefing turns on the student explaining exactly that. Registered on the
-# identity the pool runs as.
-app_iis_register_spn: true
+# The HTTP SPN for the pool identity is registered on the domain controller by the
+# service_accounts role (a member server cannot write another object's SPN).

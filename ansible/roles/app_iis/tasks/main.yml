@@ -5,6 +5,15 @@
     include_management_tools: true
 
 # The host must be able to retrieve the gMSA password before the pool can run as it.
+# This host was added to the gMSA's host group only after it joined; its computer Kerberos ticket
+# must refresh before Active Directory will hand over the gMSA password. Purge the SYSTEM tickets
+# and install with a short retry until the account is usable.
+- name: Refresh the computer's Kerberos tickets
+  ansible.windows.win_powershell:
+    script: |
+      $Ansible.Changed = $false
+      klist -li 0x3e7 purge | Out-Null
+
 - name: Install the application gMSA on this host
   ansible.windows.win_powershell:
     parameters:
@@ -16,6 +25,13 @@
           Install-ADServiceAccount -Identity $Name
           $Ansible.Changed = $true
       }
+      if (-not (Test-ADServiceAccount -Identity $Name -ErrorAction SilentlyContinue)) {
+          throw "the gMSA $Name is not usable on this host yet"
+      }
+  register: app_iis_gmsa
+  until: app_iis_gmsa is succeeded
+  retries: 6
+  delay: 20
 
 - name: The site's content directory
   ansible.windows.win_file:
@@ -83,21 +99,3 @@
           $null = New-Website -Name $Site -Port $Port -PhysicalPath $Path -ApplicationPool $Pool
           $Ansible.Changed = $true
       }
-
-- name: Register the HTTP SPN on the pool identity
-  ansible.windows.win_powershell:
-    parameters:
-      Identity: "{{ app_iis_pool_identity }}"
-      HostName: "{{ inventory_hostname }}"
-      Domain: "{{ adlab_domain }}"
-    script: |
-      param([string]$Identity, [string]$HostName, [string]$Domain)
-      $Ansible.Changed = $false
-      $account = ($Identity -split '\\')[-1].TrimEnd('$')
-      $spn = "HTTP/$HostName.$Domain"
-      $existing = (Get-ADServiceAccount -Identity $account -Properties servicePrincipalName).servicePrincipalName
-      if ($existing -notcontains $spn) {
-          Set-ADServiceAccount -Identity $account -ServicePrincipalNames @{Add=$spn}
-          $Ansible.Changed = $true
-      }
-  when: app_iis_register_spn | bool

@@ -35,3 +35,23 @@
               -ManagedPasswordIntervalInDays 30
           $Ansible.Changed = $true
       }
+
+# Register the application's HTTP SPN on the gMSA, from the domain controller (a member server's
+# computer account cannot write another object's SPN). An SPN on the service identity is ordinary
+# deployment; the exercise turns on the student explaining that.
+- name: Register the application HTTP SPNs on the gMSA
+  ansible.windows.win_powershell:
+    parameters:
+      Name: "{{ service_accounts_app_gmsa }}"
+      AppHosts: "{{ service_accounts_app_hosts }}"
+      Domain: "{{ adlab_domain }}"
+    script: |
+      param([string]$Name, [string[]]$AppHosts, [string]$Domain)
+      $Ansible.Changed = $false
+      $existing = @((Get-ADServiceAccount -Identity $Name -Properties servicePrincipalName).servicePrincipalName)
+      $want = foreach ($h in $AppHosts) { "HTTP/$h"; "HTTP/$h.$Domain" }
+      $add = @($want | Where-Object { $existing -notcontains $_ })
+      if ($add.Count) {
+          Set-ADServiceAccount -Identity $Name -ServicePrincipalNames @{Add = $add}
+          $Ansible.Changed = $true
+      }
