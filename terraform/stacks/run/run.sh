@@ -7,6 +7,7 @@
 #   run.sh plan    RUN_ID [--destroy]       save a plan (or a destruction plan), print a summary
 #   run.sh apply   RUN_ID                   apply the saved plan, then delete it
 #   run.sh output  RUN_ID                   the run's VMs (no secret)
+#   run.sh inventory RUN_ID                 write the run's Ansible inventory and credentials files
 #
 # On the controller, with the environment loaded first:
 #   set -a; . /root/ad-cyber-range/.env; set +a; eval "$(adlab-secrets env)"
@@ -22,7 +23,7 @@ die() {
     exit 1
 }
 usage() {
-    sed -n '6,9p' "${BASH_SOURCE[0]}" | sed 's/^#  //' >&2
+    sed -n '6,10p' "${BASH_SOURCE[0]}" | sed 's/^#  //' >&2
     exit 2
 }
 
@@ -114,15 +115,22 @@ apply)
     [ -f "$plan" ] || die "no saved plan: run.sh plan $run_id first"
     tf apply -input=false -no-color "$plan"
     rm -f "$plan" "$dir/plan.txt"
-    # After a destruction the state is empty, but its backup still holds the run, passwords included.
+    # After a destruction the state is empty, but its backup and the Ansible files still hold the
+    # run's passwords.
     if [ -z "$(tf state list)" ]; then
-        rm -f "$dir/terraform.tfstate.backup"
-        echo "run '$run_id' holds no resource; its state backup was removed"
+        rm -f "$dir/terraform.tfstate.backup" "$dir/credentials.yml" "$dir/inventory.yml"
+        echo "run '$run_id' holds no resource; its state backup and Ansible files were removed"
     fi
     ;;
 output)
     need_run
     tf output -no-color vms
+    ;;
+inventory)
+    need_run
+    # The outputs, passwords included, go straight from Terraform to the two files; nothing is
+    # printed. inventory.yml holds no secret; credentials.yml (0600) holds the passwords.
+    tf output -json | python3 "$STACK/inventory.py" "$dir"
     ;;
 *)
     usage

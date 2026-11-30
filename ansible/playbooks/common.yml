@@ -1,0 +1,8 @@
+---
+# The baseline every Windows host of a run gets before its own role (plan day 20):
+#   ansible/run-playbook.sh RUN_ID playbooks/common.yml
+- name: Apply the common baseline
+  hosts: windows
+  gather_facts: false
+  roles:
+    - role: common

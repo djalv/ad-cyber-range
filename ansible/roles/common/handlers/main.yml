@@ -1,0 +1,10 @@
+---
+- name: Restart the time service
+  ansible.windows.win_service:
+    name: W32Time
+    state: restarted
+  notify: Resynchronize the clock
+
+- name: Resynchronize the clock
+  ansible.windows.win_command: w32tm /resync /nowait
+  changed_when: true

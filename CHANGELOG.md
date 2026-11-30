@@ -136,6 +136,19 @@ uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
   Release templates now keep their NIC on `vmbr1` with the link down
   (`scripts/template-nic-to-lab.sh`), because the Terraform token may not use `vmbr0`.
+- Ansible reaches a run (day 20):
+  - `run.sh inventory` writes the run's `inventory.yml` from the Terraform outputs, grouped by OS
+    family and role, with no secret in it. It also writes an owner-only `credentials.yml` with
+    one bootstrap password per VM, each marked `!unsafe`. `ansible/run-playbook.sh` runs a
+    playbook with both files;
+  - WinRM over HTTPS with NTLM through the admin peer. Certificate validation is off on this lab
+    path only, recorded in ADR-0002;
+  - `ping.yml`, `common.yml`, and the `common` role: UTC, NTP from the segment's gateway,
+    automatic Windows Update off, Windows Firewall on.
+
+  Against AD-01, `win_ping` answered on all three VMs. A second run of `common` changed nothing,
+  and every host was synchronized from its gateway. CI installs the collections before
+  ansible-lint, and `ansible.cfg` also searches the controller's collections.
 - Per-run Terraform stack (day 19), `terraform/stacks/run/`:
   - a run is a JSON definition (`examples/ad-01.tfvars.json` is AD-01 by hand) turned into VMs by
     the `vm` module, with one random bootstrap password per VM kept only in the run's state;

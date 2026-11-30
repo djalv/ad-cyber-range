@@ -1,0 +1,8 @@
+---
+# Time zone of every lab machine (a Windows time zone ID).
+common_time_zone: UTC
+
+# Time source: the segment's gateway, OPNsense, which serves NTP on every lab VLAN (always .1,
+# ADR-0020). Members switch to the domain hierarchy once they join (plan day 21 onward).
+common_ntp_server: "{{ (ansible_host.split('.')[:3] + ['1']) | join('.') }}"
+common_ntp_type: NTP

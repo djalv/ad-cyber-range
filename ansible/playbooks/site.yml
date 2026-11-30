@@ -1,18 +1,14 @@
 ---
-# Phase composition (reference stub, M0). Each phase maps to a lifecycle gate (G3/G4).
-# Real roles land in M1+. Running this now is a no-op placeholder.
-- name: Phase 1 — network, DNS, time
-  hosts: all
-  gather_facts: false
-  tasks:
-    - name: Placeholder (role network/dns/time arrives in M1)
-      ansible.builtin.debug:
-        msg: "adlab: network/dns/time phase not yet implemented"
+# Phase composition. Each phase maps to a lifecycle gate (G3/G4); later phases land with their
+# roles (AD DS on plan day 21).
+#   ansible/run-playbook.sh RUN_ID playbooks/site.yml
+- name: Phase 1 — the common baseline (time, NTP, updates, firewall)
+  ansible.builtin.import_playbook: common.yml
 
 - name: Phase 2 — AD DS and domain join
-  hosts: domain_controllers
+  hosts: dc
   gather_facts: false
   tasks:
-    - name: Placeholder (role ad_ds arrives in M1)
+    - name: Placeholder (role ad_ds arrives on plan day 21)
       ansible.builtin.debug:
         msg: "adlab: AD DS phase not yet implemented"

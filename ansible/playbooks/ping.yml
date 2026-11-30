@@ -1,0 +1,9 @@
+---
+# Reach every Windows host of a run over WinRM (HTTPS, 5986) through the admin peer (plan day 20):
+#   ansible/run-playbook.sh RUN_ID playbooks/ping.yml
+- name: Reach every Windows host over WinRM
+  hosts: windows
+  gather_facts: false
+  tasks:
+    - name: Answer a WinRM ping
+      ansible.windows.win_ping:

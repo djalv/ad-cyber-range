@@ -73,6 +73,7 @@ $S/run.sh new lab-local-01-ad01-0001 $S/examples/ad-01.tfvars.json
 $S/run.sh plan lab-local-01-ad01-0001             # summary: action, VM, role, node, VLAN, address, RAM
 $S/run.sh apply lab-local-01-ad01-0001            # applies the saved plan, then deletes it
 $S/run.sh output lab-local-01-ad01-0001           # VM IDs, roles, addresses, MACs; no secret
+$S/run.sh inventory lab-local-01-ad01-0001        # Ansible inventory + credentials (ansible/README.md)
 $S/run.sh plan lab-local-01-ad01-0001 --destroy   # the same flow takes it down
 $S/run.sh apply lab-local-01-ad01-0001
 ```
@@ -87,8 +88,8 @@ RAM of the run after this plan: 8704 MiB (8.50 GiB)
 Other resources: 3 to create
 ```
 
-When an apply leaves the state empty, `run.sh` deletes the state's backup, which would still hold
-the run and its passwords. On day 19, AD-01 came up in 9 seconds (the guests then take 1–3 minutes
+When an apply leaves the state empty, `run.sh` deletes the state's backup and the Ansible files,
+which would still hold the run's passwords. On day 19, AD-01 came up in 9 seconds (the guests then take 1–3 minutes
 to finish their first boot), a second plan showed no change, and the destruction took 5 seconds
 and left nothing in the pool.
 
