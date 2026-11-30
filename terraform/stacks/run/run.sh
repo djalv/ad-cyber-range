@@ -118,8 +118,9 @@ apply)
     # After a destruction the state is empty, but its backup and the Ansible files still hold the
     # run's passwords.
     if [ -z "$(tf state list)" ]; then
-        rm -f "$dir/terraform.tfstate.backup" "$dir/credentials.yml" "$dir/inventory.yml"
-        echo "run '$run_id' holds no resource; its state backup and Ansible files were removed"
+        rm -f "$dir/terraform.tfstate.backup" "$dir/credentials.yml" "$dir/inventory.yml" \
+            "$dir/identity-passwords.yml"
+        echo "run '$run_id' holds no resource; its state backup, Ansible files and passwords were removed"
     fi
     ;;
 output)

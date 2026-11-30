@@ -23,3 +23,10 @@
   until: domain_member_ready is succeeded
   retries: "{{ domain_member_ready_retries }}"
   delay: "{{ domain_member_ready_delay }}"
+
+# Joining resets the time service's settings, as a promotion does (plan day 24): without this the
+# next run would put them back. Members keep the gateway, the same source as the DC.
+- name: Take the time from the segment's gateway again
+  ansible.builtin.include_role:
+    name: common
+    tasks_from: time

@@ -612,7 +612,7 @@ DAYS = [
         done="Server and workstation joined; 25 fictitious identities; reruns change nothing.",
         hours=4,
         dep="21",
-        risks="Fictitious data only (the schema already enforces synthetic_only: true).",
+        risks="Fictitious data only (the schema already enforces synthetic_only: true). cloudbase-init opens WinRM over HTTPS for the Public profile only: a join moves the network to the Domain profile and closes 5986 unless the rule covers every profile (common does it). Set user passwords on creation only, or every rerun resets them. Hash the seed for each choice (stable across Python versions) rather than relying on random.choice.",
     ),
     # 25
     review(
