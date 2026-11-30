@@ -22,7 +22,7 @@ Thanks for contributing to **AD Cyber Range**. The project ships in small increm
 
 ## Daily routine (the build plan)
 
-Until the first release, the work follows the day-by-day plan: one issue per day (`D01`–`D69`)
+Until the first release, the work follows the day-by-day plan: one issue per day (`D01`–`D74`)
 on the **AD Cyber Range** GitHub Project, generated from `tools/planning/plan.py`.
 
 1. Open the project's **This week** view and move today's issue to **Today**; only one issue is

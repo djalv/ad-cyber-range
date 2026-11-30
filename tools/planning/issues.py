@@ -77,6 +77,14 @@ MILESTONES = [
         dt.date(2027, 2, 9),
         "AD-02 and AD-04…AD-08 built and piloted as engagements; release v0.2.0. Plan days 55–69.",
     ),
+    (
+        "M2-N — Second node",
+        dt.date(2027, 2, 14),
+        "A second Proxmox node for capacity (ADR-0024): a hardened pve02, a cluster where pve01 "
+        "keeps quorum, the lab trunk on a direct cable with G2 on both nodes, per-node templates "
+        "and placement, and a per-node budget. Plan days 70–74, done when the node arrives, "
+        "outside the baseline order.",
+    ),
 ]
 MILESTONE_BY_CODE = {
     "M0": "M0 — Foundation",
@@ -86,6 +94,7 @@ MILESTONE_BY_CODE = {
     "M1-C/D": "M1-C/D — Engagement and AI review",
     "M5 (Fund.)": "M5 — Fundamental catalog",
     "M5": "M5 — Fundamental catalog",
+    "M2-N": "M2-N — Second node",
 }
 # Review days have no milestone in the plan; they close the week of the milestone around them.
 REVIEW_MILESTONE = {
@@ -145,6 +154,11 @@ AREAS_BY_DAY = {
     52: ["ai", "security-review"],
     54: ["ai"],
     69: ["devops", "docs"],
+    70: ["infra", "security-review"],
+    71: ["infra", "security-review"],
+    72: ["network", "gates", "security-review"],
+    73: ["terraform", "packer"],
+    74: ["infra", "docs"],
 }
 TITLE_PATTERN = re.compile(r"D(\d\d) ·")
 TICKED = re.compile(r"^- \[x\] ", re.MULTILINE)

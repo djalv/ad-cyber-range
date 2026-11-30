@@ -30,8 +30,9 @@ The format is inspired by [MADR](https://adr.github.io/madr/). To add a decision
 | [0016](./0016-local-mcp-first.md) | A local MCP server as the first integration | Accepted |
 | [0017](./0017-typed-actions-min-privilege.md) | Typed actions, least privilege and plan-bound approval | Accepted |
 | [0018](./0018-deterministic-sanitized-diagnostics.md) | Deterministic, sanitized diagnostics | Accepted |
-| [0019](./0019-basic-profile-16gb.md) | The Basic profile (16 GB host) | Accepted |
+| [0019](./0019-basic-profile-16gb.md) | The Basic profile (16 GB host) | Accepted; a second node proposed in 0024 |
 | [0020](./0020-lab-addressing-plan.md) | The lab addressing plan | Accepted |
 | [0021](./0021-engagement-mode-realistic-evidence.md) | Engagement mode: realistic objectives and evidence instead of flags | Accepted |
 | [0022](./0022-post-engagement-ai-reviewer.md) | Post-engagement AI reviewer (assisted review) | Accepted |
 | [0023](./0023-opnsense-automation-scripts-and-api.md) | Automating OPNsense: scripts on the gateway for the base, the API for each run | Accepted |
+| [0024](./0024-second-node-capacity-cluster.md) | A second Proxmox node, for capacity only | Proposed |

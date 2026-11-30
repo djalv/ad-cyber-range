@@ -40,7 +40,7 @@ laptop, and the station is first needed for the day 28 training session.
 | Milestone | Delivery |
 |---|---|
 | M1 (MVP) | Standalone Proxmox, OPNsense, WireGuard; install/reset/destroy approved |
-| M2 | A single multi-node cluster and multiple clusters; placement, inter-site routes |
+| M2 | A single multi-node cluster and multiple clusters; placement, inter-site routes. First step: a second Proxmox node for capacity ([ADR-0024](./adr/0024-second-node-capacity-cluster.md), plan days 70–74) |
 | M3 | AWS EC2 backend: private VPC, images, IAM, cost and TTL controls, two pilot scenarios |
 | M4 | Tailscale, then Headscale; compatibility, revocation, isolation and failure tested |
 
