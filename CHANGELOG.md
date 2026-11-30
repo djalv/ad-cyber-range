@@ -136,6 +136,13 @@ uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
   Release templates now keep their NIC on `vmbr1` with the link down
   (`scripts/template-nic-to-lab.sh`), because the Terraform token may not use `vmbr0`.
+- Capacity measurements (day 18), in `docs/capacity.md`. A domain controller (a throwaway forest),
+  a member and a Windows 11 workstation were cloned by the `vm` module and measured on the host
+  and in the guests. Each Windows VM is resident for its whole allocation, so the RAM budget's
+  arithmetic is the real cost. AD-03 holds with its members at 2 GB, AD-08 stays undecided until
+  day 60, and KSM, forced on, saved about 1 GiB. ADR-0019 has a dated update, and the RAM budget
+  sheet carries the measured values. The week's backups were taken (gateway, host configuration,
+  store).
 
 ### Changed
 - CI's Packer job also runs `packer validate -syntax-only` on every template; a full validate needs
