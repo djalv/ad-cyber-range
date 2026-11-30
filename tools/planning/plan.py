@@ -543,7 +543,7 @@ DAYS = [
         done="win_ping succeeds on all three VMs; `common` is idempotent.",
         hours=3.5,
         dep="19",
-        risks="—",
+        risks="ansible-lint runs from the repository root, where ansible/ansible.cfg is not read: give it the roles path and install the collections first. The controller's collections live in ~/.ansible/collections, so ansible.cfg must search there too. WinRM answers on 5986 before the first boot ends; retry win_ping until every host replies. Remove the credentials file when the run is destroyed (run.sh does).",
     ),
     # 21
     Day(
