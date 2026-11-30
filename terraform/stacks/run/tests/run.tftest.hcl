@@ -1,0 +1,65 @@
+# The run stack against mocked providers, with the hand-written AD-01 definition:
+#   cd terraform/stacks/run && terraform init -backend=false && terraform test -var-file=examples/ad-01.tfvars.json
+
+mock_provider "proxmox" {}
+mock_provider "random" {}
+
+run "ad01_plans_three_vms" {
+  command = plan
+
+  assert {
+    condition     = length(module.vm) == 3
+    error_message = "AD-01 has three VMs."
+  }
+
+  assert {
+    condition     = alltrue([for vm in module.vm : contains(vm.tags, "run-lab-local-01-ad01-0001")])
+    error_message = "Every VM carries the run's tag."
+  }
+
+  assert {
+    condition     = output.vms["dc01"].ip == "10.29.30.10" && output.vms["dc01"].role == "dc"
+    error_message = "The domain controller is dc01 at 10.29.30.10."
+  }
+
+  assert {
+    condition     = length(random_password.bootstrap) == 3
+    error_message = "Every VM gets its own bootstrap password."
+  }
+}
+
+run "duplicate_vm_id_is_refused" {
+  command = plan
+
+  variables {
+    vms = {
+      a01 = { role = "dc", vm_id = 1001, template_vm_id = 9001, os_family = "windows", vlan_id = 30, ipv4_address = "10.29.30.10/24", memory_mb = 2048, disk_gb = 40 }
+      a02 = { role = "app", vm_id = 1001, template_vm_id = 9001, os_family = "windows", vlan_id = 20, ipv4_address = "10.29.20.10/24", memory_mb = 2048, disk_gb = 40 }
+    }
+  }
+
+  expect_failures = [var.vms]
+}
+
+run "duplicate_address_is_refused" {
+  command = plan
+
+  variables {
+    vms = {
+      a01 = { role = "dc", vm_id = 1001, template_vm_id = 9001, os_family = "windows", vlan_id = 30, ipv4_address = "10.29.30.10/24", memory_mb = 2048, disk_gb = 40 }
+      a02 = { role = "app", vm_id = 1002, template_vm_id = 9001, os_family = "windows", vlan_id = 30, ipv4_address = "10.29.30.10/24", memory_mb = 2048, disk_gb = 40 }
+    }
+  }
+
+  expect_failures = [var.vms]
+}
+
+run "empty_run_is_refused" {
+  command = plan
+
+  variables {
+    vms = {}
+  }
+
+  expect_failures = [var.vms]
+}

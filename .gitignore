@@ -2,6 +2,9 @@
 *.tfvars
 !example.tfvars
 *.auto.tfvars
+*.tfvars.json
+# Hand-written run definitions (no secrets); a run's own copy lives outside the repository.
+!terraform/stacks/run/examples/*.tfvars.json
 secrets/
 **/secrets.*
 *.key
