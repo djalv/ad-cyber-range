@@ -5,8 +5,11 @@
   hosts: dc[0]
   gather_facts: false
   vars:
-    # Tests that report recent event-log entries rather than the directory's health.
-    check_dc_event_tests: []
+    # Tests that report the last 24 hours of event-log entries rather than the directory's health.
+    # A fresh forest always has some: DFS Replication's warnings while SYSVOL is first shared, and
+    # in the System log Netlogon's 5516 (logged once while the first DC's machine SID becomes the
+    # domain's) and cloudbase-init stopped by the promotion's reboot (plan day 21).
+    check_dc_event_tests: [DFSREvent, SystemLog]
     check_dc_gateway: "{{ (ansible_host.split('.')[:3] + ['1']) | join('.') }}"
   tasks:
     - name: Run dcdiag
@@ -44,7 +47,7 @@
           param([string]$Domain)
           $Ansible.Changed = $false
           [ordered]@{
-              forwarders = @((Get-DnsServerForwarder).IPAddress | ForEach-Object { "$_" })
+              forwarders = @((Get-DnsServerForwarder).IPAddress | Where-Object { $_ } | ForEach-Object { "$_" })
               recursion = [bool](Get-DnsServerRecursion).Enable
               reverse_zones = @(Get-DnsServerZone | Where-Object IsReverseLookupZone |
                   Where-Object { -not $_.IsAutoCreated } | ForEach-Object ZoneName | Sort-Object)
@@ -60,5 +63,5 @@
           - not check_dc_dns.output[0].recursion
           - check_dc_dns.output[0].reverse_zones | length >= 1
           - check_dc_dns.output[0].srv | length >= 1
-        fail_msg: "{{ check_dc_dns.output[0] }}"
-        success_msg: "dns: {{ check_dc_dns.output[0] }}"
+        fail_msg: "{{ check_dc_dns.output[0] | to_json }}"
+        success_msg: "dns: {{ check_dc_dns.output[0] | to_json }}"

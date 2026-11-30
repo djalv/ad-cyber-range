@@ -1,0 +1,22 @@
+---
+- name: Take the time from the segment's gateway
+  ansible.windows.win_regedit:
+    path: HKLM:\SYSTEM\CurrentControlSet\Services\W32Time\Parameters
+    name: NtpServer
+    data: "{{ common_ntp_server }},0x8"
+    type: string
+  notify: Restart the time service
+
+- name: Use NTP as the time protocol
+  ansible.windows.win_regedit:
+    path: HKLM:\SYSTEM\CurrentControlSet\Services\W32Time\Parameters
+    name: Type
+    data: "{{ common_ntp_type }}"
+    type: string
+  notify: Restart the time service
+
+- name: Run the time service at boot
+  ansible.windows.win_service:
+    name: W32Time
+    start_mode: auto
+    state: started

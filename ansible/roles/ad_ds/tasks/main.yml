@@ -28,6 +28,13 @@
   retries: "{{ ad_ds_ready_retries }}"
   delay: "{{ ad_ds_ready_delay }}"
 
+# Becoming a domain controller resets the time service's settings, so a single run would leave
+# the next one to put them back (plan day 21). Apply common's time tasks again now.
+- name: Take the time from the segment's gateway again
+  ansible.builtin.include_role:
+    name: common
+    tasks_from: time
+
 # The lab has no Internet: no forwarders, and no recursion, so a lookup outside the run's zones
 # fails at once instead of timing out against the root servers.
 - name: Remove every DNS forwarder
