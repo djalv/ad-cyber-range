@@ -1,8 +1,39 @@
 # Capacity measurements
 
-Measured RAM and CPU on `pve01`, newest first. The budget itself is the "RAM budget" sheet of the
-daily plan and [ADR-0019](./adr/0019-basic-profile-16gb.md); this file holds the measurements
-behind it. Values in MiB unless stated; 1 GiB = 1024 MiB.
+Measured RAM, CPU and time on `pve01`, newest first. The budget itself is the "RAM budget" sheet
+of the daily plan and [ADR-0019](./adr/0019-basic-profile-16gb.md); this file holds the
+measurements behind it, and the timings behind the estimates `adlab plan` reports (plan day 33).
+Memory values in MiB unless stated; 1 GiB = 1024 MiB.
+
+## 2026-11-30 — plan day 25: a timed full cycle of AD-01
+
+`scripts/timed-cycle.sh lab-local-01-ad01-0001 scenarios/AD-01-cerberus/manifest.yaml`, run on the
+controller with ADMIN_PATH on, from an empty run to an empty run. The run has a domain
+controller (WS2022, 2 GB), an application server (WS2022, 2.5 GB) and a workstation (Windows 11,
+4 GB), and 25 synthetic users. Nothing else ran on the host but OPNsense and the controller.
+
+| Phase | What | Time |
+|---|---|---|
+| provision | `run.sh plan` + `apply` (3 linked clones, 4 passwords) + `inventory` | 11 s |
+| first boot | until WinRM answers on all three, which is the Windows 11 workstation's first boot (specialize, OOBE, `SetupComplete`) | 6 min 36 s |
+| identities | `adlab identities`: `identities.json` and the users' passwords | < 1 s |
+| common | `common.yml` on the three hosts | 1 min 49 s |
+| ad_ds | AD DS role, the forest, its reboot, readiness, time, DNS | 11 min 59 s |
+| org | 7 OUs, 6 groups and 25 users (about 6 s a user) | 3 min 12 s |
+| members | DNS, join and reboot of `app01` and `ws01`, secure channel, time | 3 min 13 s |
+| **configured** | **from nothing to a ready domain** | **27 min** |
+| rerun | the whole `site.yml` again: `changed=0` on every host | 4 min 18 s |
+| check | `check-dc.yml`: dcdiag, time, DNS | 14 s |
+| destroy | `run.sh plan --destroy` + `apply` | 7 s |
+| total | | 31 min 39 s |
+
+- **The promotion dominates** (44% of the configured time), then the first boot (24%). Both run
+  one host at a time on their critical path: the workstation's first boot and the DC's promotion
+  overlap nothing.
+- **What an estimate can use**: 27 minutes for a three-VM run with one domain controller and 25
+  users; about 6 seconds per extra user; about 3 minutes per extra member (joins run in
+  parallel, so more members add little while CPU lasts); and about 5 minutes for a rerun.
+- **Destroy is instant** (7 s) because Terraform stops the VMs instead of shutting them down.
 
 ## 2026-11-29 — plan day 18: a domain controller, a member and a workstation
 

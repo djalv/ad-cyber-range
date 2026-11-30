@@ -136,6 +136,11 @@ uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
   Release templates now keep their NIC on `vmbr1` with the link down
   (`scripts/template-nic-to-lab.sh`), because the Terraform token may not use `vmbr0`.
+- A timed full cycle (day 25), `scripts/timed-cycle.sh`. It provisions a run from scratch, runs
+  every Ansible phase, reruns `site.yml` (which must change nothing), checks the DC and destroys
+  the run, timing each phase. AD-01 went from nothing to a ready domain in 27 minutes, with the
+  promotion taking 12 and the workstation's first boot 6.6; a whole cycle takes 32 minutes. The
+  timings are in `docs/capacity.md` for `adlab plan`'s estimates.
 - Domain members and a synthetic organization (day 24):
   - `adlab.engine.identities` derives a run's fictitious people, departments and job titles from
     the scenario's seed, using the project's own name lists. The hidden engine step
@@ -196,6 +201,8 @@ uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   copied per node with node-coded IDs (91xx on `pve02`), and the RAM budget is counted per node.
 
 ### Changed
+- CI pins PSScriptAnalyzer at 1.25.0 and installs it only when missing: reinstalling the runner's
+  loaded copy with `-Force` broke the analyzer once on main.
 - Daily plan: days 70–74 build the second node (milestone "M2-N — Second node", phase F10). They
   come after day 69 so no day is renumbered, and are done when the node arrives. Days 33, 60 and
   69 now count capacity per node. The project generator adds a new phase option without

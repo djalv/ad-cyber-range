@@ -754,7 +754,7 @@ DAYS = [
             "Compiler: manifest + family + installation → CompiledRun (names and IPs derived from the seed, segments).",
             "Capacity check BEFORE provisioning, per node: the RAM placed on each node ≤ that node's available RAM (the same math as the RAM budget sheet; one node in the Basic profile, two once ADR-0024 is accepted, pve01 first); if it does not fit, fail and say what is missing.",
             "Render run.auto.tfvars.json and inventory.yml (Jinja2).",
-            "`adlab plan AD-01 --placement single` prints VMs, RAM, disk, networks, revisions and the estimated time.",
+            "`adlab plan AD-01 --placement single` prints VMs, RAM, disk, networks, revisions and the estimated time (from the timed cycle in docs/capacity.md, day 25).",
             "Tests: the same seed yields the same plan; insufficient capacity is an error; PR.",
         ],
         done="`adlab plan` is real and tested.",

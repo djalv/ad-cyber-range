@@ -95,8 +95,14 @@ jobs:
         run: |
           $files = git ls-files '*.ps1' '*.psm1'
           if (-not $files) { Write-Output 'no PowerShell scripts yet'; exit 0 }
-          Set-PSRepository PSGallery -InstallationPolicy Trusted
-          Install-Module PSScriptAnalyzer -Scope CurrentUser -Force
+          # Pinned like the other quality tools. The runner image ships this version already
+          # loaded; reinstalling it with -Force while in use broke the analyzer once (day 21).
+          $version = '1.25.0'
+          if (-not (Get-Module -ListAvailable PSScriptAnalyzer | Where-Object Version -eq $version)) {
+            Set-PSRepository PSGallery -InstallationPolicy Trusted
+            Install-Module PSScriptAnalyzer -RequiredVersion $version -Scope CurrentUser -Force
+          }
+          Import-Module PSScriptAnalyzer -RequiredVersion $version
           $findings = $files | ForEach-Object {
             Invoke-ScriptAnalyzer -Path $_ -Settings ./PSScriptAnalyzerSettings.psd1
           }
