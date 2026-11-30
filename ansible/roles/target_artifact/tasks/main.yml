@@ -69,4 +69,5 @@
     user: Everyone
     rights: ReadData, ExecuteFile
     audit_flags: success, failure
+    inheritance_flags: none          # the target is a single file, not a folder
     state: present
