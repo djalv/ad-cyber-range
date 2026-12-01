@@ -47,7 +47,7 @@ dev = [
 # Generators of the plan workbook, the GitHub issues/project and the specification PDF (tools/).
 tools = [
     "openpyxl==3.1.5",
-    "reportlab==5.1.1",
+    "reportlab==5.1.2",
 ]
 
 [project.scripts]
