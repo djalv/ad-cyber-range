@@ -1,0 +1,42 @@
+---
+# EXAMPLE / TEMPLATE — this file is PUBLIC and is committed so operators know the shape of a
+# variant. It is NOT loaded by the role. To use it:
+#
+#   mkdir -p "${ADLAB_PRIVATE_DIR:-/root/.config/adlab/private}/AD-01"
+#   cp ansible/roles/scenario_ad01/examples/default.yml.example \
+#      "${ADLAB_PRIVATE_DIR:-/root/.config/adlab/private}/AD-01/default.yml"
+#   chmod 600 "${ADLAB_PRIVATE_DIR:-/root/.config/adlab/private}/AD-01/default.yml"
+#
+# Then fill in the risk condition in your copy, which lives OUTSIDE the repository. Never fill it
+# in here and never commit a filled variant: the deliberate weakness, the answer key and the
+# per-run secret stay private (AGENTS.md, spec 5/8.1). Run it with `-e adlab_variant=default`.
+#
+# ─────────────────────────────────────────────────────────────────────────────────────────────
+# AD-01 Cerberus — variant: default (the exercise condition).
+#
+# HOW IT IS RUN
+#   - ansible/roles/scenario_ad01 includes your copy when `adlab_variant=default` and it exists.
+#   - It runs in the `app` play context (app01). For a task that must act on the domain
+#     controller / the directory, delegate it:  delegate_to: "{{ groups['dc'][0] }}"
+#   - Vars you can rely on: adlab_domain, ad_ds_netbios_name, adlab_run_dir, and the run target
+#     identifier `target_artifact_id` (override it per run from YOUR run secret, not the public
+#     seed).
+#
+# WHAT YOUR COPY MUST DO (fill in from your own private notes and the references below):
+#   - Apply the AD-01 risk condition the briefing describes — inadequate management of a service
+#     identity's credentials — while leaving the legitimate gMSA accounts from the
+#     `service_accounts` role untouched, as distractors.
+#   - Keep the application working: the student assesses exposure, not an outage.
+#   - Be idempotent: a second run must report changed=0.
+#   - Record the private invariant the G5 gate will check in your instructor manifest.
+#
+# References (the day-22 reading): Microsoft Learn — securing Active Directory / service accounts
+# and gMSA; MITRE ATT&CK mitigation M1015 (Active Directory Configuration).
+
+- name: AD-01 default variant — not yet implemented
+  ansible.builtin.debug:
+    msg: >-
+      AD-01 'default' variant template. Copy it to your private manifest, fill in the risk
+      condition (never commit it), then run with -e adlab_variant=default.
+
+# TODO (in your private copy, not here): the exercise's risk condition goes here.
