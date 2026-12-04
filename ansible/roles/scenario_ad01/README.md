@@ -31,6 +31,27 @@ only loads the variant the operator has placed in their private manifest.
   (`ADLAB_PRIVATE_DIR` is not under the repository), and keep its per-run secret in the secret
   store, never in the public `seed`.
 
+## Writing your variant (start from the example)
+
+The repository ships **templates**, not the risk condition. Copy one to your private manifest and
+fill it in there:
+
+```bash
+dir="${ADLAB_PRIVATE_DIR:-/root/.config/adlab/private}/AD-01"
+mkdir -p "$dir"
+cp examples/default.yml.example "$dir/default.yml"   # from this role directory
+chmod 600 "$dir/default.yml"
+# edit "$dir/default.yml" — outside the repo — then run with: -e adlab_variant=default
+```
+
+- [`examples/default.yml.example`](examples/default.yml.example) carries the contract (the vars
+  you can use, how to delegate to the DC, what the variant must do) with a `TODO` where the risk
+  condition goes. It is public and inert; the role never loads it.
+- [`examples/hardened.yml.example`](examples/hardened.yml.example) is an optional explicit no-op.
+- A filled variant must never be committed. Only `*.example` templates are tracked under
+  `examples/` (a `.gitignore` rule drops anything else), but the real file belongs in
+  `ADLAB_PRIVATE_DIR`, outside the repo, not here.
+
 ## Gate
 
 The G5 scenario gate (defined with the engine, plan days 36+) checks this family's invariants per

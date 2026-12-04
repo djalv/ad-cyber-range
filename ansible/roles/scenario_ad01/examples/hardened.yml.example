@@ -1,0 +1,10 @@
+---
+# EXAMPLE / TEMPLATE — public, committed, NOT loaded by the role. Copy to
+# "${ADLAB_PRIVATE_DIR:-/root/.config/adlab/private}/AD-01/hardened.yml" if you want an explicit
+# hardened variant. It is optional: if no hardened.yml exists, the role is a no-op and the secure
+# baseline (service_accounts gMSA + app_iis) already is the hardened state.
+#
+# AD-01 Cerberus — variant: hardened. Nothing to apply; kept as a documented no-op.
+- name: AD-01 hardened variant — the secure baseline stands
+  ansible.builtin.debug:
+    msg: "AD-01 hardened: the gMSA baseline is already in place; no risk condition applied."
