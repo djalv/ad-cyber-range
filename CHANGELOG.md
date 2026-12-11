@@ -8,6 +8,11 @@ uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 ## [Unreleased]
 
 ### Added
+- Study text *Active Directory Fundamentals* for AD-01 Cerberus (`docs/learn/`): a textbook-style
+  PDF that teaches directories, Kerberos, SPNs, service accounts and gMSAs, and the exposure of
+  poorly managed service identities, with no solution to the exercise. Its Markdown sources are
+  built by `make textbook` (`tools/textbook/`, headless Chromium); the `tools` extra now pins
+  markdown and pypdf.
 - Repository scaffolding for milestone **M0 — Foundation**: the `adlab` CLI skeleton with the
   command surface from the specification, the scenario and installation JSON Schemas, Pydantic
   manifest models, the 32-family catalog index with the AD-01 (Cerberus) and AD-03 (Echo)

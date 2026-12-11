@@ -153,9 +153,9 @@ ad-cyber-range/
 ├── networking/          # reference OPNsense and WireGuard configuration
 ├── scenarios/           # catalog plus declarative manifests per family
 ├── schemas/             # JSON Schemas of the contracts (scenario, installation)
-├── docs/                # architecture, guides, ADRs, specification, plan
+├── docs/                # architecture, guides, ADRs, specification, plan, study texts
 ├── scripts/             # operational scripts (host inventory)
-├── tools/               # generators of the plan, its GitHub issues/project and the spec PDF
+├── tools/               # generators of the plan, its GitHub issues/project, the spec and study PDFs
 └── tests/               # unit and integration tests
 ```
 
@@ -234,3 +234,7 @@ material and is not official coverage of those certifications.
 The full technical specification (v1.2, including chapter 15 on engagements and evaluation) is
 in [`docs/spec/`](./docs/spec/); technical references are in
 [`docs/references.md`](./docs/references.md).
+
+A textbook-style study text for the first family, *Active Directory Fundamentals* (AD-01
+Cerberus), is in [`docs/learn/`](./docs/learn/). It teaches the concepts behind the exercise and
+contains no solution to it.

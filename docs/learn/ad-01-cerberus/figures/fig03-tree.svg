@@ -1,0 +1,70 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 690 300" width="660" font-family="Noto Sans, sans-serif" font-size="10" fill="#1b1b1b">
+  <style>
+    .ou { fill:#eef3f9; stroke:#1f3a5f; stroke-width:1.1; }
+    .ct { fill:#f6f6f6; stroke:#6b6b6b; stroke-width:1.1; }
+    .obj { fill:#fff; stroke:#9aa3ad; stroke-width:1; }
+    .dom { fill:#1f3a5f; }
+    .ln { stroke:#6b7480; stroke-width:1; fill:none; }
+    .b { font-weight:700; }
+    .s { font-size:8.8px; fill:#4a4a4a; }
+  </style>
+  <!-- root -->
+  <rect class="dom" x="245" y="8" width="200" height="32" rx="3"/>
+  <text x="345" y="22" text-anchor="middle" fill="#fff" class="b">DC=polaris,DC=test</text>
+  <text x="345" y="34" text-anchor="middle" fill="#dfe7f1" font-size="8.8">the domain polaris.test</text>
+  <path class="ln" d="M345 40 V60 M68 60 H624 M68 60 V80 M207 60 V80 M346 60 V80 M485 60 V80 M624 60 V80"/>
+  <!-- row 2 -->
+  <rect class="ct" x="6" y="80" width="124" height="56"/>
+  <text x="68" y="96" text-anchor="middle" class="b">CN=Users</text>
+  <text x="68" y="110" text-anchor="middle" class="s">Administrator, krbtgt,</text>
+  <text x="68" y="122" text-anchor="middle" class="s">Domain Admins, ...</text>
+  <rect class="ct" x="145" y="80" width="124" height="56"/>
+  <text x="207" y="96" text-anchor="middle" class="b">CN=Computers</text>
+  <text x="207" y="110" text-anchor="middle" class="s">app01, ws01</text>
+  <text x="207" y="122" text-anchor="middle" class="s">(joined members)</text>
+  <rect class="ou" x="284" y="80" width="124" height="56" rx="9"/>
+  <text x="346" y="96" text-anchor="middle" class="b">OU=Domain</text>
+  <text x="346" y="108" text-anchor="middle" class="b">Controllers</text>
+  <text x="346" y="123" text-anchor="middle" class="s">dc01</text>
+  <rect class="ct" x="423" y="80" width="124" height="56"/>
+  <text x="485" y="96" text-anchor="middle" class="b">CN=Managed</text>
+  <text x="485" y="108" text-anchor="middle" class="b">Service Accounts</text>
+  <text x="485" y="123" text-anchor="middle" class="s">gmsa-webapp</text>
+  <rect class="ou" x="562" y="80" width="124" height="56" rx="9"/>
+  <text x="624" y="96" text-anchor="middle" class="b">OU=Polaris</text>
+  <text x="624" y="110" text-anchor="middle" class="s">the synthetic company</text>
+  <text x="624" y="122" text-anchor="middle" class="s">gmsa-webapp-hosts</text>
+  <!-- row 3 -->
+  <path class="ln" d="M624 136 V153 M58 153 H624 M58 153 V170 M171 153 V170 M284 153 V170 M397 153 V170 M510 153 V170 M623 153 V170"/>
+  <g>
+    <rect class="ou" x="6" y="170" width="104" height="40" rx="9"/>
+    <text x="58" y="194" text-anchor="middle" class="b">OU=Finance</text>
+    <rect class="ou" x="119" y="170" width="104" height="40" rx="9"/>
+    <text x="171" y="187" text-anchor="middle" class="b">OU=Human</text>
+    <text x="171" y="200" text-anchor="middle" class="b">Resources</text>
+    <rect class="ou" x="232" y="170" width="104" height="40" rx="9"/>
+    <text x="284" y="187" text-anchor="middle" class="b">OU=Information</text>
+    <text x="284" y="200" text-anchor="middle" class="b">Technology</text>
+    <rect class="ou" x="345" y="170" width="104" height="40" rx="9"/>
+    <text x="397" y="194" text-anchor="middle" class="b">OU=Operations</text>
+    <rect class="ou" x="458" y="170" width="104" height="40" rx="9"/>
+    <text x="510" y="194" text-anchor="middle" class="b">OU=Sales</text>
+    <rect class="ou" x="571" y="170" width="104" height="40" rx="9"/>
+    <text x="623" y="194" text-anchor="middle" class="b">OU=Legal</text>
+  </g>
+  <!-- row 4 -->
+  <path class="ln" d="M58 210 V225 M76 225 H216 M58 225 H76 M76 225 V240 M216 225 V240"/>
+  <rect class="obj" x="6" y="240" width="140" height="34"/>
+  <text x="76" y="254" text-anchor="middle" class="b">CN=Julia Becker</text>
+  <text x="76" y="267" text-anchor="middle" class="s">user</text>
+  <rect class="obj" x="156" y="240" width="120" height="34"/>
+  <text x="216" y="254" text-anchor="middle" class="b">CN=SG-FIN</text>
+  <text x="216" y="267" text-anchor="middle" class="s">global security group</text>
+  <!-- legend -->
+  <rect class="ou" x="430" y="246" width="22" height="14" rx="5"/>
+  <text x="458" y="257">organizational unit</text>
+  <rect class="ct" x="560" y="246" width="22" height="14"/>
+  <text x="588" y="257">container</text>
+  <rect class="obj" x="430" y="270" width="22" height="14"/>
+  <text x="458" y="281">leaf object</text>
+</svg>

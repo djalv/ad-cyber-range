@@ -1,0 +1,62 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 700 380" width="660" font-family="Noto Sans, sans-serif" font-size="10" fill="#1b1b1b">
+  <defs>
+    <marker id="ah3" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0 0 L10 5 L0 10 z" fill="#1f3a5f"/>
+    </marker>
+  </defs>
+  <style>
+    .seg { fill:#f2f5f9; stroke:#1f3a5f; stroke-width:1.1; }
+    .vm { fill:#fff; stroke:#1f3a5f; stroke-width:1.1; }
+    .gw { fill:#1f3a5f; }
+    .out { fill:#fbf3f3; stroke:#9b2c2c; stroke-width:1.1; stroke-dasharray:4 3; }
+    .st { fill:#fbf7ef; stroke:#8a5a00; stroke-width:1.1; }
+    .ln { stroke:#1f3a5f; stroke-width:1.3; fill:none; }
+    .vpn { stroke:#8a5a00; stroke-width:1.6; fill:none; stroke-dasharray:6 3; marker-end:url(#ah3); }
+    .x { stroke:#9b2c2c; stroke-width:1.6; }
+    .b { font-weight:700; }
+    .s { font-size:9px; fill:#4a4a4a; }
+    .lbl { font-size:9px; font-weight:700; letter-spacing:.05em; fill:#1f3a5f; }
+  </style>
+  <!-- student -->
+  <rect class="st" x="10" y="150" width="140" height="64" rx="4"/>
+  <text x="80" y="170" text-anchor="middle" class="b">Student workstation</text>
+  <text x="80" y="185" text-anchor="middle" class="s">the student's own tools,</text>
+  <text x="80" y="198" text-anchor="middle" class="s">outside the laboratory</text>
+  <line class="vpn" x1="150" y1="182" x2="232" y2="182"/>
+  <text x="191" y="174" text-anchor="middle" class="s">WireGuard</text>
+  <!-- gateway -->
+  <rect class="gw" x="234" y="120" width="120" height="124" rx="4"/>
+  <text x="294" y="150" text-anchor="middle" fill="#fff" class="b">Containment</text>
+  <text x="294" y="164" text-anchor="middle" fill="#fff" class="b">gateway</text>
+  <text x="294" y="182" text-anchor="middle" fill="#dfe7f1" font-size="9">OPNsense firewall</text>
+  <text x="294" y="196" text-anchor="middle" fill="#dfe7f1" font-size="9">default deny</text>
+  <text x="294" y="210" text-anchor="middle" fill="#dfe7f1" font-size="9">.1 of every segment</text>
+  <text x="294" y="224" text-anchor="middle" fill="#dfe7f1" font-size="9">NTP for the lab</text>
+  <!-- trunk lines -->
+  <path class="ln" d="M354 182 H390 M390 50 V314 M390 50 H410 M390 182 H410 M390 314 H410"/>
+  <!-- segments -->
+  <rect class="seg" x="410" y="12" width="280" height="76" rx="4"/>
+  <text x="420" y="28" class="lbl">LAB-CLIENT · VLAN 10</text>
+  <rect class="vm" x="500" y="36" width="180" height="44" rx="3"/>
+  <text x="590" y="54" text-anchor="middle" class="b">ws01</text>
+  <text x="590" y="69" text-anchor="middle" class="s">Windows 11 Enterprise · member</text>
+  <rect class="seg" x="410" y="144" width="280" height="76" rx="4"/>
+  <text x="420" y="160" class="lbl">LAB-SERVER · VLAN 20</text>
+  <rect class="vm" x="500" y="168" width="180" height="44" rx="3"/>
+  <text x="590" y="186" text-anchor="middle" class="b">app01</text>
+  <text x="590" y="201" text-anchor="middle" class="s">Server 2022 Core · IIS · share</text>
+  <rect class="seg" x="410" y="276" width="280" height="76" rx="4"/>
+  <text x="420" y="292" class="lbl">LAB-IDENTITY · VLAN 30</text>
+  <rect class="vm" x="500" y="300" width="180" height="44" rx="3"/>
+  <text x="590" y="318" text-anchor="middle" class="b">dc01</text>
+  <text x="590" y="333" text-anchor="middle" class="s">Server 2022 Core · AD DS · DNS · KDC</text>
+  <!-- blocked -->
+  <rect class="out" x="10" y="290" width="330" height="74" rx="4"/>
+  <text x="175" y="308" text-anchor="middle" class="b" fill="#9b2c2c">Never reachable from the laboratory</text>
+  <text x="175" y="324" text-anchor="middle" class="s">the Internet (IPv4 and IPv6) · the home or office LAN</text>
+  <text x="175" y="338" text-anchor="middle" class="s">the hypervisor and its management network</text>
+  <text x="175" y="352" text-anchor="middle" class="s">the controller · the gateway's administration · other runs</text>
+  <line class="x" x1="294" y1="244" x2="294" y2="288"/>
+  <line class="x" x1="284" y1="258" x2="304" y2="274"/>
+  <line class="x" x1="304" y1="258" x2="284" y2="274"/>
+</svg>
