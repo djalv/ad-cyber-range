@@ -1,5 +1,6 @@
 """The study text's HTML assembly, and its PDF when Chromium is installed."""
 
+import os
 import shutil
 from pathlib import Path
 
@@ -108,6 +109,10 @@ def test_a_missing_browser_is_reported(monkeypatch):
         build.find_chromium()
 
 
+@pytest.mark.skipif(
+    bool(os.environ.get("CI")),
+    reason="the CI runner's Chromium aborts when starting its sandbox; build locally instead",
+)
 def test_the_textbook_builds_with_an_outline(tmp_path):
     try:
         build.find_chromium()
