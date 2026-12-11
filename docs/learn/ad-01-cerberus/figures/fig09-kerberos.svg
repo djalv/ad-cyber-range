@@ -1,0 +1,61 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 700 420" width="660" font-family="Noto Sans, sans-serif" font-size="10" fill="#1b1b1b">
+  <defs>
+    <marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0 0 L10 5 L0 10 z" fill="#1f3a5f"/>
+    </marker>
+  </defs>
+  <style>
+    .hd { fill:#1f3a5f; }
+    .ll { stroke:#9aa3ad; stroke-width:1; stroke-dasharray:4 3; }
+    .ar { stroke:#1f3a5f; stroke-width:1.4; fill:none; marker-end:url(#ah); }
+    .op { stroke:#1f3a5f; stroke-width:1.2; fill:none; marker-end:url(#ah); stroke-dasharray:5 3; }
+    .t { font-size:9.6px; }
+    .k { font-size:9px; fill:#8a5a00; }
+    .ph { font-size:9px; fill:#5a5a5a; font-weight:700; letter-spacing:.06em; }
+    .br { stroke:#c9ced6; stroke-width:1.5; fill:none; }
+  </style>
+  <!-- headers -->
+  <rect class="hd" x="95" y="8" width="130" height="38" rx="3"/>
+  <text x="160" y="24" text-anchor="middle" fill="#fff" font-weight="700">Client</text>
+  <text x="160" y="38" text-anchor="middle" fill="#dfe7f1" font-size="9">user on ws01</text>
+  <rect class="hd" x="365" y="8" width="130" height="38" rx="3"/>
+  <text x="430" y="24" text-anchor="middle" fill="#fff" font-weight="700">KDC (AS + TGS)</text>
+  <text x="430" y="38" text-anchor="middle" fill="#dfe7f1" font-size="9">on the DC, dc01</text>
+  <rect class="hd" x="570" y="8" width="125" height="38" rx="3"/>
+  <text x="632" y="24" text-anchor="middle" fill="#fff" font-weight="700">Service</text>
+  <text x="632" y="38" text-anchor="middle" fill="#dfe7f1" font-size="9">e.g. HTTP on app01</text>
+  <line class="ll" x1="160" y1="46" x2="160" y2="410"/>
+  <line class="ll" x1="430" y1="46" x2="430" y2="300"/>
+  <line class="ll" x1="632" y1="46" x2="632" y2="410"/>
+  <!-- phases -->
+  <path class="br" d="M70 62 H62 V172 H70"/>
+  <text class="ph" x="56" y="120" text-anchor="end">AS</text>
+  <path class="br" d="M70 188 H62 V298 H70"/>
+  <text class="ph" x="56" y="246" text-anchor="end">TGS</text>
+  <path class="br" d="M70 314 H62 V404 H70"/>
+  <text class="ph" x="56" y="362" text-anchor="end">AP</text>
+  <!-- 1 -->
+  <text class="t" x="295" y="72" text-anchor="middle">(1) AS-REQ: client name, krbtgt/POLARIS.TEST,</text>
+  <text class="k" x="295" y="85" text-anchor="middle">timestamp encrypted with the client's key</text>
+  <line class="ar" x1="162" y1="94" x2="426" y2="94"/>
+  <!-- 2 -->
+  <text class="t" x="295" y="128" text-anchor="middle">(2) AS-REP: TGT</text>
+  <text class="k" x="295" y="141" text-anchor="middle">[krbtgt key] + TGS session key [client's key]</text>
+  <line class="ar" x1="428" y1="152" x2="164" y2="152"/>
+  <!-- 3 -->
+  <text class="t" x="295" y="198" text-anchor="middle">(3) TGS-REQ: TGT + authenticator + SPN</text>
+  <text class="k" x="295" y="211" text-anchor="middle">authenticator [TGS session key]</text>
+  <line class="ar" x1="162" y1="220" x2="426" y2="220"/>
+  <!-- 4 -->
+  <text class="t" x="295" y="254" text-anchor="middle">(4) TGS-REP: service ticket + service session key</text>
+  <text class="k" x="295" y="267" text-anchor="middle">ticket [service key] · session key [TGS session key]</text>
+  <line class="ar" x1="428" y1="278" x2="164" y2="278"/>
+  <!-- 5 -->
+  <text class="t" x="396" y="324" text-anchor="middle">(5) AP-REQ: service ticket + authenticator</text>
+  <text class="k" x="396" y="337" text-anchor="middle">authenticator [service session key]</text>
+  <line class="ar" x1="162" y1="346" x2="628" y2="346"/>
+  <!-- 6 -->
+  <text class="t" x="396" y="374" text-anchor="middle">(6) AP-REP, optional: mutual authentication</text>
+  <text class="k" x="396" y="387" text-anchor="middle">[service session key]</text>
+  <line class="op" x1="630" y1="396" x2="164" y2="396"/>
+</svg>

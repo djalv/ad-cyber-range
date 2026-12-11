@@ -57,6 +57,10 @@ plan-sync: $(VENV) ## Show plan issues that drifted from plan.py (APPLY=1 update
 spec: $(VENV) ## Rebuild the specification PDF (needs the Liberation fonts)
 	$(BIN)/python -m tools.spec.build
 
+.PHONY: textbook
+textbook: $(VENV) ## Rebuild the AD-01 study text PDF (needs Chromium on PATH)
+	$(BIN)/python -m tools.textbook.build
+
 .PHONY: catalog
 catalog: $(VENV) ## Print the scenario catalog
 	$(BIN)/adlab catalog

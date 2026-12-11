@@ -1,0 +1,55 @@
+# Study texts
+
+Textbook-style material that teaches the concepts a scenario family relies on, for students and
+for anyone the maintainer shares the platform with. Each text is written in English, explains
+concepts and defenses in a deliberate order, and closes every chapter with a summary and review
+questions (answers in an appendix).
+
+| Text | Family | PDF | Sources |
+|---|---|---|---|
+| *Active Directory Fundamentals: Identity, Kerberos and Service Accounts* | AD-01 Cerberus | [`AD-Fundamentals-Cerberus.pdf`](./AD-Fundamentals-Cerberus.pdf) | [`ad-01-cerberus/`](./ad-01-cerberus/) |
+
+## What a study text never contains
+
+A study text prepares a student for an engagement; it does not do the engagement for them. In
+line with [`AGENTS.md`](../../AGENTS.md) and [`docs/evaluation.md`](../evaluation.md), it never:
+
+- names the identity, object or configuration that the exercise variant makes vulnerable, or says
+  what the `default` variant changes;
+- gives commands, tools or step-by-step procedures for exploiting the condition;
+- describes the path to the target artifact or any part of the instructor manifest.
+
+It describes the laboratory only through what is already public: the briefing, the engagement
+contract, `family.yaml` and the secure baseline built by the public roles. A remediation is
+explained in general terms (Chapter 15 of the AD-01 text), not as the answer to a particular run.
+
+## Layout of a text's sources
+
+```text
+ad-01-cerberus/
+├── chapters/   # Markdown, read in file-name order (NN-name.md)
+├── figures/    # SVG figures, inlined at build time
+└── style.css   # print layout (A4)
+```
+
+- A chapter is a level-1 heading with `{#id data-label="Chapter N"}`; a part opener is a
+  `<section class="part-page">` holding an `<h1 class="part">`. Sections are level-2 headings
+  numbered by hand (`## 9.5 The three exchanges`), so cross-references stay stable.
+- A blockquote that opens with **Definition.**, **Key point.**, **In the lab.**, **Caution.**,
+  **Note.** or **Example.** becomes a styled box. Two boxes must not be adjacent: Markdown merges
+  consecutive blockquotes into one, so put a sentence between them.
+- A paragraph holding only an SVG image becomes a figure; the alt text is its caption and starts
+  with `Figure N.M —`.
+- Use characters the Noto fonts cover (no arrows such as `→`): a missing glyph pulls in a
+  fallback font and grows the file.
+
+## Building
+
+```bash
+make textbook        # python -m tools.textbook.build
+```
+
+It needs the `tools` extra (`make setup`) and Chromium or Chrome on `PATH`. The fonts are Noto
+Serif, Noto Sans and Noto Sans Mono; without them the browser substitutes others and the page
+count changes. Commit the regenerated PDF with the source change. It must stay under the 1 MiB
+limit of the pre-commit hook `check-added-large-files`; `tests/tools/test_textbook.py` checks it.
