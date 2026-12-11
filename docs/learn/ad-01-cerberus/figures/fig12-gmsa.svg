@@ -1,0 +1,53 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 700 300" width="660" font-family="Noto Sans, sans-serif" font-size="10" fill="#1b1b1b">
+  <defs>
+    <marker id="ah2" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0 0 L10 5 L0 10 z" fill="#1f3a5f"/>
+    </marker>
+  </defs>
+  <style>
+    .box { fill:#f2f5f9; stroke:#1f3a5f; stroke-width:1.2; }
+    .in { fill:#fff; stroke:#9aa3ad; stroke-width:1; }
+    .ar { stroke:#1f3a5f; stroke-width:1.4; fill:none; marker-end:url(#ah2); }
+    .b { font-weight:700; }
+    .s { font-size:9px; fill:#4a4a4a; }
+    .n { font-size:9.4px; }
+    .no { stroke:#9b2c2c; stroke-width:1.4; fill:none; marker-end:url(#ah2); stroke-dasharray:5 3; }
+  </style>
+  <!-- DC -->
+  <rect class="box" x="8" y="10" width="270" height="250" rx="4"/>
+  <text x="143" y="30" text-anchor="middle" class="b">Domain controller (dc01)</text>
+  <rect class="in" x="22" y="44" width="242" height="54"/>
+  <text x="143" y="62" text-anchor="middle" class="b">KDS root key</text>
+  <text x="143" y="76" text-anchor="middle" class="s">forest-wide secret from which every</text>
+  <text x="143" y="88" text-anchor="middle" class="s">gMSA password is computed</text>
+  <rect class="in" x="22" y="110" width="242" height="136"/>
+  <text x="143" y="128" text-anchor="middle" class="b">gmsa-webapp$</text>
+  <text x="30" y="146" class="s">objectClass: msDS-GroupManagedServiceAccount</text>
+  <text x="30" y="160" class="s">SPNs: HTTP/app01, HTTP/app01.&lt;domain&gt;</text>
+  <text x="30" y="174" class="s">msDS-ManagedPasswordInterval: 30 (days)</text>
+  <text x="30" y="188" class="s">msDS-GroupMSAMembership (who may retrieve):</text>
+  <text x="42" y="201" class="s">gmsa-webapp-hosts (group; member: APP01$)</text>
+  <text x="30" y="219" class="s">msDS-ManagedPassword: computed on request,</text>
+  <text x="42" y="232" class="s">readable only by the allowed principals</text>
+  <!-- app01 -->
+  <rect class="box" x="420" y="10" width="272" height="150" rx="4"/>
+  <text x="556" y="30" text-anchor="middle" class="b">Application server (app01)</text>
+  <rect class="in" x="434" y="44" width="244" height="46"/>
+  <text x="556" y="62" text-anchor="middle" class="b">computer account APP01$</text>
+  <text x="556" y="77" text-anchor="middle" class="s">authenticates to the DC with its own key</text>
+  <rect class="in" x="434" y="100" width="244" height="48"/>
+  <text x="556" y="118" text-anchor="middle" class="b">HeliosAppPool (w3wp.exe)</text>
+  <text x="556" y="133" text-anchor="middle" class="s">runs as POLARIS\gmsa-webapp$, no stored password</text>
+  <!-- arrows -->
+  <line class="ar" x1="432" y1="124" x2="268" y2="124"/>
+  <text x="350" y="104" text-anchor="middle" class="n">(1) read</text>
+  <text x="350" y="117" text-anchor="middle" class="n">msDS-ManagedPassword</text>
+  <line class="ar" x1="268" y1="148" x2="432" y2="148"/>
+  <text x="350" y="164" text-anchor="middle" class="n">(2) current password</text>
+  <!-- other host -->
+  <rect class="in" x="420" y="206" width="272" height="54" rx="4"/>
+  <text x="556" y="226" text-anchor="middle" class="b">Any other principal</text>
+  <text x="556" y="241" text-anchor="middle" class="s">not allowed by msDS-GroupMSAMembership</text>
+  <line class="no" x1="418" y1="250" x2="272" y2="250"/>
+  <text x="345" y="272" text-anchor="middle" class="n" fill="#9b2c2c">read refused</text>
+</svg>

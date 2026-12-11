@@ -1,4 +1,4 @@
-# tools — generators for the plan, the GitHub structure and the specification
+# tools — generators for the plan, the GitHub structure, the specification and the study texts
 
 These programs produce documents and GitHub structure from versioned sources. They are not part
 of the `adlab` package and never run on lab machines.
@@ -10,9 +10,11 @@ of the `adlab` package and never run on lab machines.
 | `python -m tools.planning sync [DAY ...]` (`make plan-sync`) | `plan.py` | Rewrites issue titles and bodies that drifted from the plan |
 | `python -m tools.planning project` | `tools/planning/project.py` + `plan.py` | The "AD Cyber Range" GitHub Project: fields, views, items |
 | `python -m tools.spec.build` (`make spec`) | `tools/spec/part1.py` … `part5.py` | `docs/spec/AD-Cyber-Range_Technical-Specification_v1.2.pdf` |
+| `python -m tools.textbook.build` (`make textbook`) | `docs/learn/ad-01-cerberus/` | `docs/learn/AD-Fundamentals-Cerberus.pdf` |
 | — | `.github/rulesets/protect-main.json` | The "Protect main" ruleset (applied with `gh api`, below) |
 
-Install the dependencies with `make setup` (the `tools` extra pins openpyxl and reportlab). Run
+Install the dependencies with `make setup` (the `tools` extra pins openpyxl, reportlab, markdown
+and pypdf). Run
 everything from the repository root.
 
 ## Changing the plan
@@ -39,6 +41,14 @@ compute everything when it opens (`fullCalcOnLoad`). Programs that read cached v
 `make spec` typesets the PDF with the Liberation fonts. It looks in the usual system paths; set
 `ADLAB_SPEC_FONT_DIR` to point elsewhere. On Debian/Ubuntu, install `fonts-liberation`.
 
+## The study texts
+
+`make textbook` prints the AD-01 study text with headless Chromium, which must be on `PATH`.
+`tools/textbook/document.py` turns the Markdown chapters into one HTML document (pure text
+transformations, tested without a browser); `tools/textbook/build.py` prints it twice, so the
+contents carry real page numbers, and adds the PDF outline with pypdf. How to write a text, and
+what it must never contain, is in [`docs/learn/README.md`](../docs/learn/README.md).
+
 ## The main-branch ruleset
 
 ```bash
@@ -60,6 +70,8 @@ have tests in `tests/tools/`. The exceptions, all declared in `pyproject.toml`, 
   (PLR0915) because each is a single story of flowables.
 - `tools/planning/github.py` may start a process (TID251): it is the only module that calls the
   GitHub CLI, the same rule the `adlab` adapters follow.
+- `tools/textbook/build.py` may start a process (TID251): it is the only module that runs
+  Chromium.
 - `mypy --strict` covers only the `adlab` package. The generators are annotated but their
   openpyxl, reportlab and GitHub JSON code is not held to strict typing; they produce
   documentation and are verified by their tests and by comparing their output.

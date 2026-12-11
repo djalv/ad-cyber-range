@@ -44,10 +44,13 @@ dev = [
     "pytest-cov>=5.0",
     "pre-commit>=3.7",
 ]
-# Generators of the plan workbook, the GitHub issues/project and the specification PDF (tools/).
+# Generators of the plan workbook, the GitHub issues/project, the specification PDF and the
+# study texts (tools/). The study text also needs Chromium on PATH, like the spec needs its fonts.
 tools = [
     "openpyxl==3.1.5",
     "reportlab==5.1.1",
+    "markdown==3.11.4",
+    "pypdf==7.3.1",
 ]
 
 [project.scripts]
@@ -130,6 +133,8 @@ ignore = [
 "tools/**" = ["T201", "RUF001"]
 # The GitHub client is the only planning module that runs a process (the gh CLI).
 "tools/planning/github.py" = ["TID251"]
+# The study text is printed by headless Chromium; build.py is its only module that runs it.
+"tools/textbook/build.py" = ["TID251"]
 # Content modules: one plan step or paragraph per line, with typographic quotes and dashes.
 "tools/planning/plan.py" = ["E501", "RUF001"]
 "tools/spec/part*.py" = ["E501", "RUF001", "PLR0915"]
