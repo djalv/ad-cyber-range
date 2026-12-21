@@ -53,8 +53,11 @@ adlab destroy <run-id>        # removes only this run
 
 1. Copy `scenarios/_template/manifest.yaml` to `scenarios/AD-XX-<codename>/manifest.yaml`.
 2. Write the **public** `briefing.md` (no answer key).
-3. Register the family in `scenarios/catalog.yaml` and `docs/catalog.md`.
-4. Run `make lint validate test` and open a PR (see [CONTRIBUTING](../../CONTRIBUTING.md)).
+3. Write the family's Ansible roles: reusable roles stay secure by default, and the risk
+   condition goes only into `ansible/roles/scenario_<family>/tasks/<variant>.yml`, with a
+   `hardened` no-op and a `README.md` stating the condition (AGENTS.md, ADR-0025).
+4. Register the family in `scenarios/catalog.yaml` and `docs/catalog.md`.
+5. Run `make lint validate test` and open a PR (see [CONTRIBUTING](../../CONTRIBUTING.md)).
 
 ## Troubleshooting
 

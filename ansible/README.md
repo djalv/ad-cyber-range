@@ -132,13 +132,15 @@ settings a join resets.
 | `service_accounts` | `dc[0]` | a KDS root key and a group managed service account (gMSA) for the application: the honest, well-managed baseline |
 | `app_iis` | `app` | IIS on Server Core with a small internal site; the application pool runs as the gMSA (no password) with an HTTP SPN |
 | `target_artifact` | `app` | a fictitious contracts register stamped with a per-run identifier, with object-access auditing (SACL) on |
-| `scenario_ad01` | `app` | the **seam** that loads the exercise variant from the operator's private manifest; ships no risk condition |
+| `scenario_ad01` | `app` | AD-01's exercise variants, committed in the role: `default` (a legacy service account with a human password, the deliberate weakness) and `hardened` (the default; the gMSA baseline stands) |
 
-The committed roles are **secure by default**: an SPN on a gMSA is normal, and the lab stays safe
-with no private manifest. AD-01's deliberate weakness, its per-run secret and its answer key live
-only in the operator's private manifest outside this repository (`ADLAB_PRIVATE_DIR`), as
-`ansible/roles/scenario_ad01/README.md` and AGENTS.md require. The `hardened` variant is the
-default, so a checkout alone configures the safe lab.
+The reusable roles are **secure by default**: an SPN on a gMSA is normal. Only the `scenario_ad01`
+role applies the risk condition, and it does so only in its `default` variant (`-e
+adlab_variant=default`); the `hardened` variant is the default, so a checkout alone configures
+the safe lab. The condition is public (ADR-0025); the legacy account's password is not: the
+variant draws it per run and records it in the run's directory. An operator may still hide a
+condition for a course by overriding a variant from `ADLAB_PRIVATE_DIR`, as
+`ansible/roles/scenario_ad01/README.md` describes.
 
 ## Linting
 

@@ -26,7 +26,7 @@ and Ludus.
 | `policy.egress: deny` and `identity.synthetic_only: true` are mandatory; a manifest that breaks them fails CI | `schemas/scenario.schema.json`, `src/adlab/models/scenario.py` |
 | Organizations, people, accounts and documents are fictitious; domains use the reserved `.test` TLD | `scenarios/*/briefing.md` |
 | Student access opens only after the containment gates; any failure quarantines the run (fail-closed) | `src/adlab/engine/states.py`, `docs/acceptance-gates.md` |
-| The answer key and the instructor manifest stay outside the repository | `docs/evaluation.md` |
+| Each family's exercise variants (its deliberate weak configuration) are committed under `ansible/roles/scenario_*/`; per-run secrets, the instructor manifest's per-run values and Terraform state never are | `docs/evaluation.md`, ADR-0025 |
 
 ## Why some configuration is insecure on purpose
 
@@ -36,12 +36,19 @@ delegated permission) **and** a hardened variant that fixes it. The student inve
 documents sanitized evidence and recommends a fix; replaying the run on the hardened variant
 proves the fix works without breaking the legitimate service.
 
+The variants are **public**, like the weak configurations of GOAD and Ludus (ADR-0025): a self-study
+student who reads a `scenario_*` role has the answer, so the briefing asks them not to read it
+before the engagement ends, and a course whose condition must stay hidden overrides a variant from
+the operator's `ADLAB_PRIVATE_DIR`. What a variant draws per run (a password, an identifier) is
+never committed and never derived from the public `seed`.
+
 **Code convention** (keeps this reviewable):
 
 - Reusable service roles (`ansible/roles/<service>`, e.g. `file_server`, `app_iis`) are
   **secure by default**.
 - A family's risk condition is applied only by roles prefixed `ansible/roles/scenario_*`, from
-  the variant chosen in the private manifest.
+  the variant chosen with `-e adlab_variant=<variant>` (`hardened` by default: a bare checkout
+  configures the safe lab).
 - Every `scenario_*` role has a `README.md` stating the family, the intended condition at a
   high level, the hardened variant and the G5 gate that checks the invariants.
 
@@ -61,7 +68,7 @@ This repository never contains:
   workstation, outside the repository);
 - real targets, IPs, domains or credentials, or any scanning outside the lab;
 - techniques for evading defenses in real environments;
-- answer keys, revealing seeds or the private instructor manifest;
+- revealing seeds or the private instructor manifest (its per-run values);
 - secrets, Terraform state, issued WireGuard profiles or exercise evidence.
 
 A request that falls into any of these is out of the project's scope, even when it comes from

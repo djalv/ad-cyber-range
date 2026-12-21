@@ -70,7 +70,8 @@ before trusting the scores.
 | Artifact | Where it lives |
 |---|---|
 | Public briefing and client contract (context, scope, objective) | `scenarios/AD-XX-*/` in the repository |
-| Instructor manifest (expected conditions, answer key, revealing seed, detailed rubric) | **Outside** the public repository, in a private instructor store |
+| Exercise variants: each family's deliberate weak configuration and its hardened counterpart | `ansible/roles/scenario_*/tasks/<variant>.yml` in the repository (ADR-0025); a course may override a variant from the controller's `ADLAB_PRIVATE_DIR` |
+| Instructor manifest (this run's secrets and target identifier, the grading criteria, a revealing seed) | **Outside** the public repository, in the run's directory and a private instructor store |
 | Exercise evidence | Local `evidence/` and `runs/` directories, **git-ignored**; never in public issues |
 
 Infrastructure secrets are generated independently of the public `seed`, so reproducing a

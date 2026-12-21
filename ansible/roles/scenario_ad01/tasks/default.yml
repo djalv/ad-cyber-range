@@ -1,0 +1,123 @@
+---
+# AD-01 Cerberus — variant `default`: the exercise condition (ADR-0025: the condition is public
+# and lives only in this role; the per-run secret never enters the repository). The README states
+# the condition at a high level; this file carries it and the reasons behind its details.
+#
+# WHAT IT DOES
+#   A classic user-type service account, svc-helios-sync, created when the legacy "register
+#   sync" job was installed and never migrated to the gMSA the application pool uses today:
+#     - a password a person chose on a familiar pattern (company or season word, a year, a
+#       symbol), drawn per run from a small pattern space, so the ticket the KDC issues for its
+#       SPN can be guessed offline within the exercise window (Kerberoasting, T1558.003);
+#     - DONT_EXPIRE_PASSWORD and "user cannot change password": the password never rotates;
+#     - msDS-SupportedEncryptionTypes = 28 (RC4, AES128, AES256): RC4 stays permitted, as on a
+#       legacy account, so a service-ticket request yields an RC4 ticket (etype 23, one MD4 per
+#       guess). The attribute must be set: since the 2026-01 cumulative updates (the lab image
+#       carries 2026-11) the KDC's assumed types for an unset attribute no longer include RC4;
+#     - an SPN, HeliosSync/app01: the sync service's identity. The SPN only makes the key
+#       obtainable; the password's management is the weakness;
+#     - least privilege: a plain member of Domain Users, so it reaches the contracts register
+#       on \\app01\Contracts (the business resource the sync job exports) like the staff do.
+#   The gMSA gmsa-webapp and its host group (service_accounts) stay untouched: they are the
+#   distractor. The same observation (an SPN) on a well-managed identity is not a finding.
+#
+# THE PER-RUN SECRET
+#   The password is chosen once, on the first application, and recorded for the instructor in
+#   adlab_run_dir/ad-01-secrets.yml on the controller (owner-only, next to identity-passwords.yml).
+#   Reruns read it back and never change the account's password. It is independent of the public
+#   seed and is never logged (no_log on every task that touches it).
+#
+# OPERATIONAL NOTES
+#   - Runs in the `app` play context (app01). Directory tasks are delegated to groups['dc'][0]
+#     because microsoft.ad.user must run on a Windows host with the ActiveDirectory module.
+#   - The account sits in CN=Users (the legacy default container), not under OU=Polaris: the
+#     synthetic_identities role asserts that the company OU holds exactly the manifest's users,
+#     and a family playbook re-runs that assertion on every full rerun.
+#   - A rerun is clean: the stat on the controller, the secret tasks and the user module report
+#     changed=0 the second time.
+#   - Remove ad-01-secrets.yml with the run's directory on destroy (run.sh does not know it).
+
+# ─────────────────────────────────────────────────────────────────────────────────────────────
+# Settings. Widen scenario_ad01_pw_words / _pw_suffixes / the year range to make the offline
+# guessing harder; keep every candidate within reach of a small targeted wordlist.
+# ─────────────────────────────────────────────────────────────────────────────────────────────
+- name: AD-01 default variant — settings
+  ansible.builtin.set_fact:
+    scenario_ad01_secrets_file: "{{ adlab_run_dir }}/ad-01-secrets.yml"
+    scenario_ad01_svc_sam: svc-helios-sync
+    # Both host-name forms of the sync service's SPN, as the baseline registers the HTTP ones.
+    scenario_ad01_svc_spn: "{{ ['HeliosSync/' ~ inventory_hostname, 'HeliosSync/' ~ inventory_hostname ~ '.' ~ adlab_domain] }}"
+    scenario_ad01_svc_path: "CN=Users,{{ 'DC=' ~ adlab_domain.split('.') | join(',DC=') }}"
+    scenario_ad01_pw_words: [Helios, Polaris, Intranet, Winter, Spring, Summer, Autumn]
+    scenario_ad01_pw_suffixes: ['!', '#', '1!']
+    scenario_ad01_pw_year_span: 3          # the current year or one of the two before it
+
+# ─────────────────────────────────────────────────────────────────────────────────────────────
+# The per-run secret: chosen on the first application, kept in the run's directory (controller).
+# ─────────────────────────────────────────────────────────────────────────────────────────────
+- name: Look for the variant's per-run secret on the controller
+  ansible.builtin.stat:
+    path: "{{ scenario_ad01_secrets_file }}"
+  delegate_to: localhost
+  become: false
+  register: scenario_ad01_secrets
+
+- name: Choose the legacy account's password for this run
+  ansible.builtin.set_fact:
+    scenario_ad01_svc_password: >-
+      {{ scenario_ad01_pw_words | random }}{{ ('%Y' | strftime | int) - (scenario_ad01_pw_year_span | random) }}{{ scenario_ad01_pw_suffixes | random }}
+  when: not scenario_ad01_secrets.stat.exists
+  no_log: true
+
+- name: Record the run's secret for the instructor, owner-only on the controller
+  ansible.builtin.copy:
+    dest: "{{ scenario_ad01_secrets_file }}"
+    content: |
+      # AD-01 default variant: the legacy service account's password for THIS run. Owner-only,
+      # the instructor's record next to identity-passwords.yml; remove it with the run directory.
+      adlab_ad01_service_password: {{ scenario_ad01_svc_password | to_json }}
+    mode: '0600'
+  delegate_to: localhost
+  become: false
+  when: not scenario_ad01_secrets.stat.exists
+  no_log: true
+
+- name: Read the run's secret back on a rerun
+  ansible.builtin.set_fact:
+    scenario_ad01_svc_password: "{{ (lookup('ansible.builtin.file', scenario_ad01_secrets_file) | ansible.builtin.from_yaml).adlab_ad01_service_password }}"
+  when: scenario_ad01_secrets.stat.exists
+  no_log: true
+
+# ─────────────────────────────────────────────────────────────────────────────────────────────
+# The condition itself, on the domain controller.
+# ─────────────────────────────────────────────────────────────────────────────────────────────
+- name: The legacy register-sync service account, with a human password that never rotates
+  microsoft.ad.user:
+    identity: "{{ scenario_ad01_svc_sam }}"
+    name: "{{ scenario_ad01_svc_sam }}"
+    sam_account_name: "{{ scenario_ad01_svc_sam }}"
+    upn: "{{ scenario_ad01_svc_sam }}@{{ adlab_domain }}"
+    display_name: Helios register sync
+    description: Service account of the nightly contracts-register export (legacy job)
+    path: "{{ scenario_ad01_svc_path }}"
+    password: "{{ scenario_ad01_svc_password }}"
+    update_password: on_create          # set at creation only: a rerun never resets it
+    password_never_expires: true        # DONT_EXPIRE_PASSWORD: the rotation that keeps slipping
+    user_cannot_change_password: true
+    enabled: true
+    attributes:
+      set:
+        # RC4, AES128 and AES256: RC4 stays permitted, the legacy condition (see the header).
+        msDS-SupportedEncryptionTypes: 28
+    spn:
+      set: "{{ scenario_ad01_svc_spn }}"
+  delegate_to: "{{ groups['dc'][0] }}"
+  no_log: true
+  tags: directory                 # --skip-tags directory: run the secret flow alone (no lab)
+
+- name: AD-01 default variant applied
+  ansible.builtin.debug:
+    msg: >-
+      AD-01 default: the legacy service account {{ scenario_ad01_svc_sam }} ({{ scenario_ad01_svc_spn | join(', ') }})
+      is in place; the gMSA baseline is untouched. The run's secret is in
+      {{ scenario_ad01_secrets_file }} on the controller, owner-only.

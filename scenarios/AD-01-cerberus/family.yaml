@@ -1,8 +1,8 @@
 # AD-01 — Cerberus — the family's VMs, segments and roles.
 #
-# This file is PUBLIC: it describes the topology the engine builds, not the risk condition. The
-# deliberate weakness and its per-run secret live only in the private instructor manifest, outside
-# this repository (AGENTS.md, ADR-0021). The engine's compiler reads this file (plan day 33); the
+# This file is PUBLIC: it describes the topology the engine builds, not the risk condition, which
+# lives in the scenario role (ADR-0025). The per-run secret lives in the run's directory and is
+# never derived from the public seed. The engine's compiler reads this file (plan day 33); the
 # schema is formalized there, so keep it declarative.
 ---
 schema_version: 1
@@ -46,8 +46,9 @@ segments:
 #   service_accounts  — legitimate, well-managed service identities (gMSA): the honest baseline.
 #   app_iis           — the internal application on IIS, its app pool under a managed identity.
 #   target_artifact   — the believable target object, with auditing (SACL) on.
-#   scenario_ad01     — applies the variant chosen in the PRIVATE manifest; absent from the repo's
-#                       committed content. In the hardened variant it changes nothing.
+#   scenario_ad01     — applies the variant chosen with adlab_variant: `default` adds the
+#                       family's risk condition (committed in the role); `hardened`, the
+#                       default, changes nothing.
 phases:
   - common
   - ad_ds
@@ -58,10 +59,9 @@ phases:
   - domain_member
   - scenario_ad01
 
-# The variants the private manifest may select. Public names only: what each one *does* to the
-# risk condition is private.
+# The variants a run may select, with -e adlab_variant=<variant>. hardened is the default.
 variants:
-  - default      # the exposure described in the briefing is present
-  - hardened     # the exposure is removed; the application keeps working
+  - default      # the exposure described in the briefing is present (scenario_ad01/tasks/default.yml)
+  - hardened     # the exposure is absent; the application keeps working
 
 # The engagement contract (ADR-0021) lives next to this file, in engagement.yaml.

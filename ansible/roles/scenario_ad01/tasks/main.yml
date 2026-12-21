@@ -1,23 +1,22 @@
 ---
-# Load the selected variant from the private manifest, if the operator has placed it on the
-# controller. The repository ships no variant: the risk condition and its per-run secret are
-# private (AGENTS.md, spec §5/§8.1).
-- name: Look for the variant's private tasks
+# A family's variants are committed in this role (AGENTS.md, ADR-0025): the risk condition lives
+# only in a scenario_* role, and the per-run secret never enters the repository. The SECURE
+# 'hardened' is the default, so a bare checkout still configures the safe lab.
+#
+# An operator may still hide a condition for a course: a file at
+# ADLAB_PRIVATE_DIR/AD-01/<variant>.yml on the controller wins over the committed variant.
+- name: Look for an operator's private override of the variant
   ansible.builtin.stat:
     path: "{{ scenario_ad01_private_tasks }}"
   delegate_to: localhost
   register: scenario_ad01_private
 
-- name: Apply the variant from the private manifest
+- name: Apply the operator's private variant
   ansible.builtin.include_tasks: "{{ scenario_ad01_private_tasks }}"
   when: scenario_ad01_private.stat.exists
 
-# With no private variant present, the secure baseline (service_accounts + app_iis, gMSA) stands.
-# This is the hardened outcome, and a valid state for building or testing the public infrastructure.
-- name: Note that no private variant was applied
-  ansible.builtin.debug:
-    msg: >-
-      scenario_ad01: no private variant at {{ scenario_ad01_private_tasks }}; the secure baseline
-      stands. Provide the variant in the private manifest (ADLAB_PRIVATE_DIR) to apply AD-01's
-      exercise condition.
+# A missing committed variant is an error on purpose: a typo in adlab_variant must not silently
+# leave the lab in a state nobody chose.
+- name: Apply the committed variant
+  ansible.builtin.include_tasks: "{{ role_path }}/tasks/{{ scenario_ad01_variant }}.yml"
   when: not scenario_ad01_private.stat.exists
