@@ -36,8 +36,12 @@ open states). The engine will do both through the OPNsense API (plan day 38).
 
 - **`inventory.yml`**, from `terraform output -json`. Hosts are grouped by OS family (`windows`,
   `linux`), which carries the connection settings, and by role (`dc`, `app`, `workstation`, ...).
-  It holds no secret: a Windows host's `ansible_password` is a reference to
-  `adlab_bootstrap_passwords[inventory_hostname]`.
+  It holds no secret: each Windows host's `ansible_password` is a reference to
+  `adlab_bootstrap_passwords['<host>']`, written in that host's block and keyed by its own name.
+  The reference must not go through `inventory_hostname`: under `delegate_to` Ansible keeps the
+  original host's `inventory_hostname` when it templates the delegated host's connection, so such
+  a reference connects to the delegated host with the original host's password (a task delegated
+  from `app01` to `dc01` was UNREACHABLE for that reason; `tests/unit/test_run_inventory_script.py`).
 - **`credentials.yml`**: that map, one bootstrap password per VM from the state's sensitive
   output, each marked `!unsafe` so Ansible never templates it. `run-playbook.sh` passes it with
   `-e @credentials.yml`. Never run it with `-vvv`, which prints connection variables.

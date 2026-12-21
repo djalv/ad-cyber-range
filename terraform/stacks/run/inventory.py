@@ -23,10 +23,18 @@ FAMILY_VARS = {
         "# Lab path only: every VM listens with its own self-signed certificate (ADR-0002).",
         "ansible_winrm_server_cert_validation: ignore",
         "ansible_user: Administrator",
-        'ansible_password: "{{ adlab_bootstrap_passwords[inventory_hostname] }}"',
+        # The password reference is written in each host's block below, never through
+        # inventory_hostname: under delegate_to Ansible keeps the ORIGINAL host's
+        # inventory_hostname (ansible/vars/manager.py, get_delegated_vars_and_hostname), so a
+        # reference through it would connect to the delegated host with the original host's
+        # password.
     ],
     "linux": ["ansible_user: debian"],
 }
+# Per host: the ansible_password template, a reference into credentials.yml keyed by the host's
+# own name (a group-level reference through inventory_hostname breaks delegation; see
+# FAMILY_VARS).
+CREDENTIAL_REFERENCE = "{{ adlab_bootstrap_passwords['%s'] }}"
 RESERVED_GROUPS = {*FAMILY_VARS, "all", "ungrouped"}
 
 
@@ -59,6 +67,10 @@ def inventory(run_id: str, domain: str, vms: dict[str, dict], run_dir: Path) -> 
             lines += [
                 f"        {name}:",
                 f"          ansible_host: {q(vm['ip'])}",
+            ]
+            if family == "windows":
+                lines.append(f"          ansible_password: {q(CREDENTIAL_REFERENCE % name)}")
+            lines += [
                 f"          adlab_vm_id: {vm['vm_id']}",
                 f"          adlab_node: {q(vm['node'])}",
                 f"          adlab_role: {q(vm['role'])}",
