@@ -264,6 +264,13 @@ uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   follow.
 
 ### Fixed
+- A task delegated from `app01` to `dc01` (AD-01's `default` variant creates its service account
+  on the domain controller) was UNREACHABLE: the run inventory defined the Windows hosts'
+  `ansible_password` once, as a reference through `inventory_hostname`, and under `delegate_to`
+  Ansible keeps the original host's `inventory_hostname`, so the delegated connection was built
+  with `app01`'s password. `run.sh inventory` now writes the reference in each host's block,
+  keyed by the host's own name; a run needs `run.sh inventory` again before its next playbook.
+  Regression test: `tests/unit/test_run_inventory_script.py`.
 - `make lint` swallowed yamllint, ansible-lint and terraform failures (`cmd && lint || echo`).
 - The CI path detector missed changes, skipping their checks: git quoted unusual file names
   (`"terraform/m\303\263dulo.tf"`), and a rename listed only its destination. It now reads
