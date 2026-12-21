@@ -1,11 +1,10 @@
 ---
-# Which variant to apply. The SECURE 'hardened' is the default: with no private manifest, the lab
-# stays safe (the gMSA baseline of service_accounts/app_iis stands).
+# Which variant to apply, from `-e adlab_variant=<variant>`. The SECURE 'hardened' is the default:
+# with no choice, the lab stays safe (the gMSA baseline of service_accounts/app_iis stands).
 scenario_ad01_variant: "{{ adlab_variant | default('hardened') }}"
 
-# The variant's tasks live OUTSIDE this repository, in the operator's private manifest area on the
-# controller (AGENTS.md: a family's risk condition is applied only from the private manifest; the
-# answer key and the weak configuration never enter the repo or a PR). This role is only the seam
-# that loads them; it contains no risk condition itself.
+# The operator's private override of a variant (ADR-0025): committed tasks/<variant>.yml is the
+# rule; a file the operator places here wins when it exists, for a course whose condition must
+# stay hidden. It lives outside the repository; a per-run secret never lives in either.
 scenario_ad01_private_dir: "{{ lookup('ansible.builtin.env', 'ADLAB_PRIVATE_DIR') | default('/root/.config/adlab/private', true) }}"
 scenario_ad01_private_tasks: "{{ scenario_ad01_private_dir }}/AD-01/{{ scenario_ad01_variant }}.yml"

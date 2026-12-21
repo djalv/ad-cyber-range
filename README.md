@@ -178,10 +178,12 @@ is [`scenarios/catalog.yaml`](./scenarios/catalog.yaml).
 ## Evaluation
 
 There are no flags. Each run delivers a **client contract** and a **public briefing**, while
-the **instructor manifest** (expected conditions, rubric) stays outside the repository. The
-engagement ends at a time limit or on `adlab finish`; the lab then measures what it can
-(evidence identifiers, audit events, out-of-scope attempts, false positives) and an optional
-AI reviewer gives advisory feedback. The rubric totals 100 points:
+the **instructor manifest** (this run's secrets and target identifier, the grading criteria)
+stays outside the repository. The exercise variants themselves, each family's deliberate weak
+configuration, are public in the `ansible/roles/scenario_*` roles (ADR-0025); their per-run
+secrets are not. The engagement ends at a time limit or on `adlab finish`; the lab then measures
+what it can (evidence identifiers, audit events, out-of-scope attempts, false positives) and an
+optional AI reviewer gives advisory feedback. The rubric totals 100 points:
 
 | Dimension | Points |
 |---|---|

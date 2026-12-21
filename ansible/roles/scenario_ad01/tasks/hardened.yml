@@ -1,0 +1,8 @@
+---
+# AD-01 Cerberus — variant `hardened`: the secure baseline stands, nothing to apply. The gMSA of
+# service_accounts/app_iis already is the fix (ADR-0025): the application keeps serving and the
+# exposure of the default variant is absent. A replay of the run on this variant proves a
+# student's recommendation.
+- name: AD-01 hardened variant — the secure baseline stands
+  ansible.builtin.debug:
+    msg: "AD-01 hardened: the gMSA baseline is already in place; no risk condition applied."

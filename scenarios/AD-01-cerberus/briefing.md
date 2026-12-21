@@ -1,8 +1,10 @@
 # Briefing — AD-01 · Cerberus
 
 > **Public.** Handed to the student. It contains no answer key, no rubric details and no
-> description of the vulnerable configuration. The instructor manifest lives outside this
-> repository.
+> description of the vulnerable configuration: the condition itself is in the
+> [`scenario_ad01`](../../ansible/roles/scenario_ad01/README.md) role, which is public too
+> (ADR-0025). In self-study, do not read it before the engagement ends. The instructor manifest
+> (this run's secrets and target identifier) lives outside the repository.
 
 ## Background
 

@@ -18,7 +18,7 @@
     - role: app_iis
     - role: target_artifact
 
-- name: AD-01 — the exercise variant (from the private manifest)
+- name: AD-01 — the exercise variant (committed in the role, or the operator's private override)
   hosts: app
   gather_facts: false
   roles:

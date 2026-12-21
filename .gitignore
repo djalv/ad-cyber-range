@@ -7,11 +7,6 @@
 !terraform/stacks/run/examples/*.tfvars.json
 secrets/
 **/secrets.*
-# Private scenario variants (the deliberate risk condition) live in ADLAB_PRIVATE_DIR, outside the
-# repo. Under a role's examples/, only *.example templates are tracked, so a real variant copied
-# in by accident is never committed.
-ansible/roles/scenario_*/examples/*
-!ansible/roles/scenario_*/examples/*.example
 *.key
 *.pem
 *.p12

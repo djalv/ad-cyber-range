@@ -222,6 +222,13 @@ uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   copied per node with node-coded IDs (91xx on `pve02`), and the RAM budget is counted per node.
 
 ### Changed
+- Exercise variants are committed in `ansible/roles/scenario_*/tasks/<variant>.yml` (ADR-0025):
+  AD-01 ships its `default` variant (a legacy service account with a human password drawn per run
+  and never rotated, RC4 permitted, an SPN, no privilege beyond `Domain Users`) and the `hardened`
+  no-op, which stays the default. An operator may still hide a condition for a course by
+  overriding a variant from `ADLAB_PRIVATE_DIR`. The role's `examples/` templates and their
+  `.gitignore` rule are gone; AGENTS.md, the READMEs, `docs/evaluation.md` and the AD-01 briefing
+  and `family.yaml` now state the public condition. Per-run secrets stay outside the repository.
 - CI pins PSScriptAnalyzer at 1.25.0 and installs it only when missing: reinstalling the runner's
   loaded copy with `-Force` broke the analyzer once on main.
 - Daily plan: days 70–74 build the second node (milestone "M2-N — Second node", phase F10). They
