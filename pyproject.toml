@@ -34,11 +34,11 @@ runner = ["ansible-runner>=2.3"]
 # Quality tools are pinned exactly so lint/type results are reproducible across machines and CI.
 # Dependabot (group "python-dev") proposes upgrades as reviewable PRs.
 dev = [
-    "ruff==0.17.6",
-    "mypy==2.4.1",
+    "ruff==0.17.8",
+    "mypy==2.5.0",
     "import-linter==2.17",
     "yamllint==1.38.0",
-    "types-PyYAML==6.0.12.20261122",
+    "types-PyYAML==6.0.12.20261217",
     "types-jsonschema==4.26.0.20261006",
     "pytest>=8.0",
     "pytest-cov>=5.0",
