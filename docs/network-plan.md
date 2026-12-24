@@ -7,7 +7,8 @@ address, a bridge or a VLAN changes.
 ```text
  Home LAN / management  192.168.1.0/24  (the ISP also announces IPv6 by SLAAC)
  ├── router              .1     DNS and default gateway
- ├── laptop              DHCP   development OS + Kali (student station)
+ ├── laptop              DHCP   development OS (the maintainer's workstation)
+ ├── Windows PC           DHCP   hosts the Kali student-station VM (bridged NIC); day 12
  ├── Windows PC          DHCP   optional development machine
  └── pve01               .50    Proxmox VE, vmbr0 on the USB 1 Gb/s adapter
       │
@@ -32,7 +33,8 @@ address, a bridge or a VLAN changes.
 Built on day 10 ([as built](../networking/wireguard/README.md)). The instance `adlab` (`wg0`)
 listens on the gateway's WAN, reachable from the home LAN only. The controller's tunnel
 `wg-adlab` is up from boot and routes only the three lab /24s, but reaches nothing until
-ADMIN_PATH is opened. The `student` peer belongs to Kali from day 12.
+ADMIN_PATH is opened. The `student` peer belongs to Kali from day 12 — a Kali VM on the Windows
+PC (bridged to the home LAN), not the laptop dual boot first planned (ADR-0019 update 2026-12-24).
 
 ## Static addresses
 

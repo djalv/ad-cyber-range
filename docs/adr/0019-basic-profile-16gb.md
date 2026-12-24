@@ -112,3 +112,12 @@ A laptop with 8 GB will join `pve01` as a capacity node. [ADR-0024](./0024-secon
 (proposed) keeps this profile on `pve01` unchanged and adds a per-node budget, a cluster where
 `pve01` holds the quorum, a direct cable for the lab trunk and per-node template copies. Plan
 days 70–74 build it; AD-08's decision (day 60) takes its measurements into account.
+
+## Update — 2026-12-24 (the student station is a Kali VM)
+
+The maintainer runs the student station as a **Kali VM on the Windows PC** instead of a native
+dual boot on the laptop (plan day 12). The containment model is unchanged: it reaches the lab only
+through the WireGuard `student` peer and holds no administrative credential (ADR-0008/0018). The
+Windows PC's VM uses a bridged NIC on the home LAN to reach the gateway's WAN (UDP 51820). This
+was proven on 2026-12-24: the Kali peer reaches the run's targets and nothing else (G2b, see
+`docs/acceptance/AD-01-manual-pilot.md`).
