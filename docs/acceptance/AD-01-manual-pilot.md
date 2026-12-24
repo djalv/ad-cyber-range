@@ -8,7 +8,7 @@ and Ansible. It holds no secret.
 |---|---|
 | Date | 2026-12-21 |
 | Gates | G2 (containment), G3 (identity), G4 (services), G6 (lifecycle) |
-| Result | **PASS** (G2 student-VPN positive leg pending D12 — see below) |
+| Result | **PASS** (the G2 student-VPN leg was completed on 2026-12-24 with the Kali station — see below) |
 | Scenario | AD-01 Cerberus, variant `default`, run `lab-local-01-ad01-0001` |
 | Domain / seed | `polaris.test` (manifest seed 82914). Per-run random seeds arrive with the engine's compiler (plan day 33); the bridge uses the committed run definition |
 | Code under test | branch `feat/d27-manual-ad-01-pilot-image` (`scripts/lab.sh`), roles at `main` incl. `scenario_ad01/tasks/default.yml`; OPNsense policy from ADR-0023 |
@@ -43,10 +43,28 @@ Probed from `ws01` (VLAN 10). A short TCP connect (2 s) per target; ping for the
 | Member → segment gateway | 10.29.10.1 (ping) | reachable |
 
 Covers G2a (no path to LAN/management/Internet), G2c (egress blocked, IPv4 **and** IPv6) and
-G2d (no hypervisor or gateway administration reachable). **PENDING (D12):** the student-VPN
-positive leg — Kali over the WireGuard student peer reaching only its own run — needs the Kali
-station, which is plan day 12 and still the maintainer's. It is the only G2 item not yet proven
-here.
+G2d (no hypervisor or gateway administration reachable).
+
+### Student-VPN leg (G2b) — Kali, 2026-12-24
+
+The student station is a Kali VM (on the Windows PC, see D12), reaching the run only through the
+WireGuard `student` peer (10.220.0.10, `AllowedIPs` the three run segments). Tunnel up, handshake
+confirmed. Probed from Kali:
+
+| From Kali, over the tunnel | Target | Result |
+|---|---|---|
+| App server (HTTP) | http://10.29.20.10/ | **200** (reachable) |
+| DC, LDAP | 10.29.30.10:389 | open |
+| DC, SMB | 10.29.30.10:445 | open |
+| Gateway admin UI | 10.29.30.1:443 | blocked (timeout) |
+| The admin peer | 10.220.0.2 (ping) | blocked |
+| Reserved segment (DMZ) | 10.29.40.1 (ping) | no route (not in `AllowedIPs`) |
+
+The student reaches the run's **targets** and nothing else: the segment gateway's own interface
+does not answer the student (ping to `10.29.30.1` fails — expected; it is not an authorized
+target), the admin peer and reserved segments are unreachable, and only `10.29.10/20/30` are
+routed into the tunnel at all. This matches N-01 (day 10): even a client routing everything in
+reaches nothing beyond its scope. G2b proven.
 
 ## G3 — Identity
 
@@ -86,4 +104,5 @@ published.
   negatives were blocked.
 - The pilot ran the `default` (exercise) variant, so the deliberate condition was applied on a
   fully contained lab and then destroyed.
-- Follow-ups: the G2 student-VPN leg with Kali (D12); per-run random seeds with the engine (D33).
+- The G2 student-VPN leg (Kali, D12) was completed on 2026-12-24 (see above). Remaining
+  follow-up: per-run random seeds with the engine (D33).
