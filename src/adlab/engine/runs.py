@@ -1,0 +1,305 @@
+"""Run registry: each run's persisted record, its events and the installation lock (spec §4).
+
+A run's directory holds ``run.json`` (the record: state and phase history) and ``events.jsonl``
+(one line per change). ``run.json`` is the authority: it is replaced atomically, so an
+interrupted process leaves the previous record or the new one, never half of one.
+
+Anyone may read. Changing a run requires the installation lock, which the kernel releases when
+its holder dies, so a crash never leaves a stale lock behind.
+"""
+
+from __future__ import annotations
+
+import fcntl
+import os
+import re
+from contextlib import contextmanager
+from datetime import UTC, datetime
+from typing import TYPE_CHECKING, Literal
+
+from pydantic import AwareDatetime, BaseModel, ConfigDict, Field, model_validator
+
+from adlab.engine.states import RunState, can_transition
+from adlab.errors import InvalidTransitionError, RunError, RunLockedError
+from adlab.models import Mode
+
+if TYPE_CHECKING:
+    from collections.abc import Callable, Iterator
+    from pathlib import Path
+
+    from adlab.models import ScenarioManifest
+
+RECORD_FILE = "run.json"
+EVENTS_FILE = "events.jsonl"
+LOCK_FILE = ".lock"
+TEMPORARY_SUFFIX = ".tmp"
+PRIVATE_FILE = 0o600
+PRIVATE_DIR = 0o700
+
+# The same rule as terraform/stacks/run/run.sh, which shares the run's directory. It also keeps
+# path separators and dots out, so an id can never point outside the registry.
+RUN_ID = re.compile(r"[a-z0-9][a-z0-9-]{2,62}")
+
+
+class PhaseEntry(BaseModel):
+    """One state the run entered, and when."""
+
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    state: RunState
+    at: AwareDatetime
+
+
+class RunRecord(BaseModel):
+    """What the engine knows about a run; it never holds a secret.
+
+    Attributes:
+        resources: Provider references of what the run owns, e.g. ``qemu/1001``.
+    """
+
+    # Validation errors reach the operator's screen; quoting the record would show the seed.
+    model_config = ConfigDict(extra="forbid", frozen=True, hide_input_in_errors=True)
+
+    schema_version: Literal[1] = 1
+    run_id: str
+    scenario: str
+    revision: int
+    seed: int
+    mode: Mode
+    state: RunState
+    history: tuple[PhaseEntry, ...] = Field(min_length=1)
+    resources: tuple[str, ...] = ()
+
+    @model_validator(mode="after")
+    def _state_ends_history(self) -> RunRecord:
+        # Access depends on the state (ADR-0012): a record that contradicts itself is unusable.
+        if self.history[-1].state is not self.state:
+            msg = f"state {self.state.value} is not the last one in the history"
+            raise ValueError(msg)
+        return self
+
+
+class RunEvent(BaseModel):
+    """One line of ``events.jsonl``."""
+
+    model_config = ConfigDict(frozen=True)
+
+    at: AwareDatetime
+    source: RunState | None = Field(serialization_alias="from")
+    target: RunState = Field(serialization_alias="to")
+    detail: str
+
+
+class RunRegistry:
+    """The runs of one installation, one directory per run.
+
+    Attributes:
+        root: Directory that holds the runs.
+    """
+
+    def __init__(self, root: Path, now: Callable[[], datetime] = lambda: datetime.now(UTC)) -> None:
+        self.root = root
+        self._now = now
+
+    def get(self, run_id: str) -> RunRecord:
+        """Read a run's record.
+
+        Args:
+            run_id: The run's identifier.
+
+        Returns:
+            The persisted record.
+
+        Raises:
+            RunError: If the id is invalid, the run is unknown or its record is unusable.
+        """
+        path = _run_dir(self.root, run_id) / RECORD_FILE
+        try:
+            record = RunRecord.model_validate_json(path.read_bytes())
+        except FileNotFoundError as exc:
+            msg = f"no run '{run_id}' in {self.root}"
+            raise RunError(msg) from exc
+        except (OSError, ValueError) as exc:
+            msg = f"{path}: cannot read the run's record: {exc}"
+            raise RunError(msg) from exc
+        if record.run_id != run_id:
+            msg = f"{path}: the record belongs to run '{record.run_id}'"
+            raise RunError(msg)
+        return record
+
+    def find_active(self) -> RunRecord | None:
+        """Find the run that still holds resources or may hold them.
+
+        Directories without a record (made by ``run.sh`` alone) are not the engine's runs.
+
+        Returns:
+            The run that is not DESTROYED, or ``None``.
+
+        Raises:
+            RunError: If a record is unusable: it could be the active run.
+        """
+        for path in sorted(self.root.glob(f"*/{RECORD_FILE}")):
+            record = self.get(path.parent.name)
+            if record.state is not RunState.DESTROYED:
+                return record
+        return None
+
+    @contextmanager
+    def writing(self) -> Iterator[RunWriter]:
+        """Hold the installation lock while changing runs.
+
+        Yields:
+            The writer, valid until the block ends.
+
+        Raises:
+            RunLockedError: If another operation holds the lock; it never waits.
+            RunError: If the lock file cannot be opened.
+        """
+        try:
+            self.root.mkdir(mode=PRIVATE_DIR, parents=True, exist_ok=True)
+            fd = os.open(self.root / LOCK_FILE, os.O_RDWR | os.O_CREAT, PRIVATE_FILE)
+        except OSError as exc:
+            msg = f"cannot open the installation lock: {exc}"
+            raise RunError(msg) from exc
+        try:
+            _lock(fd)
+            yield RunWriter(self, self._now)
+        finally:
+            os.close(fd)  # closing the descriptor releases the lock
+
+
+class RunWriter:
+    """Changes to runs; only :meth:`RunRegistry.writing` hands one out, with the lock held."""
+
+    def __init__(self, registry: RunRegistry, now: Callable[[], datetime]) -> None:
+        self._registry = registry
+        self._now = now
+
+    def create(self, run_id: str, manifest: ScenarioManifest) -> RunRecord:
+        """Register a new run in PLANNED.
+
+        Args:
+            run_id: Identifier of the new run.
+            manifest: The scenario manifest the run comes from.
+
+        Returns:
+            The persisted record.
+
+        Raises:
+            RunError: If the id is invalid or taken, another run is active or the write fails.
+        """
+        run_dir = _run_dir(self._registry.root, run_id)
+        active = self._registry.find_active()
+        if active is not None:
+            # Basic profile (ADR-0019): the host has room for one run at a time.
+            msg = f"run '{active.run_id}' is {active.state.value}; destroy it first"
+            raise RunError(msg)
+        _create_run_dir(run_dir)
+        entry = PhaseEntry(state=RunState.PLANNED, at=self._now())
+        record = RunRecord(
+            run_id=run_id,
+            scenario=manifest.scenario,
+            revision=manifest.revision,
+            seed=manifest.seed,
+            mode=manifest.mode,
+            state=entry.state,
+            history=(entry,),
+        )
+        event = RunEvent(at=entry.at, source=None, target=entry.state, detail="")
+        _persist(run_dir, record, event)
+        return record
+
+    def transition(self, run_id: str, state: RunState, detail: str = "") -> RunRecord:
+        """Move a run to another state.
+
+        Args:
+            run_id: The run's identifier.
+            state: The state to enter.
+            detail: Sanitized reason for the event log; never a secret.
+
+        Returns:
+            The persisted record.
+
+        Raises:
+            InvalidTransitionError: If the lifecycle does not allow the change.
+            RunError: If the run is unknown, its record is unusable or the write fails.
+        """
+        current = self._registry.get(run_id)
+        if not can_transition(current.state, state):
+            msg = f"run '{run_id}': {current.state.value} -> {state.value} is not allowed"
+            raise InvalidTransitionError(msg)
+        entry = PhaseEntry(state=state, at=self._now())
+        record = current.model_copy(update={"state": state, "history": (*current.history, entry)})
+        event = RunEvent(at=entry.at, source=current.state, target=state, detail=detail)
+        _persist(_run_dir(self._registry.root, run_id), record, event)
+        return record
+
+
+def _run_dir(root: Path, run_id: str) -> Path:
+    if not RUN_ID.fullmatch(run_id):
+        msg = f"invalid run id {run_id!r}"
+        raise RunError(msg)
+    return root / run_id
+
+
+def _lock(fd: int) -> None:
+    try:
+        fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+    except BlockingIOError as exc:
+        msg = "another adlab operation is running on this installation"
+        raise RunLockedError(msg) from exc
+
+
+def _create_run_dir(run_dir: Path) -> None:
+    try:
+        run_dir.mkdir(mode=PRIVATE_DIR, exist_ok=True)
+        # An interrupted creation leaves only the temporary record. Anything else may be the
+        # state of real VMs, which a new run must never adopt.
+        leftovers = {path.name for path in run_dir.iterdir()} - {RECORD_FILE + TEMPORARY_SUFFIX}
+    except OSError as exc:
+        msg = f"cannot create {run_dir}: {exc}"
+        raise RunError(msg) from exc
+    if leftovers:
+        msg = f"{run_dir} already exists and is not empty"
+        raise RunError(msg)
+
+
+def _persist(run_dir: Path, record: RunRecord, event: RunEvent) -> None:
+    # The record goes first: an interruption in between loses a log line, whose state and time
+    # the record's history still has. The other order would log a change that never happened.
+    try:
+        _replace(run_dir / RECORD_FILE, record.model_dump_json(indent=2) + "\n")
+        _append(run_dir / EVENTS_FILE, event.model_dump_json(by_alias=True) + "\n")
+    except OSError as exc:
+        msg = f"cannot write run '{record.run_id}': {exc}"
+        raise RunError(msg) from exc
+
+
+def _replace(path: Path, text: str) -> None:
+    temporary = path.with_name(path.name + TEMPORARY_SUFFIX)
+    # A leftover file would keep its own permissions, so it is never reused.
+    temporary.unlink(missing_ok=True)
+    _write(temporary, text, os.O_WRONLY | os.O_CREAT | os.O_EXCL)
+    temporary.replace(path)
+    _sync_directory(path.parent)
+
+
+def _append(path: Path, text: str) -> None:
+    _write(path, text, os.O_WRONLY | os.O_CREAT | os.O_APPEND)
+
+
+def _write(path: Path, text: str, flags: int) -> None:
+    fd = os.open(path, flags, PRIVATE_FILE)
+    with os.fdopen(fd, "w", encoding="utf-8") as handle:
+        handle.write(text)
+        handle.flush()
+        os.fsync(fd)
+
+
+def _sync_directory(path: Path) -> None:
+    # Without this, a power cut could undo the rename even though the file itself was synced.
+    fd = os.open(path, os.O_RDONLY | os.O_DIRECTORY)
+    try:
+        os.fsync(fd)
+    finally:
+        os.close(fd)

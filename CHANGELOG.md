@@ -8,6 +8,11 @@ uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 ## [Unreleased]
 
 ### Added
+- Run registry (`src/adlab/engine/runs.py`, plan day 31): each run's record (`run.json`: state,
+  phase history, owner-only, replaced atomically) and event log (`events.jsonl`) live in the
+  directory `run.sh` already uses. An installation-wide lock refuses a second operation, and a
+  new run is refused until the previous one is destroyed. `adlab status` reads the real record;
+  it never shows the seed, and hides the family in the blind and exam modes.
 - Study text *Active Directory Fundamentals* for AD-01 Cerberus (`docs/learn/`): a textbook-style
   PDF that teaches directories, Kerberos, SPNs, service accounts and gMSAs, and the exposure of
   poorly managed service identities, with no solution to the exercise. Its Markdown sources are
