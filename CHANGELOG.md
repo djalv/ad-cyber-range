@@ -230,7 +230,9 @@ uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   `.gitignore` rule are gone; AGENTS.md, the READMEs, `docs/evaluation.md` and the AD-01 briefing
   and `family.yaml` now state the public condition. Per-run secrets stay outside the repository.
 - CI pins PSScriptAnalyzer at 1.25.0 and installs it only when missing: reinstalling the runner's
-  loaded copy with `-Force` broke the analyzer once on main.
+  loaded copy with `-Force` broke the analyzer once on main. The job also retries a script, up to
+  three attempts, when the analyzer itself crashes with a NullReferenceException; findings and any
+  other error still fail it.
 - Daily plan: days 70–74 build the second node (milestone "M2-N — Second node", phase F10). They
   come after day 69 so no day is renumbered, and are done when the node arrives. Days 33, 60 and
   69 now count capacity per node. The project generator adds a new phase option without
