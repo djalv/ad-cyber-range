@@ -4,7 +4,10 @@ import pytest
 from typer.testing import CliRunner
 
 from adlab.cli.main import EXIT_ERROR, EXIT_FAILED, app
+from adlab.engine.runs import RunRegistry
+from adlab.engine.states import RunState
 from adlab.errors import CatalogError
+from adlab.models import ScenarioManifest
 from tests.helpers import flat
 
 runner = CliRunner()
@@ -78,13 +81,85 @@ def test_validate_empty_directory_finds_nothing(tmp_path):
     assert "no manifests found" in result.output
 
 
+@pytest.fixture
+def deploy_run(tmp_path, monkeypatch, valid_manifest):
+    """Register a run that reached PROVISIONING, in a registry the CLI reads."""
+    monkeypatch.setenv("ADLAB_RUNS_DIR", str(tmp_path))
+
+    def _deploy(mode="guided"):
+        manifest = ScenarioManifest.model_validate({**valid_manifest, "mode": mode})
+        with RunRegistry(tmp_path).writing() as writer:
+            writer.create("run-0001", manifest)
+            writer.transition("run-0001", RunState.PROVISIONING)
+
+    return _deploy
+
+
+@pytest.mark.parametrize("args", [["status"], ["status", "run-0001"]])
+def test_status_shows_the_run_and_its_phases(deploy_run, args):
+    deploy_run()
+
+    result = runner.invoke(app, args)
+
+    assert result.exit_code == 0
+    assert "run-0001" in result.output
+    assert "AD-01" in result.output
+    assert "PLANNED" in result.output
+    assert "PROVISIONING" in result.output
+
+
+def test_status_says_that_no_gate_has_a_result(deploy_run):
+    deploy_run()
+
+    result = runner.invoke(app, ["status"])
+
+    assert "Gates: no result recorded" in flat(result.output)
+
+
+@pytest.mark.parametrize("mode", ["guided", "blind"])
+def test_status_never_shows_the_seed(deploy_run, mode):
+    deploy_run(mode)
+
+    result = runner.invoke(app, ["status"])
+
+    assert "82914" not in result.output
+
+
+@pytest.mark.parametrize("mode", ["blind", "exam"])
+def test_status_hides_the_family_when_the_mode_does(deploy_run, mode):
+    deploy_run(mode)
+
+    result = runner.invoke(app, ["status"])
+
+    assert result.exit_code == 0
+    assert "AD-01" not in result.output
+    assert f"hidden in {mode} mode" in flat(result.output)
+
+
+def test_status_without_an_active_run_exits_cleanly(tmp_path, monkeypatch):
+    monkeypatch.setenv("ADLAB_RUNS_DIR", str(tmp_path))
+
+    result = runner.invoke(app, ["status"])
+
+    assert result.exit_code == 0
+    assert "no active run" in result.output
+
+
+def test_status_of_an_unknown_run_exits_with_error_code(tmp_path, monkeypatch):
+    monkeypatch.setenv("ADLAB_RUNS_DIR", str(tmp_path))
+
+    result = runner.invoke(app, ["status", "absent-run"])
+
+    assert result.exit_code == EXIT_ERROR
+    assert "no run 'absent-run'" in flat(result.output)
+
+
 @pytest.mark.parametrize(
     "args",
     [
         ["init"],
         ["plan", "AD-01"],
         ["deploy", "AD-01", "--mode", "blind", "--seed", "7"],
-        ["status"],
         ["reset", "run-1"],
         ["next"],
         ["finish", "run-1"],

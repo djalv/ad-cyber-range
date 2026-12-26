@@ -21,3 +21,15 @@ class SchemaError(AdlabError):
 
 class ManifestError(AdlabError):
     """A scenario manifest cannot be parsed as a YAML mapping."""
+
+
+class RunError(AdlabError):
+    """A run cannot be found, read, written or created."""
+
+
+class InvalidTransitionError(RunError):
+    """The lifecycle does not allow the requested state change."""
+
+
+class RunLockedError(RunError):
+    """Another operation holds the installation lock."""

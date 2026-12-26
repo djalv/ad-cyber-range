@@ -10,11 +10,14 @@ from adlab.service.catalog import list_families
 from adlab.service.environment import check_environment, environment_ready
 from adlab.service.identities import IdentitiesResult, write_identities
 from adlab.service.manifests import validate_manifests
+from adlab.service.runs import RunStatus, find_run_status
 
 __all__ = [
     "IdentitiesResult",
+    "RunStatus",
     "check_environment",
     "environment_ready",
+    "find_run_status",
     "list_families",
     "validate_manifests",
     "write_identities",

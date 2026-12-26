@@ -2,12 +2,13 @@
 
 The command surface mirrors the specification (§4.1, §13.8, §15). This module only parses
 input, calls :mod:`adlab.service` and renders the result; it holds no business rules.
-At milestone M0, ``version``, ``catalog``, ``doctor`` and ``validate`` do real work; the
+``version``, ``catalog``, ``doctor``, ``validate`` and ``status`` do real work; the other
 lifecycle commands are interface stubs that exit cleanly until their milestone lands.
 """
 
 from __future__ import annotations
 
+from datetime import UTC
 from pathlib import Path
 from typing import NoReturn
 
@@ -122,6 +123,31 @@ def validate(
         raise typer.Exit(code=EXIT_FAILED)
 
 
+@app.command()
+def status(
+    run_id: str | None = typer.Argument(None, help="Run id; current run if omitted."),
+) -> None:
+    """Show the current phase and each gate result."""
+    try:
+        run = service.find_run_status(run_id)
+    except AdlabError as exc:
+        _abort(exc)
+    if run is None:
+        console.print("no active run")
+        return
+    console.print(f"Run:    {run.run_id}")
+    console.print(f"Family: {run.scenario or f'hidden in {run.mode.value} mode'}")
+    console.print(f"Mode:   {run.mode.value}")
+    console.print(f"State:  [bold]{run.state.value}[/]")
+    table = Table(title="Phases")
+    for column in ("State", "Entered at (UTC)"):
+        table.add_column(column)
+    for entry in run.history:
+        table.add_row(entry.state.value, f"{entry.at.astimezone(UTC):%Y-%m-%d %H:%M:%S}")
+    console.print(table)
+    console.print("Gates: no result recorded [dim](automated gates arrive on plan day 36)[/]")
+
+
 # An engine step, hidden until `adlab deploy` (plan day 34) runs it as part of a run.
 @app.command(hidden=True)
 def identities(
@@ -168,14 +194,6 @@ def deploy(
     seed: int | None = typer.Option(None, help="Reproducible seed; random if omitted."),
 ) -> None:
     """Provision and configure a run; access is released only after the gates pass."""
-    _not_implemented("M1")
-
-
-@app.command()
-def status(
-    run_id: str | None = typer.Argument(None, help="Run id; current run if omitted."),
-) -> None:
-    """Show the current phase and each gate result."""
     _not_implemented("M1")
 
 
