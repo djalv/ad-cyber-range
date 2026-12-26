@@ -1,0 +1,13 @@
+---
+# CI only, while Ansible Galaxy is down: the collections of requirements.yml from their official
+# repositories, pinned by commit. Keep each version inside the range requirements.yml allows.
+collections:
+  - name: https://github.com/ansible-collections/microsoft.ad.git
+    type: git
+    version: 0449b870af3054ea8b02c5d5b70764138ce34bb7  # 1.12.1
+  - name: https://github.com/ansible-collections/ansible.windows.git
+    type: git
+    version: c3f26bb4fa1b3a08ee2c045d2fdd53e1df171d19  # 2.8.0
+  - name: https://github.com/ansible-collections/community.general.git
+    type: git
+    version: 2ef0d717486bc16bd876d5a0f314e111df467c03  # 10.7.9

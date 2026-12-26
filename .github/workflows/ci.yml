@@ -103,8 +103,22 @@ jobs:
             Install-Module PSScriptAnalyzer -RequiredVersion $version -Scope CurrentUser -Force
           }
           Import-Module PSScriptAnalyzer -RequiredVersion $version
-          $findings = $files | ForEach-Object {
-            Invoke-ScriptAnalyzer -Path $_ -Settings ./PSScriptAnalyzerSettings.psd1
+          # The analyzer itself crashes now and then with a NullReferenceException, on scripts that
+          # did not change (about one run in three since 2026-12-22). Only that crash is retried;
+          # any other error, and every finding, still fails the job.
+          $maxAttempts = 3
+          $findings = foreach ($file in $files) {
+            for ($attempt = 1; ; $attempt++) {
+              try {
+                $result = Invoke-ScriptAnalyzer -Path $file -Settings ./PSScriptAnalyzerSettings.psd1
+                $result
+                break
+              } catch [System.NullReferenceException] {
+                # Write-Host, not Write-Output: anything on the output stream becomes a finding.
+                Write-Host "::warning::PSScriptAnalyzer crashed on $file (attempt $attempt of $maxAttempts)"
+                if ($attempt -ge $maxAttempts) { throw }
+              }
+            }
           }
           $findings | Format-Table -AutoSize
           if ($findings) { exit 1 }
