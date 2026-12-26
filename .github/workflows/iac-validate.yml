@@ -107,8 +107,17 @@ jobs:
       - name: yamllint
         run: yamllint -c .yamllint .
       # ansible-lint looks for requirements.yml only in the standard places at the root.
+      # A Galaxy outage must not block every merge. The fallback runs only when Galaxy does not
+      # answer, so a mistake in requirements.yml still fails here. --no-deps: resolving
+      # dependencies would ask Galaxy again, and the three collections are all listed.
       - name: Collections the playbooks use
-        run: ansible-galaxy collection install -r ansible/collections/requirements.yml
+        run: |
+          if curl -fsS -o /dev/null --max-time 20 --retry 2 https://galaxy.ansible.com/api/; then
+            ansible-galaxy collection install -r ansible/collections/requirements.yml
+          else
+            echo "::warning::Ansible Galaxy is down; installing the collections from GitHub"
+            ansible-galaxy collection install --no-deps -r ansible/collections/requirements-git.yml
+          fi
       - name: ansible-lint
         env:
           ANSIBLE_ROLES_PATH: ansible/roles  # ansible/ansible.cfg is not read from the root

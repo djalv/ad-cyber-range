@@ -233,6 +233,8 @@ uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   loaded copy with `-Force` broke the analyzer once on main. The job also retries a script, up to
   three attempts, when the analyzer itself crashes with a NullReferenceException; findings and any
   other error still fail it.
+- CI installs the Ansible collections from their official repositories, pinned by commit
+  (`ansible/collections/requirements-git.yml`), when Ansible Galaxy is down.
 - Daily plan: days 70–74 build the second node (milestone "M2-N — Second node", phase F10). They
   come after day 69 so no day is renumbered, and are done when the node arrives. Days 33, 60 and
   69 now count capacity per node. The project generator adds a new phase option without
