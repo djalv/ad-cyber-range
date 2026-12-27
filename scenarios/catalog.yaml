@@ -1,7 +1,7 @@
 # Machine-readable index of the 32 scenario families.
 # Codenames are family labels, not the generated domain names. `status`:
-#   stable        — piloted and released
-#   experimental  — manifest exists, human pilot pending
+#   validated     — piloted, and released on the current images
+#   experimental  — its lab exists or is being built; human pilot pending
 #   planned       — reserved in the catalog, not yet authored
 # VM counts exclude the IaC controller and the attacker/training station.
 ---

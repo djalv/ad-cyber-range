@@ -6,14 +6,29 @@ from typing import TYPE_CHECKING
 
 from adlab.engine.catalog import find_family, load_catalog
 from adlab.errors import CatalogError, CompileError, InstallationError, ManifestError
-from adlab.models import FamilyDefinition, Installation, ScenarioManifest
+from adlab.models import Engagement, FamilyDefinition, Installation, ScenarioManifest
 from adlab.service.files import load_document
 from adlab.settings import CATALOG_PATH, SCENARIOS_DIR, SCHEMAS_DIR
+from adlab.validation.curriculum import CONTRACT_FILE
 
 if TYPE_CHECKING:
     from pathlib import Path
 
+    from adlab.models import Family
+
 EXAMPLE_INSTALLATION = SCHEMAS_DIR / "installation.example.yaml"
+
+
+def load_families() -> list[Family]:
+    """Load the repository's catalog.
+
+    Returns:
+        The families, in catalog order.
+
+    Raises:
+        CatalogError: If the catalog cannot be loaded.
+    """
+    return load_catalog(CATALOG_PATH)
 
 
 def load_scenario(scenario: str) -> tuple[ScenarioManifest, FamilyDefinition]:
@@ -51,11 +66,28 @@ def find_scenario_dir(scenario: str) -> Path:
     Raises:
         CatalogError: If the scenario is not in the catalog.
     """
-    entry = find_family(load_catalog(CATALOG_PATH), scenario)
+    entry = find_family(load_families(), scenario)
     if entry is None:
         msg = f"no scenario {scenario!r} in the catalog; `adlab catalog` lists them"
         raise CatalogError(msg)
     return SCENARIOS_DIR / f"{entry.id}-{entry.codename.lower()}"
+
+
+def load_window(scenario: str) -> int:
+    """Load how long a family's engagement lasts.
+
+    Args:
+        scenario: The family's identifier, e.g. ``AD-01``.
+
+    Returns:
+        Minutes.
+
+    Raises:
+        CatalogError: If the scenario is not in the catalog.
+        ManifestError: If its contract is missing or gives no window.
+    """
+    path = find_scenario_dir(scenario) / CONTRACT_FILE
+    return load_document(path, Engagement, ManifestError).window.duration_minutes
 
 
 def load_installation(path: Path) -> Installation:

@@ -1,41 +1,47 @@
 """`adlab` command-line interface.
 
 The command surface mirrors the specification (§4.1, §13.8, §15). This module only parses
-input, calls :mod:`adlab.service` and renders the result; it holds no business rules.
-``version``, ``catalog``, ``doctor``, ``validate``, ``plan``, ``deploy``, ``status``, ``reset``,
-``destroy`` and ``vpn`` do real work; the other lifecycle commands are interface stubs that exit
-cleanly until their milestone lands.
+input, calls :mod:`adlab.service` and hands the result to :mod:`adlab.cli.output`; it holds no
+business rules. The commands under "interface stubs" exit cleanly until their milestone lands.
 """
 
 from __future__ import annotations
 
 import signal
 from contextlib import contextmanager
-from datetime import UTC, timedelta
 from functools import partial
 from pathlib import Path
 from typing import TYPE_CHECKING, NoReturn
 
 import typer
-from rich.console import Console
 from rich.markup import escape
-from rich.table import Table
 
 from adlab import __version__, service
+from adlab.cli.output import (
+    console,
+    describe_family,
+    describe_plan,
+    display_path,
+    errors,
+    print_catalog,
+    print_checks,
+    print_deployed,
+    print_json,
+    print_logs,
+    print_plan,
+    print_status,
+    print_validation,
+)
 from adlab.errors import AdlabError, CapacityError, DeploymentError, DestructionError
 from adlab.models import HARDENED_VARIANT, Mode, Placement, TrainingLevel
 
 if TYPE_CHECKING:
     from collections.abc import Iterator
 
-    from adlab.service import CompiledRun, DeployedRun, GateResult
-
 EXIT_FAILED = 1  # the command ran and found problems (invalid manifest, not enough RAM)
 EXIT_ERROR = 2  # the command could not run (unreadable catalog or schema)
 
-STATUS_STYLE = {"stable": "green", "experimental": "yellow", "planned": "dim"}
-MIB_PER_GIB = 1024
-VERDICT_STYLE = {"PASS": "green", "WARN": "yellow", "FAIL": "red", "UNKNOWN": "red"}
+JSON_OPTION = typer.Option(False, "--json", help="Print JSON, for scripts.")
 
 app = typer.Typer(
     name="adlab",
@@ -50,16 +56,17 @@ assistant_app = typer.Typer(
 app.add_typer(vpn_app, name="vpn")
 app.add_typer(assistant_app, name="assistant")
 
-console = Console()
-
 
 # ── commands with behavior ──────────────────────────────────────────────────────────────
 
 
 @app.command()
-def version() -> None:
+def version(as_json: bool = JSON_OPTION) -> None:
     """Print the adlab version."""
-    console.print(f"adlab {__version__}")
+    if as_json:
+        print_json({"version": __version__})
+    else:
+        console.print(f"adlab {__version__}")
 
 
 @app.command()
@@ -67,42 +74,29 @@ def catalog(
     level: TrainingLevel | None = typer.Option(
         None, case_sensitive=False, help="Show only one training level."
     ),
+    as_json: bool = JSON_OPTION,
 ) -> None:
-    """List the scenario families from scenarios/catalog.yaml."""
+    """List the scenario families, their status and whether each fits this installation."""
     try:
-        families = service.list_families(level)
+        entries = [(family, service.check_fit(family)) for family in service.list_families(level)]
     except AdlabError as exc:
         _abort(exc)
-    table = Table(title="AD Cyber Range — Scenario Catalog")
-    for column in ("ID", "Codename", "Level", "VMs", "Theme", "Status"):
-        table.add_column(column, justify="right" if column == "VMs" else "left")
-    for family in families:
-        style = STATUS_STYLE.get(family.status.value, "white")
-        table.add_row(
-            family.id,
-            family.codename,
-            family.level.value,
-            str(family.vms),
-            family.theme,
-            f"[{style}]{family.status.value}[/]",
-        )
-    console.print(table)
-    console.print(f"[dim]{len(families)} families[/]")
+    if as_json:
+        print_json({"families": [describe_family(*entry) for entry in entries]})
+    else:
+        print_catalog(entries)
 
 
 @app.command()
-def doctor() -> None:
+def doctor(as_json: bool = JSON_OPTION) -> None:
     """Check the control environment without changing anything; exit 1 if not ready."""
     checks = service.check_environment()
-    table = Table(title="adlab doctor")
-    for column in ("Check", "Verdict", "Detail"):
-        table.add_column(column)
-    for check in checks:
-        style = VERDICT_STYLE[check.verdict.value]
-        table.add_row(check.name, f"[{style}]{check.verdict.value}[/]", escape(check.detail))
-    console.print(table)
-    console.print("[dim]Backend, VPN and firewall probes arrive with the adapters (M1).[/]")
-    if not service.environment_ready(checks):
+    ready = service.environment_ready(checks)
+    if as_json:
+        print_json({"ready": ready, "checks": checks})
+    else:
+        print_checks(checks)
+    if not ready:
         raise typer.Exit(code=EXIT_FAILED)
 
 
@@ -111,25 +105,20 @@ def validate(
     paths: list[Path] | None = typer.Argument(
         None, help="Manifest files or directories; defaults to every scenario."
     ),
+    as_json: bool = JSON_OPTION,
 ) -> None:
     """Validate scenario manifests against the schema and model invariants; exit 1 on failure."""
     try:
         results = service.validate_manifests(tuple(paths or ()))
     except AdlabError as exc:
         _abort(exc)
-    if not results:
-        console.print("[yellow]no manifests found[/]")
-        return
-    for result in results:
-        if result.ok:
-            console.print(f"  [green]ok[/]   {_display_path(result.path)}")
-            continue
-        console.print(f"  [red]FAIL[/] {_display_path(result.path)}")
-        for error in result.errors:
-            console.print(f"         - {escape(error)}")
-    failed = sum(not result.ok for result in results)
-    console.print(f"\n{len(results) - failed}/{len(results)} scenario files valid")
-    if failed:
+    valid = all(result.ok for result in results)
+    if as_json:
+        files = [{"path": result.path, "errors": result.errors} for result in results]
+        print_json({"valid": valid, "files": files})
+    else:
+        print_validation(results)
+    if not valid:
         raise typer.Exit(code=EXIT_FAILED)
 
 
@@ -140,6 +129,7 @@ def plan(
     out: Path | None = typer.Option(
         None, "--out", help="Existing directory to write the Terraform and Ansible files to."
     ),
+    as_json: bool = JSON_OPTION,
 ) -> None:
     """Show the VMs, memory, storage and networks of a run without creating it."""
     if out is not None:
@@ -147,41 +137,60 @@ def plan(
     try:
         run = service.plan_run(scenario, placement, out)
     except CapacityError as exc:
-        console.print(f"[red]does not fit:[/] {escape(str(exc))}")
+        errors.print(f"[red]does not fit:[/] {escape(str(exc))}")
         raise typer.Exit(code=EXIT_FAILED) from exc
     except AdlabError as exc:
         _abort(exc)
-    _print_plan(run)
+    if as_json:
+        print_json(describe_plan(run))
+        return
+    print_plan(run)
     if out is not None:
-        console.print(f"\nTerraform variables and Ansible inventory in {_display_path(out)}")
+        console.print(f"\nTerraform variables and Ansible inventory in {display_path(out)}")
 
 
 @app.command()
 def status(
     run_id: str | None = typer.Argument(None, help="Run id; current run if omitted."),
+    as_json: bool = JSON_OPTION,
 ) -> None:
-    """Show the current phase and each gate result."""
+    """Show a run's state, each gate's result, its access and time left, and why it stopped."""
     try:
         run = service.find_run_status(run_id)
     except AdlabError as exc:
         _abort(exc)
-    if run is None:
+    if as_json:
+        print_json(run)
+    elif run is None:
         console.print("no active run")
-        return
-    console.print(f"Run:    {run.run_id}")
-    console.print(f"Family: {run.scenario or f'hidden in {run.mode.value} mode'}")
-    console.print(f"Mode:   {run.mode.value}")
-    console.print(f"State:  [bold]{run.state.value}[/]")
-    table = Table(title="Phases")
-    for column in ("State", "Entered at (UTC)"):
-        table.add_column(column)
-    for entry in run.history:
-        table.add_row(entry.state.value, f"{entry.at.astimezone(UTC):%Y-%m-%d %H:%M:%S}")
-    console.print(table)
-    if run.gates:
-        _print_gates(run.gates)
     else:
-        console.print("Gates: no result recorded")
+        print_status(run)
+
+
+@app.command()
+def logs(
+    run_id: str = typer.Argument(..., help="Run id."),
+    phase: str | None = typer.Argument(None, help="Phase to show; lists them if omitted."),
+    reveal: bool = typer.Option(
+        False, "--reveal", help="Read them although they give away the family the mode hides."
+    ),
+    as_json: bool = JSON_OPTION,
+) -> None:
+    """List the logs of a run's phases, or show one; secrets were masked as they were written."""
+    try:
+        if phase is None:
+            found = service.list_run_logs(run_id, reveal=reveal)
+        else:
+            text = service.read_run_log(run_id, phase, reveal=reveal)
+    except AdlabError as exc:
+        _abort(exc)
+    if as_json:
+        content = {"logs": found} if phase is None else {"phase": phase, "text": text}
+        print_json({"run_id": run_id, **content})
+    elif phase is None:
+        print_logs(found)
+    else:
+        typer.echo(text, nl=False)
 
 
 @app.command()
@@ -220,7 +229,7 @@ def deploy(  # noqa: PLR0913, PLR0917  # the options the specification gives the
         action = partial(service.deploy_run, request)
     with _changing_a_run():
         run = action(on_step=_print_step)
-    _print_deployed(run)
+    print_deployed(run)
 
 
 @app.command()
@@ -228,7 +237,21 @@ def reset(run_id: str = typer.Argument(..., help="Run id.")) -> None:
     """Destroy a run and deploy the same exercise again, as a new run with new passwords."""
     with _changing_a_run():
         run = service.reset_run(run_id, on_step=_print_step)
-    _print_deployed(run)
+    print_deployed(run)
+
+
+@app.command(name="next")
+def next_scenario(
+    mode: Mode = typer.Option(Mode.blind, help="Disclosure level."),
+    variant: str = typer.Option(HARDENED_VARIANT, help="Exercise variant, e.g. default."),
+    destroy: str | None = typer.Option(
+        None, metavar="RUN_ID", help="The active run, to destroy it although it is not finished."
+    ),
+) -> None:
+    """Destroy the finished run and deploy a family nobody has trained here yet."""
+    with _changing_a_run():
+        run = service.next_run(mode, variant, destroy, on_step=_print_step)
+    print_deployed(run)
 
 
 @app.command()
@@ -283,10 +306,10 @@ def identities(
         result = service.write_identities(manifest, out)
     except AdlabError as exc:
         _abort(exc)
-    identities_file = _display_path(result.identities_path)
+    identities_file = display_path(result.identities_path)
     console.print(
         f"{result.users} identities for {result.domain} in {identities_file}; "
-        f"{result.new_passwords} new passwords in {_display_path(result.passwords_path)}"
+        f"{result.new_passwords} new passwords in {display_path(result.passwords_path)}"
     )
 
 
@@ -297,12 +320,6 @@ def identities(
 def init() -> None:
     """Interactive environment configuration."""
     _not_implemented("M0/M1")
-
-
-@app.command(name="next")
-def next_scenario(mode: Mode = typer.Option(Mode.blind, help="Disclosure level.")) -> None:
-    """Advance to the next validated scenario (never destroys an active session implicitly)."""
-    _not_implemented("M6")
 
 
 @app.command()
@@ -359,70 +376,13 @@ def _not_implemented(milestone: str) -> None:
     raise typer.Exit(code=0)
 
 
-def _print_plan(run: CompiledRun) -> None:
-    networks = {vm.segment.value: vm.vlan_id for vm in run.vms}
-    images = {vm.template.value: vm.template_vm_id for vm in run.vms}
-    console.print(f"Run:      {run.run_id} [dim](the next free id; nothing is created)[/]")
-    console.print(f"Scenario: {run.scenario}, revision {run.revision}")
-    console.print(f"Domain:   {run.dns_domain}")
-    console.print(
-        f"Networks: {', '.join(f'{name} (VLAN {vlan})' for name, vlan in networks.items())}"
-    )
-    console.print(f"Images:   {', '.join(f'{name} ({vm_id})' for name, vm_id in images.items())}")
-    table = Table()
-    for column in ("VM", "Role", "Segment", "Address", "vCPU", "RAM", "Disk"):
-        table.add_column(column, justify="right" if column in {"vCPU", "RAM", "Disk"} else "left")
-    for vm in run.vms:
-        table.add_row(
-            vm.name,
-            vm.role,
-            vm.segment.value,
-            str(vm.address.ip),
-            str(vm.cores),
-            f"{vm.memory_mb / MIB_PER_GIB:g} GB",
-            f"{vm.disk_gb} GB",
-        )
-    console.print(table)
-    for load in run.loads:
-        needed, available = load.needed_mb / MIB_PER_GIB, load.available_mb / MIB_PER_GIB
-        console.print(f"RAM:      {needed:g} of {available:.1f} GB available on {load.node}")
-    console.print(f"Disk:     {sum(vm.disk_gb for vm in run.vms)} GB")
-    console.print(f"Time:     about {round(run.estimated_time / timedelta(minutes=1))} min")
-
-
 def _refuse_deploy_options() -> NoReturn:
-    console.print("[red]error:[/] give a scenario and its options, or --resume RUN_ID alone")
+    errors.print("[red]error:[/] give a scenario and its options, or --resume RUN_ID alone")
     raise typer.Exit(code=EXIT_ERROR)
 
 
 def _print_step(run_id: str, step: str) -> None:
     console.print(f"{run_id}: {step}")
-
-
-def _print_deployed(run: DeployedRun) -> None:
-    console.print(f"Run:    {run.run_id}")
-    console.print(f"Family: {run.scenario or f'hidden in {run.mode.value} mode'}")
-    if run.seed is not None:
-        console.print(f"Seed:   {run.seed}")
-    console.print(f"State:  [bold]{run.state.value}[/]")
-    console.print(f"Logs:   {_display_path(run.logs_dir)}")
-    _print_gates(run.gates)
-    console.print(
-        f"Open it to its student with: adlab vpn export {run.run_id} --public-key KEY",
-        soft_wrap=True,
-    )
-
-
-def _print_gates(results: tuple[GateResult, ...]) -> None:
-    table = Table(title="Gates")
-    for column in ("Gate", "Check", "Verdict", "Evidence"):
-        table.add_column(column)
-    for result in results:
-        verdict = result.verdict.value
-        style = VERDICT_STYLE[verdict]
-        evidence = escape(result.evidence)
-        table.add_row(result.gate.value, result.id, f"[{style}]{verdict}[/]", evidence)
-    console.print(table)
 
 
 @contextmanager
@@ -433,7 +393,7 @@ def _changing_a_run() -> Iterator[None]:
             yield
     except (CapacityError, DeploymentError, DestructionError) as exc:
         message = "\n".join([str(exc), *getattr(exc, "__notes__", ())])
-        console.print(f"[red]failed:[/] {escape(message)}")
+        errors.print(f"[red]failed:[/] {escape(message)}", soft_wrap=True)
         raise typer.Exit(code=EXIT_FAILED) from exc
     except AdlabError as exc:
         _abort(exc)
@@ -458,20 +418,13 @@ def _interrupted_by_signals() -> Iterator[None]:
 
 def _require_directory(path: Path) -> None:
     if not path.is_dir():
-        console.print(f"[red]error:[/] {escape(str(path))} is not a directory")
+        errors.print(f"[red]error:[/] {escape(str(path))} is not a directory")
         raise typer.Exit(code=EXIT_ERROR)
 
 
 def _abort(error: AdlabError) -> NoReturn:
-    console.print(f"[red]error:[/] {escape(str(error))}")
+    errors.print(f"[red]error:[/] {escape(str(error))}", soft_wrap=True)
     raise typer.Exit(code=EXIT_ERROR)
-
-
-def _display_path(path: Path) -> str:
-    try:
-        return str(path.resolve().relative_to(Path.cwd()))
-    except ValueError:
-        return str(path)
 
 
 if __name__ == "__main__":

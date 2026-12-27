@@ -29,7 +29,7 @@ pip install -e ".[dev]"
 ```bash
 adlab version
 adlab doctor                  # checks dependencies and loads the catalog, changing nothing
-adlab catalog                 # lists the 32 families
+adlab catalog                 # lists the 32 families, and which fit this installation
 adlab catalog --level advanced
 adlab validate                # validates every manifest.yaml and family.yaml (same as make validate)
 make test                     # tests with the coverage floor
@@ -68,8 +68,9 @@ adlab destroy <run-id>                    # delete its VMs, check that none is l
 
 It starts by trying the lab's boundary from every segment, before any VM exists, and ends in
 READY after gates G0 to G5 pass (`adlab status` shows the verdicts). A boundary with a way out
-quarantines the run: close it, destroy the run and deploy again. What each phase said is in
-`~/.local/share/adlab/runs/<run-id>/logs/`. `adlab destroy` works from any state and needs no admin
+quarantines the run: close it, destroy the run and deploy again. `adlab logs <run-id>` shows what each
+phase said, and [the command line](./command-line.md#when-a-deployment-stops) explains what to do after
+a failure. `adlab destroy` works from any state and needs no admin
 path; what it reports and does not delete is explained in
 [left-over VMs and disks](./proxmox-automation-account.md#left-over-vms-and-disks).
 

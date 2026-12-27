@@ -7,39 +7,47 @@ import-linter, see ``pyproject.toml``).
 """
 
 from adlab.engine.compiler import CompiledRun
+from adlab.preflight import Check
 from adlab.service.access import export_access, revoke_access
-from adlab.service.catalog import list_families
-from adlab.service.deployments import (
-    DeployedRun,
-    DeploymentRequest,
-    deploy_run,
-    reset_run,
-    resume_run,
-)
+from adlab.service.catalog import Fit, check_fit, list_families
+from adlab.service.deployments import DeployedRun, deploy_run, reset_run, resume_run
 from adlab.service.destructions import DestroyedRun, destroy_run
 from adlab.service.environment import check_environment, environment_ready
 from adlab.service.identities import IdentitiesResult, write_identities
 from adlab.service.manifests import validate_manifests
 from adlab.service.plans import plan_run
-from adlab.service.runs import RunStatus, find_run_status
+from adlab.service.requests import DeploymentRequest
+from adlab.service.run_logs import RunLog, list_run_logs, read_run_log
+from adlab.service.runs import RunStatus, StudentAccess, find_run_status
+from adlab.service.switches import next_run
 from adlab.validation.gates import GateResult
+from adlab.validation.manifest_check import ManifestResult
 
 __all__ = [
+    "Check",
     "CompiledRun",
     "DeployedRun",
     "DeploymentRequest",
     "DestroyedRun",
+    "Fit",
     "GateResult",
     "IdentitiesResult",
+    "ManifestResult",
+    "RunLog",
     "RunStatus",
+    "StudentAccess",
     "check_environment",
+    "check_fit",
     "deploy_run",
     "destroy_run",
     "environment_ready",
     "export_access",
     "find_run_status",
     "list_families",
+    "list_run_logs",
+    "next_run",
     "plan_run",
+    "read_run_log",
     "reset_run",
     "resume_run",
     "revoke_access",

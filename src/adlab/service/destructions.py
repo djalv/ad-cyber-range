@@ -12,6 +12,7 @@ from adlab.engine.states import ACCESS_OPEN_STATES, RunState
 from adlab.errors import AdlabError, DestructionError, ProviderError, RunError
 from adlab.service.backends import build_backend
 from adlab.service.containment import destroy_own_vms, remove_probes
+from adlab.service.gates import HIDDEN_FAMILY_MODES
 from adlab.service.steps import Steps
 from adlab.settings import runs_dir
 
@@ -68,7 +69,7 @@ def destroy_run(
         if record.state is not RunState.PLANNED:  # a planned run never reached the provider
             backend = backend or build_backend()
             _enter_destroying(record, writer)
-            unseen = _remove_resources(run_id, writer, run_dir, backend, on_step)
+            unseen = _remove_resources(record, writer, run_dir, backend, on_step)
         _delete_secrets(run_dir)
         detail = f"left-over disks of {', '.join(unseen)} not checked" if unseen else ""
         writer.transition(run_id, RunState.DESTROYED, detail)
@@ -86,17 +87,20 @@ def _enter_destroying(record: RunRecord, writer: RunWriter) -> None:
 
 
 def _remove_resources(
-    run_id: str,
+    record: RunRecord,
     writer: RunWriter,
     run_dir: Path,
     backend: Backend,
     on_step: StepListener | None,
 ) -> tuple[str, ...]:
+    run_id = record.run_id
     provisioner = backend.provisioner
     steps = Steps(run_dir, backend.secrets, on_step)
+    steps.hides_reasons = record.mode in HIDDEN_FAMILY_MODES
     try:
         with steps.step(DESTRUCTION_STEP) as log:
             backend.gateway.revoke()
+            writer.record_access(run_id, is_open=False)
             backend.gateway.close_admin_path()  # a killed deployment may have left it open
             remove_probes(run_id, run_dir, provisioner, log)
             destroy_own_vms(run_id, run_dir, provisioner, log)
@@ -111,7 +115,7 @@ def _remove_resources(
     except (AdlabError, OSError, KeyboardInterrupt) as exc:
         detail = steps.describe_failure(exc)
         writer.transition(run_id, RunState.FAILED, detail)
-        msg = f"{detail}\nlog: {steps.log_path}\nthen run again: adlab destroy {run_id}"
+        msg = f"{detail}\nread why: {steps.log_command}\nthen run again: adlab destroy {run_id}"
         raise DestructionError(msg) from exc
     return inventory.unseen_disks
 

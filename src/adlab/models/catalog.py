@@ -12,9 +12,11 @@ from adlab.models.scenario import MAX_VM_BUDGET, SCENARIO_ID_PATTERN, TrainingLe
 class FamilyStatus(str, Enum):
     """Publication status of a family (spec §10.2)."""
 
-    stable = "stable"
-    experimental = "experimental"
     planned = "planned"
+    experimental = "experimental"
+    validated = "validated"
+    awaiting_regression = "awaiting regression"
+    retired = "retired"
 
 
 class Family(BaseModel):
