@@ -194,6 +194,7 @@ class Terraform:
             # Ctrl+C reaches the whole terminal group; a second signal would make terraform quit
             # without saving its state, so only _stopping sends one.
             start_new_session=True,
+            umask=0o077,  # the state and the saved plan hold passwords
         ) as process:
             with _stopping(process, log) as output:
                 for line in output:

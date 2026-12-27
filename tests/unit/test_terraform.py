@@ -3,6 +3,7 @@
 import json
 import os
 import shutil
+import stat
 
 import pytest
 
@@ -210,6 +211,18 @@ def test_missing_terraform_is_reported(terraform, run_dir, monkeypatch, tmp_path
 
     with pytest.raises(ProviderError, match="terraform is not on PATH"):
         terraform.plan(run_dir, ListLog())
+
+
+def test_state_is_readable_by_its_owner_only(fake, terraform, run_dir):
+    # Terraform creates it with the process's umask, and it holds the run's first passwords.
+    install(fake, '#!/bin/sh\necho state >"$FAKE/terraform.tfstate"\n')
+    previous = os.umask(0o022)
+    try:
+        terraform.apply(run_dir, ListLog())
+    finally:
+        os.umask(previous)
+
+    assert stat.S_IMODE((fake / "terraform.tfstate").stat().st_mode) == 0o600
 
 
 def test_interrupted_apply_lets_terraform_save_its_state(fake, terraform, run_dir):
