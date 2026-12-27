@@ -1,29 +1,49 @@
 """The playbooks the engine runs, against the families that name them."""
 
+import re
+
 import pytest
 import yaml
 
+from adlab.engine.naming import COMPANY_WORDS
 from adlab.settings import REPO_ROOT, SCENARIOS_DIR
 
 PLAYBOOKS = REPO_ROOT / "ansible" / "playbooks"
+ROLES = REPO_ROOT / "ansible" / "roles"
+REUSABLE_ROLE_FILES = sorted(
+    path
+    for path in ROLES.rglob("*.yml")
+    if not path.relative_to(ROLES).parts[0].startswith("scenario_")
+)
 FAMILIES = sorted(SCENARIOS_DIR.glob("AD-*/family.yaml"))
 
-pytestmark = pytest.mark.parametrize("family", FAMILIES, ids=lambda path: path.parent.name)
+each_family = pytest.mark.parametrize("family", FAMILIES, ids=lambda path: path.parent.name)
 
 
 def phases_of(family):
     return yaml.safe_load(family.read_text(encoding="utf-8"))["phases"]
 
 
+@each_family
 def test_every_phase_has_a_playbook_that_applies_its_role(family):
     for phase in phases_of(family):
         plays = yaml.safe_load((PLAYBOOKS / f"{phase}.yml").read_text(encoding="utf-8"))
         assert [role["role"] for play in plays for role in play["roles"]] == [phase]
 
 
+@each_family
 def test_family_starts_with_the_shared_baseline_in_order(family):
     # A member needs the domain before it can use a service account of the domain.
     site = yaml.safe_load((PLAYBOOKS / "site.yml").read_text(encoding="utf-8"))
     baseline = [play["ansible.builtin.import_playbook"].removesuffix(".yml") for play in site]
 
     assert phases_of(family)[: len(baseline)] == baseline
+
+
+@pytest.mark.parametrize("path", REUSABLE_ROLE_FILES, ids=lambda path: str(path.relative_to(ROLES)))
+def test_role_names_no_directory_path_of_one_seed(path):
+    # The run's domain and its company's OU change with the seed; AD-01's own gives Polaris.
+    settings = str(yaml.safe_load(path.read_text(encoding="utf-8")))
+    names = "|".join(COMPANY_WORDS)
+
+    assert re.findall(rf"(?:OU|DC)=(?:{names})|(?:{names})\.test", settings, re.IGNORECASE) == []
