@@ -9,6 +9,10 @@ questions (answers in an appendix).
 |---|---|---|---|
 | *Active Directory Fundamentals: Identity, Kerberos and Service Accounts* | AD-01 Cerberus | [`AD-Fundamentals-Cerberus.pdf`](./AD-Fundamentals-Cerberus.pdf) | [`ad-01-cerberus/`](./ad-01-cerberus/) |
 
+The other Fundamental families (AD-02 to AD-08) get theirs on days 75–81 of the
+[daily plan](../planning/), each one after the family is built and before its training. The AD-01
+text is the foundation: the later ones assume it and teach what their family adds.
+
 ## What a study text never contains
 
 A study text prepares a student for an engagement; it does not do the engagement for them. In

@@ -18,6 +18,9 @@ uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   poorly managed service identities, with no solution to the exercise. Its Markdown sources are
   built by `make textbook` (`tools/textbook/`, headless Chromium); the `tools` extra now pins
   markdown and pypdf.
+- Daily plan: days 75–81 write one study text per remaining Fundamental family (AD-02 to AD-08,
+  phase F11), modeled on the AD-01 one. They are appended so no day is renumbered, and each is done
+  before its family's training, whose first step is now to read it.
 - Repository scaffolding for milestone **M0 — Foundation**: the `adlab` CLI skeleton with the
   command surface from the specification, the scenario and installation JSON Schemas, Pydantic
   manifest models, the 32-family catalog index with the AD-01 (Cerberus) and AD-03 (Echo)

@@ -19,9 +19,9 @@ from tools.planning.issues import TITLE_PATTERN
 
 TITLE = "AD Cyber Range"
 SHORT_DESCRIPTION = (
-    "Daily build and training plan: 65 tasks from 2026-12-03 to 2027-02-09 across four milestones."
+    "Daily build and training plan: 77 tasks from 2026-12-03 to 2027-02-21 across five milestones."
 )
-END = dt.date(2027, 2, 14)
+END = dt.date(2027, 2, 21)
 
 # (name, color, description, GitHub default it replaces). Keeping the default option ids keeps
 # the built-in "item closed" and "pull request merged" workflows landing on Done.
@@ -44,6 +44,7 @@ PHASE_COLORS = [
     "BLUE",
     "GREEN",
     "ORANGE",
+    "YELLOW",
     "GRAY",
 ]
 KIND_OPTIONS = [
@@ -123,11 +124,13 @@ VIEWS = [
 README = """\
 # AD Cyber Range — build and training plan
 
-One issue per plan day, **D01 to D74** (Thu 2026-12-03 → Sun 2027-02-14), generated from
+One issue per plan day, **D01 to D81** (Thu 2026-12-03 → Sun 2027-02-21), generated from
 `docs/planning/AD-Cyber-Range_Daily-Plan.xlsx`. The issue says *what* to do (steps, done-when,
 dependencies, risks); this project says *when* and *where it stands*. The four holiday days
 (Dec 24–25, Dec 31–Jan 1) have no issue. Days 70–74, the second node (ADR-0024), come last so
 no day is renumbered: do them when the node arrives and move their **Week** to when you do.
+Days 75–81, the study texts, come last for the same reason: do each one after its family is built
+and before that family's training; their **Week** says when, not their planned date.
 
 ## Daily routine (3–4 h)
 
@@ -154,15 +157,15 @@ instead, so the Roadmap shows the slip honestly. Light days and Sunday reviews a
 | Field | Meaning |
 |---|---|
 | Status | Backlog → Today → In review → Done, or Blocked |
-| Day | Plan day number (1–74); the issue title starts with it |
+| Day | Plan day number (1–81); the issue title starts with it |
 | Planned date | Baseline date from the plan; never edited |
 | Week | Mon–Sun iteration; week 1 is the short Thu–Sun start. Move this when you slip |
-| Phase | F0 Preparation … F10 Second node, plus the review routine |
+| Phase | F0 Preparation … F11 Study texts, plus the review routine |
 | Kind | Build, Training or Review |
 | Estimate (h) / Actual (h) | Planned vs. real effort, to calibrate later phases |
 
 Milestones: **M0 Foundation** (Dec 18), **M1 MVP** (Jan 18), **M1-C/D Engagement and AI review**
-(Jan 25), **M5 Fundamental catalog** (Feb 9).
+(Jan 25), **M5 Fundamental catalog** (Feb 9), **M2-N Second node** (when it arrives).
 
 ## Views
 
