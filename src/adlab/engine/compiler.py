@@ -32,9 +32,9 @@ if TYPE_CHECKING:
 
 FIRST_VM_ID = 1001  # scenario VMs start at 1000 (docs/network-plan.md)
 
-# The timed cycle of docs/capacity.md (plan day 25): one domain controller, two members and
-# 25 users took 27 minutes; each user adds about 6 seconds and each member about 3 minutes.
-MEASURED_TIME = timedelta(minutes=27)
+# The timed deployment of docs/capacity.md (plan day 35): one domain controller, two members and
+# 25 users took 31 minutes; each user adds about 6 seconds and each member about 3 minutes.
+MEASURED_TIME = timedelta(minutes=31)
 MEASURED_USERS = 25
 MEASURED_MEMBERS = 2
 TIME_PER_USER = timedelta(seconds=6)

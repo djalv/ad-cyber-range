@@ -195,7 +195,7 @@ def test_plan_shows_the_run_and_what_it_needs():
         "ws2022-core (9001)",
         "8.5 of 10.1 GB available on pve01",
         "174 GB",
-        "about 27 min",
+        "about 31 min",
     ):
         assert expected in text
 

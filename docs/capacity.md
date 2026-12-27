@@ -5,6 +5,33 @@ of the daily plan and [ADR-0019](./adr/0019-basic-profile-16gb.md); this file ho
 measurements behind it, and the timings behind the estimates `adlab plan` reports.
 Memory values in MiB unless stated; 1 GiB = 1024 MiB.
 
+## 2026-12-27 — plan day 35: AD-01 deployed by `adlab deploy`
+
+`adlab deploy scenarios/AD-01-cerberus/manifest.yaml`, seed 82914, hardened variant, on the
+controller with ADMIN_PATH on. The same three VMs and 25 users as on day 25; nothing else ran on the
+host but OPNsense and the controller. The times are those of the run's own `events.jsonl`.
+
+| Phase | What | Time |
+|---|---|---|
+| provision | definition, secrets, `terraform plan` and `apply` (3 linked clones) | 9 s |
+| bootstrap | first boot until WinRM answers on all three, then new Administrator passwords and no more cloud-init drive | 10 min 24 s |
+| common | baseline of the three hosts | 1 min 56 s |
+| ad_ds | AD DS role, the forest, its reboot, readiness, time, DNS | 11 min 54 s |
+| synthetic_identities | OUs, groups and 25 users | 2 min 1 s |
+| domain_member | DNS, join and reboot of `app01` and `ws01`, secure channel, time | 3 min 8 s |
+| service_accounts | the scenario's service accounts | 11 s |
+| app_iis | the web application on `app01` | 1 min 5 s |
+| target_artifact | the training's target file | 22 s |
+| scenario_ad01 | the hardened variant | 1 s |
+| **configured** | **from nothing to VALIDATING** | **31 min 10 s** |
+
+- **The estimate `adlab plan` prints is now 31 minutes**: day 25's 27 ended at a ready domain,
+  before the application and the scenario existed.
+- **Taking the hosts over costs 3 min 18 s** (ADR-0026). The first boot and the new passwords took
+  7 min 6 s, close to day 25's 6 min 36 s; the rest is the restart of the three VMs that removes
+  their configuration drive, and the wait until they answer again.
+- Accounts got faster (2 min 1 s against 3 min 12 s).
+
 ## 2026-11-30 — plan day 25: a timed full cycle of AD-01
 
 `scripts/timed-cycle.sh lab-local-01-ad01-0001 scenarios/AD-01-cerberus/manifest.yaml`, run on the
