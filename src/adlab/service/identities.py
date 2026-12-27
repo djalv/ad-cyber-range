@@ -17,7 +17,7 @@ from adlab.engine.runs import SECRETS_DIR
 from adlab.errors import ManifestError
 from adlab.models import ScenarioManifest
 from adlab.service.files import load_document, write_private
-from adlab.service.secrets import load_or_create_passwords, load_passwords
+from adlab.service.run_secrets import load_or_create_passwords, load_passwords
 
 if TYPE_CHECKING:
     from collections.abc import Mapping

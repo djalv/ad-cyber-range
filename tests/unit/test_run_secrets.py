@@ -8,7 +8,7 @@ import pytest
 from adlab.engine.ports import BootstrapCredentials
 from adlab.engine.runs import SECRETS_DIR
 from adlab.errors import RunError
-from adlab.service.secrets import (
+from adlab.service.run_secrets import (
     CREDENTIALS_FILE,
     SYMBOLS,
     load_or_create_passwords,

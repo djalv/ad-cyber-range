@@ -1,0 +1,129 @@
+"""A run's secrets: random, independent of the seed, kept owner-only in ``<run>/secrets/``.
+
+Each file is a YAML document for ``ansible-playbook -e @file``. Values carry Ansible's ``!unsafe``
+tag, so that it never reads a password as a template.
+"""
+
+from __future__ import annotations
+
+import json
+import secrets
+import string
+from typing import TYPE_CHECKING
+
+import yaml
+
+from adlab.engine.logs import PRIVATE_DIR
+from adlab.engine.runs import SECRETS_DIR
+from adlab.errors import RunError
+from adlab.service.files import write_private
+
+if TYPE_CHECKING:
+    from collections.abc import Iterable, Mapping
+    from pathlib import Path
+
+    from adlab.engine.ports import BootstrapCredentials
+
+CREDENTIALS_FILE = "credentials.yml"
+PASSWORD_LENGTH = 20
+SYMBOLS = "!#%*+-=?@^_"  # no quote, backslash, dollar, ampersand, brace or space
+HEADER = "# A run's secrets: random, never derived from the seed. Owner-only; copy it nowhere."
+
+
+def load_or_create_passwords(path: Path, variable: str, names: Iterable[str]) -> dict[str, str]:
+    """Load a file of passwords, drawing the missing ones.
+
+    An existing password is never replaced: the account it belongs to may already have it.
+
+    Args:
+        path: The file, inside the run's ``secrets`` directory.
+        variable: The Ansible variable the file defines.
+        names: Who needs a password.
+
+    Returns:
+        Every password in the file, by name.
+
+    Raises:
+        RunError: If the file exists and cannot be read.
+    """
+    passwords = load_passwords(path, variable)
+    missing = [name for name in names if name not in passwords]
+    if missing or not path.exists():
+        passwords |= {name: _new_password() for name in missing}
+        _write(path, _render_map(variable, passwords))
+    return passwords
+
+
+def load_passwords(path: Path, variable: str) -> dict[str, str]:
+    """Load a file of passwords.
+
+    Args:
+        path: The file, inside the run's ``secrets`` directory.
+        variable: The Ansible variable the file defines.
+
+    Returns:
+        The passwords, by name; none if the file does not exist.
+
+    Raises:
+        RunError: If the file exists and cannot be read.
+    """
+    if not path.exists():
+        return {}
+    try:
+        # A SafeLoader subclass: it builds only plain data, and reads !unsafe as a string.
+        document = yaml.load(path.read_text(encoding="utf-8"), Loader=_UnsafeTagLoader)  # noqa: S506
+    except (OSError, ValueError, yaml.YAMLError) as exc:
+        # The parser's message quotes the line it stopped at, which may be a password.
+        msg = f"{path}: cannot read the run's passwords"
+        raise RunError(msg) from exc
+    entries = (document or {}).get(variable) or {}
+    return {str(name): str(password) for name, password in entries.items()}
+
+
+def write_credentials(run_dir: Path, credentials: BootstrapCredentials) -> None:
+    """Write the passwords the VMs were created with, for the bootstrap phase.
+
+    Args:
+        run_dir: The run's directory.
+        credentials: The passwords.
+    """
+    lines = [
+        *_render_map("adlab_bootstrap_passwords", credentials.passwords),
+        f"adlab_dsrm_password: !unsafe {json.dumps(credentials.dsrm_password)}",
+    ]
+    _write(run_dir / SECRETS_DIR / CREDENTIALS_FILE, lines)
+
+
+def _write(path: Path, lines: Iterable[str]) -> None:
+    path.parent.mkdir(mode=PRIVATE_DIR, exist_ok=True)
+    write_private(path, "\n".join([HEADER, *lines]) + "\n")
+
+
+def _render_map(variable: str, passwords: Mapping[str, str]) -> list[str]:
+    # A JSON string is a YAML double-quoted scalar.
+    entries = (f"  {name}: !unsafe {json.dumps(passwords[name])}" for name in sorted(passwords))
+    return [f"{variable}:", *entries]
+
+
+class _UnsafeTagLoader(yaml.SafeLoader):
+    """``yaml.SafeLoader`` plus Ansible's ``!unsafe`` tag, read as a plain string."""
+
+
+def _unsafe_scalar(loader: yaml.SafeLoader, node: yaml.Node) -> str:
+    if not isinstance(node, yaml.ScalarNode):
+        msg = "!unsafe must tag a scalar"
+        raise yaml.constructor.ConstructorError(None, None, msg, node.start_mark)
+    return str(loader.construct_scalar(node))
+
+
+_UnsafeTagLoader.add_constructor("!unsafe", _unsafe_scalar)
+
+
+def _new_password() -> str:
+    """A random password with every character class Windows' complexity rule asks for."""
+    alphabet = string.ascii_letters + string.digits + SYMBOLS
+    while True:
+        password = "".join(secrets.choice(alphabet) for _ in range(PASSWORD_LENGTH))
+        classes = (string.ascii_lowercase, string.ascii_uppercase, string.digits, SYMBOLS)
+        if all(any(c in cls for c in password) for cls in classes):
+            return password

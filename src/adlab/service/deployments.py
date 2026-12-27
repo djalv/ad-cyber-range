@@ -31,9 +31,9 @@ from adlab.providers.ansible import AnsibleConfigurator
 from adlab.providers.proxmox import ProxmoxProvisioner
 from adlab.service.files import write_private
 from adlab.service.identities import create_identities
+from adlab.service.run_secrets import load_or_create_passwords, write_credentials
 from adlab.service.runs import HIDDEN_FAMILY_MODES
 from adlab.service.scenarios import load_installation, load_scenario
-from adlab.service.secrets import load_or_create_passwords, write_credentials
 from adlab.settings import ANSIBLE_DIR, RUN_STACK_DIR, installation_path, runs_dir
 
 if TYPE_CHECKING:
