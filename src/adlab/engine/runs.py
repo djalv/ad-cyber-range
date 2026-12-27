@@ -1,8 +1,9 @@
 """Run registry: each run's persisted record, its events and the installation lock (spec §4).
 
 A run's directory holds ``run.json`` (the record: state and phase history) and ``events.jsonl``
-(one line per change). ``run.json`` is the authority: it is replaced atomically, so an
-interrupted process leaves the previous record or the new one, never half of one.
+(one line per change; ``from`` and ``to`` are equal when the state stayed the same). ``run.json``
+is the authority: it is replaced atomically, so an interrupted process leaves the previous record
+or the new one, never half of one.
 
 Anyone may read. Changing a run requires the installation lock, which the kernel releases when
 its holder dies, so a crash never leaves a stale lock behind.
@@ -19,9 +20,10 @@ from typing import TYPE_CHECKING, Literal
 
 from pydantic import AwareDatetime, BaseModel, ConfigDict, Field, model_validator
 
-from adlab.engine.states import RunState, can_transition
+from adlab.engine.states import RESUMABLE_STATES, RunState, can_transition
 from adlab.errors import InvalidTransitionError, RunError, RunLockedError
-from adlab.models import Mode
+from adlab.models import Mode, Placement
+from adlab.models.family import HARDENED_VARIANT
 
 if TYPE_CHECKING:
     from collections.abc import Callable, Iterator
@@ -32,6 +34,10 @@ if TYPE_CHECKING:
 RECORD_FILE = "run.json"
 EVENTS_FILE = "events.jsonl"
 LOCK_FILE = ".lock"
+TFVARS_FILE = "run.auto.tfvars.json"  # the run's definition, for Terraform
+INVENTORY_FILE = "inventory.yml"
+SECRETS_DIR = "secrets"  # the run's passwords, for Ansible
+LOGS_DIR = "logs"  # one file per phase
 TEMPORARY_SUFFIX = ".tmp"
 PRIVATE_FILE = 0o600
 PRIVATE_DIR = 0o700
@@ -55,6 +61,7 @@ class RunRecord(BaseModel):
 
     Attributes:
         resources: Provider references of what the run owns, e.g. ``qemu/1001``.
+        completed_phases: Configuration phases already applied, which a resumed deployment skips.
     """
 
     # Validation errors reach the operator's screen; quoting the record would show the seed.
@@ -66,9 +73,12 @@ class RunRecord(BaseModel):
     revision: int
     seed: int
     mode: Mode
+    placement: Placement
+    variant: str
     state: RunState
     history: tuple[PhaseEntry, ...] = Field(min_length=1)
     resources: tuple[str, ...] = ()
+    completed_phases: tuple[str, ...] = ()
 
     @model_validator(mode="after")
     def _state_ends_history(self) -> RunRecord:
@@ -77,6 +87,14 @@ class RunRecord(BaseModel):
             msg = f"state {self.state.value} is not the last one in the history"
             raise ValueError(msg)
         return self
+
+    @property
+    def is_resumable(self) -> bool:
+        """Whether the deployment stopped in a state it can continue from."""
+        entered = [entry.state for entry in self.history]
+        if entered[-1] is RunState.FAILED:
+            entered.pop()  # what matters is the state the failure interrupted
+        return bool(entered) and entered[-1] in RESUMABLE_STATES
 
 
 class RunEvent(BaseModel):
@@ -192,12 +210,15 @@ class RunWriter:
         self._registry = registry
         self._now = now
 
-    def create(self, run_id: str, manifest: ScenarioManifest) -> RunRecord:
+    def create(
+        self, run_id: str, manifest: ScenarioManifest, variant: str = HARDENED_VARIANT
+    ) -> RunRecord:
         """Register a new run in PLANNED.
 
         Args:
             run_id: Identifier of the new run.
-            manifest: The scenario manifest the run comes from.
+            manifest: The scenario manifest the run comes from, with the run's own seed and mode.
+            variant: The exercise variant; the safe one unless another is chosen (ADR-0025).
 
         Returns:
             The persisted record.
@@ -219,6 +240,8 @@ class RunWriter:
             revision=manifest.revision,
             seed=manifest.seed,
             mode=manifest.mode,
+            placement=manifest.topology.placement,
+            variant=variant,
             state=entry.state,
             history=(entry,),
         )
@@ -242,12 +265,58 @@ class RunWriter:
             RunError: If the run is unknown, its record is unusable or the write fails.
         """
         current = self._registry.get(run_id)
-        if not can_transition(current.state, state):
+        allowed = can_transition(current.state, state)
+        if state is RunState.PROVISIONING and not current.is_resumable:
+            allowed = False
+        if not allowed:
             msg = f"run '{run_id}': {current.state.value} -> {state.value} is not allowed"
             raise InvalidTransitionError(msg)
         entry = PhaseEntry(state=state, at=self._now())
         record = current.model_copy(update={"state": state, "history": (*current.history, entry)})
         event = RunEvent(at=entry.at, source=current.state, target=state, detail=detail)
+        _persist(_run_dir(self._registry.root, run_id), record, event)
+        return record
+
+    def record_resources(self, run_id: str, resources: tuple[str, ...]) -> RunRecord:
+        """Record what the run owns at the provider, in place of what was recorded before.
+
+        Args:
+            run_id: The run's identifier.
+            resources: Provider references, e.g. ``qemu/1001``.
+
+        Returns:
+            The persisted record.
+
+        Raises:
+            RunError: If the run is unknown, its record is unusable or the write fails.
+        """
+        return self._annotate(
+            run_id, {"resources": resources}, f"resources: {', '.join(resources) or 'none'}"
+        )
+
+    def complete_phase(self, run_id: str, phase: str) -> RunRecord:
+        """Record a finished configuration phase: the checkpoint a resumed deployment starts from.
+
+        Args:
+            run_id: The run's identifier.
+            phase: The phase's name.
+
+        Returns:
+            The persisted record.
+
+        Raises:
+            RunError: If the run is unknown, its record is unusable or the write fails.
+        """
+        current = self._registry.get(run_id)
+        if phase in current.completed_phases:
+            return current
+        completed = (*current.completed_phases, phase)
+        return self._annotate(run_id, {"completed_phases": completed}, f"phase {phase} completed")
+
+    def _annotate(self, run_id: str, update: dict[str, tuple[str, ...]], detail: str) -> RunRecord:
+        current = self._registry.get(run_id)
+        record = current.model_copy(update=update)
+        event = RunEvent(at=self._now(), source=current.state, target=current.state, detail=detail)
         _persist(_run_dir(self._registry.root, run_id), record, event)
         return record
 

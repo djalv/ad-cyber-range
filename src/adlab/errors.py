@@ -45,3 +45,15 @@ class CompileError(AdlabError):
 
 class CapacityError(CompileError):
     """The installation lacks the RAM the run needs."""
+
+
+class ProviderError(AdlabError):
+    """An infrastructure tool or API is missing, refused a request or failed."""
+
+
+class HostsUnreachableError(ProviderError):
+    """A host of the run did not answer; nothing else went wrong."""
+
+
+class DeploymentError(AdlabError):
+    """A deployment stopped half-way; the run is FAILED and its access stays closed."""

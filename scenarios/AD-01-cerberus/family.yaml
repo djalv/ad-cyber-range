@@ -41,8 +41,9 @@ segments:
   - LAB-SERVER     # VLAN 20, the application server
   - LAB-CLIENT     # VLAN 10, the workstation
 
-# The Ansible phases that configure the family, in order. `common`, `ad_ds`, `synthetic_identities`
-# and `domain_member` are the shared baseline (plan days 20-24). The rest belong to this family:
+# The Ansible phases that configure the family, in order: `adlab deploy` runs
+# ansible/playbooks/<phase>.yml for each. `common`, `ad_ds`, `synthetic_identities` and
+# `domain_member` are the shared baseline (plan days 20-24). The rest belong to this family:
 #   service_accounts  — legitimate, well-managed service identities (gMSA): the honest baseline.
 #   app_iis           — the internal application on IIS, its app pool under a managed identity.
 #   target_artifact   — the believable target object, with auditing (SACL) on.
@@ -53,10 +54,10 @@ phases:
   - common
   - ad_ds
   - synthetic_identities
+  - domain_member
   - service_accounts
   - app_iis
   - target_artifact
-  - domain_member
   - scenario_ad01
 
 # The variants a run may select, with -e adlab_variant=<variant>. hardened is the default.

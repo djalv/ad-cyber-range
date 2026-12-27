@@ -1,0 +1,224 @@
+"""The Ansible adapter, through the real ansible-runner and a stand-in ansible-playbook."""
+
+import json
+import os
+import signal
+import sys
+import threading
+
+import pytest
+
+from adlab.errors import HostsUnreachableError, ProviderError
+from adlab.providers.ansible import AnsibleConfigurator
+
+pytest.importorskip("ansible_runner")
+
+# Stands in for ansible-playbook with ansible-runner's callback plugin: it records its call, sends
+# $FAKE/events.json the way the plugin does and exits with $FAKE/rc.
+FAKE_PLAYBOOK = """#!{python}
+import base64, json, os, sys, time, uuid
+from pathlib import Path
+
+fake = Path(os.environ["FAKE"])
+call = {{"argv": sys.argv[1:], "cwd": os.getcwd(), "env": dict(os.environ)}}
+(fake / "call.json").write_text(json.dumps(call))
+events = Path(os.environ["AWX_ISOLATED_DATA_DIR"]) / "job_events"
+events.mkdir(exist_ok=True)
+
+
+def token(document):
+    data = base64.b64encode(json.dumps(document).encode()).decode()
+    return "\\x1b[K" + data + "\\x1b[%dD" % len(data) + "\\x1b[K"
+
+
+for event in json.loads((fake / "events.json").read_text()):
+    event["uuid"] = str(uuid.uuid4())
+    text = event.pop("stdout")
+    (events / (event["uuid"] + "-partial.json")).write_text(json.dumps(event))
+    print(token({{"uuid": event["uuid"]}}) + text + token({{}}), flush=True)
+while (fake / "hang").exists():
+    time.sleep(0.05)
+sys.exit(int((fake / "rc").read_text()))
+"""
+
+
+class ListLog:
+    """A phase log kept in memory."""
+
+    def __init__(self):
+        self.lines = []
+
+    def write(self, text):
+        self.lines.append(text)
+
+
+@pytest.fixture
+def fake(tmp_path, monkeypatch):
+    """Install a stand-in ansible-playbook; return a function that sets what it does."""
+    directory = tmp_path / "fake"
+    directory.mkdir()
+    program = directory / "ansible-playbook"
+    program.write_text(FAKE_PLAYBOOK.format(python=sys.executable), encoding="utf-8")
+    program.chmod(0o755)
+    monkeypatch.setenv("FAKE", str(directory))
+    monkeypatch.setenv("PATH", f"{directory}{os.pathsep}{os.environ['PATH']}")
+
+    def _set(events=(), code=0):
+        (directory / "events.json").write_text(json.dumps(list(events)), encoding="utf-8")
+        (directory / "rc").write_text(str(code), encoding="utf-8")
+        return directory
+
+    _set()
+    return _set
+
+
+@pytest.fixture
+def run_dir(tmp_path):
+    path = tmp_path / "run-0001"
+    (path / "secrets").mkdir(parents=True)
+    (path / "inventory.yml").write_text("all: {}\n", encoding="utf-8")
+    for name in ("admin-passwords.yml", "credentials.yml", "identity-passwords.yml"):
+        (path / "secrets" / name).write_text("{}\n", encoding="utf-8")
+    return path
+
+
+@pytest.fixture
+def configurator(tmp_path):
+    project = tmp_path / "ansible"
+    project.mkdir()
+    return AnsibleConfigurator(project)
+
+
+def stats(dark=(), failures=()):
+    data = {"dark": dict.fromkeys(dark, 1), "failures": dict.fromkeys(failures, 1)}
+    return {"event": "playbook_on_stats", "stdout": "PLAY RECAP", "event_data": data}
+
+
+def failed(task, host, **extra):
+    data = {"task": task, "host": host, "res": {"msg": "Hunter2 is too short"}, **extra}
+    return {"event": "runner_on_failed", "stdout": f"fatal: [{host}]", "event_data": data}
+
+
+def run(configurator, run_dir, log=None):
+    configurator.run_playbook("common", run_dir, {"adlab_variant": "default"}, log or ListLog())
+
+
+def test_playbook_gets_the_runs_inventory_secrets_and_variables(fake, configurator, run_dir):
+    run(configurator, run_dir)
+
+    call = json.loads((fake() / "call.json").read_text(encoding="utf-8"))
+    secrets = run_dir / "secrets"
+    assert call["cwd"] == str(configurator.project_dir)  # ansible.cfg lives there
+    assert call["argv"] == [
+        "-e",
+        f"@{secrets}/credentials.yml",
+        "-e",
+        f"@{secrets}/admin-passwords.yml",
+        "-e",
+        f"@{secrets}/identity-passwords.yml",
+        "-e",
+        '{"adlab_variant": "default"}',
+        "-i",
+        f"{run_dir}/inventory.yml",
+        "playbooks/common.yml",
+    ]
+
+
+def test_secret_store_never_reaches_ansible(fake, configurator, run_dir, monkeypatch):
+    # ansible-runner copies the whole environment to a file; Ansible needs none of the tokens.
+    names = ("PROXMOX_VE_API_TOKEN", "WINDOWS_BUILD_PASSWORD")
+    for name in names:
+        monkeypatch.setenv(name, "Hunter2")
+    monkeypatch.setenv("ADLAB_PRIVATE_DIR", "/private")
+
+    run(configurator, run_dir)
+
+    env = json.loads((fake() / "call.json").read_text(encoding="utf-8"))["env"]
+    assert "Hunter2" not in env.values()
+    assert env["ADLAB_PRIVATE_DIR"] == "/private"
+
+
+@pytest.mark.parametrize("code", [0, 2])
+def test_runner_leaves_nothing_in_the_runs_directory(fake, configurator, run_dir, code):
+    # Its artifacts hold every event unmasked.
+    before = sorted(run_dir.rglob("*"))
+    fake([failed("Join", "app01"), stats(failures=["app01"])] if code else [], code)
+
+    if code:
+        with pytest.raises(ProviderError):
+            run(configurator, run_dir)
+    else:
+        run(configurator, run_dir)
+
+    assert sorted(run_dir.rglob("*")) == before
+
+
+def test_what_ansible_says_goes_to_the_log(fake, configurator, run_dir):
+    fake([{"event": "runner_on_ok", "stdout": "ok: [dc01]", "event_data": {}}, stats()])
+    log = ListLog()
+
+    run(configurator, run_dir, log)
+
+    assert log.lines == ["ok: [dc01]", "PLAY RECAP"]
+
+
+def test_failure_names_the_task_and_host_but_not_the_message(fake, configurator, run_dir):
+    ignored = failed("Probe", "ws01", ignore_errors=True)
+    fake([failed("Join the domain", "app01"), ignored, stats(failures=["app01"])], 2)
+
+    with pytest.raises(ProviderError) as caught:
+        run(configurator, run_dir)
+
+    assert str(caught.value) == "playbook common failed: task 'Join the domain' on app01"
+
+
+def test_host_that_does_not_answer_is_told_apart(fake, configurator, run_dir):
+    fake([stats(dark=["ws01", "app01"])], 4)
+
+    with pytest.raises(HostsUnreachableError, match="no answer from app01, ws01"):
+        run(configurator, run_dir)
+
+
+def test_failure_outranks_a_host_that_does_not_answer(fake, configurator, run_dir):
+    fake([failed("Join", "app01"), stats(dark=["ws01"], failures=["app01"])], 4)
+
+    with pytest.raises(ProviderError) as caught:
+        run(configurator, run_dir)
+
+    assert not isinstance(caught.value, HostsUnreachableError)
+
+
+def test_failure_before_any_task_is_still_an_error(fake, configurator, run_dir):
+    fake([], 1)
+
+    with pytest.raises(ProviderError, match=r"playbook common failed$"):
+        run(configurator, run_dir)
+
+
+def test_interrupted_playbook_is_stopped_and_the_signal_handlers_return(
+    fake, configurator, run_dir
+):
+    before = signal.getsignal(signal.SIGINT)
+    (fake() / "hang").touch()
+    timer = threading.Timer(1.0, os.kill, [os.getpid(), signal.SIGINT])
+    timer.start()
+
+    with pytest.raises(KeyboardInterrupt):
+        run(configurator, run_dir)
+
+    assert signal.getsignal(signal.SIGINT) is before
+
+
+def test_missing_ansible_is_reported(configurator, run_dir, monkeypatch, tmp_path):
+    monkeypatch.setenv("PATH", str(tmp_path))
+
+    with pytest.raises(ProviderError, match="ansible-playbook is not on PATH"):
+        run(configurator, run_dir)
+
+
+@pytest.mark.usefixtures("fake")
+def test_missing_runner_extra_says_how_to_install_it(configurator, run_dir, monkeypatch):
+    monkeypatch.setitem(sys.modules, "ansible_runner", None)
+
+    with pytest.raises(ProviderError, match=r"adlab\[runner\]"):
+        run(configurator, run_dir)

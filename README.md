@@ -119,7 +119,8 @@ adlab catalog       # print the catalog from scenarios/catalog.yaml
 adlab plan AD-01    # what a run needs; set up ~/.config/adlab/installation.yaml first
 ```
 
-Once milestone M1 lands, a lab run will look like this:
+On the controller, `adlab deploy AD-01` also builds and configures a run; it stops before the
+gates, which are still checked by hand. Once milestone M1 lands, a lab run will look like this:
 
 ```bash
 # 1. Prerequisites: docs/guides/getting-started.md and docs/support-matrix.md

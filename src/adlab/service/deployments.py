@@ -1,0 +1,375 @@
+"""Use cases: deploy a run, and resume one whose deployment stopped (ADR-0026).
+
+A deployment goes PLANNED -> PROVISIONING (Terraform) -> CONFIGURING (one playbook per phase) ->
+VALIDATING, where it stops: the student's access opens only after the gates. Any failure leaves the
+run FAILED, and every finished phase is a checkpoint a resumed deployment starts from.
+"""
+
+from __future__ import annotations
+
+import secrets
+import time
+from contextlib import contextmanager
+from dataclasses import dataclass, field
+from typing import TYPE_CHECKING
+
+from adlab.engine.compiler import compile_run
+from adlab.engine.logs import PhaseLogs, SecretMask
+from adlab.engine.render import render_inventory, render_tfvars
+from adlab.engine.runs import INVENTORY_FILE, LOGS_DIR, SECRETS_DIR, TFVARS_FILE, RunRegistry
+from adlab.engine.states import RunState
+from adlab.errors import (
+    AdlabError,
+    CompileError,
+    DeploymentError,
+    HostsUnreachableError,
+    ProviderError,
+    RunError,
+)
+from adlab.models import HARDENED_VARIANT
+from adlab.providers.ansible import AnsibleConfigurator
+from adlab.providers.proxmox import ProxmoxProvisioner
+from adlab.service.files import write_private
+from adlab.service.identities import create_identities
+from adlab.service.runs import HIDDEN_FAMILY_MODES
+from adlab.service.scenarios import load_installation, load_scenario
+from adlab.service.secrets import load_or_create_passwords, write_credentials
+from adlab.settings import ANSIBLE_DIR, RUN_STACK_DIR, installation_path, runs_dir
+
+if TYPE_CHECKING:
+    from collections.abc import Callable, Iterator
+    from pathlib import Path
+
+    from adlab.engine.compiler import CompiledRun
+    from adlab.engine.ports import Configurator, Log, Provisioner
+    from adlab.engine.runs import RunRecord, RunWriter
+    from adlab.models import FamilyDefinition, Mode, Placement, ScenarioManifest
+
+    StepListener = Callable[[str, str], None]
+
+PROVISIONING_STEP = "provisioning"
+BOOTSTRAP_PHASE = "bootstrap"  # before a family's own phases, in every run
+ADMIN_PASSWORDS_FILE = "admin-passwords.yml"
+RANDOM_SEEDS = 1_000_000_000
+
+# A Windows clone answers about two minutes after it starts, Windows 11 after one more restart.
+HOST_ATTEMPTS = 45
+HOST_RETRY_SECONDS = 20
+
+
+@dataclass(frozen=True)
+class Backend:
+    """The adapters a deployment uses.
+
+    Attributes:
+        secrets: Their own credentials, which no log may show.
+    """
+
+    provisioner: Provisioner
+    configurator: Configurator
+    secrets: tuple[str, ...] = field(default=(), repr=False)
+
+
+@dataclass(frozen=True)
+class DeploymentRequest:
+    """What the operator chooses about a run (R02); ``None`` leaves it to the scenario.
+
+    Attributes:
+        scenario: The family's identifier, e.g. ``AD-01``.
+        revision: The revision it must be at.
+        seed: Seed of the run's names and people; random if ``None``.
+        mode: Disclosure level.
+        placement: How the VMs are spread over the nodes.
+        variant: The exercise variant; the safe one unless another is chosen (ADR-0025).
+    """
+
+    scenario: str
+    revision: int | None = None
+    seed: int | None = None
+    mode: Mode | None = None
+    placement: Placement | None = None
+    variant: str = HARDENED_VARIANT
+
+
+@dataclass(frozen=True)
+class DeployedRun:
+    """What may be shown about a deployed run.
+
+    Attributes:
+        scenario: The family's identifier; ``None`` when the mode hides it.
+        seed: The seed that repeats the run; ``None`` when the mode hides it.
+        logs_dir: Directory with one log per phase.
+    """
+
+    run_id: str
+    mode: Mode
+    scenario: str | None
+    seed: int | None
+    state: RunState
+    logs_dir: Path
+
+
+def deploy_run(
+    request: DeploymentRequest,
+    backend: Backend | None = None,
+    on_step: StepListener | None = None,
+) -> DeployedRun:
+    """Provision and configure a new run, up to its gates.
+
+    Args:
+        request: What the operator chose.
+        backend: The adapters; the installation's own if ``None``.
+        on_step: Called with the run's id and the name of each step that starts.
+
+    Returns:
+        The run, in VALIDATING.
+
+    Raises:
+        AdlabError: If the request is refused; nothing was created.
+        DeploymentError: If the deployment stopped half-way; the run is FAILED.
+    """
+    manifest, family = load_scenario(request.scenario)
+    manifest = _apply_choices(manifest, request)
+    _require_variant(family, request.variant)
+    _require_playbooks(family)
+    installation = load_installation(installation_path())
+    backend = backend or _build_backend()
+    registry = RunRegistry(runs_dir())
+    with registry.writing() as writer:
+        run_id = registry.next_run_id(installation.installation_id)
+        run = compile_run(run_id, manifest, family, installation, manifest.topology.placement)
+        record = writer.create(run_id, manifest, request.variant)
+        deployment = _Deployment(run, writer, registry.root / run_id, backend, on_step)
+        return _describe(deployment.execute(record, manifest, family.phases), registry.root)
+
+
+def resume_run(
+    run_id: str, backend: Backend | None = None, on_step: StepListener | None = None
+) -> DeployedRun:
+    """Continue a deployment that failed or was interrupted, from its last finished phase.
+
+    Args:
+        run_id: The run to continue.
+        backend: The adapters; the installation's own if ``None``.
+        on_step: Called with the run's id and the name of each step that starts.
+
+    Returns:
+        The run, in VALIDATING.
+
+    Raises:
+        AdlabError: If the run cannot be resumed; nothing was changed.
+        DeploymentError: If the deployment stopped again; the run is FAILED.
+    """
+    registry = RunRegistry(runs_dir())
+    with registry.writing() as writer:
+        record = registry.get(run_id)
+        if not record.is_resumable:
+            msg = f"run '{run_id}' is {record.state.value} and cannot be resumed"
+            raise RunError(msg)
+        manifest, family = load_scenario(record.scenario)
+        manifest = _apply_choices(manifest, _build_request(record))
+        _require_playbooks(family)
+        installation = load_installation(installation_path())
+        run = compile_run(run_id, manifest, family, installation, record.placement)
+        _require_same_definition(run, registry.root / run_id)
+        backend = backend or _build_backend()
+        if record.state in {RunState.PROVISIONING, RunState.CONFIGURING}:
+            # Its process died without a word: say so before starting over.
+            record = writer.transition(run_id, RunState.FAILED, "interrupted")
+        deployment = _Deployment(run, writer, registry.root / run_id, backend, on_step)
+        return _describe(deployment.execute(record, manifest, family.phases), registry.root)
+
+
+class _Deployment:
+    """One deployment in progress, with the installation lock held."""
+
+    def __init__(
+        self,
+        run: CompiledRun,
+        writer: RunWriter,
+        run_dir: Path,
+        backend: Backend,
+        on_step: StepListener | None,
+    ) -> None:
+        self._run = run
+        self._writer = writer
+        self._run_dir = run_dir
+        self._backend = backend
+        self._on_step = on_step
+        self._mask = SecretMask(backend.secrets)
+        self._logs = PhaseLogs(run_dir / LOGS_DIR, self._mask)
+        self._step = PROVISIONING_STEP
+        self._labels: dict[str, str] = {}
+
+    def execute(
+        self, record: RunRecord, manifest: ScenarioManifest, phases: tuple[str, ...]
+    ) -> RunRecord:
+        """Take the run from where its record says it is to VALIDATING."""
+        write_private(self._run_dir / TFVARS_FILE, render_tfvars(self._run))
+        write_private(self._run_dir / INVENTORY_FILE, render_inventory(self._run, self._run_dir))
+        done = frozenset(record.completed_phases)
+        if record.mode in HIDDEN_FAMILY_MODES:
+            # A phase's name gives the theme away as much as the family's (spec §8.1).
+            numbered = enumerate(phases, start=1)
+            self._labels = {name: f"phase {n} of {len(phases)}" for n, name in numbered}
+        try:
+            self._provision(done)
+            self._writer.transition(self._run.run_id, RunState.CONFIGURING)
+            self._bootstrap(done, manifest)
+            for phase in phases:
+                if phase not in done:
+                    self._configure(phase, record.variant)
+        except (AdlabError, OSError, KeyboardInterrupt) as exc:
+            raise self._fail(exc) from exc
+        return self._writer.transition(self._run.run_id, RunState.VALIDATING)
+
+    def _provision(self, done: frozenset[str]) -> None:
+        self._writer.transition(self._run.run_id, RunState.PROVISIONING)
+        provisioner = self._backend.provisioner
+        with self._logged(PROVISIONING_STEP) as log:
+            rebuilt = provisioner.plan(self._run_dir, log)
+            if done and rebuilt:
+                # A new, empty VM would skip the phases its predecessor had finished.
+                msg = (
+                    f"{', '.join(sorted(rebuilt))} would be built again after the run was "
+                    "configured; destroy the run and deploy it again"
+                )
+                raise ProviderError(msg)
+            try:
+                provisioner.apply(self._run_dir, log)
+            finally:
+                self._record_resources()
+
+    def _record_resources(self) -> None:
+        names = self._backend.provisioner.list_vms(self._run_dir)
+        owned = tuple(f"qemu/{vm.vm_id}" for vm in self._run.vms if vm.name in names)
+        self._writer.record_resources(self._run.run_id, owned)
+
+    def _bootstrap(self, done: frozenset[str], manifest: ScenarioManifest) -> None:
+        with self._logged(BOOTSTRAP_PHASE) as log:
+            self._write_secrets(manifest)
+            # Also when it is done already: the hosts may have been off since.
+            self._wait_for_hosts(log)
+            if BOOTSTRAP_PHASE in done:
+                return
+            self._backend.provisioner.remove_bootstrap_media(self._run.run_id, self._run.vms, log)
+            self._wait_for_hosts(log)
+            self._writer.complete_phase(self._run.run_id, BOOTSTRAP_PHASE)
+
+    def _write_secrets(self, manifest: ScenarioManifest) -> None:
+        credentials = self._backend.provisioner.get_credentials(self._run_dir)
+        path = self._run_dir / SECRETS_DIR / ADMIN_PASSWORDS_FILE
+        names = [vm.name for vm in self._run.vms]
+        # On disk before any host gets one: a host whose password was lost could not be reached.
+        admins = load_or_create_passwords(path, "adlab_admin_passwords", names)
+        users = create_identities(manifest, self._run_dir)
+        write_credentials(self._run_dir, credentials)
+        for passwords in (credentials.passwords, admins, users):
+            self._mask.add(passwords.values())
+        self._mask.add([credentials.dsrm_password])
+
+    def _wait_for_hosts(self, log: Log) -> None:
+        """Repeat the bootstrap playbook until every host answers with its own password."""
+        for attempt in range(1, HOST_ATTEMPTS + 1):
+            try:
+                self._backend.configurator.run_playbook(BOOTSTRAP_PHASE, self._run_dir, {}, log)
+            except HostsUnreachableError as exc:
+                if attempt == HOST_ATTEMPTS:
+                    msg = f"{exc} after {attempt} attempts; is ADMIN_PATH on?"
+                    raise HostsUnreachableError(msg) from exc
+                time.sleep(HOST_RETRY_SECONDS)
+            else:
+                return
+
+    def _configure(self, phase: str, variant: str) -> None:
+        with self._logged(phase) as log:
+            variables = {"adlab_variant": variant}
+            self._backend.configurator.run_playbook(phase, self._run_dir, variables, log)
+        self._writer.complete_phase(self._run.run_id, phase)
+
+    @contextmanager
+    def _logged(self, step: str) -> Iterator[Log]:
+        self._step = step
+        if self._on_step is not None:
+            self._on_step(self._run.run_id, self._labels.get(step, step))
+        with self._logs.open(step) as log:
+            yield log
+
+    def _fail(self, cause: BaseException) -> DeploymentError:
+        # fail-closed (ADR-0012): a FAILED run's access stays shut until it is resumed or destroyed.
+        interrupted = isinstance(cause, KeyboardInterrupt)
+        reason = "interrupted" if interrupted else self._mask.apply(str(cause))
+        detail = f"{self._step}: {reason}"
+        run_id = self._run.run_id
+        self._writer.transition(run_id, RunState.FAILED, detail)
+        return DeploymentError(
+            f"{detail}\nlog: {self._logs.directory / self._step}.log\n"
+            f"continue with: adlab deploy --resume {run_id}"
+        )
+
+
+def _build_backend() -> Backend:
+    provisioner = ProxmoxProvisioner.from_environment(RUN_STACK_DIR)
+    return Backend(provisioner, AnsibleConfigurator(ANSIBLE_DIR), provisioner.secrets)
+
+
+def _build_request(record: RunRecord) -> DeploymentRequest:
+    return DeploymentRequest(
+        scenario=record.scenario,
+        revision=record.revision,
+        seed=record.seed,
+        mode=record.mode,
+        placement=record.placement,
+        variant=record.variant,
+    )
+
+
+def _apply_choices(manifest: ScenarioManifest, request: DeploymentRequest) -> ScenarioManifest:
+    if request.revision not in {None, manifest.revision}:
+        msg = f"{manifest.scenario} is at revision {manifest.revision}, not {request.revision}"
+        raise CompileError(msg)
+    placement = request.placement or manifest.topology.placement
+    return manifest.model_copy(
+        update={
+            "seed": secrets.randbelow(RANDOM_SEEDS) if request.seed is None else request.seed,
+            "mode": request.mode or manifest.mode,
+            "topology": manifest.topology.model_copy(update={"placement": placement}),
+        }
+    )
+
+
+def _require_variant(family: FamilyDefinition, variant: str) -> None:
+    if variant not in family.variants:
+        known = ", ".join(family.variants)
+        msg = f"{family.family} has no variant {variant!r}; it has {known}"
+        raise CompileError(msg)
+
+
+def _require_playbooks(family: FamilyDefinition) -> None:
+    for phase in (BOOTSTRAP_PHASE, *family.phases):
+        path = ANSIBLE_DIR / "playbooks" / f"{phase}.yml"
+        if not path.exists():
+            msg = f"{family.family}: phase {phase!r} has no {path}"
+            raise CompileError(msg)
+
+
+def _require_same_definition(run: CompiledRun, run_dir: Path) -> None:
+    path = run_dir / TFVARS_FILE
+    if path.exists() and path.read_text(encoding="utf-8") != render_tfvars(run):
+        msg = (
+            f"run '{run.run_id}': its definition has changed since it was deployed (the "
+            "repository or the installation file); destroy it and deploy it again"
+        )
+        raise RunError(msg)
+
+
+def _describe(record: RunRecord, root: Path) -> DeployedRun:
+    hidden = record.mode in HIDDEN_FAMILY_MODES  # spec §8.1
+    return DeployedRun(
+        run_id=record.run_id,
+        mode=record.mode,
+        scenario=None if hidden else record.scenario,
+        seed=None if hidden else record.seed,
+        state=record.state,
+        logs_dir=root / record.run_id / LOGS_DIR,
+    )

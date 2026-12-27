@@ -82,7 +82,7 @@ def test_each_host_references_its_own_password(run_dir):
     """The password reference is keyed by the host's own name, so delegation connects right."""
     hosts = _windows_hosts(run_dir)
     for name in PASSWORDS:
-        assert hosts[name]["ansible_password"] == f"{{{{ adlab_bootstrap_passwords['{name}'] }}}}"
+        assert hosts[name]["ansible_password"] == f"{{{{ adlab_admin_passwords['{name}'] }}}}"
 
 
 def test_nothing_in_the_inventory_goes_through_inventory_hostname(run_dir):
@@ -94,10 +94,11 @@ def test_nothing_in_the_inventory_goes_through_inventory_hostname(run_dir):
 def test_the_inventory_holds_no_password_and_the_credentials_file_is_private(run_dir):
     """The reference keeps the secret in the owner-only credentials file."""
     inventory_text = (run_dir / "inventory.yml").read_text(encoding="utf-8")
-    credentials_path = run_dir / "credentials.yml"
+    credentials_path = run_dir / "secrets" / "credentials.yml"
     credentials_text = credentials_path.read_text(encoding="utf-8")
     # SafeLoader subclass: the file this project just wrote carries only its own !unsafe scalars.
     credentials = yaml.load(credentials_text, Loader=_UnsafeLoader)  # noqa: S506
     assert all(password not in inventory_text for password in PASSWORDS.values())
-    assert credentials["adlab_bootstrap_passwords"] == PASSWORDS
+    assert credentials["adlab_admin_passwords"] == PASSWORDS
     assert stat.S_IMODE(credentials_path.stat().st_mode) == 0o600
+    assert stat.S_IMODE(credentials_path.parent.stat().st_mode) == 0o700

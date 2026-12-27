@@ -22,8 +22,8 @@ evidence and the report rather than on guessing the topic.
 
 ## Running a session
 
-1. The operator brings the run up (`make lab-up SCENARIO=<id>`), runs the G2 checklist and
-   closes `ADMIN_PATH`. The student reaches the run only through the WireGuard `student` peer.
+1. The operator brings the run up (`adlab deploy <id>`), runs the G2 checklist and closes
+   `ADMIN_PATH`. The student reaches the run only through the WireGuard `student` peer.
 2. Restore the student station to a clean snapshot and connect through the VPN.
 3. Read **only** the public briefing (`scenarios/<id>/briefing.md`) and the client contract
    (`scenarios/<id>/engagement.yaml`). Do not read the scenario role until the engagement ends.
@@ -38,7 +38,7 @@ evidence and the report rather than on guessing the topic.
    containment rules block out-of-scope routes regardless of the timer.
 6. When the window closes (or you finish), write the technical report and self-assess against
    the 100-point rubric in `docs/evaluation.md`.
-7. The operator brings the run down (`make lab-down`). Turn every platform friction you hit into
+7. The operator brings the run down (`make lab-down RUN=<run id>`). Turn every platform friction you hit into
    a GitHub issue — how hard it felt is data.
 
 ## The artifacts

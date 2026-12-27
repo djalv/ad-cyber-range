@@ -4,23 +4,19 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING
 
-from adlab.engine.catalog import find_family, load_catalog
 from adlab.engine.compiler import compile_run
 from adlab.engine.render import render_inventory, render_tfvars
-from adlab.engine.runs import RunRegistry
-from adlab.errors import CatalogError, CompileError, InstallationError, ManifestError, RunError
-from adlab.models import FamilyDefinition, Installation, Placement, ScenarioManifest
-from adlab.service.files import load_document, write_private
-from adlab.settings import CATALOG_PATH, SCENARIOS_DIR, SCHEMAS_DIR, installation_path, runs_dir
+from adlab.engine.runs import INVENTORY_FILE, TFVARS_FILE, RunRegistry
+from adlab.errors import RunError
+from adlab.models import Placement
+from adlab.service.files import write_private
+from adlab.service.scenarios import load_installation, load_scenario
+from adlab.settings import installation_path, runs_dir
 
 if TYPE_CHECKING:
     from pathlib import Path
 
     from adlab.engine.compiler import CompiledRun
-
-TFVARS_FILE = "run.auto.tfvars.json"
-INVENTORY_FILE = "inventory.yml"
-EXAMPLE_INSTALLATION = SCHEMAS_DIR / "installation.example.yaml"
 
 
 def plan_run(
@@ -44,34 +40,13 @@ def plan_run(
         CompileError: If the scenario has no topology yet or does not fit the installation.
         RunError: If ``out_dir`` already holds a run's files.
     """
-    manifest, family = _load_scenario(scenario)
-    installation = _load_installation(installation_path())
+    manifest, family = load_scenario(scenario)
+    installation = load_installation(installation_path())
     run_id = RunRegistry(runs_dir()).next_run_id(installation.installation_id)
     run = compile_run(run_id, manifest, family, installation, placement)
     if out_dir is not None:
         _write_run_files(run, out_dir.resolve())
     return run
-
-
-def _load_scenario(scenario: str) -> tuple[ScenarioManifest, FamilyDefinition]:
-    entry = find_family(load_catalog(CATALOG_PATH), scenario)
-    if entry is None:
-        msg = f"no scenario {scenario!r} in the catalog; `adlab catalog` lists them"
-        raise CatalogError(msg)
-    directory = SCENARIOS_DIR / f"{entry.id}-{entry.codename.lower()}"
-    definition = directory / "family.yaml"
-    if not definition.exists():
-        msg = f"{entry.id} has no family.yaml yet: its topology is not built"
-        raise CompileError(msg)
-    manifest = load_document(directory / "manifest.yaml", ScenarioManifest, ManifestError)
-    return manifest, load_document(definition, FamilyDefinition, ManifestError)
-
-
-def _load_installation(path: Path) -> Installation:
-    if not path.exists():
-        msg = f"{path} does not exist; copy {EXAMPLE_INSTALLATION} there and set your nodes"
-        raise InstallationError(msg)
-    return load_document(path, Installation, InstallationError)
 
 
 def _write_run_files(run: CompiledRun, out_dir: Path) -> None:

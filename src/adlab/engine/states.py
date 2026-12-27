@@ -2,7 +2,8 @@
 
 Transitions are explicit and persisted, including when a process is interrupted. Access is
 only released in READY/ACTIVE, and only after containment gates pass. Any failure routes to
-FAILED/QUARANTINED, where access stays blocked until reconciliation.
+FAILED/QUARANTINED, where access stays blocked until reconciliation. A deployment that stopped
+before its gates may be resumed, always through PROVISIONING (ADR-0026).
 """
 
 from __future__ import annotations
@@ -37,9 +38,16 @@ TRANSITIONS: dict[RunState, set[RunState]] = {
     RunState.FINISHED: {RunState.DESTROYING},
     RunState.DESTROYING: {RunState.DESTROYED, RunState.FAILED},
     RunState.DESTROYED: set(),
-    RunState.FAILED: {RunState.DESTROYING, RunState.QUARANTINED},
+    # Provisioning again is only for a deployment that stopped half-way: RunRecord.is_resumable.
+    RunState.FAILED: {RunState.PROVISIONING, RunState.DESTROYING, RunState.QUARANTINED},
     RunState.QUARANTINED: {RunState.DESTROYING},
 }
+
+# Where a deployment may stop and be resumed: Terraform and the Ansible phases converge, so both
+# can run again. Later states can not: a gate's verdict is never carried over (ADR-0026).
+RESUMABLE_STATES: frozenset[RunState] = frozenset(
+    {RunState.PLANNED, RunState.PROVISIONING, RunState.CONFIGURING}
+)
 
 # States in which the student's VPN access may be open.
 ACCESS_OPEN_STATES: frozenset[RunState] = frozenset({RunState.READY, RunState.ACTIVE})

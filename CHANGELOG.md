@@ -8,6 +8,14 @@ uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 ## [Unreleased]
 
 ### Added
+- `adlab deploy` (plan day 34, ADR-0026): it provisions a run with Terraform and configures it with
+  one playbook per phase, up to VALIDATING. It takes `--revision`, `--mode`, `--seed` (random unless
+  given; never shown in the blind and exam modes), `--placement` and `--variant`. Each phase has its
+  own log with the secrets masked, and is a checkpoint: after a failure,
+  `adlab deploy --resume RUN_ID` continues from the last one.
+- `playbooks/bootstrap.yml`: right after the first boot each Windows host gets an Administrator
+  password that never travelled through cloud-init, and the engine removes the cloud-init drive.
+  Any local user could read the first password from that drive.
 - Scenario compiler and `adlab plan` (plan day 33): a manifest, its `family.yaml` and the
   installation file become one deterministic run, with its VMs, addresses, networks, templates, RAM
   per node, disk and estimated time. A run that does not fit says how much RAM is missing (exit
@@ -242,6 +250,12 @@ uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   copied per node with node-coded IDs (91xx on `pve02`), and the RAM budget is counted per node.
 
 ### Changed
+- Each configuration phase is one playbook named after it: `identities.yml` is now
+  `synthetic_identities.yml`, `domain_members.yml` is `domain_member.yml`, and AD-01's roles have
+  their own playbooks in place of `ad-01.yml`. AD-01 joins its members to the domain before it
+  creates the service accounts they use.
+- A run's passwords live in `secrets/` inside its directory, and the inventory refers to
+  `adlab_admin_passwords`.
 - Exercise variants are committed in `ansible/roles/scenario_*/tasks/<variant>.yml` (ADR-0025):
   AD-01 ships its `default` variant (a legacy service account with a human password drawn per run
   and never rotated, RC4 permitted, an SPN, no privilege beyond `Domain Users`) and the `hardened`
@@ -308,6 +322,8 @@ uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   NUL-terminated paths with `--no-renames`, with regression tests.
 
 ### Removed
+- `make lab-up` and the family table of `scripts/lab.sh`, replaced by `adlab deploy`.
+  `make lab-down RUN=<run id>` stays until `adlab destroy`.
 - `python -m adlab.validation.manifest_check`, replaced by `adlab validate`.
 - `terraform/versions.tf`, which declared providers no module uses.
 

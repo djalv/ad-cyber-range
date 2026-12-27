@@ -2,7 +2,8 @@
 
 # A bootstrap password per VM, for the account cloud-init sets (the local Administrator on
 # Windows). Unique, so one dumped hash opens no other machine; never shown; kept only in the run's
-# state, which is already sensitive. Plan day 34 rotates them once the run is configured.
+# state, which is already sensitive. `adlab deploy` replaces them right after the first boot, with
+# passwords that never travel through cloud-init (ADR-0026).
 resource "random_password" "bootstrap" {
   for_each = var.vms
 

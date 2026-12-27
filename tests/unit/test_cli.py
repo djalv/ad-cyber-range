@@ -1,6 +1,9 @@
 """Command-line interface: rendering, exit codes and the stub contract."""
 
+import os
 import re
+import signal
+import time
 
 import pytest
 import yaml
@@ -9,8 +12,9 @@ from typer.testing import CliRunner
 from adlab.cli.main import EXIT_ERROR, EXIT_FAILED, app
 from adlab.engine.runs import RunRegistry
 from adlab.engine.states import RunState
-from adlab.errors import CatalogError
-from adlab.models import ScenarioManifest
+from adlab.errors import CapacityError, CatalogError, DeploymentError
+from adlab.models import Mode, Placement, ScenarioManifest
+from adlab.service import DeployedRun, DeploymentRequest
 from tests.helpers import flat
 
 runner = CliRunner()
@@ -255,7 +259,6 @@ def test_plan_that_cannot_be_made_exits_with_error_code(args):
     "args",
     [
         ["init"],
-        ["deploy", "AD-01", "--mode", "blind", "--seed", "7"],
         ["reset", "run-1"],
         ["next"],
         ["finish", "run-1"],
@@ -275,3 +278,151 @@ def test_stub_commands_exit_cleanly(args):
 
     assert result.exit_code == 0
     assert "Not implemented yet" in result.output
+
+
+# ── deploy ──────────────────────────────────────────────────────────────────────────────
+
+
+@pytest.fixture
+def deployments(monkeypatch, tmp_path):
+    """Replace the two use cases behind ``adlab deploy``; return the calls they received."""
+    calls = []
+
+    def _describe(mode, seed):
+        hidden = mode in {Mode.blind, Mode.exam}
+        return DeployedRun(
+            run_id="lab-local-01-0001",
+            mode=mode,
+            scenario=None if hidden else "AD-01",
+            seed=None if hidden else seed,
+            state=RunState.VALIDATING,
+            logs_dir=tmp_path / "logs",
+        )
+
+    def _deploy(request, on_step=None):
+        calls.append(request)
+        on_step("lab-local-01-0001", "provisioning")
+        on_step("lab-local-01-0001", "common")
+        return _describe(
+            request.mode or Mode.guided, 82914 if request.seed is None else request.seed
+        )
+
+    def _resume(run_id, on_step=None):
+        calls.append(run_id)
+        on_step(run_id, "ad_ds")
+        return _describe(Mode.guided, 82914)
+
+    monkeypatch.setattr("adlab.service.deploy_run", _deploy)
+    monkeypatch.setattr("adlab.service.resume_run", _resume)
+    return calls
+
+
+def test_deploy_leaves_every_choice_to_the_scenario_by_default(deployments):
+    result = runner.invoke(app, ["deploy", "AD-01"])
+
+    assert result.exit_code == 0
+    assert deployments == [DeploymentRequest("AD-01")]
+
+
+def test_deploy_passes_every_choice_on(deployments):
+    options = ["--revision", "1", "--mode", "blind", "--seed", "7"]
+    options += ["--placement", "distributed", "--variant", "default"]
+
+    result = runner.invoke(app, ["deploy", "AD-01", *options])
+
+    assert result.exit_code == 0
+    assert deployments == [
+        DeploymentRequest(
+            scenario="AD-01",
+            revision=1,
+            seed=7,
+            mode=Mode.blind,
+            placement=Placement.distributed,
+            variant="default",
+        )
+    ]
+
+
+@pytest.mark.usefixtures("deployments")
+def test_deploy_shows_its_progress_and_where_it_stopped():
+    output = flat(runner.invoke(app, ["deploy", "AD-01"]).output)
+
+    assert "lab-local-01-0001" in output
+    assert output.index("provisioning") < output.index("common") < output.index("VALIDATING")
+    assert "Seed: 82914" in output
+    assert "access stays closed" in output
+
+
+@pytest.mark.usefixtures("deployments")
+@pytest.mark.parametrize("mode", ["blind", "exam"])
+def test_deploy_never_shows_the_seed_in_the_modes_that_hide_it(mode):
+    output = runner.invoke(app, ["deploy", "AD-01", "--mode", mode, "--seed", "7134"]).output
+
+    assert "7134" not in output
+    assert "Seed" not in output
+
+
+def test_deploy_resumes_a_run(deployments):
+    result = runner.invoke(app, ["deploy", "--resume", "lab-local-01-0001"])
+
+    assert result.exit_code == 0
+    assert deployments == ["lab-local-01-0001"]
+
+
+@pytest.mark.parametrize(
+    "args",
+    [
+        [],
+        ["AD-01", "--resume", "lab-local-01-0001"],
+        ["--resume", "lab-local-01-0001", "--seed", "0"],
+        ["--resume", "lab-local-01-0001", "--variant", "default"],
+    ],
+)
+def test_deploy_takes_a_scenario_or_a_run_but_not_both(deployments, args):
+    result = runner.invoke(app, ["deploy", *args])
+
+    assert result.exit_code == EXIT_ERROR
+    assert "--resume" in result.output
+    assert deployments == []
+
+
+@pytest.mark.parametrize(
+    ("error", "code"),
+    [
+        (DeploymentError("common: refused"), EXIT_FAILED),
+        (CapacityError("2 GB missing"), EXIT_FAILED),
+        (CatalogError("no scenario"), EXIT_ERROR),
+    ],
+)
+def test_deploy_tells_a_failed_run_from_a_refused_request(monkeypatch, error, code):
+    def _raise(*_args, **_kwargs):
+        raise error
+
+    monkeypatch.setattr("adlab.service.deploy_run", _raise)
+
+    result = runner.invoke(app, ["deploy", "AD-01"])
+
+    assert result.exit_code == code
+    assert str(error) in result.output
+
+
+@pytest.mark.parametrize("number", [signal.SIGTERM, signal.SIGHUP])
+def test_deploy_treats_a_closed_session_like_ctrl_c(monkeypatch, number):
+    # The engine then stops Terraform or Ansible and marks the run FAILED.
+    seen = []
+
+    def _killed(*_args, **_kwargs):
+        try:
+            os.kill(os.getpid(), number)
+            time.sleep(5)
+        except KeyboardInterrupt:
+            seen.append(number)
+        raise DeploymentError("interrupted")
+
+    monkeypatch.setattr("adlab.service.deploy_run", _killed)
+    before = signal.getsignal(number)
+
+    runner.invoke(app, ["deploy", "AD-01"])
+
+    assert seen == [number]
+    assert signal.getsignal(number) is before

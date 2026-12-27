@@ -37,3 +37,9 @@ def test_validating_can_quarantine():
 
 def test_destroyed_is_terminal():
     assert all(not can_transition(RunState.DESTROYED, s) for s in RunState)
+
+
+def test_failed_run_may_only_be_provisioned_again_or_taken_down():
+    allowed = {state for state in RunState if can_transition(RunState.FAILED, state)}
+
+    assert allowed == {RunState.PROVISIONING, RunState.DESTROYING, RunState.QUARANTINED}

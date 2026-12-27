@@ -1,0 +1,48 @@
+---
+# Take every Windows host over from cloudbase-init (ADR-0026). The first Administrator password is
+# on the configuration drive, in clear text, readable by any local user: once the first boot is
+# over, the host gets a password that was never there. `adlab deploy` runs this before any other
+# phase, repeats it until every host answers, and then takes the drive out.
+#
+# It runs again safely: a host that already has the run's own password is left alone.
+- name: Take the hosts over from cloudbase-init
+  hosts: windows
+  gather_facts: false
+  tasks:
+    # The own password goes first: a host that has it never sees a failed logon, however many
+    # times this repeats while another host boots, so it cannot lock the account.
+    - name: Log on with the run's own password
+      ansible.windows.win_ping:
+      ignore_unreachable: true
+      register: own_logon
+
+    - name: Wait until cloudbase-init has finished
+      ansible.windows.win_powershell:
+        script: |
+          # Its last plugin is recorded as done (1). The service's state says nothing: it keeps
+          # running after its work (stop_service_on_exit=false).
+          $root = 'HKLM:\SOFTWARE\Cloudbase Solutions\Cloudbase-Init'
+          $done = Get-ChildItem -Path $root -Recurse -ErrorAction SilentlyContinue |
+              Where-Object { $_.GetValue('ConfigWinRMListenerPlugin') -eq 1 }
+          $Ansible.Result = [bool]$done
+          $Ansible.Changed = $false
+      vars:
+        ansible_password: "{{ adlab_bootstrap_passwords[inventory_hostname] }}"
+      register: first_boot
+      until: first_boot.result | default(false)
+      retries: 30
+      delay: 10
+      when: own_logon is unreachable
+
+    - name: Replace the bootstrap password
+      ansible.windows.win_user:
+        name: Administrator
+        password: "{{ adlab_admin_passwords[inventory_hostname] }}"
+        update_password: always
+      vars:
+        ansible_password: "{{ adlab_bootstrap_passwords[inventory_hostname] }}"
+      when: own_logon is unreachable
+      no_log: true
+
+    - name: Confirm the run's own password
+      ansible.windows.win_ping:

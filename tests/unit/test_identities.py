@@ -8,6 +8,7 @@ from typer.testing import CliRunner
 
 from adlab.cli.main import EXIT_ERROR, app
 from adlab.engine.identities import DEPARTMENTS, SAM_MAX, generate
+from adlab.engine.runs import SECRETS_DIR
 from adlab.errors import ManifestError
 from adlab.service.identities import IDENTITIES_FILE, PASSWORDS_FILE, write_identities
 
@@ -65,14 +66,15 @@ def test_bad_input_is_refused(seed, count):
 def test_write_identities_keeps_passwords_across_reruns(tmp_path, write_manifest, valid_manifest):
     manifest = write_manifest(valid_manifest)
     first = write_identities(manifest, tmp_path)
-    passwords = (tmp_path / PASSWORDS_FILE).read_text()
+    passwords = first.passwords_path.read_text()
     second = write_identities(manifest, tmp_path)
 
     assert first.new_passwords == first.users
     assert second.new_passwords == 0
-    assert (tmp_path / PASSWORDS_FILE).read_text() == passwords
-    for name in (IDENTITIES_FILE, PASSWORDS_FILE):
-        assert stat.S_IMODE((tmp_path / name).stat().st_mode) == 0o600
+    assert first.passwords_path == tmp_path / SECRETS_DIR / PASSWORDS_FILE
+    assert first.passwords_path.read_text() == passwords
+    for path in (first.identities_path, first.passwords_path):
+        assert stat.S_IMODE(path.stat().st_mode) == 0o600
     data = json.loads((tmp_path / IDENTITIES_FILE).read_text())
     assert "password" not in json.dumps(data).lower()
     assert passwords.count("!unsafe") == first.users

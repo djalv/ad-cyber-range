@@ -12,7 +12,7 @@ import pytest
 from adlab.engine.runs import RunRegistry
 from adlab.engine.states import RunState
 from adlab.errors import InvalidTransitionError, RunError, RunLockedError
-from adlab.models import Mode, ScenarioManifest
+from adlab.models import Mode, Placement, ScenarioManifest
 
 RUN_ID = "lab-local-01-ad01-0001"
 START = datetime(2027, 1, 2, 9, 0, tzinfo=UTC)
@@ -71,6 +71,20 @@ def test_created_run_is_planned_and_keeps_the_manifest_choices(planned):
     assert record.mode is Mode.guided
     assert [(entry.state, entry.at) for entry in record.history] == [(RunState.PLANNED, START)]
     assert record.resources == ()
+
+
+def test_created_run_keeps_what_a_resumed_deployment_needs(registry, manifest):
+    with registry.writing() as writer:
+        writer.create(RUN_ID, manifest, variant="default")
+
+    record = registry.get(RUN_ID)
+
+    assert (record.variant, record.placement) == ("default", Placement.single)
+    assert record.completed_phases == ()
+
+
+def test_run_is_hardened_unless_a_variant_is_chosen(planned):
+    assert planned.get(RUN_ID).variant == "hardened"  # ADR-0025: the safe lab is the default
 
 
 def test_run_files_are_readable_by_their_owner_only(planned):
@@ -173,6 +187,85 @@ def test_every_change_appends_one_event(planned):
         ("PROVISIONING", "FAILED", "terraform apply failed"),
     ]
     assert events[0]["at"] == "2027-01-02T09:00:00Z"
+
+
+# ── progress inside a state ─────────────────────────────────────────────────────────────
+
+
+def events(registry):
+    lines = (registry.root / RUN_ID / "events.jsonl").read_text(encoding="utf-8").splitlines()
+    return [(e["from"], e["to"], e["detail"]) for e in map(json.loads, lines)]
+
+
+def test_completed_phases_are_kept_in_order(planned):
+    advance(planned, RunState.PROVISIONING, RunState.CONFIGURING)
+    with planned.writing() as writer:
+        writer.complete_phase(RUN_ID, "common")
+        writer.complete_phase(RUN_ID, "ad_ds")
+
+    assert planned.get(RUN_ID).completed_phases == ("common", "ad_ds")
+    assert events(planned)[-1] == ("CONFIGURING", "CONFIGURING", "phase ad_ds completed")
+
+
+def test_phase_completed_twice_is_recorded_once(planned):
+    with planned.writing() as writer:
+        writer.complete_phase(RUN_ID, "common")
+        writer.complete_phase(RUN_ID, "common")
+
+    assert planned.get(RUN_ID).completed_phases == ("common",)
+    assert len(events(planned)) == 2
+
+
+def test_recorded_resources_replace_the_previous_ones(planned):
+    with planned.writing() as writer:
+        writer.record_resources(RUN_ID, ("qemu/1001",))
+        writer.record_resources(RUN_ID, ("qemu/1001", "qemu/1002"))
+
+    assert planned.get(RUN_ID).resources == ("qemu/1001", "qemu/1002")
+    assert events(planned)[-1][2] == "resources: qemu/1001, qemu/1002"
+
+
+# ── resuming a deployment ───────────────────────────────────────────────────────────────
+
+CONFIGURED = (RunState.PROVISIONING, RunState.CONFIGURING)
+
+
+@pytest.mark.parametrize(
+    "states",
+    [
+        (),
+        (RunState.PROVISIONING,),
+        CONFIGURED,
+        (RunState.PROVISIONING, RunState.FAILED),
+        (*CONFIGURED, RunState.FAILED),
+    ],
+)
+def test_unfinished_deployment_is_resumable(planned, states):
+    advance(planned, *states)
+
+    assert planned.get(RUN_ID).is_resumable
+
+
+@pytest.mark.parametrize(
+    "states",
+    [
+        (*CONFIGURED, RunState.VALIDATING),
+        (*CONFIGURED, RunState.VALIDATING, RunState.FAILED),
+        (*CONFIGURED, RunState.VALIDATING, RunState.QUARANTINED),
+        (*CONFIGURED, RunState.FAILED, RunState.DESTROYING, RunState.FAILED),
+    ],
+)
+def test_run_past_its_configuration_is_not_resumable(planned, states):
+    advance(planned, *states)
+
+    assert not planned.get(RUN_ID).is_resumable
+
+
+def test_run_that_failed_while_destroying_is_never_provisioned_again(planned):
+    advance(planned, *CONFIGURED, RunState.FAILED, RunState.DESTROYING, RunState.FAILED)
+
+    with pytest.raises(InvalidTransitionError, match="FAILED -> PROVISIONING"):
+        advance(planned, RunState.PROVISIONING)
 
 
 # ── interruption ────────────────────────────────────────────────────────────────────────

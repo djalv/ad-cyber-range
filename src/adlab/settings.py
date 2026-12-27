@@ -1,8 +1,9 @@
 """Locations of the repository data, the installation file and the recorded runs.
 
-The catalog, the JSON Schemas and the scenario manifests live in the repository, so these
-paths resolve against the source checkout (``pip install -e .``). Shipping them as package data
-belongs to the installer milestone; until then only an editable install is supported.
+The catalog, the JSON Schemas, the scenarios and the code that builds them live in the
+repository, so these paths resolve against the source checkout (``pip install -e .``). Shipping
+them as package data belongs to the installer milestone; until then only an editable install is
+supported.
 
 Only the application service and the interface layer use these defaults. Domain functions
 receive paths as arguments, which keeps them testable with temporary files.
@@ -18,6 +19,8 @@ REPO_ROOT = Path(__file__).resolve().parents[2]
 SCENARIOS_DIR = REPO_ROOT / "scenarios"
 CATALOG_PATH = SCENARIOS_DIR / "catalog.yaml"
 SCHEMAS_DIR = REPO_ROOT / "schemas"
+ANSIBLE_DIR = REPO_ROOT / "ansible"
+RUN_STACK_DIR = REPO_ROOT / "terraform/stacks/run"
 
 
 def runs_dir() -> Path:

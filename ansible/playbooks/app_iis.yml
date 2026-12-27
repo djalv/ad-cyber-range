@@ -1,0 +1,8 @@
+---
+# The internal application on IIS, under its managed identity (plan day 26):
+#   ansible/run-playbook.sh RUN_ID playbooks/app_iis.yml
+- name: Install the internal application
+  hosts: app
+  gather_facts: false
+  roles:
+    - role: app_iis

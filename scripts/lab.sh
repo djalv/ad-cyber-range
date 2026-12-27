@@ -1,50 +1,30 @@
 #!/usr/bin/env bash
-# Bring a scenario's lab up or down by chaining Terraform and Ansible — a bridge until the engine
-# (`adlab deploy`, plan day 34) exists (plan day 27, spec §4.2).
+# Destroy a run — a bridge until `adlab destroy` exists (plan day 35). `adlab deploy` creates one.
 #
-#   scripts/lab.sh up   SCENARIO [VARIANT]   provision + configure (VARIANT default: hardened)
-#   scripts/lab.sh down SCENARIO             destroy and remove the run
-#   (Makefile: `make lab-up SCENARIO=AD-01 [VARIANT=default]`, `make lab-down SCENARIO=AD-01`.)
+#   scripts/lab.sh down RUN_ID     destroy every VM of the run and record it
+#   (Makefile: `make lab-down RUN=<run id>`; `adlab status` shows the id.)
 #
-# Run ON THE CONTROLLER, where .env and the secret store live. Open ADMIN_PATH first FROM THE
-# LAPTOP (`ssh adlab-opn 'php /root/admin-path.php on'`): the controller cannot toggle OPNsense,
-# and without it the configure step cannot reach the VMs. Close it again before student access.
+# Run ON THE CONTROLLER, where .env and the secret store live. It needs no ADMIN_PATH: only the
+# Proxmox API is used.
 set -euo pipefail
 
 REPO="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 RUN_SH="$REPO/terraform/stacks/run/run.sh"
-PLAYBOOK_SH="$REPO/ansible/run-playbook.sh"
 RUNS="${ADLAB_RUNS_DIR:-$HOME/.local/share/adlab/runs}"
+PYTHON="${PYTHON:-$REPO/.venv/bin/python}"
 
 die() {
     echo "lab.sh: $*" >&2
     exit 1
 }
 usage() {
-    sed -n '5,7p' "${BASH_SOURCE[0]}" | sed 's/^#  //' >&2
+    sed -n '4,5p' "${BASH_SOURCE[0]}" | sed 's/^#  //' >&2
     exit 2
 }
 
-[ "$#" -ge 2 ] || usage
-action="$1"
-scenario="$2"
-variant="${3:-hardened}"
-
-# Each supported scenario maps to its run definition, manifest and family playbook. Add a row per
-# family as it lands; `adlab deploy` replaces this table on plan day 34.
-case "$scenario" in
-AD-01)
-    def="$REPO/terraform/stacks/run/examples/ad-01.tfvars.json"
-    manifest="$REPO/scenarios/AD-01-cerberus/manifest.yaml"
-    play="playbooks/ad-01.yml"
-    ;;
-*)
-    die "unknown scenario '$scenario' (known: AD-01)"
-    ;;
-esac
-[ -f "$def" ] || die "run definition not found: $def"
-run_id="$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["run_id"])' "$def")"
-dir="$RUNS/$run_id"
+[ "$#" -eq 2 ] && [ "$1" = down ] || usage
+run_id="$2"
+[ -d "$RUNS/$run_id" ] || die "no run '$run_id' in $RUNS"
 
 load_env() {
     # The token and endpoint live only on the controller; never on the laptop.
@@ -57,38 +37,27 @@ load_env() {
     eval "$(adlab-secrets env)"
 }
 
-wait_winrm() {
-    local out
-    for _ in $(seq 1 45); do
-        out="$("$PLAYBOOK_SH" "$run_id" playbooks/ping.yml 2>&1 || true)"
-        [ "$(grep -c 'unreachable=0    failed=0' <<<"$out")" -ge 1 ] &&
-            ! grep -qE 'unreachable=[1-9]|failed=[1-9]' <<<"$out" && return 0
-        sleep 20
-    done
-    die "hosts did not answer WinRM in time (is ADMIN_PATH open from the laptop?)"
+record() { # record STATE...: enter, in order, each state the lifecycle allows from the run's own
+    [ -f "$RUNS/$run_id/run.json" ] || return 0 # a run made by hand with run.sh has no record
+    "$PYTHON" - "$run_id" "$@" <<'PY'
+import sys
+
+from adlab.engine.runs import RunRegistry
+from adlab.engine.states import RunState, can_transition
+from adlab.settings import runs_dir
+
+run_id, *states = sys.argv[1:]
+registry = RunRegistry(runs_dir())
+with registry.writing() as writer:
+    for state in map(RunState, states):
+        if can_transition(registry.get(run_id).state, state):
+            writer.transition(run_id, state, "scripts/lab.sh down")
+PY
 }
 
-case "$action" in
-up)
-    load_env
-    [ -d "$dir" ] || "$RUN_SH" new "$run_id" "$def"
-    "$RUN_SH" plan "$run_id"
-    "$RUN_SH" apply "$run_id"
-    "$RUN_SH" inventory "$run_id"
-    "$REPO/.venv/bin/adlab" identities "$manifest" --out "$dir"
-    echo "lab.sh: waiting for WinRM (first boot can take minutes)"
-    wait_winrm
-    "$PLAYBOOK_SH" "$run_id" "$play" -e "adlab_variant=$variant"
-    echo "lab.sh: $scenario up as run '$run_id' (variant: $variant)"
-    ;;
-down)
-    load_env
-    [ -d "$dir" ] || die "no run '$run_id' to tear down"
-    "$RUN_SH" plan "$run_id" --destroy
-    "$RUN_SH" apply "$run_id"
-    echo "lab.sh: $scenario down; run '$run_id' removed"
-    ;;
-*)
-    usage
-    ;;
-esac
+[ -n "${PROXMOX_VE_API_TOKEN:-}" ] || load_env
+record FAILED DESTROYING # a deployed run stops being usable before its VMs go
+"$RUN_SH" plan "$run_id" --destroy
+"$RUN_SH" apply "$run_id"
+record DESTROYED
+echo "lab.sh: run '$run_id' destroyed"

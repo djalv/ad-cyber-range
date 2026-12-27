@@ -1,0 +1,165 @@
+"""The few Proxmox API calls Terraform cannot make for the engine.
+
+The client uses the same token as Terraform, whose role on the ``adlab`` pool already covers
+these calls (docs/guides/proxmox-automation-account.md). The controller trusts the Proxmox CA, so
+certificates are always verified.
+"""
+
+from __future__ import annotations
+
+import time
+from http.client import HTTPException, HTTPSConnection
+from typing import TYPE_CHECKING, TypeVar
+from urllib.parse import urlencode, urlsplit
+
+from pydantic import BaseModel, TypeAdapter, ValidationError
+
+from adlab.errors import ProviderError
+
+if TYPE_CHECKING:
+    from collections.abc import Callable, Iterable
+    from http.client import HTTPConnection
+
+HTTP_ERROR = 400
+REQUEST_TIMEOUT_SECONDS = 30
+SHUTDOWN_TIMEOUT_SECONDS = 180  # Windows may still be finishing its first boot
+TASK_TIMEOUT_SECONDS = 300
+TASK_POLL_SECONDS = 1
+UNEXPECTED_ANSWER = "the Proxmox API gave an unexpected answer"
+
+VmConfig = dict[str, str | int | float]
+T = TypeVar("T")
+
+
+class _Envelope(BaseModel):
+    """Every answer's outer object."""
+
+    data: object = None
+
+
+class _Task(BaseModel):
+    status: str
+    exitstatus: str = ""
+
+
+class ProxmoxApi:
+    """A Proxmox API client for one endpoint and token."""
+
+    def __init__(
+        self, endpoint: str, token: str, connect: Callable[[], HTTPConnection] | None = None
+    ) -> None:
+        url = urlsplit(endpoint)
+        if url.scheme != "https" or not url.hostname:
+            msg = "PROXMOX_VE_ENDPOINT must be an https:// URL"
+            raise ProviderError(msg)
+        host, port = url.hostname, url.port
+        self._host = host
+        self._headers = {"Authorization": f"PVEAPIToken={token}"}
+        self._connect = connect or (
+            lambda: HTTPSConnection(host, port, timeout=REQUEST_TIMEOUT_SECONDS)
+        )
+
+    def get_vm_config(self, node: str, vm_id: int) -> VmConfig:
+        """Read the configuration a VM is running with.
+
+        Args:
+            node: The VM's node.
+            vm_id: The VM's identifier.
+
+        Returns:
+            The options in effect; a change that waits for a power cycle is not among them.
+
+        Raises:
+            ProviderError: If the API cannot be reached or refuses.
+        """
+        data = self._request("GET", f"{_vm_path(node, vm_id)}/config?current=1")
+        return _parse(TypeAdapter(VmConfig), data)
+
+    def delete_vm_options(self, node: str, vm_id: int, options: Iterable[str]) -> None:
+        """Delete options from a VM's configuration; a deleted cloud-init drive is destroyed.
+
+        Args:
+            node: The VM's node.
+            vm_id: The VM's identifier.
+            options: Names such as ``ide0``.
+
+        Raises:
+            ProviderError: If the API cannot be reached or refuses.
+        """
+        form = {"delete": ",".join(options)}
+        self._request("PUT", f"{_vm_path(node, vm_id)}/config", form)
+
+    def reboot_vm(self, node: str, vm_id: int) -> str:
+        """Shut a VM down and start it again, which applies its pending changes.
+
+        Args:
+            node: The VM's node.
+            vm_id: The VM's identifier.
+
+        Returns:
+            The task to pass to :meth:`wait_for_task`.
+
+        Raises:
+            ProviderError: If the API cannot be reached or refuses.
+        """
+        form = {"timeout": str(SHUTDOWN_TIMEOUT_SECONDS)}
+        data = self._request("POST", f"{_vm_path(node, vm_id)}/status/reboot", form)
+        return _parse(TypeAdapter(str), data)
+
+    def wait_for_task(self, node: str, task: str) -> None:
+        """Wait until a task ends.
+
+        Args:
+            node: The node that runs it.
+            task: The task's identifier.
+
+        Raises:
+            ProviderError: If the task fails or does not end in time.
+        """
+        deadline = time.monotonic() + TASK_TIMEOUT_SECONDS
+        while time.monotonic() < deadline:
+            data = self._request("GET", f"/nodes/{node}/tasks/{task}/status")
+            result = _parse(TypeAdapter(_Task), data)
+            if result.status == "stopped":
+                if result.exitstatus == "OK":
+                    return
+                msg = f"Proxmox task failed: {result.exitstatus}"
+                raise ProviderError(msg)
+            time.sleep(TASK_POLL_SECONDS)
+        msg = f"a Proxmox task did not end in {TASK_TIMEOUT_SECONDS} s"
+        raise ProviderError(msg)
+
+    def _request(self, method: str, path: str, form: dict[str, str] | None = None) -> object:
+        headers = dict(self._headers)
+        if form is not None:
+            headers["Content-Type"] = "application/x-www-form-urlencoded"
+        body = urlencode(form) if form is not None else None
+        try:
+            connection = self._connect()
+            try:
+                connection.request(method, f"/api2/json{path}", body, headers)
+                response = connection.getresponse()
+                status, reason, content = response.status, response.reason, response.read()
+            finally:
+                connection.close()
+        except (OSError, HTTPException) as exc:
+            msg = f"cannot reach the Proxmox API at {self._host}: {exc}"
+            raise ProviderError(msg) from exc
+        if status >= HTTP_ERROR:
+            msg = f"Proxmox refused {method} {path.partition('?')[0]}: {status} {reason}"
+            raise ProviderError(msg)
+        try:
+            return _Envelope.model_validate_json(content).data
+        except ValidationError as exc:
+            raise ProviderError(UNEXPECTED_ANSWER) from exc
+
+
+def _vm_path(node: str, vm_id: int) -> str:
+    return f"/nodes/{node}/qemu/{vm_id}"
+
+
+def _parse(adapter: TypeAdapter[T], data: object) -> T:
+    try:
+        return adapter.validate_python(data)
+    except ValidationError as exc:
+        raise ProviderError(UNEXPECTED_ANSWER) from exc

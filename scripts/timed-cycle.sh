@@ -68,8 +68,8 @@ phase first-boot first_boot
 phase identities "$REPO/.venv/bin/adlab" identities "$manifest" --out "$dir"
 phase common playbook common
 phase ad_ds playbook ad_ds
-phase org playbook identities
-phase members playbook domain_members
+phase org playbook synthetic_identities
+phase members playbook domain_member
 phase rerun rerun
 phase check playbook check-dc
 phase destroy destroy
