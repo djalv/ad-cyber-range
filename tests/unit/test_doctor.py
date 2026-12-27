@@ -193,3 +193,12 @@ def test_platform_of_this_machine_needs_its_credentials(monkeypatch):
     assert "PROXMOX_VE_ENDPOINT is not set" in checks["proxmox api"].detail
     assert "OPNSENSE_URL is not set" in checks["gateway api"].detail
     assert checks["routes"].verdict is Verdict.UNKNOWN
+
+
+@pytest.mark.usefixtures("lab")
+def test_storage_is_judged_by_the_installations_own_policy(tmp_path, valid_installation, platform):
+    valid_installation["resources"]["storage_policy"] = {"min_free_percent": 60}
+    path = tmp_path / "installation.yaml"  # the one the lab uses
+    path.write_text(yaml.safe_dump(valid_installation), encoding="utf-8")
+
+    assert check(platform)["storage of pve01"].verdict is Verdict.WARN

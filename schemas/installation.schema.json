@@ -89,6 +89,21 @@
       "required": ["profile"],
       "properties": {
         "profile": { "type": "string", "enum": ["basic", "standard", "advanced", "enterprise"] },
+        "storage_policy": {
+          "type": "object",
+          "additionalProperties": false,
+          "description": "How runs share the storage (ADR-0033).",
+          "properties": {
+            "growth_gb": {
+              "type": "integer", "minimum": 1, "default": 9,
+              "description": "GiB to set aside for each VM's disk, a linked clone that starts empty."
+            },
+            "min_free_percent": {
+              "type": "integer", "minimum": 10, "maximum": 90, "default": 20,
+              "description": "Share of the storage a run must leave free."
+            }
+          }
+        },
         "nodes": {
           "type": "array",
           "minItems": 1,

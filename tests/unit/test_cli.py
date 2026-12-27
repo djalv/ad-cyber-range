@@ -29,6 +29,7 @@ from adlab.service import (
     DeployedRun,
     DeploymentRequest,
     DestroyedRun,
+    Fit,
     StudentAccess,
     find_run_status,
 )
@@ -434,6 +435,7 @@ def test_plan_as_json():
     plan = read_json("plan", "AD-01")
 
     assert "82914" not in json.dumps(plan)
+    assert plan.pop("room")["fits"] is None  # there is no host to ask here
     vms = {vm.pop("name"): vm for vm in plan.pop("vms")}
     assert vms["dc01"].pop("address").startswith("10.29.30.")
     assert vms["dc01"] == {
@@ -558,6 +560,25 @@ def test_plan_shows_the_run_and_what_it_needs():
         "about 31 min",
     ):
         assert expected in text
+
+
+@pytest.mark.usefixtures("installation")
+def test_plan_says_when_the_host_was_not_asked():
+    result = runner.invoke(app, ["plan", "AD-01"])
+
+    assert "Room now: unknown: PROXMOX_VE_ENDPOINT is not set" in flat(result.output)
+
+
+@pytest.mark.usefixtures("installation")
+@pytest.mark.parametrize("options", [[], ["--json"]])
+def test_plan_without_room_now_exits_one(monkeypatch, options):
+    full = Fit(fits=False, note="pve01: not enough [memory] now")
+    monkeypatch.setattr("adlab.service.check_room", lambda _run: full)
+
+    result = runner.invoke(app, ["plan", "AD-01", *options])
+
+    assert result.exit_code == EXIT_FAILED
+    assert "not enough [memory] now" in flat(result.output)
 
 
 @pytest.mark.usefixtures("installation")

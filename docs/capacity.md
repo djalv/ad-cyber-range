@@ -5,6 +5,31 @@ of the daily plan and [ADR-0019](./adr/0019-basic-profile-16gb.md); this file ho
 measurements behind it, and the timings behind the estimates `adlab plan` reports.
 Memory values in MiB unless stated; 1 GiB = 1024 MiB.
 
+## What each family takes
+
+What `adlab deploy` sets aside, and what the node must have free for it: 10% of its memory and 20% of its
+storage stay out of reach (ADR-0033). The last two columns are for `pve01`, with 15.5 GiB of memory and a
+130 GiB pool.
+
+| Family | VMs | Memory | Disks: set aside / full size | Free memory needed | Free storage needed | Tested |
+|---|---|---|---|---|---|---|
+| AD-01 | 3 | 8.5 GiB | 27 / 174 GiB | 10.1 GiB | 53.1 GiB | Yes: this is the tested minimum (days 25, 27 and 35) |
+| AD-03 | 4 | 10 GiB | 36 / 214 GiB | 11.6 GiB | 62.1 GiB | Not yet. It leaves less than 0.3 GiB of the 11.8 that are free with only the gateway and the controller running |
+
+A larger configuration was never tested. The recommended host is the one in
+[the support matrix](./support-matrix.md).
+
+## 2026-12-27 — plan day 48: how much a run's disks grow
+
+The largest use of `local-lvm` that Proxmox recorded in each half hour (`rrddata`, one month), across some
+ten cycles of AD-01's three VMs, linked clones all of them.
+
+- Empty, with the three templates, the gateway and the controller: **60.1 GiB**. With a run: **72 to
+  73.4 GiB**, whether it lived one hour or several.
+- A run therefore takes at most **13.3 GiB**, 4.4 for each VM, against 174 GiB of disks.
+- Almost all of it is written while the run is built: the first boot, the promotion and the restarts.
+- No run was used by a student for a whole session yet. Measure again after the first training.
+
 ## 2026-12-27 — plan day 35: AD-01 deployed by `adlab deploy`
 
 `adlab deploy scenarios/AD-01-cerberus/manifest.yaml`, seed 82914, hardened variant, on the

@@ -2,30 +2,17 @@
 
 from __future__ import annotations
 
-from dataclasses import dataclass
 from typing import TYPE_CHECKING
 
 from adlab.engine.catalog import filter_by_level
 from adlab.errors import CapacityError, CompileError, InstallationError
 from adlab.models import FamilyStatus
+from adlab.service.admission import Fit
 from adlab.service.plans import plan_run
 from adlab.service.scenarios import load_families
 
 if TYPE_CHECKING:
     from adlab.models import Family, TrainingLevel
-
-
-@dataclass(frozen=True)
-class Fit:
-    """Whether a family fits this installation.
-
-    Attributes:
-        fits: ``None`` when nobody can tell yet.
-        note: Why it does not, or why nobody can tell.
-    """
-
-    fits: bool | None
-    note: str = ""
 
 
 def list_families(level: TrainingLevel | None = None) -> list[Family]:

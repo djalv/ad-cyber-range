@@ -171,17 +171,20 @@ def plan(
         _require_directory(out)
     try:
         run = service.plan_run(scenario, placement, out)
+        room = service.check_room(run)
     except CapacityError as exc:
         errors.print(f"[red]does not fit:[/] {escape(str(exc))}")
         raise typer.Exit(code=EXIT_FAILED) from exc
     except AdlabError as exc:
         _abort(exc)
     if as_json:
-        print_json(describe_plan(run))
-        return
-    print_plan(run)
-    if out is not None:
-        console.print(f"\nTerraform variables and Ansible inventory in {display_path(out)}")
+        print_json(describe_plan(run, room))
+    else:
+        print_plan(run, room)
+        if out is not None:
+            console.print(f"\nTerraform variables and Ansible inventory in {display_path(out)}")
+    if room.fits is False:
+        raise typer.Exit(code=EXIT_FAILED)
 
 
 @app.command()

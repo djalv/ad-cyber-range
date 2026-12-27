@@ -8,11 +8,18 @@ from typing import TYPE_CHECKING
 from adlab.networking.opnsense import OpnsenseGateway
 from adlab.networking.probe import SshProber
 from adlab.providers.ansible import AnsibleConfigurator
-from adlab.providers.proxmox import ProxmoxProvisioner
+from adlab.providers.proxmox import ProxmoxProvisioner, build_api
+from adlab.providers.proxmox_survey import ProxmoxSurvey
 from adlab.settings import ANSIBLE_DIR, RUN_STACK_DIR
 
 if TYPE_CHECKING:
-    from adlab.engine.ports import AccessGateway, Configurator, Prober, Provisioner
+    from adlab.engine.ports import (
+        AccessGateway,
+        CapacitySurvey,
+        Configurator,
+        Prober,
+        Provisioner,
+    )
 
 
 @dataclass(frozen=True)
@@ -27,6 +34,7 @@ class Backend:
     configurator: Configurator
     prober: Prober
     gateway: AccessGateway
+    survey: CapacitySurvey
     secrets: tuple[str, ...] = field(default=(), repr=False)
 
 
@@ -45,5 +53,6 @@ def build_backend() -> Backend:
         AnsibleConfigurator(ANSIBLE_DIR),
         SshProber(),
         OpnsenseGateway.from_environment(),
+        ProxmoxSurvey(build_api()),
         provisioner.secrets,
     )

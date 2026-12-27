@@ -33,7 +33,7 @@ if TYPE_CHECKING:
 
     from adlab.engine.ports import ControllerSurvey, GatewaySurvey, ProviderSurvey
     from adlab.models import Installation
-    from adlab.models.installation import Node, Target
+    from adlab.models.installation import Node
     from adlab.preflight.platform import Finding
 
 # Runtime dependencies the CLI cannot work without (``pyproject.toml`` dependencies).
@@ -136,13 +136,15 @@ def _check_provider(installation: Installation, platform: Platform) -> list[Chec
         *(
             check
             for node in installation.resources.nodes
-            for check in _check_node(node, target, survey)
+            for check in _check_node(node, installation, survey)
         ),
     ]
 
 
-def _check_node(node: Node, target: Target, survey: ProviderSurvey) -> list[Check]:
+def _check_node(node: Node, installation: Installation, survey: ProviderSurvey) -> list[Check]:
     name = node.name
+    target = installation.deployment.targets[0]
+    min_free = installation.resources.storage_policy.min_free_percent
     return [
         _ask(
             f"memory of {name}",
@@ -152,7 +154,7 @@ def _check_node(node: Node, target: Target, survey: ProviderSurvey) -> list[Chec
         _ask(
             f"storage of {name}",
             "see docs/capacity.md",
-            lambda: check_storage(target, survey.get_storage(name, target.storage)),
+            lambda: check_storage(target, survey.get_storage(name, target.storage), min_free),
         ),
         _ask(
             f"templates of {name}",

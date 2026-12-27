@@ -10,12 +10,14 @@ from adlab.engine.runs import RunRegistry
 from adlab.engine.states import RunState
 from adlab.errors import CapacityError, CatalogError, CompileError, RunError
 from adlab.models import HARDENED_VARIANT, FamilyStatus
+from adlab.service.admission import Room
+from adlab.service.backends import build_backend
 from adlab.service.deployments import deploy_run
 from adlab.service.destructions import destroy_run
 from adlab.service.gates import HIDDEN_FAMILY_MODES
 from adlab.service.requests import DeploymentRequest, load_request
-from adlab.service.scenarios import load_families
-from adlab.settings import runs_dir
+from adlab.service.scenarios import load_families, load_installation
+from adlab.settings import installation_path, runs_dir
 
 if TYPE_CHECKING:
     from adlab.models import Mode
@@ -64,13 +66,15 @@ def next_run(
             f"--destroy {active.run_id}"
         )
         raise RunError(msg)
-    request = _choose(mode, variant, registry)
+    backend = backend or build_backend()
+    request = _choose(mode, variant, registry, backend)
     if active is not None:
         destroy_run(active.run_id, backend, on_step)
     return deploy_run(request, backend, on_step)
 
 
-def _choose(mode: Mode, variant: str, registry: RunRegistry) -> DeploymentRequest:
+def _choose(mode: Mode, variant: str, registry: RunRegistry, backend: Backend) -> DeploymentRequest:
+    room = Room(load_installation(installation_path()), backend.survey, registry.find_active())
     trained = {run.scenario for run in registry.list_runs() if run.activated_at is not None}
     requests = [
         DeploymentRequest(scenario=family.id, mode=mode, variant=variant)
@@ -82,7 +86,9 @@ def _choose(mode: Mode, variant: str, registry: RunRegistry) -> DeploymentReques
         try:
             manifest, family, installation = load_request(request)
             run_id = registry.next_run_id(installation.installation_id)
-            compile_run(run_id, manifest, family, installation, manifest.topology.placement)
+            room.reserve(
+                compile_run(run_id, manifest, family, installation, manifest.topology.placement)
+            )
         except CapacityError as exc:
             too_big.append(f"{request.scenario}: {exc}")
         except CompileError:
