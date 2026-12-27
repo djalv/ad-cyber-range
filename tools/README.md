@@ -10,7 +10,7 @@ of the `adlab` package and never run on lab machines.
 | `python -m tools.planning sync [DAY ...]` (`make plan-sync`) | `plan.py` | Rewrites issue titles and bodies that drifted from the plan |
 | `python -m tools.planning project` | `tools/planning/project.py` + `plan.py` | The "AD Cyber Range" GitHub Project: fields, views, items |
 | `python -m tools.spec.build` (`make spec`) | `tools/spec/part1.py` … `part5.py` | `docs/spec/AD-Cyber-Range_Technical-Specification_v1.2.pdf` |
-| `python -m tools.textbook.build` (`make textbook`) | `docs/learn/ad-01-cerberus/` | `docs/learn/AD-Fundamentals-Cerberus.pdf` |
+| `python -m tools.textbook.build` (`make textbook`) | every `docs/learn/ad-*/` with a `book.yaml` | the PDF its `book.yaml` names, in `docs/learn/` |
 | — | `.github/rulesets/protect-main.json` | The "Protect main" ruleset (applied with `gh api`, below) |
 
 Install the dependencies with `make setup` (the `tools` extra pins openpyxl, reportlab, markdown
@@ -65,7 +65,7 @@ compute everything when it opens (`fullCalcOnLoad`). Programs that read cached v
 
 ## The study texts
 
-`make textbook` prints the AD-01 study text with headless Chromium, which must be on `PATH`.
+`make textbook` prints every study text with headless Chromium, which must be on `PATH`.
 `tools/textbook/document.py` turns the Markdown chapters into one HTML document (pure text
 transformations, tested without a browser); `tools/textbook/build.py` prints it twice, so the
 contents carry real page numbers, and adds the PDF outline with pypdf. How to write a text, and

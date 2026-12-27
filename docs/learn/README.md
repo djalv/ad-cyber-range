@@ -33,10 +33,12 @@ explained in general terms (Chapter 15 of the AD-01 text), not as the answer to 
 
 ```text
 ad-01-cerberus/
+├── book.yaml   # the cover's title, subtitle and edition, and the PDF's name
 ├── chapters/   # Markdown, read in file-name order (NN-name.md)
-├── figures/    # SVG figures, inlined at build time
-└── style.css   # print layout (A4)
+└── figures/    # SVG figures, inlined at build time
 ```
+
+The print layout, `tools/textbook/style.css`, is the same for every text.
 
 - A chapter is a level-1 heading with `{#id data-label="Chapter N"}`; a part opener is a
   `<section class="part-page">` holding an `<h1 class="part">`. Sections are level-2 headings
@@ -52,7 +54,7 @@ ad-01-cerberus/
 ## Building
 
 ```bash
-make textbook        # python -m tools.textbook.build
+make textbook        # every text; one: python -m tools.textbook.build docs/learn/ad-01-cerberus
 ```
 
 It needs the `tools` extra (`make setup`) and Chromium or Chrome on `PATH`. The fonts are Noto

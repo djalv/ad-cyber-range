@@ -1,0 +1,6 @@
+# What the cover shows, and the PDF that `make textbook` writes beside this directory.
+---
+title: Active Directory Fundamentals
+subtitle: Identity, Kerberos and Service Accounts, Studied Through the AD-01 Cerberus Lab
+edition: First edition · December 2026
+output: AD-Fundamentals-Cerberus.pdf
