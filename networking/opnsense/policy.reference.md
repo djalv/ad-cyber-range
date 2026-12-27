@@ -26,7 +26,7 @@ rules need). Evidence: [G2, day 9](../../docs/acceptance/2026-11-28-g2-day09-def
 
 | Alias | Type | Content |
 |---|---|---|
-| `LAB_NETS` | network | 10.29.0.0/16: every lab segment ([ADR-0020](../../docs/adr/0020-lab-addressing-plan.md)) |
+| `LAB_NETS` | network | 10.29.10.0/24, 10.29.20.0/24, 10.29.30.0/24: the lab segments with an interface on the gateway ([ADR-0020](../../docs/adr/0020-lab-addressing-plan.md)) |
 | `LAB_GATEWAYS` | host | 10.29.10.1, 10.29.20.1, 10.29.30.1: the gateway on each lab VLAN |
 | `MGMT_NETS` | network | 192.168.1.0/24 (home LAN), .50 (Proxmox), .240 (controller), .241 (gateway WAN) |
 | `ADMIN_CONTROLLER` | host | 192.168.1.240, for the control-plane rules of later days |
@@ -56,6 +56,11 @@ wins), in this order:
 | 6 | block | any | any → `MGMT_NETS` | yes | Lab → home LAN, Proxmox, controller, gateway WAN |
 | 7 | block | any | any → `RFC1918` | yes | Lab → any other private network (the tunnel included) |
 | 8 | block | any | any → any | yes | Lab → the Internet |
+
+`LAB_NETS` must list only segments the gateway serves. Until 2026-12-27 it was the whole
+10.29.0.0/16: rule 5 then passed a packet for, say, 10.29.40.5, which has no route here but the
+default one, and it left through the WAN towards the home router. Rule 7 now drops it. A new VLAN is
+added to this alias on the day its interface is created.
 
 Rule 4 must precede rule 5: the gateway's lab addresses are inside `LAB_NETS`, so the "inside
 the run" rule would otherwise open every service of the gateway to the lab. Rules 6 and 7 block
