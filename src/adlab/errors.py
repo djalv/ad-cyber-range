@@ -55,6 +55,10 @@ class HostsUnreachableError(ProviderError):
     """A host of the run did not answer; nothing else went wrong."""
 
 
+class GateError(AdlabError):
+    """A gate failed or could not be judged; the run stays closed."""
+
+
 class DeploymentError(AdlabError):
     """A deployment stopped half-way; the run is FAILED and its access stays closed."""
 

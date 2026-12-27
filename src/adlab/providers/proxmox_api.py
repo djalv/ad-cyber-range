@@ -60,7 +60,14 @@ class VmResource(BaseModel):
     """A VM of the cluster, as the resource list shows it."""
 
     id: str
+    node: str
+    status: str = ""
     tags: str | None = None
+
+    @property
+    def vm_id(self) -> int:
+        """The number in its reference."""
+        return int(self.id.rpartition("/")[2])
 
 
 class Volume(BaseModel):

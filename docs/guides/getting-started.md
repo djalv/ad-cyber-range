@@ -64,8 +64,8 @@ adlab reset <run-id>                      # destroy it and deploy the same exerc
 adlab destroy <run-id>                    # delete its VMs, check that none is left, delete its secrets
 ```
 
-It stops in VALIDATING, before the gates, which are still checked by hand; close the admin path
-before you open the student's access. What each phase said is in
+It ends in VALIDATING after judging gates G0, G1 and G3 (`adlab status` shows the verdicts). G2, G4
+and G5 are still checked by hand; close the admin path before you open the student's access. What each phase said is in
 `~/.local/share/adlab/runs/<run-id>/logs/`. `adlab destroy` works from any state and needs no admin
 path; what it reports and does not delete is explained in
 [left-over VMs and disks](./proxmox-automation-account.md#left-over-vms-and-disks).

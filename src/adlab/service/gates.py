@@ -1,0 +1,166 @@
+"""Run a run's gates: collect the facts, judge them and record the verdicts (ADR-0011)."""
+
+from __future__ import annotations
+
+import json
+from datetime import UTC, datetime
+from typing import TYPE_CHECKING, Literal
+
+from pydantic import AwareDatetime, BaseModel, ConfigDict, ValidationError
+
+from adlab.errors import AdlabError, RunError
+from adlab.models import Mode
+from adlab.preflight import Verdict
+from adlab.service.files import write_private
+from adlab.service.identities import IDENTITIES_FILE
+from adlab.service.manifests import validate_manifests
+from adlab.service.scenarios import find_scenario_dir
+from adlab.validation.gates import (
+    Gate,
+    GateResult,
+    check_contract,
+    check_identity,
+    check_infrastructure,
+)
+
+if TYPE_CHECKING:
+    from collections.abc import Callable
+    from pathlib import Path
+
+    from adlab.engine.compiler import CompiledRun
+    from adlab.engine.logs import SecretMask
+    from adlab.engine.ports import Log
+    from adlab.service.backends import Backend
+
+GATES_FILE = "gates.json"
+# Whoever runs these modes may know only the run's public identifier (spec §8.1): the family's
+# theme alone would give the finding away.
+HIDDEN_FAMILY_MODES = frozenset({Mode.blind, Mode.exam})
+
+
+class GateReport(BaseModel):
+    """What ``gates.json`` holds: the verdicts of one judgment, never of several."""
+
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    schema_version: Literal[1] = 1
+    run_id: str
+    judged_at: AwareDatetime
+    results: tuple[GateResult, ...]
+
+
+class GateKeeper:
+    """Judges one run."""
+
+    def __init__(self, run: CompiledRun, run_dir: Path, backend: Backend, mask: SecretMask) -> None:
+        self._run = run
+        self._run_dir = run_dir
+        self._backend = backend
+        self._mask = mask
+
+    def judge(self, log: Log) -> tuple[GateResult, ...]:
+        """Judge every gate, one's failure not hiding another's, and record the verdicts.
+
+        Args:
+            log: Where the tools' output and the verdicts go.
+
+        Returns:
+            The verdicts.
+        """
+        results = (
+            *self._judge(Gate.G0, self._judge_contract),
+            *self._judge(Gate.G1, self._judge_infrastructure),
+            *self._judge(Gate.G3, lambda: self._judge_identity(log)),
+        )
+        for result in results:
+            log.write(describe_result(result))
+        report = GateReport(run_id=self._run.run_id, judged_at=datetime.now(UTC), results=results)
+        write_private(self._run_dir / GATES_FILE, report.model_dump_json(indent=2) + "\n")
+        return results
+
+    def _judge(
+        self, gate: Gate, collect: Callable[[], tuple[GateResult, ...]]
+    ) -> tuple[GateResult, ...]:
+        try:
+            results = collect()
+        except (AdlabError, OSError) as exc:
+            # Facts nobody could collect are not a pass.
+            results = (
+                GateResult(gate=gate, id="facts", verdict=Verdict.UNKNOWN, evidence=str(exc)),
+            )
+        return tuple(
+            result.model_copy(update={"evidence": self._mask.apply(result.evidence)})
+            for result in results
+        )
+
+    def _judge_contract(self) -> tuple[GateResult, ...]:
+        files = validate_manifests([find_scenario_dir(self._run.scenario)])
+        errors = [f"{file.path.name}: {error}" for file in files for error in file.errors]
+        pins = (
+            *self._backend.provisioner.list_pins(self._run_dir),
+            *self._backend.configurator.list_pins(),
+        )
+        return check_contract(self._run, errors, pins)
+
+    def _judge_infrastructure(self) -> tuple[GateResult, ...]:
+        return check_infrastructure(
+            self._run, self._backend.provisioner.list_tagged_vms(self._run.run_id)
+        )
+
+    def _judge_identity(self, log: Log) -> tuple[GateResult, ...]:
+        identities = json.loads((self._run_dir / IDENTITIES_FILE).read_text(encoding="utf-8"))
+        users = [str(user["sam"]) for user in identities["users"]]
+        hosts = self._backend.configurator.collect_identity(self._run_dir, log)
+        return check_identity(self._run, users, hosts)
+
+
+def load_gate_results(run_dir: Path, mode: Mode) -> tuple[GateResult, ...]:
+    """Read a run's recorded verdicts, as its mode allows showing them.
+
+    Args:
+        run_dir: The run's directory.
+        mode: The run's disclosure level.
+
+    Returns:
+        The verdicts; none if the gates have not been judged since the run last changed.
+
+    Raises:
+        RunError: If the record exists and is unusable.
+    """
+    path = run_dir / GATES_FILE
+    try:
+        report = GateReport.model_validate_json(path.read_bytes())
+    except FileNotFoundError:
+        return ()
+    except (OSError, ValidationError) as exc:
+        msg = f"cannot read the gates' verdicts, {path}"
+        raise RunError(msg) from exc
+    return hide_evidence(report.results, mode)
+
+
+def hide_evidence(results: tuple[GateResult, ...], mode: Mode) -> tuple[GateResult, ...]:
+    """Drop the evidence in the modes that hide the family, whose machines it names.
+
+    Args:
+        results: The verdicts.
+        mode: The run's disclosure level.
+
+    Returns:
+        The verdicts as they may be shown.
+    """
+    if mode not in HIDDEN_FAMILY_MODES:
+        return results
+    return tuple(result.model_copy(update={"evidence": ""}) for result in results)
+
+
+def describe_result(result: GateResult) -> str:
+    """Say a verdict in one line.
+
+    Args:
+        result: The verdict.
+
+    Returns:
+        For example ``G1 networks FAIL: app01 is on vmbr0``.
+    """
+    line = f"{result.gate.value} {result.id} {result.verdict.value}"
+    return f"{line}: {result.evidence}" if result.evidence else line

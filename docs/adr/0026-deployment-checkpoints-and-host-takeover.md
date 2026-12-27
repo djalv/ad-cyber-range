@@ -68,3 +68,13 @@ For the first password:
 - (−) `terraform.tfstate` still holds the first passwords, which open nothing any more, and the
   DSRM password, which does: it stays owner-only and is removed with the run.
 - (−) Linux guests keep their cloud-init drive: they are given SSH keys, not a password.
+
+## Update — 2026-12-27 (plan day 36)
+
+`adlab deploy` now judges gates G0, G1 and G3 in VALIDATING. Point 2 changes: a run whose gates
+failed, were interrupted or have to be judged again **is** resumable. The reason for excluding it
+was that a verdict must not be carried over, and it never is: resuming deletes the recorded
+verdicts, goes through PROVISIONING again, skips the finished phases and judges every gate from the
+start. A clock that had not settled no longer costs a 40-minute deployment.
+
+A QUARANTINED run and one that reached READY are still never resumed.

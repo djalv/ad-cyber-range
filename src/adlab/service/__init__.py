@@ -21,12 +21,14 @@ from adlab.service.identities import IdentitiesResult, write_identities
 from adlab.service.manifests import validate_manifests
 from adlab.service.plans import plan_run
 from adlab.service.runs import RunStatus, find_run_status
+from adlab.validation.gates import GateResult
 
 __all__ = [
     "CompiledRun",
     "DeployedRun",
     "DeploymentRequest",
     "DestroyedRun",
+    "GateResult",
     "IdentitiesResult",
     "RunStatus",
     "check_environment",

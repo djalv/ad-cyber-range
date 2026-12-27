@@ -238,6 +238,8 @@ CONFIGURED = (RunState.PROVISIONING, RunState.CONFIGURING)
         CONFIGURED,
         (RunState.PROVISIONING, RunState.FAILED),
         (*CONFIGURED, RunState.FAILED),
+        (*CONFIGURED, RunState.VALIDATING),
+        (*CONFIGURED, RunState.VALIDATING, RunState.FAILED),
     ],
 )
 def test_unfinished_deployment_is_resumable(planned, states):
@@ -249,13 +251,12 @@ def test_unfinished_deployment_is_resumable(planned, states):
 @pytest.mark.parametrize(
     "states",
     [
-        (*CONFIGURED, RunState.VALIDATING),
-        (*CONFIGURED, RunState.VALIDATING, RunState.FAILED),
+        (*CONFIGURED, RunState.VALIDATING, RunState.READY),
         (*CONFIGURED, RunState.VALIDATING, RunState.QUARANTINED),
         (*CONFIGURED, RunState.FAILED, RunState.DESTROYING, RunState.FAILED),
     ],
 )
-def test_run_past_its_configuration_is_not_resumable(planned, states):
+def test_run_past_its_gates_is_not_resumable(planned, states):
     advance(planned, *states)
 
     assert not planned.get(RUN_ID).is_resumable
