@@ -4,6 +4,7 @@ import importlib.util
 import json
 import re
 
+import jinja2
 import pytest
 import yaml
 
@@ -91,6 +92,38 @@ def test_inventory_is_the_one_the_stack_writes(run, stack_inventory, tmp_path):
     )
 
     assert yaml.safe_load(render_inventory(run, tmp_path)) == yaml.safe_load(expected)
+
+
+def read_login(inventory, name, **variables):
+    """The account Ansible would log on to a host with, as Ansible works it out."""
+    windows = inventory["all"]["children"]["windows"]
+    settings = windows["vars"] | windows["hosts"][name]
+    known = {
+        "adlab_domain": "vega.test",
+        "adlab_admin_passwords": {"dc01": "of-dc01", "app01": "of-app01"},
+        "groups": {"dc": ["dc01"]},
+        **variables,
+    }
+    environment = jinja2.Environment(undefined=jinja2.StrictUndefined, autoescape=False)  # noqa: S701
+    return tuple(
+        environment.from_string(settings[key]).render(known)
+        for key in ("ansible_user", "ansible_password")
+    )
+
+
+def test_each_host_is_reached_as_its_own_administrator(run, tmp_path):
+    inventory = yaml.safe_load(render_inventory(run, tmp_path))
+
+    assert read_login(inventory, "app01") == ("Administrator", "of-app01")
+
+
+def test_host_whose_password_the_domain_manages_is_reached_as_a_domain_administrator(run, tmp_path):
+    # Windows LAPS replaced the password the run knew (ADR-0031).
+    inventory = yaml.safe_load(render_inventory(run, tmp_path))
+    managed = {"adlab_domain_managed": ["app01"]}
+
+    assert read_login(inventory, "app01", **managed) == ("Administrator@vega.test", "of-dc01")
+    assert read_login(inventory, "dc01", **managed) == ("Administrator", "of-dc01")
 
 
 def test_inventory_quotes_the_run_directory(run, tmp_path):

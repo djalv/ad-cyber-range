@@ -15,14 +15,16 @@ all:
         ansible_winrm_transport: ntlm
         # Lab path only: every VM listens with its own self-signed certificate (ADR-0002).
         ansible_winrm_server_cert_validation: ignore
-        ansible_user: Administrator
-        # Each host names its own password below, never through inventory_hostname: a delegated
-        # task keeps the original host's, and would connect with that host's password.
+        # Each host names its own login below, never through inventory_hostname: a delegated task
+        # keeps the original host's, and would connect with that host's password. A host in
+        # adlab_domain_managed has given its password to Windows LAPS (ADR-0031).
       hosts:
 {% for vm in run.vms %}
+{% set managed = "'" ~ vm.name ~ "' in adlab_domain_managed | default([])" %}
         {{ vm.name }}:
           ansible_host: {{ vm.address.ip | string | tojson }}
-          ansible_password: "{{ '{{' }} adlab_admin_passwords['{{ vm.name }}'] {{ '}}' }}"
+          ansible_user: "{{ '{{' }} 'Administrator@' ~ adlab_domain if {{ managed }} else 'Administrator' {{ '}}' }}"
+          ansible_password: "{{ '{{' }} adlab_admin_passwords[groups['dc'][0] if {{ managed }} else '{{ vm.name }}'] {{ '}}' }}"
           adlab_vm_id: {{ vm.vm_id }}
           adlab_node: {{ vm.node | tojson }}
           adlab_role: {{ vm.role | tojson }}

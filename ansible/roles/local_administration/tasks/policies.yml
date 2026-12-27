@@ -1,0 +1,144 @@
+---
+- name: The Group Policy cmdlets
+  ansible.windows.win_feature:
+    name: GPMC
+
+- name: The directory can hold the passwords of Windows LAPS
+  ansible.windows.win_powershell:
+    error_action: stop
+    script: |
+      $Ansible.Changed = $false
+      $schema = (Get-ADRootDSE).schemaNamingContext
+      if (-not (Get-ADObject -SearchBase $schema -LDAPFilter '(lDAPDisplayName=msLAPS-EncryptedPassword)')) {
+          Update-LapsADSchema -Confirm:$false
+          $Ansible.Changed = $true
+      }
+
+# A computer writes its own password, and the group that administers it reads it. The cmdlets do
+# not say whether they changed anything; the OU's access list does.
+- name: Who writes and who reads the passwords
+  ansible.windows.win_powershell:
+    error_action: stop
+    parameters:
+      Target: "OU={{ local_administration_scope.name }},{{ local_administration_computers_ou }}"
+      Reader: "{{ local_administration_netbios }}\\{{ local_administration_scope.group }}"
+    script: |
+      param([string]$Target, [string]$Reader)
+      Import-Module ActiveDirectory
+      $before = (Get-Acl "AD:$Target").Sddl
+      $null = Set-LapsADComputerSelfPermission -Identity $Target
+      $null = Set-LapsADReadPasswordPermission -Identity $Target -AllowedPrincipals $Reader
+      $Ansible.Changed = $before -ne (Get-Acl "AD:$Target").Sddl
+  loop: "{{ local_administration_scopes }}"
+  loop_control:
+    loop_var: local_administration_scope
+    label: "{{ local_administration_scope.name }}"
+
+# From here on LAPS may replace a member's password at any moment, so the run stops relying on it
+# first: the next playbook reaches these hosts as the domain's administrator (ADR-0031).
+- name: The run stops using the passwords that LAPS will manage
+  ansible.builtin.copy:
+    content: |
+      # The hosts whose Administrator password Windows LAPS manages. Written by the role
+      # local_administration; the inventory reads it. It holds no secret.
+      adlab_domain_managed: {{ local_administration_scopes | map(attribute='hosts') | flatten | to_json }}
+    dest: "{{ adlab_run_dir }}/secrets/domain-managed.yml"
+    mode: "0600"
+  delegate_to: localhost
+  become: false
+
+- name: A policy that lets the group administer its computers
+  ansible.windows.win_powershell:
+    error_action: stop
+    parameters:
+      Name: "Local administrators - {{ local_administration_scope.name }}"
+      Target: "OU={{ local_administration_scope.name }},{{ local_administration_computers_ou }}"
+      Group: "{{ local_administration_scope.group }}"
+    script: |
+      param([string]$Name, [string]$Target, [string]$Group)
+      $Ansible.Changed = $false
+      $policy = Get-GPO -All | Where-Object DisplayName -eq $Name
+      if (-not $policy) {
+          $policy = New-GPO -Name $Name
+          $Ansible.Changed = $true
+      }
+      # No cmdlet writes this part of a policy: it is a security template in SYSVOL ([MS-GPSB],
+      # Group Membership), in UTF-16 with a byte order mark. "Memberof" adds the group to the built-in
+      # Administrators (S-1-5-32-544) and leaves its other members alone.
+      $sid = (Get-ADGroup -Identity $Group).SID.Value
+      $template = @(
+          '[Unicode]'
+          'Unicode=yes'
+          '[Version]'
+          'signature="$CHICAGO$"'
+          'Revision=1'
+          '[Group Membership]'
+          "*${sid}__Memberof = *S-1-5-32-544"
+      ) -join "`r`n"
+      $domain = Get-ADDomain
+      $id = $policy.Id.ToString('B').ToUpper()
+      $folder = "$((Get-SmbShare -Name SYSVOL).Path)\$($domain.DNSRoot)\Policies\$id"
+      $file = "$folder\Machine\Microsoft\Windows NT\SecEdit\GptTmpl.inf"
+      $current = if (Test-Path -LiteralPath $file) { (Get-Content -LiteralPath $file -Raw -Encoding Unicode).Trim() }
+      if ($current -ne $template) {
+          $null = New-Item -Path (Split-Path $file) -ItemType Directory -Force
+          Set-Content -LiteralPath $file -Value $template -Encoding Unicode
+          # Clients process a policy when its version grows, in the directory and in GPT.INI: the low
+          # 16 bits count the changes to its computer half. The pair names the security extension.
+          $object = "CN=$id,CN=Policies,$($domain.SystemsContainer)"
+          $version = (Get-ADObject $object -Properties versionNumber).versionNumber + 1
+          Set-ADObject $object -Replace @{
+              versionNumber             = $version
+              gPCMachineExtensionNames = '[{827D319E-6EAC-11D2-A4EA-00C04F79F83A}{803E14A0-B4FB-11D0-A0D0-00A0C90F574B}]'
+          }
+          Set-Content -LiteralPath "$folder\GPT.INI" -Value "[General]`r`nVersion=$version" -Encoding Ascii
+          $Ansible.Changed = $true
+      }
+      if ((Get-GPInheritance -Target $Target).GpoLinks.DisplayName -notcontains $Name) {
+          $null = New-GPLink -Name $Name -Target $Target
+          $Ansible.Changed = $true
+      }
+  loop: "{{ local_administration_scopes }}"
+  loop_control:
+    loop_var: local_administration_scope
+    label: "{{ local_administration_scope.name }}"
+
+- name: A policy that turns Windows LAPS on
+  ansible.windows.win_powershell:
+    error_action: stop
+    parameters:
+      Name: "Windows LAPS - {{ local_administration_scope.name }}"
+      Target: "OU={{ local_administration_scope.name }},{{ local_administration_computers_ou }}"
+      Key: "{{ local_administration_laps_key }}"
+      Settings: "{{ local_administration_laps_settings }}"
+      Reader: "{{ local_administration_netbios }}\\{{ local_administration_scope.group }}"
+    script: |
+      param([string]$Name, [string]$Target, [string]$Key, [Collections.IDictionary]$Settings, [string]$Reader)
+      $Ansible.Changed = $false
+      if (-not (Get-GPO -All | Where-Object DisplayName -eq $Name)) {
+          $null = New-GPO -Name $Name
+          $Ansible.Changed = $true
+      }
+      $present = @{}
+      try {
+          Get-GPRegistryValue -Name $Name -Key $Key | ForEach-Object { $present[$_.ValueName] = "$($_.Value)".Trim([char]0) }
+      } catch {
+          $present = @{} # a new policy has no such key
+      }
+      $Settings['ADPasswordEncryptionPrincipal'] = $Reader
+      foreach ($setting in $Settings.GetEnumerator()) {
+          if ($present[$setting.Key] -ne "$($setting.Value)") {
+              $value = if ($setting.Value -is [string]) { @{ Type = 'String'; Value = $setting.Value } }
+              else { @{ Type = 'DWord'; Value = [int]$setting.Value } }
+              $null = Set-GPRegistryValue -Name $Name -Key $Key -ValueName $setting.Key @value
+              $Ansible.Changed = $true
+          }
+      }
+      if ((Get-GPInheritance -Target $Target).GpoLinks.DisplayName -notcontains $Name) {
+          $null = New-GPLink -Name $Name -Target $Target
+          $Ansible.Changed = $true
+      }
+  loop: "{{ local_administration_scopes }}"
+  loop_control:
+    loop_var: local_administration_scope
+    label: "{{ local_administration_scope.name }}"

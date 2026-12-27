@@ -8,6 +8,12 @@ uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 ## [Unreleased]
 
 ### Added
+- AD-03 Echo's lab, in its `hardened` variant (plan day 42): separate administrative accounts for the help
+  desk, a policy that places its groups on the computers they look after, Windows LAPS on every member, an
+  audited document on each server and `gate_ad03.yml`. Not deployed on the lab yet. The `default` variant
+  is the maintainer's to write.
+- The run reaches a member under Windows LAPS as the domain's Administrator (ADR-0031), so it can still
+  be resumed and judged.
 - A new OPNsense gateway comes up from the official image with no default credential and nothing typed by
   hand (plan day 51): `scripts/opnsense-image.sh` verifies the image, `networking/opnsense/build_media.py`
   makes a CD with new credentials, `first_boot.py` has it imported, and `terraform/stacks/gateway` holds the VM.
@@ -40,7 +46,7 @@ uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - Gates G4 and G5 (plan day 40, ADR-0030), and with them the state READY: `adlab deploy` now ends with a
   run that can be opened to its student. Each family checks its own exercise with a playbook
   (`gate_ad01.yml`); the engine checks that the briefing and the contract hold no secret and describe
-  this run. The target artifact carries an identifier drawn for the run.
+  this run. Each server's target artifact carries an identifier of its own, drawn for the run.
 - `adlab vpn export RUN_ID --public-key KEY` and `adlab vpn revoke RUN_ID` (plan day 38, ADR-0029).
   Access opens only on a run whose gates passed, and only to its own segments. Revoking it cuts the
   open connections and checks that nothing is left. The student's private key never reaches the engine.
@@ -53,7 +59,7 @@ uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   shared credential removes the boundary between hosts, Windows LAPS, separate administrative accounts,
   the events that show it all, and a remediation that keeps the help desk working.
 - AD-03's public design: `family.yaml` (a domain controller, two member servers and a workstation, 10 GB
-  in all) and the engagement contract. Only the shared baseline can be deployed until its lab exists.
+  in all) and the engagement contract.
 - `make textbook` builds every study text. Each has a `book.yaml` with its cover and its PDF's name.
 - Gate G2, containment (plan day 37, ADR-0028). `adlab deploy` clones a small Linux probe on each
   segment before the run's first VM exists, and one more with the other gates. Its packets expire at the

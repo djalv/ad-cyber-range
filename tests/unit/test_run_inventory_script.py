@@ -82,7 +82,7 @@ def test_each_host_references_its_own_password(run_dir):
     """The password reference is keyed by the host's own name, so delegation connects right."""
     hosts = _windows_hosts(run_dir)
     for name in PASSWORDS:
-        assert hosts[name]["ansible_password"] == f"{{{{ adlab_admin_passwords['{name}'] }}}}"
+        assert f"else '{name}'] }}}}" in hosts[name]["ansible_password"]
 
 
 def test_nothing_in_the_inventory_goes_through_inventory_hostname(run_dir):

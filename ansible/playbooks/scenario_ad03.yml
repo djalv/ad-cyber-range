@@ -1,0 +1,8 @@
+---
+# AD-03's exercise variant, chosen with `-e adlab_variant=<variant>`; hardened by default (ADR-0025):
+#   ansible/run-playbook.sh RUN_ID playbooks/scenario_ad03.yml
+- name: Apply the AD-03 variant
+  hosts: windows:!dc
+  gather_facts: false
+  roles:
+    - role: scenario_ad03

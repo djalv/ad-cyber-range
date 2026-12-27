@@ -56,10 +56,10 @@ PHASES = [
 ]
 
 
-def read_artifact_id(lab, run_id=RUN_ID):
+def read_artifact_ids(lab, run_id=RUN_ID):
     path = lab.root / run_id / "secrets" / "target-artifact.yml"
     return yaml.safe_load(path.read_text(encoding="utf-8").replace("!unsafe ", ""))[
-        "target_artifact_id"
+        "target_artifact_ids"
     ]
 
 
@@ -134,17 +134,19 @@ def test_chosen_variant_is_applied(lab, backend):
     assert lab.variables == {"adlab_variant": "default"}
 
 
-def test_target_artifact_gets_an_identifier_of_its_own(lab, backend):
-    # It proves who read the artifact (ADR-0021), so nothing public may give it away.
+def test_every_host_gets_an_artifact_identifier_of_its_own(lab, backend):
+    # It proves who read the host's artifact (ADR-0021), so nothing public may give it away.
     lab.said = "nothing yet"
-    lab.on_playbook = lambda _playbook: setattr(lab, "said", read_artifact_id(lab))
+    lab.on_playbook = lambda _playbook: setattr(lab, "said", read_artifact_ids(lab)["app01"])
 
     deploy(backend, seed=82914)
 
-    assert re.fullmatch(r"CR-[0-9A-F]{12}", read_artifact_id(lab))
+    identifiers = read_artifact_ids(lab)
+    assert set(identifiers) == {"dc01", "app01", "ws01"}
+    assert all(re.fullmatch(r"CR-[0-9A-F]{12}", value) for value in identifiers.values())
     logs = [path.read_text(encoding="utf-8") for path in (lab.root / RUN_ID / "logs").iterdir()]
     assert any("********" in log for log in logs)
-    assert not any(read_artifact_id(lab) in log for log in logs)
+    assert not any(value in log for value in identifiers.values() for log in logs)
 
 
 # ── what the operator chooses ───────────────────────────────────────────────────────────

@@ -1,0 +1,38 @@
+---
+# The same name on two servers, and two identities: each has its own SID and its own password, and
+# neither administers anything. The briefing's second question needs such a pair in every variant.
+- name: The office printer's account
+  ansible.windows.win_user:
+    name: "{{ scenario_ad03_scan_account }}"
+    description: Scan to folder (office printer)
+    password: "{{ scenario_ad03_scan_password }}"
+    update_password: on_create
+    groups: [Users]
+    groups_action: replace
+  when: inventory_hostname not in groups['workstation']
+  no_log: true
+
+- name: The folder it writes to
+  ansible.windows.win_file:
+    path: "{{ scenario_ad03_scan_dir }}"
+    state: directory
+  when: inventory_hostname not in groups['workstation']
+
+- name: It may write there
+  ansible.windows.win_acl:
+    path: "{{ scenario_ad03_scan_dir }}"
+    user: "{{ scenario_ad03_scan_account }}"
+    rights: Modify
+    type: allow
+    inherit: ContainerInherit, ObjectInherit
+  when: inventory_hostname not in groups['workstation']
+
+- name: A share for the printer
+  ansible.windows.win_share:
+    name: Scans
+    path: "{{ scenario_ad03_scan_dir }}"
+    description: Scans of the office printer
+    list: false
+    full: Administrators
+    change: "{{ scenario_ad03_scan_account }}"
+  when: inventory_hostname not in groups['workstation']

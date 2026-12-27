@@ -1,17 +1,49 @@
 ---
-# The believable target object (ADR-0021): a fictitious "contracts register" the application's
-# service identity reaches on a FILE SHARE. It is deliberately NOT under the IIS web root, so it is
-# never served anonymously over HTTP: access is authenticated SMB, access-controlled and audited.
-target_artifact_dir: 'C:\Shares\Contracts'
-target_artifact_file: contracts-register.csv
-target_artifact_share: Contracts
+# The believable target object of a server (ADR-0021): a fictitious business register on a FILE
+# SHARE. It is deliberately NOT under a web root, so it is never served anonymously over HTTP:
+# access is authenticated SMB, access-controlled and audited. Each kind of server has its own.
+target_artifact_documents:
+  app:
+    share: Contracts
+    description: Contracts register (internal)
+    file: contracts-register.csv
+    readers: Domain Users
+    header: contract_id,client,effective_date,value_eur,owner
+    rows:
+      - C-1001,Northwind Freight,2026-01-15,48250,Finance
+      - C-1002,Vega Logistics,2026-03-02,91500,Finance
+      - C-1003,Meridian Supply,2026-05-20,37600,Operations
+  file_server:
+    share: Clients
+    description: Engagement letters of the firm's clients
+    file: engagement-letters.csv
+    readers: SG-OPS
+    header: letter_id,client,signed_on,annual_fee_eur
+    rows:
+      - L-2041,Harbor Street Bakery,2026-02-03,5400
+      - L-2042,Linden Dental Practice,2026-02-17,8900
+      - L-2043,Orchard Lane Furniture,2026-04-08,12600
+  ledger_server:
+    share: Books
+    description: General ledger of the firm
+    file: general-ledger.csv
+    readers: SG-FIN
+    header: entry_id,posted_on,account,debit_eur,credit_eur
+    rows:
+      - J-0311,2026-05-04,Office rent,4200,0
+      - J-0312,2026-05-07,Fees receivable,12600,0
+      - J-0313,2026-05-29,Salaries,38750,0
+target_artifact_document: "{{ target_artifact_documents[adlab_role] }}"
+target_artifact_share: "{{ target_artifact_document.share }}"
+target_artifact_dir: 'C:\Shares\{{ target_artifact_share }}'
+target_artifact_file: "{{ target_artifact_document.file }}"
 
-# A UNIQUE per-run identifier, derived by the engine from the RUN SECRET — never from the public
-# seed — and recorded in the private manifest. `adlab report` later checks the student cited this
-# exact value. The engine overrides it; this default is only a lab placeholder so the role can run
-# in a bare test.
-target_artifact_id: "LAB-PLACEHOLDER-{{ adlab_run_id | default('test') }}"
+# A random identifier per server and run, which the engine draws and never derives from the public
+# seed. `adlab report` later checks that the student cited this exact value. The placeholder is only
+# for running the role in a bare test.
+target_artifact_id: >-
+  {{ (target_artifact_ids | default({}))[inventory_hostname] | default('LAB-PLACEHOLDER-' ~ adlab_run_id | default('test')) }}
 
-# Least-privilege readers of the register: the staff who legitimately use it. Applied as both NTFS
-# and share permissions, with NTFS inheritance turned off so nothing broader leaks in.
-target_artifact_readers: "{{ ad_ds_netbios_name | default(adlab_domain.split('.')[0] | upper) }}\\Domain Users"
+# The staff who legitimately use the document. Applied as both NTFS and share permissions, with
+# NTFS inheritance turned off so nothing broader leaks in.
+target_artifact_readers: "{{ ad_ds_netbios_name | default(adlab_domain.split('.')[0] | upper) }}\\{{ target_artifact_document.readers }}"

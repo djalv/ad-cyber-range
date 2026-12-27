@@ -1,0 +1,9 @@
+---
+# The members take the policies of local_administration.yml (plan day 42). It is a playbook of its
+# own because the login to these hosts changes in between (ADR-0031):
+#   ansible/run-playbook.sh RUN_ID playbooks/laps_member.yml
+- name: Give the members' passwords to Windows LAPS
+  hosts: windows:!dc
+  gather_facts: false
+  roles:
+    - role: laps_member

@@ -1,0 +1,225 @@
+---
+# What gates G4 and G5 judge of AD-03 (src/adlab/validation/curriculum.py). It changes nothing: each
+# play answers some of the checks, and the last one writes them to gate-scenario.json in the run's
+# directory, where `adlab` reads them. A check nobody answered stays UNKNOWN and blocks the run.
+#   ansible/run-playbook.sh RUN_ID playbooks/gate_ad03.yml -e adlab_variant=<variant>
+#
+# The evidence reaches the student in the guided mode. When a check passes, it must not give away
+# what the exercise asks them to find.
+- name: Look at each server's document
+  hosts: file_server:ledger_server
+  gather_facts: false
+  ignore_unreachable: true
+  vars_files: [../roles/target_artifact/defaults/main.yml]
+  vars:
+    gate_ad03_org: "{{ lookup('ansible.builtin.file', adlab_run_dir ~ '/identities.json') | from_json }}"
+    gate_ad03_department: >-
+      {{ gate_ad03_org.departments | selectattr('group', 'equalto', target_artifact_document.readers) | map(attribute='name') | first }}
+    gate_ad03_people:
+      - check: document
+        sam: >-
+          {{ gate_ad03_org.users | selectattr('department', 'equalto', gate_ad03_department) | map(attribute='sam') | first | default('nobody') }}
+      - check: audience
+        sam: >-
+          {{ gate_ad03_org.users | rejectattr('department', 'equalto', gate_ad03_department) | map(attribute='sam') | first | default('nobody') }}
+  tasks:
+    # From the workstation, where they work. Each one logs on there with their own password.
+    - name: Open the document as somebody of its department, and as somebody of another
+      ansible.windows.win_powershell:
+        depth: 4 # gate, check, answer
+        parameters:
+          Check: "{{ item.check }}"
+          Server: "{{ inventory_hostname }}"
+          Path: '\\{{ inventory_hostname }}.{{ adlab_domain }}\{{ target_artifact_share }}\{{ target_artifact_file }}'
+        script: |
+          param([string]$Check, [string]$Server, [string]$Path)
+          $Ansible.Changed = $false
+          $rows = 0
+          try { $rows = @(Import-Csv $Path -ErrorAction Stop).Count } catch [UnauthorizedAccessException] { $rows = 0 }
+          if ($Check -eq 'document') {
+              @{ services = @{ "document-$Server" = @{
+                          passed = $rows -gt 0
+                          evidence = "somebody of its department reads $rows rows"
+                      } } }
+          } else {
+              @{ curriculum = @{ "audience-$Server" = @{
+                          passed = $rows -eq 0
+                          evidence = "somebody of another department $(if ($rows) { 'reads it' } else { 'is refused' })"
+                      } } }
+          }
+      loop: "{{ gate_ad03_people }}"
+      loop_control:
+        label: "{{ item.check }}"
+      register: gate_ad03_reads
+      failed_when: false
+      delegate_to: "{{ groups['workstation'][0] }}"
+      become: true
+      become_method: ansible.builtin.runas
+      become_user: "{{ adlab_domain.split('.')[0] | upper }}\\{{ item.sam }}"
+      vars:
+        ansible_become_password: "{{ adlab_identity_passwords[item.sam] | default('') }}"
+
+    - name: Read the identifier and the auditing of the document
+      ansible.windows.win_powershell:
+        depth: 4 # gate, check, answer
+        parameters:
+          Server: "{{ inventory_hostname }}"
+          Register: "{{ target_artifact_dir }}\\{{ target_artifact_file }}"
+          Reference: "{{ target_artifact_id }}"
+        script: |
+          param([string]$Server, [string]$Register, [string]$Reference)
+          $Ansible.Changed = $false
+          $problems = @()
+          $rows = @(Import-Csv $Register -ErrorAction SilentlyContinue)
+          if (-not $rows -or @($rows | Where-Object reference -ne $Reference)) {
+              $problems += "the document does not carry the server's identifier"
+          }
+          $rules = @((Get-Acl $Register -Audit -ErrorAction SilentlyContinue).Audit)
+          if (-not @($rules | Where-Object { "$($_.FileSystemRights)" -match 'Read' })) {
+              $problems += 'nobody audits the reading of the document'
+          }
+          if ("$(auditpol /get '/subcategory:File System' /r)" -notmatch 'Success') {
+              $problems += 'the host does not audit its files'
+          }
+          @{ curriculum = @{ "artifact-$Server" = @{
+                      passed = -not $problems
+                      evidence = if ($problems) { $problems -join '; ' } else { "it carries the server's identifier and is audited" }
+                  } } }
+      register: gate_ad03_artifact
+      failed_when: false
+      no_log: true # the identifier is one of the task's parameters
+
+- name: Look at the accounts that look alike
+  hosts: file_server:ledger_server
+  gather_facts: false
+  ignore_unreachable: true
+  vars_files: [../roles/scenario_ad03/defaults/main.yml]
+  tasks:
+    - name: Read the printer's account
+      ansible.windows.win_powershell:
+        depth: 4 # gate, check, answer
+        parameters:
+          Server: "{{ inventory_hostname }}"
+          Name: "{{ scenario_ad03_scan_account }}"
+        script: |
+          param([string]$Server, [string]$Name)
+          $Ansible.Changed = $false
+          $account = Get-LocalUser -Name $Name -ErrorAction SilentlyContinue
+          $administrators = Get-LocalGroupMember -SID S-1-5-32-544 -ErrorAction Stop
+          $passed = [bool]$account.Enabled -and $administrators.SID.Value -notcontains $account.SID.Value
+          @{ curriculum = @{ "distractors-$Server" = @{
+                      passed = $passed
+                      evidence = if ($passed) { 'in place' } else { "$Name is missing, disabled or an administrator" }
+                  } } }
+      register: gate_ad03_printer
+      failed_when: false
+
+- name: Look at who administers each member
+  hosts: windows:!dc
+  gather_facts: false
+  ignore_unreachable: true
+  vars_files: [../roles/local_administration/defaults/main.yml]
+  vars:
+    gate_ad03_scope: "{{ local_administration_scopes | selectattr('hosts', 'contains', inventory_hostname) | first }}"
+    # What each variant leaves in a member's Administrators besides the built-in account. A variant
+    # that is not here has not said what it leaves, and its checks stay unanswered.
+    gate_ad03_administrators:
+      hardened:
+        - "{{ local_administration_netbios }}\\Domain Admins"
+        - "{{ local_administration_netbios }}\\{{ gate_ad03_scope.group }}"
+  tasks:
+    - name: Log on with the administrative account of the technician who looks after it
+      ansible.windows.win_powershell:
+        depth: 4 # gate, check, answer
+        parameters:
+          Member: "{{ inventory_hostname }}"
+        script: |
+          param([string]$Member)
+          $Ansible.Changed = $false
+          $me = [Security.Principal.WindowsPrincipal][Security.Principal.WindowsIdentity]::GetCurrent()
+          $passed = $me.IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)
+          @{ services = @{ "help-desk-$Member" = @{
+                      passed = $passed
+                      evidence = "its technician $(if ($passed) { 'administers it' } else { 'is not an administrator' })"
+                  } } }
+      register: gate_ad03_technician
+      failed_when: false
+      vars:
+        ansible_user: "adm-{{ gate_ad03_scope.technician.sam }}@{{ adlab_domain }}"
+        ansible_password: "{{ lookup('ansible.builtin.password', local_administration_secrets ~ '/' ~ gate_ad03_scope.group,
+          length=24, chars=['ascii_letters', 'digits']) ~ '-aA1' }}"
+
+    - name: Compare the member's administrators with the variant's
+      ansible.windows.win_powershell:
+        depth: 4 # gate, check, answer
+        parameters:
+          Member: "{{ inventory_hostname }}"
+          Expected: "{{ gate_ad03_administrators[adlab_variant] }}"
+        script: |
+          param([string]$Member, [string[]]$Expected)
+          $Ansible.Changed = $false
+          $present = @(Get-LocalGroupMember -SID S-1-5-32-544 -ErrorAction Stop | Where-Object SID -notlike '*-500').Name
+          $extra = @($present | Where-Object { $_ -notin $Expected })
+          $missing = @($Expected | Where-Object { $_ -notin $present })
+          $problems = @($extra | ForEach-Object { "$_ is not expected" }) + @($missing | ForEach-Object { "$_ is missing" })
+          @{ curriculum = @{ "administrators-$Member" = @{
+                      passed = -not $problems
+                      evidence = if ($problems) { $problems -join '; ' } else { 'as the variant leaves them' }
+                  } } }
+      register: gate_ad03_local
+      failed_when: false
+      when: adlab_variant in gate_ad03_administrators
+
+    # The expiration time is not confidential, and the password is not read.
+    - name: Look for the member's managed password in the directory
+      ansible.windows.win_powershell:
+        depth: 4 # gate, check, answer
+        parameters:
+          Member: "{{ inventory_hostname }}"
+        script: |
+          param([string]$Member)
+          $Ansible.Changed = $false
+          $attribute = 'msLAPS-PasswordExpirationTime'
+          $expires = (Get-ADComputer $Member -Properties $attribute -ErrorAction Stop).$attribute
+          $passed = [bool]$expires -and [DateTime]::FromFileTimeUtc($expires) -gt [DateTime]::UtcNow
+          @{ curriculum = @{ "managed-password-$Member" = @{
+                      passed = $passed
+                      evidence = if ($passed) { 'as the variant leaves it' } else { 'LAPS stores none, or it has expired' }
+                  } } }
+      register: gate_ad03_laps
+      failed_when: false
+      delegate_to: "{{ groups['dc'][0] }}"
+      when: adlab_variant in gate_ad03_administrators
+
+- name: Write the answers down
+  hosts: localhost
+  connection: local
+  gather_facts: false
+  vars:
+    gate_ad03_unknown: { passed: null, evidence: nobody answered }
+    gate_ad03_servers: "{{ groups['file_server'] + groups['ledger_server'] }}"
+    gate_ad03_members: "{{ groups['windows'] | difference(groups['dc']) }}"
+    gate_ad03_parts: [gate_ad03_reads, gate_ad03_artifact, gate_ad03_printer, gate_ad03_technician, gate_ad03_local, gate_ad03_laps]
+  tasks:
+    - name: Write gate-scenario.json
+      ansible.builtin.copy:
+        content: |
+          {% set answers = {'services': {}, 'curriculum': {}} %}
+          {% for host in gate_ad03_members %}
+          {% set services = ['help-desk'] + (['document'] if host in gate_ad03_servers else []) %}
+          {% set curriculum = ['administrators', 'managed-password']
+             + (['audience', 'artifact', 'distractors'] if host in gate_ad03_servers else []) %}
+          {% for check in services %}{% set _ = answers.services.update({check ~ '-' ~ host: gate_ad03_unknown}) %}{% endfor %}
+          {% for check in curriculum %}{% set _ = answers.curriculum.update({check ~ '-' ~ host: gate_ad03_unknown}) %}{% endfor %}
+          {% for name in gate_ad03_parts %}
+          {% set part = hostvars[host][name] | default({}) %}
+          {% for result in part.results | default([part]) %}
+          {% for output in result.output | default([]) %}
+          {% for gate in output %}{% set _ = answers[gate].update(output[gate]) %}{% endfor %}
+          {% endfor %}
+          {% endfor %}
+          {% endfor %}
+          {% endfor %}
+          {{ answers | to_json }}
+        dest: "{{ adlab_run_dir }}/gate-scenario.json"
+        mode: "0600"

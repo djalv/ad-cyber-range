@@ -48,17 +48,26 @@ segments:
   - LAB-SERVER     # VLAN 20, the two member servers
   - LAB-CLIENT     # VLAN 10, the workstation
 
-# The Ansible phases that configure the family, in order. Only the shared baseline exists so far;
-# the family's own phases come with its lab (plan day 42).
+# The Ansible phases that configure the family, in order. The first four are the shared baseline. The
+# rest belong to this family:
+#   local_administration — separate administrative accounts, the groups that administer each kind of
+#                          computer, and the policies that say so, Windows LAPS included.
+#   laps_member          — each member takes the policies and gives its password to LAPS.
+#   target_artifact      — one audited document on each server, for one department.
+#   scenario_ad03        — the accounts that look alike, and the variant chosen with adlab_variant.
 phases:
   - common
   - ad_ds
   - synthetic_identities
   - domain_member
+  - local_administration
+  - laps_member
+  - target_artifact
+  - scenario_ad03
 
-# The variants a run may select, with -e adlab_variant=<variant>. hardened is the default.
+# The variants a run may select, with -e adlab_variant=<variant>. hardened is the default. The other
+# one, `default`, joins this list when its tasks are written (roles/scenario_ad03/README.md).
 variants:
-  - default      # the condition the briefing describes is present
-  - hardened     # it is absent, and the help desk can still do its work
+  - hardened     # the baseline stands, and the help desk can do its work
 
 # The engagement contract (ADR-0021) lives next to this file, in engagement.yaml.

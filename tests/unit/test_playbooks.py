@@ -51,6 +51,15 @@ def test_family_has_its_own_gate_playbook_and_it_applies_no_role(family):
 
 
 @each_family
+def test_every_variant_a_run_may_select_is_written(family):
+    # A missing one would only show in the last phase, half an hour into the deployment.
+    definition = yaml.safe_load(family.read_text(encoding="utf-8"))
+    tasks = ROLES / f"scenario_{definition['family'].lower().replace('-', '')}" / "tasks"
+
+    assert [name for name in definition["variants"] if not (tasks / f"{name}.yml").exists()] == []
+
+
+@each_family
 def test_family_starts_with_the_shared_baseline_in_order(family):
     # A member needs the domain before it can use a service account of the domain.
     assert phases_of(family)[: len(baseline())] == baseline()

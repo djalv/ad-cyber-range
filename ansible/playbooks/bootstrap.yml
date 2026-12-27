@@ -4,10 +4,13 @@
 # over, the host gets a password that was never there. `adlab deploy` runs this before any other
 # phase, repeats it until every host answers, and then takes the drive out.
 #
-# It runs again safely: a host that already has the run's own password is left alone.
+# It runs again safely: a host that already has the run's own password is left alone, and so is one
+# whose password Windows LAPS manages by now (ADR-0031).
 - name: Take the hosts over from cloudbase-init
   hosts: windows
   gather_facts: false
+  vars:
+    bootstrap_needed: "{{ own_logon is unreachable and inventory_hostname not in adlab_domain_managed | default([]) }}"
   tasks:
     # The own password goes first: a host that has it never sees a failed logon, however many
     # times this repeats while another host boots, so it cannot lock the account.
@@ -32,7 +35,7 @@
       until: first_boot.result | default(false)
       retries: 30
       delay: 10
-      when: own_logon is unreachable
+      when: bootstrap_needed
 
     - name: Replace the bootstrap password
       ansible.windows.win_user:
@@ -41,7 +44,7 @@
         update_password: always
       vars:
         ansible_password: "{{ adlab_bootstrap_passwords[inventory_hostname] }}"
-      when: own_logon is unreachable
+      when: bootstrap_needed
       no_log: true
 
     - name: Confirm the run's own password

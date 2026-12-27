@@ -4,9 +4,8 @@ galaxy_info:
   namespace: adlab
   author: AD Cyber Range maintainers
   description: >-
-    The run's believable target object — a fictitious contracts register on the application server,
-    stamped with a per-run identifier and audited (SACL on), so the lab can confirm authorized
-    access without flags.
+    A server's believable target object: a fictitious business register on a share, stamped with a
+    per-run identifier and audited (SACL on), so the lab can confirm authorized access without flags.
   license: Apache-2.0
   min_ansible_version: "2.17"
   platforms:

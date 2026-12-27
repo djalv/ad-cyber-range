@@ -19,14 +19,14 @@ from adlab.errors import RunError
 from adlab.service.files import write_private
 
 if TYPE_CHECKING:
-    from collections.abc import Iterable, Mapping
+    from collections.abc import Callable, Iterable, Mapping
     from pathlib import Path
 
     from adlab.engine.ports import BootstrapCredentials
 
 CREDENTIALS_FILE = "credentials.yml"
 ARTIFACT_FILE = "target-artifact.yml"
-ARTIFACT_VARIABLE = "target_artifact_id"
+ARTIFACT_VARIABLE = "target_artifact_ids"
 PASSWORD_LENGTH = 20
 SYMBOLS = "!#%*+-=?@^_"  # no quote, backslash, dollar, ampersand, brace or space
 HEADER = "# A run's secrets: random, never derived from the seed. Owner-only; copy it nowhere."
@@ -48,12 +48,7 @@ def load_or_create_passwords(path: Path, variable: str, names: Iterable[str]) ->
     Raises:
         RunError: If the file exists and cannot be read.
     """
-    passwords = load_passwords(path, variable)
-    missing = [name for name in names if name not in passwords]
-    if missing or not path.exists():
-        passwords |= {name: _new_password() for name in missing}
-        _write(path, _render_map(variable, passwords))
-    return passwords
+    return _load_or_create(path, variable, names, _new_password)
 
 
 def load_passwords(path: Path, variable: str) -> dict[str, str]:
@@ -73,26 +68,24 @@ def load_passwords(path: Path, variable: str) -> dict[str, str]:
     return {str(name): str(password) for name, password in entries.items()}
 
 
-def load_or_create_artifact_id(run_dir: Path) -> str:
-    """Load the identifier the run's target artifact carries, drawing it the first time.
+def load_or_create_artifact_ids(run_dir: Path, hosts: Iterable[str]) -> dict[str, str]:
+    """Load the identifiers the run's target artifacts carry, drawing them the first time.
 
-    Whoever cites it has read the artifact (ADR-0021), so nothing public gives it away.
+    Whoever cites one has read the artifact of that host (ADR-0021), so nothing public gives it
+    away, and neither does the identifier of another host.
 
     Args:
         run_dir: The run's directory.
+        hosts: The run's machines; the family decides which of them hold an artifact.
 
     Returns:
-        The identifier, in the form of a contracts register's reference.
+        The identifiers, by host, in the form of a register's reference.
 
     Raises:
-        RunError: If its file exists and cannot be read.
+        RunError: If their file exists and cannot be read.
     """
     path = run_dir / SECRETS_DIR / ARTIFACT_FILE
-    if known := _load(path).get(ARTIFACT_VARIABLE):
-        return str(known)
-    identifier = f"CR-{secrets.token_hex(6).upper()}"
-    _write(path, [f"{ARTIFACT_VARIABLE}: !unsafe {json.dumps(identifier)}"])
-    return identifier
+    return _load_or_create(path, ARTIFACT_VARIABLE, hosts, _new_artifact_id)
 
 
 def write_credentials(run_dir: Path, credentials: BootstrapCredentials) -> None:
@@ -107,6 +100,17 @@ def write_credentials(run_dir: Path, credentials: BootstrapCredentials) -> None:
         f"adlab_dsrm_password: !unsafe {json.dumps(credentials.dsrm_password)}",
     ]
     _write(run_dir / SECRETS_DIR / CREDENTIALS_FILE, lines)
+
+
+def _load_or_create(
+    path: Path, variable: str, names: Iterable[str], draw: Callable[[], str]
+) -> dict[str, str]:
+    values = load_passwords(path, variable)
+    missing = [name for name in names if name not in values]
+    if missing or not path.exists():
+        values |= {name: draw() for name in missing}
+        _write(path, _render_map(variable, values))
+    return values
 
 
 def _load(path: Path) -> dict[str, Any]:
@@ -127,9 +131,9 @@ def _write(path: Path, lines: Iterable[str]) -> None:
     write_private(path, "\n".join([HEADER, *lines]) + "\n")
 
 
-def _render_map(variable: str, passwords: Mapping[str, str]) -> list[str]:
+def _render_map(variable: str, values: Mapping[str, str]) -> list[str]:
     # A JSON string is a YAML double-quoted scalar.
-    entries = (f"  {name}: !unsafe {json.dumps(passwords[name])}" for name in sorted(passwords))
+    entries = (f"  {name}: !unsafe {json.dumps(values[name])}" for name in sorted(values))
     return [f"{variable}:", *entries]
 
 
@@ -145,6 +149,10 @@ def _unsafe_scalar(loader: yaml.SafeLoader, node: yaml.Node) -> str:
 
 
 _UnsafeTagLoader.add_constructor("!unsafe", _unsafe_scalar)
+
+
+def _new_artifact_id() -> str:
+    return f"CR-{secrets.token_hex(6).upper()}"
 
 
 def _new_password() -> str:

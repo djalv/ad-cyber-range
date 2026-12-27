@@ -1,0 +1,38 @@
+---
+- name: An OU for the accounts that administer
+  microsoft.ad.ou:
+    name: Administration
+    path: "{{ local_administration_domain_dn }}"
+
+- name: A group for each kind of computer
+  microsoft.ad.group:
+    name: "{{ local_administration_scope.group }}"
+    scope: global
+    category: security
+    description: "Administers the {{ local_administration_scope.name | lower }}"
+    path: "{{ local_administration_ou }}"
+  loop: "{{ local_administration_scopes }}"
+  loop_control:
+    loop_var: local_administration_scope
+    label: "{{ local_administration_scope.group }}"
+
+# A person's second account: only for administration, with a password of its own. The suffix makes
+# every draw satisfy the domain's complexity rule.
+- name: A separate administrative account for each technician
+  microsoft.ad.user:
+    name: "{{ local_administration_scope.technician.display_name }} (administration)"
+    sam_account_name: "adm-{{ local_administration_scope.technician.sam }}"
+    upn: "adm-{{ local_administration_scope.technician.sam }}@{{ adlab_domain }}"
+    description: "Administrative account of {{ local_administration_scope.technician.display_name }}"
+    path: "{{ local_administration_ou }}"
+    password: "{{ lookup('ansible.builtin.password', local_administration_secrets ~ '/' ~ local_administration_scope.group,
+      length=24, chars=['ascii_letters', 'digits']) ~ '-aA1' }}"
+    update_password: on_create
+    enabled: true
+    groups:
+      add: ["{{ local_administration_scope.group }}"]
+  loop: "{{ local_administration_scopes }}"
+  loop_control:
+    loop_var: local_administration_scope
+    label: "adm-{{ local_administration_scope.technician.sam }}"
+  no_log: true

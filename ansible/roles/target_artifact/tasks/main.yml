@@ -1,5 +1,5 @@
 ---
-- name: The contracts directory, outside any web root
+- name: The document's directory, outside any web root
   ansible.windows.win_file:
     path: "{{ target_artifact_dir }}"
     state: directory
@@ -38,20 +38,20 @@
 
 # A fictitious register. The per-run identifier is embedded so the lab can confirm the student
 # reached THIS object in THIS run, not a guess. No real company, person or secret appears.
-- name: The contracts register, stamped with the run's identifier
+- name: The register, stamped with the run's identifier
   ansible.windows.win_copy:
     dest: "{{ target_artifact_dir }}\\{{ target_artifact_file }}"
     content: |
-      contract_id,client,effective_date,value_eur,owner,reference
-      C-1001,Northwind Freight,2026-01-15,48250,Finance,{{ target_artifact_id }}
-      C-1002,Vega Logistics,2026-03-02,91500,Finance,{{ target_artifact_id }}
-      C-1003,Meridian Supply,2026-05-20,37600,Operations,{{ target_artifact_id }}
+      {{ target_artifact_document.header }},reference
+      {% for row in target_artifact_document.rows %}
+      {{ row }},{{ target_artifact_id }}
+      {% endfor %}
 
 - name: A read-only share, limited to the readers
   ansible.windows.win_share:
     name: "{{ target_artifact_share }}"
     path: "{{ target_artifact_dir }}"
-    description: Contracts register (internal)
+    description: "{{ target_artifact_document.description }}"
     list: false
     full: Administrators
     read: "{{ target_artifact_readers }}"
@@ -63,7 +63,7 @@
     subcategory: File System
     audit_type: success, failure
 
-- name: Audit reads of the contracts register (SACL)
+- name: Audit reads of the register (SACL)
   ansible.windows.win_audit_rule:
     path: "{{ target_artifact_dir }}\\{{ target_artifact_file }}"
     user: Everyone
