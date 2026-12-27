@@ -20,7 +20,6 @@ from openpyxl.worksheet.datavalidation import DataValidation
 from openpyxl.worksheet.worksheet import Worksheet
 
 from tools.planning import coverage, plan
-from tools.planning.plan import Day
 
 DATE_FMT = "yyyy-mm-dd"
 FONT = "Arial"
@@ -47,26 +46,25 @@ STATUS_STYLES = [
     ("Deferred", NEUTRAL, INK),
 ]
 
-FIRST_DAY_ROW = 5  # Schedule: header on row 4, one row per day from row 5
+FIRST_DAY_ROW = 5  # Schedule: header on row 4, one row per task from row 5
 SCHEDULE_HEAD = [
-    "Day",
+    "No.",
     "Date",
     "Wkd",
     "Phase",
     "Milestone",
     "Type",
-    "Task of the day",
+    "Task",
     "Detailed steps",
     "Done when (deliverable)",
     "Est. hours",
-    "Depends on (day)",
+    "Depends on",
     "Risks / tips",
     "Status",
     "Actual hours",
     "Notes",
 ]
 SCHEDULE_WIDTHS = [6, 12, 6, 26, 11, 11, 36, 96, 38, 9, 11, 40, 15, 10, 32]
-FIRST_TRAINING_DAY = 28
 TASK_COLUMN = 7  # Schedule column G, shown in bold
 AVAILABLE_ROW = 11  # RAM budget row with "Available for the scenario", shown in bold
 FIRST_RESULT_COLUMN = 8  # RAM budget: computed columns start at H
@@ -122,13 +120,13 @@ def _text_lines(text: str, width: int) -> int:
 
 
 # ───────────────────────── Schedule ─────────────────────────
-def _schedule_row(ws: Worksheet, index: int, day: Day, progress: Progress) -> None:
-    r = FIRST_DAY_ROW + index
-    status, actual = progress.get(index + 1, ("To do", None))
+def _schedule_row(ws: Worksheet, r: int, number: int, progress: Progress) -> None:
+    day = plan.DAYS[number - 1]
+    status, actual = progress.get(number, ("To do", None))
     steps = "\n".join(f"{k}) {s}" for k, s in enumerate(day.steps, start=1))
     values = [
-        index + 1,
-        f"=Dashboard!$C$4+A{r}-1",
+        number,
+        f"=Dashboard!$C$4+{(plan.DATES[number] - plan.START).days}",
         f'=CHOOSE(WEEKDAY(B{r}),"Sun","Mon","Tue","Wed","Thu","Fri","Sat")',
         day.phase,
         day.milestone,
@@ -201,7 +199,7 @@ def _schedule_rules(ws: Worksheet, first: int, last: int) -> None:
     )
     ws.conditional_formatting.add(
         f"A{first}:L{last}",
-        FormulaRule(formula=[f'OR($F{first}="Review",$F{first}="Light")'], fill=ROUTINE_FILL),
+        FormulaRule(formula=[f'$F{first}="Review"'], fill=ROUTINE_FILL),
     )
     for label, fill, color in STATUS_STYLES:
         ws.conditional_formatting.add(
@@ -209,13 +207,12 @@ def _schedule_rules(ws: Worksheet, first: int, last: int) -> None:
         )
 
 
-def fill_schedule(ws: Worksheet, days: list[Day], progress: Progress | None = None) -> int:
-    """Write one row per plan day, with validation and conditional formatting.
+def fill_schedule(ws: Worksheet, progress: Progress | None = None) -> int:
+    """Write one row per task, by date, with validation and conditional formatting.
 
     Args:
         ws: The Schedule sheet.
-        days: The plan, in order.
-        progress: Status and actual hours per day; every day is "To do" without it.
+        progress: Status and actual hours per task; every task is "To do" without it.
 
     Returns:
         The last day row.
@@ -223,16 +220,17 @@ def fill_schedule(ws: Worksheet, days: list[Day], progress: Progress | None = No
     ws["A1"] = "AD Cyber Range · Day-by-day plan"
     ws["A1"].font = font(bold=True, size=14)
     ws["A2"] = (
-        "One task per day. Status and Actual hours mirror the GitHub Project "
+        f"By date, up to {plan.PACE.tasks} tasks a day; the number names the task and does not "
+        "change with its date. Status and Actual hours mirror the GitHub Project "
         "(make plan PROGRESS=1); edits typed here are lost when the file is regenerated. "
         "Dates come from Dashboard › Start date."
     )
     ws["A2"].font = font(italic=True, color=INK2)
     header_row(ws, 4, SCHEDULE_HEAD, SCHEDULE_WIDTHS)
     ws.row_dimensions[4].height = 30
-    for index, day in enumerate(days):
-        _schedule_row(ws, index, day, progress or {})
-    last = FIRST_DAY_ROW + len(days) - 1
+    for r, number in enumerate(plan.TASKS, start=FIRST_DAY_ROW):
+        _schedule_row(ws, r, number, progress or {})
+    last = FIRST_DAY_ROW + len(plan.TASKS) - 1
     ws.freeze_panes = "D5"
     ws.auto_filter.ref = f"A4:O{last}"
     _schedule_rules(ws, FIRST_DAY_ROW, last)
@@ -261,22 +259,20 @@ def _dashboard_header(ws: Worksheet, rng: _Ranges) -> None:
     ws["B1"] = "AD Cyber Range · Plan dashboard"
     ws["B1"].font = font(bold=True, size=16)
     ws["B2"] = (
-        f'="Basic profile (16 GB host) · 3–4 h a day · every day · "&COUNTA({rng.day})&" days"'
+        f'="Basic profile (16 GB host) · up to {plan.PACE.tasks} tasks a day, '
+        f'{plan.PACE.trainings} of them trainings · "&COUNTA({rng.day})&" tasks"'
     )
     ws["B2"].font = font(italic=True, color=INK2)
     first, last = rng.first, rng.last
     params = [
         ("Start date", None),
         ("Today", "=TODAY()"),
-        (
-            "Plan day today",
-            '=IF(TODAY()<C4,"not started yet",IF(TODAY()>C7,"plan finished",TODAY()-C4+1))',
-        ),
+        ("Tasks planned by today", f'=COUNTIF({rng.date},"<="&TODAY())'),
         ("End date", f"=MAX(Schedule!B{first}:B{last})"),
         (
-            "Today's task",
+            "Next task",
             f"=IFERROR(INDEX(Schedule!G{first}:G{last},"
-            f'MATCH(TODAY(),Schedule!B{first}:B{last},0)),"—")',
+            f'MATCH("To do",Schedule!M{first}:M{last},0)),"—")',
         ),
     ]
     for k, (label, formula) in enumerate(params):
@@ -307,7 +303,7 @@ def _dashboard_kpis(ws: Worksheet, rng: _Ranges) -> None:
     ws["B10"].font = font(bold=True, size=12)
     s, j, n = rng.status, rng.hours, rng.actual
     kpis = [
-        ("Days in plan", f"=COUNTA({rng.day})", "0"),
+        ("Tasks in plan", f"=COUNTA({rng.day})", "0"),
         ("Done", f'=COUNTIF({s},"Done")', "0"),
         ("% done", "=IF(C12=0,0,D12/C12)", "0%"),
         ("Estimated hours", f"=SUM({j})", "0.0"),
@@ -337,7 +333,7 @@ def _dashboard_kpis(ws: Worksheet, rng: _Ranges) -> None:
 def _dashboard_phases(ws: Worksheet, rng: _Ranges) -> int:
     ws["B15"] = "Progress by phase"
     ws["B15"].font = font(bold=True, size=12)
-    labels = ["Phase", "Days", "Done", "% done", "Est. hours", "Actual hours", "Start", "End"]
+    labels = ["Phase", "Tasks", "Done", "% done", "Est. hours", "Actual hours", "Start", "End"]
     for k, label in enumerate(labels):
         cell = ws.cell(row=16, column=2 + k, value=label)
         cell.font = font(bold=True, color="FFFFFF")
@@ -395,14 +391,14 @@ def _dashboard_phases(ws: Worksheet, rng: _Ranges) -> int:
 
 def _dashboard_milestones(ws: Worksheet, rng: _Ranges, top: int) -> int:
     ws.cell(row=top, column=2, value="Milestones").font = font(bold=True, size=12)
-    for k, label in enumerate(["Milestone", "Day", "Date", "Status"]):
+    for k, label in enumerate(["Milestone", "Task", "Date", "Status"]):
         cell = ws.cell(row=top + 1, column=2 + k, value=label)
         cell.font = font(bold=True, color="FFFFFF")
         cell.fill = HEADER_FILL
         cell.alignment = Alignment(horizontal="center")
     for k, (label, day) in enumerate(plan.MILESTONE_MARKERS):
         r = top + 2 + k
-        if day == FIRST_TRAINING_DAY:
+        if day == plan.FIRST_TRAINING:
             ws["B9"] = "Days until the first training"
             ws["B9"].font = font(bold=True)
             ws["C9"] = f'=IF(D{r}<TODAY(),"already happened",D{r}-TODAY())'
@@ -429,12 +425,11 @@ def _dashboard_milestones(ws: Worksheet, rng: _Ranges, top: int) -> int:
 
 
 def _dashboard_day_types(ws: Worksheet, rng: _Ranges, top: int) -> None:
-    ws.cell(row=top, column=2, value="Day types").font = font(bold=True, size=12)
+    ws.cell(row=top, column=2, value="Task types").font = font(bold=True, size=12)
     kinds = [
         ("Build", "Builds the platform"),
         ("Training", "You as the student"),
         ("Review", "Sundays: close the week"),
-        ("Light", "Holidays"),
     ]
     for k, (label, hint) in enumerate(kinds):
         r = top + 1 + k
@@ -445,7 +440,7 @@ def _dashboard_day_types(ws: Worksheet, rng: _Ranges, top: int) -> None:
         ws.cell(row=r, column=4, value=hint).font = font(color=INK2, size=9)
         if label == "Training":
             ws.cell(row=r, column=2).fill = TRAINING_FILL
-        if label in ("Review", "Light"):
+        if label == "Review":
             ws.cell(row=r, column=2).fill = ROUTINE_FILL
     legend_note = "Instructions and color legend: see the “How to use” sheet."
     ws.cell(row=top + len(kinds) + 2, column=2, value=legend_note).font = font(
@@ -480,11 +475,13 @@ COVERAGE_GROUPS = [
 
 def _coverage_row(ws: Worksheet, r: int, requirement: coverage.Requirement, rng: _Ranges) -> None:
     numbers = requirement.numbers()
+    # Tasks done ahead of the pace can have later dates than the open ones.
+    last = max(numbers, key=lambda n: (n in plan.OPEN, plan.ORDER.index(n)), default=None)
     values = [
         requirement.ref,
         requirement.text,
         ", ".join(str(number) for number in numbers) or "—",
-        numbers[-1] if numbers else None,
+        last,
         f"=INDEX({rng.date},MATCH(D{r},{rng.day},0))" if numbers else None,
         f"=INDEX({rng.status},MATCH(D{r},{rng.day},0))" if numbers else "Not planned",
         requirement.note,
@@ -515,11 +512,11 @@ def fill_coverage(ws: Worksheet, first: int, last: int) -> None:
     ws["A1"] = "Where the plan covers the specification (v1.2)"
     ws["A1"].font = font(bold=True, size=14)
     ws["A2"] = (
-        "Each row is something the specification asks for. It is delivered when its last day is "
+        "Each row is something the specification asks for. It is delivered when its last task is "
         "done. “Not planned” rows say why."
     )
     ws["A2"].font = font(italic=True, color=INK2)
-    head = ["Reference", "What it asks for", "Plan days", "Last day", "Date", "Status", "Note"]
+    head = ["Reference", "What it asks for", "Tasks", "Last one", "Date", "Status", "Note"]
     header_row(ws, 4, head, [16, 62, 38, 10, 12, 14, 50])
     r = 5
     for group, requirements in COVERAGE_GROUPS:
@@ -792,7 +789,7 @@ def fill_howto(ws: Worksheet) -> None:
     legend = [
         ("You fill this in", EDIT_FILL, INK),
         ("Training day", TRAINING_FILL, INK),
-        ("Review / light day", ROUTINE_FILL, INK),
+        ("Review day", ROUTINE_FILL, INK),
         ("Done", PatternFill("solid", fgColor=GOOD), INK),
         ("In progress", PatternFill("solid", fgColor=WARN), INK),
         ("Blocked", PatternFill("solid", fgColor=CRIT), "FFFFFF"),
@@ -819,17 +816,15 @@ def _print_setup(wb: Workbook, schedule: Worksheet) -> None:
     schedule.sheet_view.zoomScale = 90
 
 
-def build_workbook(days: list[Day] | None = None, progress: Progress | None = None) -> Workbook:
+def build_workbook(progress: Progress | None = None) -> Workbook:
     """Build the planning workbook in memory.
 
     Args:
-        days: The plan to render; defaults to ``plan.DAYS``.
         progress: Status and actual hours per day, from the project board.
 
     Returns:
         The workbook, ready to save.
     """
-    days = plan.DAYS if days is None else days
     wb = Workbook()
     dashboard = wb.active
     dashboard.title = "Dashboard"
@@ -838,7 +833,7 @@ def build_workbook(days: list[Day] | None = None, progress: Progress | None = No
     ram = wb.create_sheet("RAM budget")
     downloads = wb.create_sheet("Downloads")
     howto = wb.create_sheet("How to use")
-    last = fill_schedule(schedule, days, progress)
+    last = fill_schedule(schedule, progress)
     fill_dashboard(dashboard, FIRST_DAY_ROW, last)
     fill_coverage(covered, FIRST_DAY_ROW, last)
     fill_ram_budget(ram)

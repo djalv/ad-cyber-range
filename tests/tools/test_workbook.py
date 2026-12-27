@@ -24,14 +24,26 @@ def test_sheets_in_order(wb):
     ]
 
 
-def test_one_schedule_row_per_day(wb):
+def test_the_schedule_lists_the_tasks_in_the_order_they_are_done(wb):
     ws = wb["Schedule"]
-    last = FIRST_DAY_ROW + len(plan.DAYS) - 1
+    rows = list(ws.iter_rows(min_row=FIRST_DAY_ROW, max_col=7, values_only=True))
 
-    assert ws.cell(FIRST_DAY_ROW, 1).value == 1
-    assert ws.cell(last, 1).value == len(plan.DAYS)
-    assert ws.cell(last + 1, 1).value is None
-    assert ws.cell(FIRST_DAY_ROW, 7).value == plan.DAYS[0].task
+    assert [row[0] for row in rows] == plan.TASKS
+    assert rows[0][6] == plan.DAYS[0].task
+
+
+def test_a_scheduled_date_moves_with_the_start_date(wb):
+    ws = wb["Schedule"]
+    row = FIRST_DAY_ROW + plan.TASKS.index(34)
+
+    assert ws.cell(row, 2).value == f"=Dashboard!$C$4+{(plan.DATES[34] - plan.START).days}"
+
+
+def test_progress_follows_the_task_not_the_row():
+    ws = build_workbook({34: ("Done", 1.5)})["Schedule"]
+    row = FIRST_DAY_ROW + plan.TASKS.index(34)
+
+    assert (ws.cell(row, 13).value, ws.cell(row, 14).value) == ("Done", 1.5)
 
 
 def test_one_coverage_row_per_requirement(wb):
@@ -42,11 +54,18 @@ def test_one_coverage_row_per_requirement(wb):
     assert str(plan.day_number("access")) in str(by_ref["N-02"][2].value)
 
 
-def test_a_requirement_is_delivered_on_its_last_day(wb):
+@pytest.mark.parametrize(
+    ("ref", "last"),
+    [
+        ("N-02", plan.day_number("m1-acceptance")),
+        ("§2.1", 34),  # day 33 has a later date, but it was done ahead
+    ],
+)
+def test_a_requirement_is_delivered_with_its_last_open_task(wb, ref, last):
     ws = wb["Spec coverage"]
-    row = next(row for row in ws.iter_rows(min_row=5) if row[0].value == "N-02")
+    row = next(row for row in ws.iter_rows(min_row=5) if row[0].value == ref)
 
-    assert row[3].value == plan.day_number("m1-acceptance")
+    assert row[3].value == last
 
 
 def test_formula_count_is_stable(wb):
@@ -57,7 +76,7 @@ def test_formula_count_is_stable(wb):
         for cell in row
     )
 
-    assert formulas == 1266
+    assert formulas == 1195
 
 
 def test_formulas_are_computed_when_opened(wb):

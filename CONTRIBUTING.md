@@ -22,10 +22,11 @@ Thanks for contributing to **AD Cyber Range**. The project ships in small increm
 
 ## Daily routine (the build plan)
 
-Until the first release, the work follows the day-by-day plan: one issue per day (`D01`–`D318`)
-on the **AD Cyber Range** GitHub Project, generated from `tools/planning/plan.py`.
+Until the first release, the work follows the plan: one issue per task (`D01`–`D318`), up to five a
+day, on the **AD Cyber Range** GitHub Project, generated from `tools/planning/plan.py`. The number
+names the task and stays with it; its date is the Planned date.
 
-1. Open the project's **This week** view and move today's issue to **Today**; only one issue is
+1. Open the project's **This week** view and move the next issue to **Today**; only one issue is
    in Today at a time.
 2. Create the branch named in the issue footer (`feat/dNN-…`) and tick the steps as you go.
 3. `make lint validate test`, then a PR whose description says `Closes #N`; move the item to
@@ -37,7 +38,8 @@ on the **AD Cyber Range** GitHub Project, generated from `tools/planning/plan.py
    a project status update.
 
 Falling behind is expected: move the item's **Week**, never its **Planned date** (the baseline),
-so the Roadmap shows the slip honestly.
+so the Roadmap shows the slip honestly. When a whole week is off, change the pace instead
+([`tools/README.md`](./tools/README.md#changing-the-pace)).
 
 ## Development setup
 

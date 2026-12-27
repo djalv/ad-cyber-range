@@ -11,6 +11,7 @@ import time
 
 from tools.planning import plan
 from tools.planning.github import JSON, GitHub
+from tools.planning.model import parse_deps
 from tools.planning.plan import Day
 
 LONGEST_ROUTINE = 3  # consecutive review and light days: Dec 31, Jan 1 and a Sunday
@@ -151,9 +152,10 @@ def milestone_for(number: int, day: Day) -> str:
     Returns:
         The milestone title.
     """
+    place = plan.ORDER.index(number)
     while day.phase == plan.ROUTINE:
-        number -= 1
-        day = plan.DAYS[number - 1]
+        place -= 1
+        day = plan.DAYS[plan.ORDER[place] - 1]
     return MILESTONE_BY_CODE[day.milestone]
 
 
@@ -164,13 +166,14 @@ def milestones() -> list[tuple[str, dt.date, str]]:
         ``(title, due date, description)``, in the order of ``MILESTONES``.
     """
     days: dict[str, list[int]] = {title: [] for title in MILESTONES}
-    for number, day in enumerate(plan.DAYS, start=1):
+    for number in sorted(plan.DATES):
+        day = plan.DAYS[number - 1]
         if day.phase != plan.ROUTINE:
             days[MILESTONE_BY_CODE[day.milestone]].append(number)
     return [
         (
             title,
-            plan.START + dt.timedelta(days=days[title][-1] - 1),
+            max(plan.DATES[number] for number in days[title]),
             f"{description} Plan days {day_ranges(days[title])}.",
         )
         for title, description in MILESTONES.items()
@@ -193,27 +196,6 @@ def day_ranges(numbers: list[int]) -> str:
         else:
             ranges.append([number, number])
     return ", ".join(f"{a}–{b}" if a != b else str(a) for a, b in ranges)
-
-
-def parse_deps(dep: str) -> list[int]:
-    """Expand a dependency field such as ``"1, 4"`` or ``"5–10"`` into day numbers.
-
-    Args:
-        dep: The plan's dependency text (``"—"`` for none).
-
-    Returns:
-        The days, in the order written.
-    """
-    days: list[int] = []
-    for part in (p.strip() for p in re.split(r",\s*", dep)):
-        if not part or part == "—":
-            continue
-        if "–" in part:
-            low, high = (int(x) for x in part.split("–"))
-            days += list(range(low, high + 1))
-        else:
-            days.append(int(part))
-    return days
 
 
 def branch_name(number: int, day: Day) -> str:
@@ -241,7 +223,6 @@ def render_body(number: int, day: Day, issue_of: dict[int, int]) -> str:
     Returns:
         The issue body.
     """
-    date = plan.START + dt.timedelta(days=number - 1)
     steps = "\n".join(f"- [ ] {step}" for step in day.steps)
     dep_lines = []
     for dep in (d for d in parse_deps(day.dep) if d != number):
@@ -252,13 +233,13 @@ def render_body(number: int, day: Day, issue_of: dict[int, int]) -> str:
     deps = "\n".join(dep_lines) if dep_lines else "_None._"
     risks = day.risks if day.risks != "—" else "_None noted._"
     footer = (
-        f"<sub>From day {number} of `docs/planning/AD-Cyber-Range_Daily-Plan.xlsx`. "
+        f"<sub>D{number:02d} of `docs/planning/AD-Cyber-Range_Daily-Plan.xlsx`. "
         f"Routine: branch `{branch_name(number, day)}` → `make lint validate test` → PR with "
         "green CI that says `Closes` this issue.</sub>"
     )
-    return f"""| Day | Planned date | Phase | Estimate |
-|---|---|---|---|
-| {number} | {date:%a} {date.isoformat()} | {day.phase} | {day.hours:g} h |
+    return f"""| Task | Phase | Estimate |
+|---|---|---|
+| D{number:02d} | {day.phase} | {day.hours:g} h |
 
 ## Steps
 
@@ -282,7 +263,7 @@ def render_body(number: int, day: Day, issue_of: dict[int, int]) -> str:
 
 
 def existing_issues(gh: GitHub) -> dict[int, dict[str, JSON]]:
-    """The plan issues already on GitHub, keyed by plan day.
+    """The plan issues already on GitHub, keyed by plan day; those of dropped days are left out.
 
     Args:
         gh: GitHub client.
@@ -305,7 +286,7 @@ def existing_issues(gh: GitHub) -> dict[int, dict[str, JSON]]:
     issues: dict[int, dict[str, JSON]] = {}
     for issue in found if isinstance(found, list) else []:
         match = TITLE_PATTERN.match(str(issue["title"]))
-        if match:
+        if match and int(match.group(1)) in plan.DATES:
             issues[int(match.group(1))] = issue
     return issues
 
@@ -390,7 +371,8 @@ def create_issues(gh: GitHub, *, apply: bool) -> None:
     existing = existing_issues(gh)
     issue_of = {day: int(issue["number"]) for day, issue in existing.items()}
     milestones = milestone_numbers(gh) if apply else {}
-    for number, day in enumerate(plan.DAYS, start=1):
+    for number in sorted(plan.DATES):
+        day = plan.DAYS[number - 1]
         if day.kind == plan.LIGHT or number in existing:
             continue
         title = issue_title(number, day)

@@ -7,7 +7,8 @@ Sunday and turns the keys into day numbers. Adding a task to the plan is adding 
 
 import datetime as dt
 from collections.abc import Iterable, Mapping, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
+from itertools import islice
 
 START = dt.date(2026, 12, 3)
 
@@ -158,46 +159,21 @@ OPERATIONS_CHECKS = [
 ]
 
 
-def is_sunday(number: int) -> bool:
-    """Whether a plan day falls on a Sunday, the review day.
+@dataclass(frozen=True)
+class Pace:
+    """How much work goes into a calendar day.
 
-    Args:
-        number: Plan day number (1-based).
-
-    Returns:
-        True on Sundays.
+    Attributes:
+        start: The first day of work at this pace.
+        tasks: Most tasks in a day.
+        trainings: How many of them may be trainings, whose windows last hours by the clock.
+        holidays: Days off besides Sundays, which are for the weekly review.
     """
-    return (START + dt.timedelta(days=number - 1)).weekday() == SUNDAY
 
-
-def review(week: int, check: ReviewCheck, dep: str) -> Day:
-    """A Sunday review day that closes a plan week.
-
-    Args:
-        week: The week number.
-        check: The review's extra topic and steps.
-        dep: The days the review closes, e.g. ``"5–10"``.
-
-    Returns:
-        The review day.
-    """
-    return Day(
-        phase=ROUTINE,
-        milestone="—",
-        kind=REVIEW,
-        task=f"Weekly review {week} + {check.focus}",
-        steps=[
-            "Update Status and Actual (h) on the project board; `make plan PROGRESS=1` mirrors them in the workbook.",
-            "Catch up on late tasks (containment work first).",
-            *check.steps,
-            "Back up the OPNsense XML and the secret store (encrypted, outside the repo).",
-            "Update CHANGELOG (Unreleased) and the GitHub Project board.",
-        ],
-        done="Week closed: workbook updated, backups taken, CI green on main.",
-        hours=2.5,
-        dep=dep,
-        risks="Use Sunday to catch up before the new week starts.",
-    )
+    start: dt.date
+    tasks: int
+    trainings: int = 1
+    holidays: tuple[dt.date, ...] = ()
 
 
 def _numbers_of(task: Task, numbers: Mapping[str, int]) -> str:
@@ -209,46 +185,36 @@ def _numbers_of(task: Task, numbers: Mapping[str, int]) -> str:
     return ", ".join(str(number) for number in sorted(wanted)) or "—"
 
 
-def schedule(
-    tasks: Iterable[Task],
-    first: int,
-    checks: Mapping[str, Sequence[ReviewCheck]] | None = None,
-) -> tuple[list[Day], dict[str, int]]:
-    """Number the tasks from ``first`` on, with a review on every Sunday.
+def _is_review_number(number: int) -> bool:
+    return (START + dt.timedelta(days=number - 1)).weekday() == SUNDAY
 
-    A review takes the next unused check of the phase it closes, and an operations check when that
-    phase has none left.
+
+def schedule(tasks: Iterable[Task], first: int) -> tuple[list[Day], dict[str, int]]:
+    """Number the tasks from ``first`` on, keeping a number for a review after every six.
+
+    The numbers date from a plan of one task a day, when every seventh fell on a Sunday. They are
+    names now: a change of pace moves the dates (``calendar``) and never the numbers. A review's
+    number stays empty until ``hold_reviews`` gives it a Sunday.
 
     Args:
         tasks: The tasks, in the order they are done.
-        first: The first task's day number.
-        checks: Phase → its reviews' topics, in order.
+        first: The first task's number.
 
     Returns:
-        The days, and each task's day number by key.
+        The days, and each task's number by key.
 
     Raises:
         ValueError: When a key repeats, or a task needs one that comes later.
     """
-    own = {phase: iter(items) for phase, items in (checks or {}).items()}
-    rotation = 0
     days: list[Day] = []
     numbers: dict[str, int] = {}
-    last_review = first - 2  # the first review also closes the day before the list
     for task in tasks:
         if task.key in numbers:
             raise ValueError(f"{task.key!r} is used twice")
-        number = first + len(days)
-        if is_sunday(number):
-            check = next(own.get(days[-1].phase, iter(())), None) if days else None
-            if check is None:
-                check = OPERATIONS_CHECKS[rotation % len(OPERATIONS_CHECKS)]
-                rotation += 1
-            days.append(review(number // 7 + 1, check, f"{last_review + 1}–{number - 1}"))
-            last_review = number
-            number += 1
+        if _is_review_number(first + len(days)):
+            days.append(Day(ROUTINE, "—", LIGHT, "No review", [], "—", 0, "—", "—"))
         dep = _numbers_of(task, numbers)
-        numbers[task.key] = number
+        numbers[task.key] = first + len(days)
         days.append(
             Day(
                 phase=task.phase,
@@ -264,3 +230,140 @@ def schedule(
             )
         )
     return days, numbers
+
+
+def parse_deps(dep: str) -> list[int]:
+    """The numbers named by a "Depends on" cell such as ``"5–10, 3"``.
+
+    Args:
+        dep: Comma-separated numbers and ranges, or ``"—"`` for none.
+
+    Returns:
+        Numbers, in order.
+    """
+    numbers: list[int] = []
+    for part in (piece.strip() for piece in dep.split(",")):
+        if "–" in part:
+            start, end = part.split("–")
+            numbers += range(int(start), int(end) + 1)
+        elif part.isdigit():
+            numbers.append(int(part))
+    return numbers
+
+
+def _tasks_for(waiting: Sequence[int], days: Sequence[Day], pace: Pace) -> list[int]:
+    """The first waiting tasks whose needs are met, up to a day's worth."""
+    chosen: list[int] = []
+    blocked = set(waiting)
+    trainings = 0
+    for number in waiting:
+        day = days[number - 1]
+        if len(chosen) == pace.tasks:
+            break
+        if day.kind == TRAINING and trainings == pace.trainings:
+            continue
+        if blocked.intersection(parse_deps(day.dep)):
+            continue
+        chosen.append(number)
+        blocked.discard(number)
+        trainings += day.kind == TRAINING
+    return chosen
+
+
+def calendar(days: Sequence[Day], numbers: Iterable[int], pace: Pace) -> dict[int, dt.date]:
+    """Give the open tasks their dates at a pace, and every Sunday the next review's number.
+
+    Tasks keep their order, but one that waits (for a training slot, or for what it needs) does not
+    hold back the ones after it.
+
+    Args:
+        days: The whole plan, from number 1.
+        numbers: The numbers still to be done; what the others give is taken as ready.
+        pace: The pace.
+
+    Returns:
+        Number → date. Review numbers no Sunday needed are left out.
+    """
+    waiting = [number for number in numbers if days[number - 1].kind != LIGHT]
+    reviews = (number for number in numbers if days[number - 1].kind == LIGHT)
+    dates: dict[int, dt.date] = {}
+    today = pace.start
+    while waiting:
+        if today.weekday() == SUNDAY:
+            dates |= dict.fromkeys(islice(reviews, 1), today)
+        elif today not in pace.holidays:
+            chosen = _tasks_for(waiting, days, pace)
+            dates |= dict.fromkeys(chosen, today)
+            waiting = [number for number in waiting if number not in dates]
+        today += dt.timedelta(days=1)
+    return dates
+
+
+def review(week: int, checks: Sequence[ReviewCheck], dep: str) -> Day:
+    """A Sunday review day that closes a week.
+
+    Args:
+        week: The review's number, for its title.
+        checks: The review's extra topics and their steps.
+        dep: The numbers the review closes, e.g. ``"5–10"``.
+
+    Returns:
+        The review day.
+    """
+    return Day(
+        phase=ROUTINE,
+        milestone="—",
+        kind=REVIEW,
+        task=f"Weekly review {week} + {', '.join(check.focus for check in checks)}",
+        steps=[
+            "Update Status and Actual (h) on the project board; `make plan PROGRESS=1` mirrors them in the workbook.",
+            "Catch up on late tasks (containment work first).",
+            *(step for check in checks for step in check.steps),
+            "Back up the OPNsense XML and the secret store (encrypted, outside the repo).",
+            "Update CHANGELOG (Unreleased) and the GitHub Project board.",
+        ],
+        done="Week closed: workbook updated, backups taken, CI green on main.",
+        hours=2 + 0.5 * len(checks),
+        dep=dep,
+        risks="Use Sunday to catch up before the new week starts.",
+    )
+
+
+def hold_reviews(
+    days: Sequence[Day],
+    dates: Mapping[int, dt.date],
+    checks: Mapping[str, Sequence[ReviewCheck]],
+    week: int,
+) -> list[Day]:
+    """Fill in the reviews that have a Sunday.
+
+    Each one takes the checks of the phases whose last build came since the review before it, and
+    the next of the rotating operations checks.
+
+    Args:
+        days: The whole plan, from number 1.
+        dates: The dates ``calendar`` gave.
+        checks: Phase → its reviews' topics.
+        week: The first review's number in its title.
+
+    Returns:
+        The plan with those reviews in place.
+    """
+    built: dict[str, dt.date] = {}
+    for number, date in dates.items():
+        day = days[number - 1]
+        if day.kind == BUILD:
+            built[day.phase] = max(date, built.get(day.phase, date))
+    due = {phase: items for phase, items in checks.items() if phase in built}
+    held = list(days)
+    sundays = sorted((date, n) for n, date in dates.items() if days[n - 1].kind == LIGHT)
+    for k, (sunday, number) in enumerate(sundays):
+        last = k == len(sundays) - 1  # a phase that ends after it is checked while it is open
+        finished = [phase for phase in due if last or built[phase] < sunday]
+        topics = [check for phase in finished for check in due.pop(phase)]
+        topics.append(OPERATIONS_CHECKS[k % len(OPERATIONS_CHECKS)])
+        held[number - 1] = replace(
+            review(week + k, topics, "—"),
+            risks="If the week closed far from the pace, change `PACE` in `tools/planning/plan.py`: the dates follow and the numbers stay.",
+        )
+    return held

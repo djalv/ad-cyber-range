@@ -22,9 +22,9 @@ everything from the repository root.
 Days 1 to 33 are done and written out in `tools/planning/plan.py`. The rest is `SEQUENCE`, a list
 of tasks in the order they are done: the platform's are in `backlog.py`, and the families' are
 generated from their data in `families.py` (study text, then lab, then training). Tasks have keys
-instead of numbers; `model.py` numbers them, puts a review on every Sunday and turns what each one
-needs into day numbers. `coverage.py` ties the specification to the tasks, and the tests fail when
-a section, criterion, command or open day is missing from it.
+instead of numbers; `model.py` numbers them, turns what each one needs into numbers, and gives them
+dates at the plan's pace, with a review on every Sunday. `coverage.py` ties the specification to the
+tasks, and the tests fail when a section, criterion, command or open task is missing from it.
 
 1. Edit the task, or add one where it belongs in the list, and point `coverage.py` to it. Adding or
    moving a task renumbers the days after it: rename their issues before `sync` runs, since issues
@@ -38,6 +38,19 @@ a section, criterion, command or open day is missing from it.
 
 Every command that changes GitHub is a dry run unless it gets `--apply`. All of them are
 idempotent.
+
+## Changing the pace
+
+`PACE` in `tools/planning/plan.py` says when the work at this pace starts, how many tasks fit in a
+day, and how many of those may be trainings. The numbers do not depend on it, so nothing is renamed:
+
+1. Change the limits, or move `start` by the days the work is off. Every task from D34 on gets a new
+   date, the done ones included.
+2. `make plan` and the tests; commit.
+3. `python -m tools.planning milestones --apply`, then `issues --apply` and `project --apply --replan`,
+   which also moves the Week of what is still in the Backlog. Run them one at a time: two writers
+   together reach GitHub's secondary rate limit.
+4. A faster pace holds fewer reviews: close the issues of the dropped ones as not planned.
 
 ## The workbook's formulas
 

@@ -30,6 +30,12 @@ def _parser() -> argparse.ArgumentParser:
     ]:
         command = commands.add_parser(name, help=text)
         command.add_argument("--apply", action="store_true", help="change GitHub")
+        if name == "project":
+            command.add_argument(
+                "--replan",
+                action="store_true",
+                help="also move the Week of what is still in the Backlog, after a change of pace",
+            )
     sync = commands.add_parser("sync", help="rewrite issue titles and bodies that drifted")
     sync.add_argument("days", nargs="*", type=int, help="plan days (default: all)")
     sync.add_argument("--apply", action="store_true", help="change GitHub")
@@ -59,7 +65,7 @@ def main(argv: list[str] | None = None) -> None:
     elif args.command == "sync":
         issues.sync_issues(gh, args.days or None, apply=args.apply)
     elif args.command == "project":
-        project.sync_project(gh, apply=args.apply)
+        project.sync_project(gh, apply=args.apply, replan=args.replan)
 
 
 if __name__ == "__main__":

@@ -54,8 +54,11 @@ from tools.planning.model import (
     START,
     TRAINING,
     Day,
+    Pace,
     ReviewCheck,
     Task,
+    calendar,
+    hold_reviews,
     review,
     schedule,
 )
@@ -126,14 +129,16 @@ FIRST_DAYS = [
     # 4
     review(
         1,
-        ReviewCheck(
-            "Proxmox networking reading",
-            (
-                "Read the Proxmox Admin Guide on network configuration (bridges, VLAN-aware) and user management (pools, tokens, ACLs).",
-                "Sketch the addressing plan (home LAN, management, VLANs 10/20/30, the 10.220.0.0/24 tunnel) and look for overlaps.",
-                "Proxmox is already installed: instead of an installation stick, read the Proxmox firewall chapter for day 5.",
-            ),
-        ),
+        [
+            ReviewCheck(
+                "Proxmox networking reading",
+                (
+                    "Read the Proxmox Admin Guide on network configuration (bridges, VLAN-aware) and user management (pools, tokens, ACLs).",
+                    "Sketch the addressing plan (home LAN, management, VLANs 10/20/30, the 10.220.0.0/24 tunnel) and look for overlaps.",
+                    "Proxmox is already installed: instead of an installation stick, read the Proxmox firewall chapter for day 5.",
+                ),
+            )
+        ],
         "1–3",
     ),
     # 5
@@ -262,14 +267,16 @@ FIRST_DAYS = [
     # 11
     review(
         2,
-        ReviewCheck(
-            "containment retest",
-            (
-                "Re-run the day 9 negative tests after this week's changes.",
-                "Check ADRs 0005, 0007, 0008, 0011 and 0012 against what you built; update whatever changed.",
-                "Also back up the Proxmox /etc/network/interfaces.",
-            ),
-        ),
+        [
+            ReviewCheck(
+                "containment retest",
+                (
+                    "Re-run the day 9 negative tests after this week's changes.",
+                    "Check ADRs 0005, 0007, 0008, 0011 and 0012 against what you built; update whatever changed.",
+                    "Also back up the Proxmox /etc/network/interfaces.",
+                ),
+            )
+        ],
         "5–10",
     ),
     # 12
@@ -392,14 +399,16 @@ FIRST_DAYS = [
     # 18
     review(
         3,
-        ReviewCheck(
-            "measured RAM",
-            (
-                "Start a cloned domain controller, server and workstation by hand and measure real RAM (PVE UI and `free -h`) with KSM on.",
-                "Enter the measured values on the “RAM budget” sheet and reassess AD-03 and AD-08.",
-                "Destroy the clones and confirm no orphaned VM carries a run-<id> tag (the controller and OPNsense carry `adlab;infra`).",
-            ),
-        ),
+        [
+            ReviewCheck(
+                "measured RAM",
+                (
+                    "Start a cloned domain controller, server and workstation by hand and measure real RAM (PVE UI and `free -h`) with KSM on.",
+                    "Enter the measured values on the “RAM budget” sheet and reassess AD-03 and AD-08.",
+                    "Destroy the clones and confirm no orphaned VM carries a run-<id> tag (the controller and OPNsense carry `adlab;infra`).",
+                ),
+            )
+        ],
         "17",
     ),
     # 19
@@ -513,13 +522,15 @@ FIRST_DAYS = [
     # 25
     review(
         4,
-        ReviewCheck(
-            "a timed full cycle",
-            (
-                "From scratch: terraform apply → ansible (common, ad_ds, member, identities) → destroy, timing each phase.",
-                "Write the timings down: they become the estimates `adlab plan` reports.",
-            ),
-        ),
+        [
+            ReviewCheck(
+                "a timed full cycle",
+                (
+                    "From scratch: terraform apply → ansible (common, ad_ds, member, identities) → destroy, timing each phase.",
+                    "Write the timings down: they become the estimates `adlab plan` reports.",
+                ),
+            )
+        ],
         "19–24",
     ),
     # 26
@@ -635,10 +646,12 @@ FIRST_DAYS = [
     # 32
     review(
         5,
-        ReviewCheck(
-            "engine coverage",
-            ("`make test`: hold the new engine modules to the 90% CI floor or better.",),
-        ),
+        [
+            ReviewCheck(
+                "engine coverage",
+                ("`make test`: hold the new engine modules to the 90% CI floor or better.",),
+            )
+        ],
         "31",
     ),
     # 33
@@ -786,13 +799,34 @@ SEQUENCE = [
     *backlog.CONCURRENCY,
     *backlog.STABLE,
 ]
-_later, NUMBERS = schedule(SEQUENCE, first=len(FIRST_DAYS) + 1, checks=backlog.REVIEW_CHECKS)
-DAYS = [*FIRST_DAYS, *_later]
-END = START + dt.timedelta(days=len(DAYS) - 1)
+_later, NUMBERS = schedule(SEQUENCE, first=len(FIRST_DAYS) + 1)
+_numbered = [*FIRST_DAYS, *_later]
+
+# The pace. The first four full days closed 23 tasks (November 26 to 30, 2026: 32.5 hours, about
+# 1.4 each). Two trainings, because an engagement's window lasts up to four hours by the clock.
+PACE = Pace(
+    start=dt.date(2026, 12, 28),
+    tasks=5,
+    trainings=2,
+    holidays=(dt.date(2026, 12, 31), dt.date(2027, 1, 1)),
+)
+FIRST_TRAINING = 28
+OPEN = [FIRST_TRAINING, *range(len(FIRST_DAYS) + 1, len(_numbered) + 1)]
+_coming = calendar(_numbered, OPEN, PACE)
+DAYS = hold_reviews(
+    _numbered,
+    _coming,
+    backlog.REVIEW_CHECKS,
+    week=1 + sum(day.kind == REVIEW for day in FIRST_DAYS),
+)
+DATES = {n: START + dt.timedelta(days=n - 1) for n in range(1, len(FIRST_DAYS) + 1)} | _coming
+ORDER = sorted(DATES, key=lambda number: (DATES[number], number))
+TASKS = [number for number in ORDER if DAYS[number - 1].kind != LIGHT]
+END = max(DATES.values())
 
 
 def day_number(key: str) -> int:
-    """The day a task of ``SEQUENCE`` falls on.
+    """The number of a task of ``SEQUENCE``.
 
     Args:
         key: The task's key, e.g. ``"AD-04-lab"``.
@@ -1103,18 +1137,28 @@ HOWTO = [
         "What this is",
         f"A day-by-day plan, {START} to {END}, that takes AD Cyber Range (repository "
         "djalv/ad-cyber-range, specification v1.2) from paper to the stable release: the platform, "
-        "the 32 families and your training on each one. One task per day.",
+        f"the 32 families and your training on each one. Up to {PACE.tasks} tasks a day.",
+    ),
+    (
+        "Numbers and dates",
+        "D47 names a task and never changes; its date does. The dates come from the pace (`PACE` in "
+        f"tools/planning/plan.py): up to {PACE.tasks} tasks a day, {PACE.trainings} of them "
+        "trainings, because an engagement's window lasts up to four hours by the clock. The first "
+        "four full days (November 26 to 30, 2026) closed 23 tasks at about 1.4 hours each. The "
+        "numbers missing from the Schedule are holidays, and reviews that this pace made "
+        "unnecessary.",
     ),
     (
         "The order",
-        "The days are in the order they are done. A family is always the same three things: the "
+        "The Schedule is in the order of the work. A family is always the same three things: the "
         "study text with the public design, then the lab, then your blind engagement. Upper "
-        "levels split the lab and the engagement over several days.",
+        "levels split the lab and the engagement into several tasks. A training that waits for its "
+        "turn does not hold back the builds after it.",
     ),
     (
         "Spec coverage",
         "Every section, gate, acceptance criterion, command and family of the specification, with "
-        "the days that deliver it. A test fails when the specification gains something the plan "
+        "the tasks that deliver it. A test fails when the specification gains something the plan "
         "does not cover.",
     ),
     (
@@ -1127,8 +1171,9 @@ HOWTO = [
         "Assumptions",
         "A dedicated host with up to 16 GB (Basic profile: one run at a time, Fundamental scenarios "
         "only) that also runs the controller in an LXC container. The student station is a Kali VM on "
-        "another computer. 3–4 hours a day, every day. "
-        "Sundays are review days; Dec 24, Dec 25, Dec 31 and Jan 1 are light days.",
+        "another computer. The host holds one run: test a lab before a training starts or after its "
+        "report, never beside it. Sundays are review days; Dec 24, Dec 25, Dec 31 and Jan 1 are "
+        "holidays.",
     ),
     (
         "Changed the start date?",
@@ -1155,7 +1200,7 @@ HOWTO = [
     ),
     (
         "Row colors",
-        "Light blue = a TRAINING day. Gray = a review or light day. A blue border marks today's row.",
+        "Light blue = a TRAINING day. Gray = a review day. A blue border marks today's row.",
     ),
     (
         "Daily routine",

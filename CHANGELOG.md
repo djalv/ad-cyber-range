@@ -26,13 +26,13 @@ uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   poorly managed service identities, with no solution to the exercise. Its Markdown sources are
   built by `make textbook` (`tools/textbook/`, headless Chromium); the `tools` extra now pins
   markdown and pypdf.
-- Daily plan for the whole specification: 318 days, 2026-12-03 to 2027-10-16, up to v1.0.0. New: the
+- Daily plan for the whole specification: 283 tasks, 2026-12-03 to 2027-03-04, up to v1.0.0. New: the
   installer with its TUI, the MCP assistant (M1-A/B), several targets, AD-09 to AD-32, the AWS
   backend, telemetry and Purple Team, Tailscale and Headscale, concurrent runs and the stable
   release. Each family is a study text with its public design, then the lab, then the blind
   engagement; three approved variants per family follow each level.
 - The planning workbook's "Spec coverage" sheet: every section, gate, criterion, command and family
-  of the specification with the days that deliver it, checked against the specification's sources.
+  of the specification with the tasks that deliver it, checked against the specification's sources.
 - Repository scaffolding for milestone **M0 — Foundation**: the `adlab` CLI skeleton with the
   command surface from the specification, the scenario and installation JSON Schemas, Pydantic
   manifest models, the 32-family catalog index with the AD-01 (Cerberus) and AD-03 (Echo)
@@ -255,10 +255,12 @@ uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   other error still fail it.
 - CI installs the Ansible collections from their official repositories, pinned by commit
   (`ansible/collections/requirements-git.yml`), when Ansible Galaxy is down.
-- Daily plan: the open days are numbered in the order they are done, so days 41 to 81 have new
-  numbers; days 1 to 40 keep theirs. Milestones are due on their last day (M1 moves from January 18
-  to January 30, 2027, with the installer in it). The second node (ADR-0024) is days 87–92, before
-  AD-08, and is done when it arrives.
+- Daily plan: up to five tasks a day from 2026-12-28, two of them trainings, instead of one. The
+  numbers are names now and the dates come from the pace (`PACE`), so another change of pace
+  renumbers nothing. There is one review per Sunday; 31 of the planned ones are dropped.
+- Daily plan: the open tasks are numbered in order, so days 41 to 81 have new numbers; 1 to 40 keep
+  theirs. Milestones are due on their last task (M1 on January 4, 2027, with the installer in it).
+  The second node (ADR-0024) is D87–D92, before AD-08, and is done when it arrives.
 - The project generator reads and writes boards of more than 100 items, adds weeks and phases
   without losing the items' values, and writes or moves only what changed.
 - CI's Packer job also runs `packer validate -syntax-only` on every template; a full validate needs
