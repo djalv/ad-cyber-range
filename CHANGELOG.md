@@ -317,6 +317,9 @@ uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   follow.
 
 ### Fixed
+- The gateway let the lab send packets to the parts of 10.29.0.0/16 that no segment uses, and those
+  left through the WAN towards the home router. `LAB_NETS` now lists the real segments only. Run
+  `policy.php` again on the gateway to apply it.
 - `service_accounts` created its group in `OU=Polaris`, the company of AD-01's own seed, so a run
   with any other seed failed. The company now comes from the run's `identities.json`.
 - Destroying a run left the scenario's own secret (`ad-01-secrets.yml`) in the run's directory, so

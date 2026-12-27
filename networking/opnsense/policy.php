@@ -17,7 +17,10 @@ const OWNER = 'adlab: ';
 
 // name => [type, entries, description]
 $aliases = [
-    'LAB_NETS' => ['network', ['10.29.0.0/16'], 'Every lab segment (ADR-0020)'],
+    // Only the segments with an interface here: the rest of 10.29.0.0/16 has no route but the
+    // default one, so a rule that passes it sends the lab's packets to the home router.
+    'LAB_NETS' => ['network', ['10.29.10.0/24', '10.29.20.0/24', '10.29.30.0/24'],
+                   'The lab segments this gateway serves (ADR-0020)'],
     'LAB_GATEWAYS' => ['host', ['10.29.10.1', '10.29.20.1', '10.29.30.1'],
                        'The gateway address on each lab VLAN'],
     'MGMT_NETS' => ['network', ['192.168.1.0/24', '192.168.1.50/32', '192.168.1.240/32', '192.168.1.241/32'],
