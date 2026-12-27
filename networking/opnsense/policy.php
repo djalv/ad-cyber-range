@@ -6,7 +6,8 @@
  *     php policy.php
  * It is idempotent. Each run replaces the aliases, the interface group and the rules it owns
  * (descriptions starting with "adlab: "), so changing the policy means editing this file and
- * running it again; ADMIN_PATH comes back disabled. policy.reference.md explains every rule. */
+ * running it again; both ways into the lab come back closed. policy.reference.md explains every
+ * rule. */
 require_once('script/load_phalcon.php');
 require_once('config.inc');
 require_once('util.inc');   // write_config() needs shell_safe() from here
@@ -30,8 +31,10 @@ $aliases = [
     'VPN_NET' => ['network', ['10.220.0.0/24'], 'The WireGuard tunnel (ADR-0020)'],
     'VPN_ADMIN' => ['host', ['10.220.0.2'], 'The controller peer, admin-controller'],
     'VPN_STUDENTS' => ['host', ['10.220.0.10'], 'The student peers'],
-    'RUN_SCOPE' => ['network', ['10.29.10.0/24', '10.29.20.0/24', '10.29.30.0/24'],
-                    'What the students may reach: the segments of the current run'],
+    // External: pf tables that only the engine fills, through the API. They are never saved, so a
+    // gateway that restarts comes back closed.
+    'ADMIN_OPEN' => ['external', [], 'ADMIN_PATH: the controller, while it configures a run'],
+    'RUN_ALLOWED' => ['external', [], 'What the students may reach: the segments of a run that passed its gates'],
     'ADMIN_PORTS' => ['port', ['22', '5985', '5986'], 'SSH and WinRM (HTTP, HTTPS)'],
 ];
 
@@ -52,14 +55,17 @@ $rules = [
 
     ['wireguard', 'block', 'No IPv6 in the tunnel', ['ipprotocol' => 'inet6', 'log' => '1']],
     ['wireguard', 'block', 'Nothing on the gateway from the tunnel', ['destination_net' => '(self)', 'log' => '1']],
-    // ADMIN_PATH: off by default; the engine (admin-path.php until then) opens it for a deploy.
+    // ADMIN_PATH: closed while ADMIN_OPEN is empty; the engine fills it for a deployment.
     ['wireguard', 'pass', 'ADMIN_PATH: SSH and WinRM from the controller',
-     ['enabled' => '0', 'protocol' => 'TCP', 'source_net' => 'VPN_ADMIN', 'destination_net' => 'LAB_NETS',
+     ['protocol' => 'TCP', 'source_net' => 'ADMIN_OPEN', 'destination_net' => 'LAB_NETS',
       'destination_port' => 'ADMIN_PORTS']],
     ['wireguard', 'pass', 'ADMIN_PATH: ping from the controller',
-     ['enabled' => '0', 'protocol' => 'ICMP', 'icmptype' => 'echoreq', 'source_net' => 'VPN_ADMIN',
-      'destination_net' => 'LAB_NETS']],
-    ['wireguard', 'pass', 'Student: the run scope', ['source_net' => 'VPN_STUDENTS', 'destination_net' => 'RUN_SCOPE']],
+     ['protocol' => 'ICMP', 'icmptype' => 'echoreq', 'source_net' => 'ADMIN_OPEN', 'destination_net' => 'LAB_NETS']],
+    // Before the next rule: whatever the engine, or a thief of its key, puts in RUN_ALLOWED.
+    ['wireguard', 'block', 'Student: never outside the lab',
+     ['source_net' => 'VPN_STUDENTS', 'destination_net' => 'LAB_NETS', 'destination_not' => '1', 'log' => '1']],
+    ['wireguard', 'pass', 'Student: the run that is open',
+     ['source_net' => 'VPN_STUDENTS', 'destination_net' => 'RUN_ALLOWED']],
     ['wireguard', 'block', 'Tunnel peer to peer', ['destination_net' => 'VPN_NET', 'log' => '1']],
     ['wireguard', 'block', 'Tunnel to management', ['destination_net' => 'MGMT_NETS', 'log' => '1']],
     ['wireguard', 'block', 'Tunnel to anything else', ['log' => '1']],
@@ -111,7 +117,7 @@ if (($argv[1] ?? '') === '--rules') {
             'enabled' => '1', 'sequence' => (string)(100 + 10 * $i), 'action' => $action, 'quick' => '1',
             'interface' => $interface, 'direction' => 'in', 'ipprotocol' => 'inet', 'protocol' => 'any',
             'icmptype' => '', 'source_net' => 'any', 'destination_net' => 'any', 'destination_port' => '',
-            'log' => '0', 'disablereplyto' => '0', 'description' => OWNER . $descr,
+            'destination_not' => '0', 'log' => '0', 'disablereplyto' => '0', 'description' => OWNER . $descr,
         ]);
     }
     save_model($filter, 'rules');
@@ -179,3 +185,11 @@ if ($rc !== 0) {
 foreach (['unbound stop', 'dnsmasq stop', 'dns reload', 'filter reload'] as $action) {
     echo "configctl $action: " . trim(configd_run($action)) . "\n";
 }
+// Whoever was let in under the old policy asks again under this one.
+foreach (['ADMIN_OPEN' => 'VPN_ADMIN', 'RUN_ALLOWED' => 'VPN_STUDENTS'] as $table => $peers) {
+    shell_exec('/sbin/pfctl -t ' . escapeshellarg($table) . ' -T flush 2>&1');
+    foreach ($aliases[$peers][1] as $address) {
+        shell_exec('/sbin/pfctl -k ' . escapeshellarg($address) . ' 2>&1');
+    }
+}
+echo "ADMIN_PATH and the students' access are closed\n";

@@ -8,6 +8,7 @@ what the tables can open, and forget them when it restarts: closed is the state 
 from __future__ import annotations
 
 import os
+import re
 import ssl
 from base64 import b64encode
 from http.client import HTTPException, HTTPSConnection
@@ -28,6 +29,7 @@ URL_VARIABLE = "OPNSENSE_URL"
 CERTIFICATE_VARIABLE = "OPNSENSE_CERTIFICATE"
 KEY_VARIABLE = "OPNSENSE_API_KEY"
 SECRET_VARIABLE = "OPNSENSE_API_SECRET"  # noqa: S105  # a variable's name, not a secret
+PEER_VARIABLE = "OPNSENSE_STUDENT_PEER"
 REQUEST_TIMEOUT_SECONDS = 30
 HTTP_ERROR = 300  # without credentials OPNsense redirects to its login page
 
@@ -36,16 +38,15 @@ ADMIN_TABLE = "ADMIN_OPEN"
 STUDENT_TABLE = "RUN_ALLOWED"
 ADMIN_ADDRESS = "10.220.0.2"
 STUDENT_ADDRESS = "10.220.0.10"
-STUDENT_PEER = "student"
 INSTANCE = "adlab"
 WIREGUARD_PORT = 51820
+PEER_ID = re.compile(r"[0-9a-f-]{36}")  # it becomes part of a URL
 
 
 class _Row(BaseModel):
     """A row of any of the lists read here; each has some of the fields."""
 
     ip: str = ""
-    uuid: str = ""
     name: str = ""
     type: str = ""
     public_key: str = Field(default="", alias="public-key")
@@ -84,11 +85,16 @@ class OpnsenseGateway:
     """The API client of one gateway."""
 
     def __init__(
-        self, url: str, key: str, secret: str, connect: Callable[[], HTTPConnection]
+        self,
+        url: str,
+        credentials: tuple[str, str],
+        student_peer: str,
+        connect: Callable[[], HTTPConnection],
     ) -> None:
         self._host = urlsplit(url).hostname or ""
+        self._student_peer = student_peer
         self._connect = connect
-        token = b64encode(f"{key}:{secret}".encode()).decode()
+        token = b64encode(":".join(credentials).encode()).decode()
         self._headers = {
             "Authorization": f"Basic {token}",
             "Content-Type": "application/x-www-form-urlencoded",
@@ -104,10 +110,12 @@ class OpnsenseGateway:
         Raises:
             ProviderError: If a setting is missing or unusable.
         """
-        url, certificate, key, secret = (
-            _get_variable(name)
-            for name in (URL_VARIABLE, CERTIFICATE_VARIABLE, KEY_VARIABLE, SECRET_VARIABLE)
-        )
+        url, certificate = _get_variable(URL_VARIABLE), _get_variable(CERTIFICATE_VARIABLE)
+        credentials = _get_variable(KEY_VARIABLE), _get_variable(SECRET_VARIABLE)
+        student_peer = _get_variable(PEER_VARIABLE)
+        if not PEER_ID.fullmatch(student_peer):
+            msg = f"{PEER_VARIABLE} must be the identifier api-access.php printed"
+            raise ProviderError(msg)
         address = urlsplit(url)
         if address.scheme != "https" or not address.hostname:
             msg = f"{URL_VARIABLE} must be an https:// URL"
@@ -123,8 +131,8 @@ class OpnsenseGateway:
         context.check_hostname = False
         return cls(
             url,
-            key,
-            secret,
+            credentials,
+            student_peer,
             lambda: HTTPSConnection(host, port, timeout=REQUEST_TIMEOUT_SECONDS, context=context),
         )
 
@@ -208,12 +216,8 @@ class OpnsenseGateway:
 
     def _change_student(self, *, enabled: bool, public_key: str = "") -> str:
         """Change the student's peer and apply it; return the key it has now."""
-        rows = self._request("GET", "wireguard/client/search_client", _Rows).rows
-        uuid = next((row.uuid for row in rows if row.name == STUDENT_PEER), None)
-        if uuid is None:
-            msg = f"the gateway has no WireGuard peer named {STUDENT_PEER}"
-            raise ProviderError(msg)
-        peer = self._request("GET", f"wireguard/client/get_client/{uuid}", _PeerAnswer).client
+        path = f"wireguard/client/get_client/{self._student_peer}"
+        peer = self._request("GET", path, _PeerAnswer).client
         servers = [name for name, option in peer.servers.items() if option.selected]
         form = {
             "client[enabled]": "1" if enabled else "0",
@@ -221,7 +225,7 @@ class OpnsenseGateway:
             # A request without its instances takes the peer out of them.
             "client[servers]": ",".join(servers),
         }
-        self._change(f"wireguard/client/set_client/{uuid}", form)
+        self._change(f"wireguard/client/set_client/{self._student_peer}", form)
         self._change("wireguard/service/reconfigure")
         return public_key or peer.pubkey
 

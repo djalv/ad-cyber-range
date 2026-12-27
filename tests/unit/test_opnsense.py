@@ -1,8 +1,13 @@
 """The OPNsense adapter: what opens, what closes, and that closing is checked."""
 
 import json
+import ssl
+import subprocess
+import threading
 from base64 import b64encode
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from ipaddress import IPv4Network
+from types import SimpleNamespace
 from urllib.parse import parse_qs, urlsplit
 
 import pytest
@@ -51,11 +56,6 @@ class FakeGateway:
     def alias_flush(self, name, form):  # noqa: ARG002
         self.tables[name].clear()
         return {"status": "done"}
-
-    def client_search_client(self):
-        return {
-            "rows": [{"uuid": "peer-9", "name": "admin"}, {"uuid": "peer-1", "name": "student"}]
-        }
 
     def client_get_client(self, uuid):
         assert uuid == "peer-1"
@@ -121,7 +121,44 @@ def fake():
 
 @pytest.fixture
 def gateway(fake):
-    return OpnsenseGateway(URL, KEY, SECRET, connect=lambda: FakeConnection(fake))
+    return OpnsenseGateway(URL, (KEY, SECRET), "peer-1", lambda: FakeConnection(fake))
+
+
+@pytest.fixture
+def tls_gateway(fake, tmp_path):
+    """Serve the fake API over HTTPS with a self-signed certificate, like OPNsense's own."""
+
+    class Handler(BaseHTTPRequestHandler):
+        def do_GET(self):
+            form = parse_qs(self.rfile.read(int(self.headers.get("Content-Length", 0))).decode())
+            answer = fake.answer(self.command, self.path, {k: v[0] for k, v in form.items()})
+            self.send_response(200)
+            self.end_headers()
+            self.wfile.write(json.dumps(answer).encode())
+
+        do_POST = do_GET  # noqa: N815  # the name http.server looks up
+
+        def log_message(self, *_args):
+            pass
+
+    for name in ("gateway", "other"):
+        command = ["openssl", "req", "-x509", "-newkey", "ec", "-pkeyopt"]
+        command += ["ec_paramgen_curve:prime256v1", "-nodes", "-days", "1"]
+        command += ["-subj", "/CN=OPNsense.internal", "-keyout", f"{name}.key"]
+        command += ["-out", f"{name}.pem"]
+        subprocess.run(command, cwd=tmp_path, check=True, capture_output=True)  # noqa: S603
+    server = ThreadingHTTPServer(("127.0.0.1", 0), Handler)
+    context = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
+    context.load_cert_chain(tmp_path / "gateway.pem", tmp_path / "gateway.key")
+    server.socket = context.wrap_socket(server.socket, server_side=True)
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    yield SimpleNamespace(
+        url=f"https://127.0.0.1:{server.server_port}",
+        certificate=tmp_path / "gateway.pem",
+        other_certificate=tmp_path / "other.pem",
+    )
+    server.shutdown()
+    server.server_close()
 
 
 # ── the controller's way in ─────────────────────────────────────────────────────────────
@@ -254,7 +291,7 @@ def test_unreachable_gateway_is_an_error():
         raise OSError(msg)
 
     with pytest.raises(ProviderError, match="cannot reach the gateway"):
-        OpnsenseGateway(URL, KEY, SECRET, connect=fail).open_admin_path()
+        OpnsenseGateway(URL, (KEY, SECRET), "peer-1", fail).open_admin_path()
 
 
 def test_unexpected_answer_is_an_error(fake, gateway, monkeypatch):
@@ -264,33 +301,51 @@ def test_unexpected_answer_is_an_error(fake, gateway, monkeypatch):
         gateway.open_admin_path()
 
 
-@pytest.mark.parametrize(
-    "missing",
-    ["OPNSENSE_URL", "OPNSENSE_CERTIFICATE", "OPNSENSE_API_KEY", "OPNSENSE_API_SECRET"],
-)
-def test_missing_settings_are_named(monkeypatch, missing):
-    for name in ("OPNSENSE_URL", "OPNSENSE_CERTIFICATE", "OPNSENSE_API_KEY", "OPNSENSE_API_SECRET"):
-        monkeypatch.setenv(name, "https://gateway.example.test")
-    monkeypatch.delenv(missing)
+SETTINGS = {
+    "OPNSENSE_URL": URL,
+    "OPNSENSE_CERTIFICATE": "/absent.pem",
+    "OPNSENSE_STUDENT_PEER": "0f3c1c1e-7a55-4a0a-9d59-3c1f6a1f7a10",
+    "OPNSENSE_API_KEY": KEY,
+    "OPNSENSE_API_SECRET": SECRET,
+}
+
+
+@pytest.fixture
+def settings(monkeypatch):
+    for name, value in SETTINGS.items():
+        monkeypatch.setenv(name, value)
+    return monkeypatch
+
+
+@pytest.mark.parametrize("missing", SETTINGS)
+def test_missing_settings_are_named(settings, missing):
+    settings.delenv(missing)
 
     with pytest.raises(ProviderError, match=missing):
         OpnsenseGateway.from_environment()
 
 
-def test_plain_http_is_refused(monkeypatch):
-    monkeypatch.setenv("OPNSENSE_URL", "http://gateway.example.test")
-    for name in ("OPNSENSE_CERTIFICATE", "OPNSENSE_API_KEY", "OPNSENSE_API_SECRET"):
-        monkeypatch.setenv(name, "x")
+@pytest.mark.parametrize(
+    ("name", "value", "reason"),
+    [
+        ("OPNSENSE_URL", "http://gateway.example.test", "https"),
+        ("OPNSENSE_STUDENT_PEER", "../../server/get", "OPNSENSE_STUDENT_PEER"),
+        ("OPNSENSE_CERTIFICATE", "/absent.pem", "certificate"),
+    ],
+)
+def test_settings_that_cannot_be_right_are_refused(settings, name, value, reason):
+    settings.setenv(name, value)
 
-    with pytest.raises(ProviderError, match="https"):
+    with pytest.raises(ProviderError, match=reason):
         OpnsenseGateway.from_environment()
 
 
-def test_certificate_that_cannot_be_read_is_an_error(monkeypatch, tmp_path):
-    monkeypatch.setenv("OPNSENSE_URL", URL)
-    monkeypatch.setenv("OPNSENSE_CERTIFICATE", str(tmp_path / "absent.pem"))
-    monkeypatch.setenv("OPNSENSE_API_KEY", KEY)
-    monkeypatch.setenv("OPNSENSE_API_SECRET", SECRET)
+def test_only_the_gateways_own_certificate_is_trusted(settings, tls_gateway):
+    """A real TLS server: the right certificate is accepted, another one is not."""
+    settings.setenv("OPNSENSE_URL", tls_gateway.url)
+    settings.setenv("OPNSENSE_CERTIFICATE", str(tls_gateway.certificate))
+    OpnsenseGateway.from_environment().open_admin_path()
 
-    with pytest.raises(ProviderError, match="certificate"):
-        OpnsenseGateway.from_environment()
+    settings.setenv("OPNSENSE_CERTIFICATE", str(tls_gateway.other_certificate))
+    with pytest.raises(ProviderError, match="certificate verify failed"):
+        OpnsenseGateway.from_environment().open_admin_path()
