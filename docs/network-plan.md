@@ -58,7 +58,8 @@ PC (bridged to the home LAN), not the laptop dual boot first planned (ADR-0019 u
 
 `vmbr1` has no address of any kind, so nothing in the lab can reach the hypervisor through it:
 the precondition of gate G2d. Check it with `ip -br a` (no address on `vmbr1`) and
-`ip -d link show vmbr1` (`addrgenmode none`). The onboard port (`nic0`) is unused.
+`ip -d link show vmbr1` (`addrgenmode none`). [`lab-bridge.sh`](../scripts/lab-bridge.sh) creates it on a
+new host. The onboard port (`nic0`) is unused.
 
 ## Proxmox IDs
 

@@ -8,6 +8,11 @@ uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 ## [Unreleased]
 
 ### Added
+- `adlab install` prepares a Proxmox host from an approved plan (plan day 50, ADR-0034): pool, roles, users,
+  tokens, permissions and build storage. `--plan` only shows it, `--approve PLAN_ID` is refused if the host
+  changed since. It never deletes, adopts what was made by hand, and a second run changes nothing.
+- `scripts/lab-bridge.sh` creates the lab's bridge on the host behind a rollback timer.
+- `scripts/adlab-secrets.sh`, the controller's secret store, is now in the repository.
 - `adlab init` looks at the Proxmox host and at the controller before it asks, and offers what it found as the
   default answers (plan day 49): version, nodes, CPU, memory, storages, bridges, pools, the newest release of
   each image, address conflicts, DNS, clocks and tools. It only reads, and what it did not find has no default.

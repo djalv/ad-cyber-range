@@ -7,6 +7,7 @@ import-linter, see ``pyproject.toml``).
 """
 
 from adlab.engine.compiler import CompiledRun
+from adlab.engine.installer import Change
 from adlab.preflight import Check
 from adlab.service.access import export_access, revoke_access
 from adlab.service.admission import Fit, check_room
@@ -25,6 +26,13 @@ from adlab.service.deployments import DeployedRun, deploy_run, reset_run, resume
 from adlab.service.destructions import DestroyedRun, destroy_run
 from adlab.service.environment import check_environment, environment_ready
 from adlab.service.identities import IdentitiesResult, write_identities
+from adlab.service.installer import (
+    InstallationPlan,
+    InstallerTools,
+    apply_installation,
+    open_installer,
+    plan_installation,
+)
 from adlab.service.manifests import validate_manifests
 from adlab.service.plans import plan_run
 from adlab.service.requests import DeploymentRequest
@@ -46,6 +54,7 @@ from adlab.validation.manifest_check import ManifestResult
 
 __all__ = [
     "STUDENT_TUNNEL",
+    "Change",
     "Check",
     "CompiledRun",
     "DeployedRun",
@@ -55,7 +64,9 @@ __all__ = [
     "GateResult",
     "IdentitiesResult",
     "InstallationAnswers",
+    "InstallationPlan",
     "InstallationResult",
+    "InstallerTools",
     "ManifestResult",
     "Proposal",
     "ProtectedMachine",
@@ -63,6 +74,7 @@ __all__ = [
     "RunStatus",
     "Step",
     "StudentAccess",
+    "apply_installation",
     "check_environment",
     "check_fit",
     "check_room",
@@ -81,6 +93,8 @@ __all__ = [
     "list_families",
     "list_run_logs",
     "next_run",
+    "open_installer",
+    "plan_installation",
     "plan_run",
     "propose_installation",
     "read_run_log",

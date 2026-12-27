@@ -25,6 +25,7 @@ errors go to the standard error, so the two never mix.
 | `adlab catalog` | `families[]`: the catalog's entry, `fits` (`true`, `false`, or `null` when nobody can tell) and `note` |
 | `adlab doctor` | `ready`, `checks[]`: `name`, `verdict`, `detail`, `mandatory`, `fix` |
 | `adlab init --config FILE` | `path`, `changed`, `previous` (where the replaced file is), `errors[]` |
+| `adlab install --plan` | `plan_id`, `installation_id`, `endpoint`, `changes[]`: `action`, `wanted`, `found`; `blockers[]`, `notes[]`, `checks[]` |
 | `adlab validate` | `valid`, `files[]`: `path`, `errors[]` |
 | `adlab plan` | `run_id`, `scenario`, `revision`, `domain`, `minutes`, `memory[]` for each node, `room`: `fits` (`null` when nobody can tell) and `note`, `vms[]` |
 | `adlab status` | `null` with no active run; otherwise `run_id`, `mode`, `scenario`, `state`, `access`, `failure`, `resumable`, `history[]`, `gates[]` |
@@ -81,6 +82,36 @@ sees what a deployment would see.
 
 `FAIL` means wrong, and `UNKNOWN` that nobody could tell. Both make the platform not ready: missing
 information is never taken as a yes. `WARN` deserves a look and blocks nothing.
+
+## Prepare the host
+
+`adlab install` makes what the platform needs on Proxmox: the pool, the roles, the two automation users with
+their tokens and permissions, and the storage of the image builds
+([what and why](./proxmox-automation-account.md)). Write the installation file first (`adlab init`), and run it
+on the controller:
+
+```bash
+adlab install --plan               # shows the plan and its id, changes nothing
+adlab install                      # shows it, asks, and applies it
+adlab install --approve PLAN_ID    # applies that plan, and refuses if the host changed since
+adlab install --user me@pam!setup  # with an administrator's API token, if the account has a second factor
+```
+
+It asks for the password of `root@pam`, uses it once and does not keep it. In a pipeline, where there is no
+terminal, it reads the password from the standard input. It is never an option of the command, which any
+process could read.
+
+| In the plan | Meaning |
+|---|---|
+| `create` | it does not exist |
+| `change` | it exists with other settings, which the next line shows |
+| `adopt` | it is right, and gets this installation's mark in its comment |
+| `by hand` | the installer cannot do it safely; the line says what to run |
+| `note:` | something it found and will not touch |
+| `blocked:` | why nothing can be applied yet |
+
+An installation that stopped half-way goes on with the same command. A finished one answers `nothing to
+change`. It exits with `1` if something is blocked or still has to be done by hand.
 
 ## When a run does not fit
 

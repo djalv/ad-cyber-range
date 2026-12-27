@@ -12,6 +12,7 @@ if TYPE_CHECKING:
     from pathlib import Path
 
     from adlab.engine.compiler import CompiledVm
+    from adlab.engine.installer import Change, Item
 
 
 @dataclass(frozen=True)
@@ -452,6 +453,26 @@ class HostDiscovery(Protocol):
 
     def describe_host(self) -> HostFacts:
         """Describe its nodes and what is on them."""
+
+
+class HostAdministrator(Protocol):
+    """Makes what an installation needs on a provider, with an administrator's credentials."""
+
+    def list_items(self, users: Collection[str]) -> tuple[Item, ...]:
+        """Describe what exists; of the tokens, only those of ``users``."""
+
+    def apply(self, change: Change) -> str | None:
+        """Make one change of an approved plan; return a token's new secret, if it has one."""
+
+
+class SecretStore(Protocol):
+    """Keeps the credentials the tools read from the environment."""
+
+    def list_names(self) -> frozenset[str]:
+        """List what it holds, by name."""
+
+    def save(self, name: str, value: str) -> None:
+        """Store a secret, in place of the one by that name."""
 
 
 class ControllerSurvey(Protocol):

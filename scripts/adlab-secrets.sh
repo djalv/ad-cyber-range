@@ -1,0 +1,26 @@
+#!/usr/bin/env bash
+# The controller's secret store: one age-encrypted file of NAME=value lines (plan day 7).
+# Installed on the controller as /usr/local/bin/adlab-secrets, which `adlab install` runs too.
+#   adlab-secrets set NAME     read the value from stdin, never from the command line
+#   adlab-secrets list         names only
+#   adlab-secrets env          print `export NAME='value'` lines: eval "$(adlab-secrets env)"
+set -euo pipefail
+dir=/root/.config/adlab
+identity=$dir/age-identity.txt
+store=$dir/secrets.env.age
+recipient=$(age-keygen -y "$identity")
+decrypt() { if [[ -f $store ]]; then age -d -i "$identity" "$store"; fi; }
+case "${1:-}" in
+  set)
+    name=${2:?usage: adlab-secrets set NAME}
+    [[ $name =~ ^[A-Z_][A-Z0-9_]*$ ]] || { echo "invalid name: $name" >&2; exit 2; }
+    IFS= read -r value
+    [[ -n $value ]] || { echo "empty value for $name" >&2; exit 2; }
+    tmp=$(mktemp "$dir/.secrets.XXXXXX")
+    { decrypt | grep -v "^$name=" || true; printf '%s=%s\n' "$name" "$value"; } | age -r "$recipient" -o "$tmp"
+    chmod 600 "$tmp" && mv "$tmp" "$store"
+    echo "stored $name" >&2 ;;
+  list) decrypt | cut -d= -f1 ;;
+  env)  decrypt | while IFS='=' read -r name value; do printf "export %s='%s'\n" "$name" "${value//\'/\'\\\'\'}"; done ;;
+  *) echo "usage: adlab-secrets set NAME | list | env" >&2; exit 2 ;;
+esac
