@@ -33,7 +33,7 @@ isolation ADR) and the row above. The work is plan days 1–16.
 | State | The controller's age-encrypted secret store and backups (`docs/guides/backups.md`) | Done for secrets; per-run Terraform state comes on day 19 (M1) |
 | Isolation ADRs and evidence | ADRs 0007, 0008, 0011, 0012, 0023; G2 and N-01 records in `docs/acceptance/` | Done |
 | Schemas | `schemas/`, `adlab validate` | Done |
-| `adlab init/doctor/plan` | The CLI | Interface only; `doctor` checks the control environment. The behavior comes on day 47 (M1) |
+| `adlab init/doctor/plan` | The CLI | Interface only at M0; `plan` came on day 33, `init` and the platform's checks on day 47 (M1) |
 | Pilot lab | Gateway, tunnel and three image templates (`packer/BUILDS.md`) | The infrastructure is done; the AD-01 pilot run is day 27 (M1) |
 | Version matrix | `docs/support-matrix.md`, image templates included | Done |
 

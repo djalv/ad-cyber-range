@@ -8,6 +8,12 @@ uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 ## [Unreleased]
 
 ### Added
+- `adlab doctor` checks the platform, not only the software (plan day 47): the Proxmox API and its
+  certificate, the token's rights, each node's memory, storage and templates, the gateway's API, the
+  controller's tunnel and its routes. It changes nothing. What nobody can tell is `UNKNOWN`, which makes the
+  platform not ready.
+- `adlab init` writes the installation file from questions, or from a file with `--config`. It validates
+  it, never quotes a value in an error, keeps the file it replaces and refuses while a run is active.
 - `adlab next` (plan day 45, ADR-0032): destroys the finished run and deploys a family nobody has trained
   here, drawn at random in the modes that hide it. It never destroys an unfinished run it was not given.
 - `adlab logs RUN [PHASE]`, and an `adlab status` that shows the student's access, the time left, why a
@@ -290,6 +296,10 @@ uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   copied per node with node-coded IDs (91xx on `pve02`), and the RAM budget is counted per node.
 
 ### Changed
+- **The whole installation file is checked, and a choice this version does not support is refused**:
+  another provider, topology, VPN, firewall, run network or storage, remote access, Internet egress. They
+  were accepted and ignored.
+- `adlab doctor` exits with 1 on a machine without an installation file.
 - A family that was piloted and released is `validated` in the catalog, no longer `stable`; it can also be
   `awaiting regression` or `retired`, as the specification names them.
 - `adlab` writes its error messages to the standard error, and a failure names the command that shows its

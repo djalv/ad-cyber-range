@@ -60,7 +60,7 @@ def test_family_without_a_definition_yet_says_so():
 def test_missing_installation_file_says_how_to_make_one(installation):
     installation.unlink()
 
-    with pytest.raises(InstallationError, match=r"installation\.example\.yaml"):
+    with pytest.raises(InstallationError, match="adlab init"):
         service.plan_run("AD-01")
 
 
@@ -78,6 +78,20 @@ def test_installation_error_never_quotes_the_file(installation, text):
 
     assert str(installation) in str(caught.value)
     assert "hunter2" not in str(caught.value)
+
+
+def test_installation_error_names_each_problem_on_one_line(installation, valid_installation):
+    valid_installation["deployment"]["targets"][0]["storage"] = "another"
+    valid_installation["network"]["access"] = "remote"
+    installation.write_text(yaml.safe_dump(valid_installation), encoding="utf-8")
+
+    with pytest.raises(InstallationError) as caught:
+        service.plan_run("AD-01")
+
+    assert str(caught.value) == (
+        f"{installation}: deployment.targets.0.storage: Input should be 'local-lvm'; "
+        "network.access: Input should be 'local'"
+    )
 
 
 @pytest.mark.usefixtures("installation")

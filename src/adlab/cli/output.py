@@ -29,6 +29,7 @@ if TYPE_CHECKING:
         DeployedRun,
         Fit,
         GateResult,
+        InstallationResult,
         ManifestResult,
         RunLog,
         RunStatus,
@@ -149,7 +150,31 @@ def print_checks(checks: Sequence[Check]) -> None:
         style = VERDICT_STYLE[check.verdict.value]
         table.add_row(check.name, f"[{style}]{check.verdict.value}[/]", escape(check.detail))
     console.print(table)
-    console.print("[dim]Backend, VPN and firewall probes arrive with the adapters (M1).[/]")
+    for check in checks:
+        if check.fix:
+            console.print(f"{check.name}: {escape(check.fix)}", soft_wrap=True)
+    if not any(check.blocks_release for check in checks):
+        console.print("[green]ready[/]")
+
+
+def print_installation(result: InstallationResult) -> None:
+    """Print what became of the installation file.
+
+    Args:
+        result: What was done, or why the file is invalid.
+    """
+    if result.errors:
+        errors.print("[red]not written:[/] the installation file is not valid")
+        for error in result.errors:
+            errors.print(f"  - {escape(error)}", soft_wrap=True)
+        return
+    if not result.changed:
+        console.print(f"{result.path}: nothing to change", soft_wrap=True)
+        return
+    console.print(f"{result.path}: written", soft_wrap=True)
+    if result.previous is not None:
+        console.print(f"the file it replaces is now {result.previous}", soft_wrap=True)
+    console.print("check it against the platform with: adlab doctor")
 
 
 def print_validation(results: Sequence[ManifestResult]) -> None:

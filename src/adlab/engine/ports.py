@@ -7,6 +7,7 @@ from typing import TYPE_CHECKING, Literal, Protocol
 
 if TYPE_CHECKING:
     from collections.abc import Collection, Mapping, Sequence
+    from datetime import datetime
     from ipaddress import IPv4Address, IPv4Network
     from pathlib import Path
 
@@ -190,6 +191,57 @@ class TunnelEndpoint:
     address: str
 
 
+@dataclass(frozen=True)
+class ApiFacts:
+    """The provider's API, as the engine's credentials reach it.
+
+    Attributes:
+        endpoint: Its address, as ``https://HOST:PORT``.
+        certificate_end: When the certificate it showed expires.
+    """
+
+    endpoint: str
+    version: str
+    certificate_end: datetime
+
+
+@dataclass(frozen=True)
+class NodeMemory:
+    """A node's memory; ``available_mb`` is what it can still give without swapping."""
+
+    total_mb: int
+    available_mb: int
+
+
+@dataclass(frozen=True)
+class StorageSpace:
+    """A storage's size and what is left of it.
+
+    Attributes:
+        accepts_disks: Whether it is active and holds VM disks.
+    """
+
+    total_gb: float
+    free_gb: float
+    accepts_disks: bool
+
+
+@dataclass(frozen=True)
+class TemplateFacts:
+    """A template the provider can clone."""
+
+    name: str
+    node: str
+
+
+@dataclass(frozen=True)
+class Route:
+    """Where the controller sends the packets for a network."""
+
+    network: IPv4Network
+    interface: str
+
+
 class Log(Protocol):
     """Where an adapter writes what its tool says; it masks the run's secrets."""
 
@@ -292,3 +344,39 @@ class AccessGateway(Protocol):
 
     def revoke(self) -> None:
         """Shut the student out, open connections included."""
+
+
+class ProviderSurvey(Protocol):
+    """Describes the provider without changing it (``adlab doctor``)."""
+
+    def get_api(self) -> ApiFacts:
+        """Describe the API the engine's credentials belong to."""
+
+    def list_rights(self) -> Mapping[str, frozenset[str]]:
+        """List what the credentials may do, by the path of what they may do it on."""
+
+    def get_memory(self, node: str) -> NodeMemory:
+        """Measure a node's memory."""
+
+    def get_storage(self, node: str, storage: str) -> StorageSpace | None:
+        """Measure a storage; ``None`` if the node has none by that name."""
+
+    def list_templates(self) -> Mapping[int, TemplateFacts]:
+        """List the templates that exist, by VM ID."""
+
+
+class GatewaySurvey(Protocol):
+    """Asks the gateway what it lets through."""
+
+    def list_open_ways(self) -> tuple[str, ...]:
+        """Name the ways into the lab that are open now."""
+
+
+class ControllerSurvey(Protocol):
+    """Describes the controller's own network."""
+
+    def list_routes(self) -> tuple[Route, ...]:
+        """List its routes."""
+
+    def get_handshake_age(self) -> float | None:
+        """Tell how many seconds ago the gateway last answered its tunnel; ``None`` if never."""

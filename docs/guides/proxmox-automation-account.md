@@ -89,6 +89,27 @@ done
 
 Do not grant `Datastore.Allocate` on `local-lvm` instead: it also deletes the gateway's disk.
 
+## Reading a node's memory
+
+**Not granted yet.** Proxmox shows a node's free memory only to an account with `Sys.Audit` on it. Without
+it `adlab doctor` says `UNKNOWN`, and a run can only be planned against the memory the installation file
+declares, whatever else is running on the host.
+
+`Sys.Audit` changes nothing, but it reads more than the memory: the node's status, services, packages,
+disks and network, and the system report, which quotes the host's network and firewall files and the
+configuration of **every** VM, personal ones included, without their passwords (read in Proxmox VE 9.3's own
+`Nodes.pm` and `Report.pm`). Proxmox has no narrower privilege for the memory. It is worth granting because the token never
+leaves the controller, whose administrator already manages the host, and because the alternative is to plan a
+run without knowing what else uses the host. The role is given on this node only, never on `/`. To grant it:
+
+```bash
+pveum role add AdlabNodeAudit --privs Sys.Audit
+pveum acl modify /nodes/pve01 --users adlab@pve --tokens 'adlab@pve!terraform' --roles AdlabNodeAudit
+```
+
+`adlab doctor` compares the token's rights with this page: what is missing fails, and what is beyond it is a
+warning.
+
 ## Tokens
 
 - Privilege separation on (`privsep=1`), expiry **2027-06-30**. Rotate before then: create a new

@@ -10,6 +10,15 @@ from adlab.engine.compiler import CompiledRun
 from adlab.preflight import Check
 from adlab.service.access import export_access, revoke_access
 from adlab.service.catalog import Fit, check_fit, list_families
+from adlab.service.configuration import (
+    InstallationAnswers,
+    InstallationResult,
+    ProtectedMachine,
+    draft_configuration,
+    install_configuration,
+    require_replaceable,
+    save_configuration,
+)
 from adlab.service.deployments import DeployedRun, deploy_run, reset_run, resume_run
 from adlab.service.destructions import DestroyedRun, destroy_run
 from adlab.service.environment import check_environment, environment_ready
@@ -32,7 +41,10 @@ __all__ = [
     "Fit",
     "GateResult",
     "IdentitiesResult",
+    "InstallationAnswers",
+    "InstallationResult",
     "ManifestResult",
+    "ProtectedMachine",
     "RunLog",
     "RunStatus",
     "StudentAccess",
@@ -40,17 +52,21 @@ __all__ = [
     "check_fit",
     "deploy_run",
     "destroy_run",
+    "draft_configuration",
     "environment_ready",
     "export_access",
     "find_run_status",
+    "install_configuration",
     "list_families",
     "list_run_logs",
     "next_run",
     "plan_run",
     "read_run_log",
+    "require_replaceable",
     "reset_run",
     "resume_run",
     "revoke_access",
+    "save_configuration",
     "validate_manifests",
     "write_identities",
 ]

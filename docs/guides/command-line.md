@@ -5,7 +5,7 @@
 | Code | Meaning | Examples |
 |---|---|---|
 | `0` | It did what you asked, or has nothing bad to report | a run is READY; `adlab status` with no active run |
-| `1` | It ran and found a problem | a gate failed; a deployment stopped half-way; an invalid manifest; not enough memory |
+| `1` | It ran and found a problem | a gate failed; a deployment stopped half-way; an invalid manifest or installation file; `adlab doctor` finds the platform not ready |
 | `2` | It could not run, or refused to | an unknown run or option; `adlab next` while a session is open |
 
 After a `1` from `deploy`, `reset`, `next` or `destroy`, something may have been created: look at
@@ -16,14 +16,15 @@ reads the run's `state`.
 
 ## JSON
 
-Every command that only reads takes `--json`. The object goes to the standard output, and messages about
+Every command that only reads takes `--json`, and so does `adlab init --config`. The object goes to the standard output, and messages about
 errors go to the standard error, so the two never mix.
 
 | Command | Object |
 |---|---|
 | `adlab version` | `version` |
 | `adlab catalog` | `families[]`: the catalog's entry, `fits` (`true`, `false`, or `null` when nobody can tell) and `note` |
-| `adlab doctor` | `ready`, `checks[]`: `name`, `verdict`, `detail`, `mandatory` |
+| `adlab doctor` | `ready`, `checks[]`: `name`, `verdict`, `detail`, `mandatory`, `fix` |
+| `adlab init --config FILE` | `path`, `changed`, `previous` (where the replaced file is), `errors[]` |
 | `adlab validate` | `valid`, `files[]`: `path`, `errors[]` |
 | `adlab plan` | `run_id`, `scenario`, `revision`, `domain`, `minutes`, `memory[]` for each node, `vms[]` |
 | `adlab status` | `null` with no active run; otherwise `run_id`, `mode`, `scenario`, `state`, `access`, `failure`, `resumable`, `history[]`, `gates[]` |
@@ -37,6 +38,44 @@ adlab status --json | jq -r .state
 adlab status --json | jq -r '.gates[] | select(.verdict != "PASS") | "\(.gate) \(.id)"'
 adlab catalog --json | jq -r '.families[] | select(.fits) | .id'
 ```
+
+## Describe the installation
+
+`~/.config/adlab/installation.yaml` (or `ADLAB_INSTALLATION_FILE`) names the hosts, the templates and the
+machines no run may reach. It holds no secret, so it can be versioned:
+
+```bash
+adlab init                             # asks, shows the file, and writes it if you say yes
+adlab init --config installation.yaml  # validates a file and installs it as it is, comments included
+```
+
+- The same file again changes nothing. A different one needs `--replace`, which keeps the old file beside
+  the new one, and is refused while a run is active.
+- A file is checked against `schemas/installation.schema.json`, then against what this version can do. A
+  choice that the schema names but nothing implements yet, such as `provider: aws`, is refused.
+- Errors name the place and the rule, never the value: it could be a password pasted by mistake.
+
+## Check the platform
+
+`adlab doctor` changes nothing and can run at any time. On the controller, load the environment first
+([getting started](./getting-started.md#deploy-a-run)): it asks with the engine's own credentials, so it
+sees what a deployment would see.
+
+| Check | Passes when |
+|---|---|
+| `python module: …`, `catalog` | the software is complete |
+| `installation` | the installation file is valid |
+| `proxmox api` | the API answers the engine's token at the declared address, and its certificate is trusted and valid for three more weeks |
+| `proxmox rights` | the token has what the engine needs, and nothing else |
+| `memory of NODE` | the node has the memory the file declares, and what a run may take is free |
+| `storage of NODE` | the storage takes VM disks and has 20% free |
+| `templates of NODE` | each declared ID is a release (`rNNN`) of the right image, on that node |
+| `gateway api` | the gateway answers the engine's API user; it also says which ways into the lab are open |
+| `tunnel` | the gateway answered the controller's WireGuard in the last three minutes, so its UDP endpoint is reachable |
+| `routes` | the lab's networks go only into the tunnel, and no other route overlaps the lab or the VPN |
+
+`FAIL` means wrong, and `UNKNOWN` that nobody could tell. Both make the platform not ready: missing
+information is never taken as a yes. `WARN` deserves a look and blocks nothing.
 
 ## Switch to the next exercise
 
