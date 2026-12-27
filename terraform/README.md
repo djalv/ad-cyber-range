@@ -7,6 +7,8 @@ expected answers.
 - `modules/vm/` — one lab VM on Proxmox ([`bpg/proxmox`][bpg]), described below.
 - `modules/network/` — run networks (reference stub; the VLANs exist on OPNsense since day 8).
 - `stacks/run/` — one run: every VM of a JSON definition, with the run's own state (below).
+- `stacks/gateway/` — the permanent gateway's VM, in a state of its own that no run command reads:
+  [how to use it](../networking/opnsense/README.md#a-new-gateway-from-the-image).
 - `stacks/example-single/` — the `vm` module's smoke test: one Linux probe on VLAN 30.
 
 ## The `vm` module

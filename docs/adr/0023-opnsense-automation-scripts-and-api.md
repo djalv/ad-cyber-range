@@ -62,3 +62,22 @@ it.
 
 What the engine owns is now two tables in pf's memory and the student's key, not an alias and the
 enabled flag of two rules ([ADR-0029](./0029-the-engine-opens-access-through-two-tables.md)).
+
+## Update — 2026-12-27 (plan day 51)
+
+A new gateway no longer starts from the installer's DVD, the console menu and `bootstrap.php`. It
+starts from the official nano image and a generated `config.xml` that OPNsense's own importer reads
+from a CD at the first boot ([how](../../networking/opnsense/README.md#a-new-gateway-from-the-image)).
+
+- **The image is verified, not built.** A Packer build would type into the installer's menus, which
+  change between versions, and would leave us an image to keep up to date.
+- **Everything secret is made per installation**, by the program that writes the CD: the root
+  password, the certificate and the SSH host keys. Nothing secret is in the image or the repository.
+- **The generated configuration is closed.** It has the interfaces, the web UI and SSH on the WAN, and
+  no rule for the lab. `policy.php`, `wireguard.php` and `api-access.php` still own the rest, so there
+  is one source for the rules.
+- **Terraform owns the VM, not its configuration**, in a separate state with `prevent_destroy`. Its
+  provider uses an administrator's credentials, given for that one apply.
+- (−) If the importer is missed, the image's own configuration comes up. The network cards are
+  therefore unplugged until `first_boot.py` has seen the import succeed.
+- (−) VM 201 stays as it was made on day 8 and is not in this state.

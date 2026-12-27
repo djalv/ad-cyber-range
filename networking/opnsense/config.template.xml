@@ -1,0 +1,150 @@
+<?xml version="1.0"?>
+<!-- A new gateway's first configuration (plan day 51), filled in by build_media.py. It starts closed:
+     the lab gets no rule, no NAT, no DNS and no DHCP, and only the WAN can reach the web UI and SSH.
+     wireguard.php, policy.php and api-access.php add the rest. Based on the configuration inside the
+     OPNsense 26.1.6 image; OPNsense completes what is missing at its first boot. -->
+<opnsense>
+  <theme>opnsense</theme>
+  <system>
+    <optimization>normal</optimization>
+    <hostname>$hostname</hostname>
+    <domain>$domain</domain>
+    <dnsserver>$router</dnsserver>
+    <group>
+      <name>admins</name>
+      <description>System Administrators</description>
+      <scope>system</scope>
+      <gid>1999</gid>
+      <member>0</member>
+      <priv>page-all</priv>
+    </group>
+    <user>
+      <name>root</name>
+      <descr>System Administrator</descr>
+      <scope>system</scope>
+      <groupname>admins</groupname>
+      <password>$password_hash</password>
+      <uid>0</uid>
+      <authorizedkeys>$admin_keys</authorizedkeys>
+    </user>
+    <timezone>Etc/UTC</timezone>
+    <timeservers>0.opnsense.pool.ntp.org 1.opnsense.pool.ntp.org 2.opnsense.pool.ntp.org 3.opnsense.pool.ntp.org</timeservers>
+    <webgui>
+      <protocol>https</protocol>
+      <ssl-certref>$cert_id</ssl-certref>
+      <interfaces>wan</interfaces>
+      <noantilockout>1</noantilockout>
+    </webgui>
+    <ssh>
+      <group>admins</group>
+      <enabled>enabled</enabled>
+      <permitrootlogin>1</permitrootlogin>
+      <interfaces>wan</interfaces>
+    </ssh>
+    <disablenatreflection>yes</disablenatreflection>
+    <usevirtualterminal>1</usevirtualterminal>
+    <!-- Present means on: the console asks for the password. -->
+    <disableconsolemenu/>
+    <pf_share_forward>1</pf_share_forward>
+    <lb_use_sticky>1</lb_use_sticky>
+    <rrdbackup>-1</rrdbackup>
+    <netflowbackup>-1</netflowbackup>
+  </system>
+  <interfaces>
+    <wan>
+      <enable>1</enable>
+      <if>vtnet0</if>
+      <descr>WAN</descr>
+      <ipaddr>$address</ipaddr>
+      <subnet>$prefix</subnet>
+      <gateway>WAN_GW</gateway>
+    </wan>
+    <lan>
+      <enable>1</enable>
+      <if>vtnet1_vlan10</if>
+      <descr>LAB_CLIENT</descr>
+      <ipaddr>10.29.10.1</ipaddr>
+      <subnet>24</subnet>
+    </lan>
+    <opt1>
+      <enable>1</enable>
+      <if>vtnet1_vlan20</if>
+      <descr>LAB_SERVER</descr>
+      <ipaddr>10.29.20.1</ipaddr>
+      <subnet>24</subnet>
+    </opt1>
+    <opt2>
+      <enable>1</enable>
+      <if>vtnet1_vlan30</if>
+      <descr>LAB_IDENTITY</descr>
+      <ipaddr>10.29.30.1</ipaddr>
+      <subnet>24</subnet>
+    </opt2>
+  </interfaces>
+  <vlans>
+    <vlan uuid="$vlan10"><if>vtnet1</if><tag>10</tag><vlanif>vtnet1_vlan10</vlanif></vlan>
+    <vlan uuid="$vlan20"><if>vtnet1</if><tag>20</tag><vlanif>vtnet1_vlan20</vlanif></vlan>
+    <vlan uuid="$vlan30"><if>vtnet1</if><tag>30</tag><vlanif>vtnet1_vlan30</vlanif></vlan>
+  </vlans>
+  <dnsmasq>
+    <enable>0</enable>
+  </dnsmasq>
+  <unbound>
+    <enable>0</enable>
+  </unbound>
+  <nat>
+    <outbound>
+      <!-- Manual, and there is no rule. -->
+      <mode>advanced</mode>
+    </outbound>
+  </nat>
+  <filter>
+    <!-- Clients share the WAN's subnet: reply-to would send the answers through the home router. -->
+    <rule>
+      <type>pass</type>
+      <ipprotocol>inet</ipprotocol>
+      <protocol>tcp</protocol>
+      <interface>wan</interface>
+      <descr>Management: web UI from the home LAN</descr>
+      <source><network>wan</network></source>
+      <destination><network>(self)</network><port>443</port></destination>
+      <disablereplyto>1</disablereplyto>
+    </rule>
+    <rule>
+      <type>pass</type>
+      <ipprotocol>inet</ipprotocol>
+      <protocol>tcp</protocol>
+      <interface>wan</interface>
+      <descr>Management: SSH from the home LAN</descr>
+      <source><network>wan</network></source>
+      <destination><network>(self)</network><port>22</port></destination>
+      <disablereplyto>1</disablereplyto>
+    </rule>
+  </filter>
+  <ntpd>
+    <prefer>0.opnsense.pool.ntp.org</prefer>
+    <ispool>0.opnsense.pool.ntp.org 1.opnsense.pool.ntp.org 2.opnsense.pool.ntp.org 3.opnsense.pool.ntp.org</ispool>
+  </ntpd>
+  <OPNsense>
+    <Gateways>
+      <gateway_item uuid="$gateway">
+        <disabled>0</disabled>
+        <name>WAN_GW</name>
+        <descr>Interface WAN Gateway</descr>
+        <interface>wan</interface>
+        <ipprotocol>inet</ipprotocol>
+        <gateway>$router</gateway>
+        <defaultgw>1</defaultgw>
+        <monitor_disable>1</monitor_disable>
+        <priority>255</priority>
+        <weight>1</weight>
+      </gateway_item>
+    </Gateways>
+  </OPNsense>
+  <cert>
+    <refid>$cert_id</refid>
+    <descr>Web UI (AD Cyber Range)</descr>
+    <crt>$certificate</crt>
+    <prv>$certificate_key</prv>
+  </cert>
+</opnsense>
