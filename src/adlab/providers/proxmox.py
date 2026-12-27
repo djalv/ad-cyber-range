@@ -6,13 +6,13 @@ import os
 from typing import TYPE_CHECKING
 
 from adlab.engine.ownership import build_run_tag
-from adlab.engine.ports import InventoryItem
+from adlab.engine.ports import Inventory, InventoryItem
 from adlab.errors import ProviderError
 from adlab.providers.proxmox_api import ProxmoxApi
 from adlab.providers.terraform import Terraform
 
 if TYPE_CHECKING:
-    from collections.abc import Sequence
+    from collections.abc import Collection, Sequence
     from pathlib import Path
 
     from adlab.engine.compiler import CompiledVm
@@ -53,21 +53,33 @@ class ProxmoxProvisioner(Terraform):
         # The token is user@realm!name=secret; an error may quote it whole or only its secret.
         return cls(stack, ProxmoxApi(endpoint, token), (token, token.rpartition("=")[2]))
 
-    def list_inventory(self) -> tuple[InventoryItem, ...]:
-        """List every VM the token can see, and every disk whose VM is gone.
+    def take_inventory(self, vms: Collection[str]) -> Inventory:
+        """List the VMs that exist and the disks whose VM is gone.
+
+        Proxmox leaves out of its lists, without an error, what the token has no rights on. The
+        rights come from the pool, and neither a disk without a VM nor a VM outside the pool is in
+        it, so for the given VMs the ids and the rights are asked for one by one.
+
+        Args:
+            vms: References to look at closely, such as a run's own.
 
         Returns:
-            The items; a VM's disks are not listed, because they go with it.
+            The inventory; a VM's disks are not listed, because they go with it.
 
         Raises:
             ProviderError: If the API cannot be reached or refuses.
         """
-        vms = {vm.id: _parse_tags(vm.tags) for vm in self._api.list_vms()}
+        seen = {vm.id: _parse_tags(vm.tags) for vm in self._api.list_vms()}
+        gone = [ref for ref in vms if ref not in seen]
+        hidden = [ref for ref in gone if not self._api.is_vm_id_free(_parse_vm_id(ref))]
         disks = ((disk.volid, f"qemu/{disk.vmid}") for disk in self._api.list_disks())
-        return (
-            *(InventoryItem(ref, ref, tags) for ref, tags in vms.items()),
-            *(InventoryItem(ref, vm, frozenset()) for ref, vm in disks if vm not in vms),
+        items = (
+            *(InventoryItem(ref, ref, tags) for ref, tags in seen.items()),
+            *(InventoryItem(ref, ref, frozenset()) for ref in hidden),
+            *(InventoryItem(ref, vm, frozenset()) for ref, vm in disks if vm not in seen),
         )
+        unseen = (ref for ref in gone if not self._api.can_see_disks(_parse_vm_id(ref)))
+        return Inventory(items, tuple(unseen))
 
     def remove_bootstrap_media(self, run_id: str, vms: Sequence[CompiledVm], log: Log) -> None:
         """Take the cloud-init drive and password out of the VMs, and restart the changed ones.
@@ -104,6 +116,10 @@ class ProxmoxProvisioner(Terraform):
             msg = f"VM {vm.vm_id} does not carry the tag {tag}; it is not this run's"
             raise ProviderError(msg)
         return config
+
+
+def _parse_vm_id(ref: str) -> int:
+    return int(ref.rpartition("/")[2])
 
 
 def _parse_tags(tags: str | None) -> frozenset[str]:

@@ -2,7 +2,7 @@
 
 import json
 
-from adlab.engine.ports import BootstrapCredentials, InventoryItem
+from adlab.engine.ports import BootstrapCredentials, Inventory, InventoryItem
 from adlab.engine.runs import RunRegistry
 
 
@@ -17,6 +17,7 @@ class FakeLab:
         self.calls = []
         self.vms = ()  # what the run's Terraform state holds
         self.others = []  # what else exists at the provider
+        self.unseen_disks = ()  # VMs whose left-over disks the engine may not list
         self.owner = None  # the run its VMs are tagged with
         self.rebuilt = frozenset({"dc01", "app01", "ws01"})
         self.errors = {}  # the call -> the errors its next calls raise, in order
@@ -59,9 +60,10 @@ class FakeLab:
         definition = json.loads((run_dir / "run.auto.tfvars.json").read_text())
         return tuple(f"qemu/{vm['vm_id']}" for vm in definition["vms"].values())
 
-    def list_inventory(self):
+    def take_inventory(self, vms):  # noqa: ARG002
         tags = frozenset({"adlab", f"run-{self.owner}"})
-        return (*(InventoryItem(vm, vm, tags) for vm in self.vms), *self.others)
+        items = (*(InventoryItem(vm, vm, tags) for vm in self.vms), *self.others)
+        return Inventory(items, self.unseen_disks)
 
     def discard_state(self, run_dir):  # noqa: ARG002
         self._call("discard state")

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import shutil
+from dataclasses import dataclass
 from typing import TYPE_CHECKING
 
 from adlab.engine.ownership import find_foreign, find_leftovers
@@ -24,9 +25,21 @@ DESTRUCTION_STEP = "destruction"
 SCENARIO_SECRETS = "*-secrets.yml"  # what a scenario's role draws for the run
 
 
+@dataclass(frozen=True)
+class DestroyedRun:
+    """What a destruction proved.
+
+    Attributes:
+        unseen_disks: References of the VMs whose left-over disks, if any, the engine may not list.
+    """
+
+    run_id: str
+    unseen_disks: tuple[str, ...]
+
+
 def destroy_run(
     run_id: str, backend: Backend | None = None, on_step: StepListener | None = None
-) -> None:
+) -> DestroyedRun:
     """Destroy a run's VMs, check that nothing of it is left, and delete its secrets.
 
     The record, the events and the logs stay. A destruction that stopped can be run again.
@@ -35,6 +48,9 @@ def destroy_run(
         run_id: The run to destroy.
         backend: The adapters; the installation's own if ``None``.
         on_step: Called with the run's id and the step's name when it starts.
+
+    Returns:
+        The run, now DESTROYED, and what could not be checked.
 
     Raises:
         AdlabError: If the run cannot be destroyed; nothing was changed.
@@ -47,12 +63,15 @@ def destroy_run(
         if record.state is RunState.DESTROYED:
             msg = f"run '{run_id}' is already destroyed"
             raise RunError(msg)
+        unseen: tuple[str, ...] = ()
         if record.state is not RunState.PLANNED:  # a planned run never reached the provider
             backend = backend or build_backend()
             _enter_destroying(record, writer)
-            _remove_resources(run_id, writer, run_dir, backend, on_step)
+            unseen = _remove_resources(run_id, writer, run_dir, backend, on_step)
         _delete_secrets(run_dir)
-        writer.transition(run_id, RunState.DESTROYED)
+        detail = f"left-over disks of {', '.join(unseen)} not checked" if unseen else ""
+        writer.transition(run_id, RunState.DESTROYED, detail)
+        return DestroyedRun(run_id, unseen)
 
 
 def _enter_destroying(record: RunRecord, writer: RunWriter) -> None:
@@ -65,20 +84,21 @@ def _enter_destroying(record: RunRecord, writer: RunWriter) -> None:
 
 def _remove_resources(
     run_id: str, writer: RunWriter, run_dir: Path, backend: Backend, on_step: StepListener | None
-) -> None:
+) -> tuple[str, ...]:
     provisioner = backend.provisioner
     steps = Steps(run_dir, backend.secrets, on_step)
     try:
         with steps.step(DESTRUCTION_STEP) as log:
             provisioner.plan_destruction(run_dir, log)
             held = provisioner.list_vms(run_dir)
-            foreign = find_foreign(held, provisioner.list_inventory(), run_id)
+            foreign = find_foreign(held, provisioner.take_inventory(held).items, run_id)
             if foreign:
                 msg = f"{', '.join(foreign)} in its state: not this run's any more, nothing touched"
                 raise ProviderError(msg)
             provisioner.apply(run_dir, log)
             defined = provisioner.list_defined_vms(run_dir)
-            leftovers = find_leftovers(defined, provisioner.list_inventory(), run_id)
+            inventory = provisioner.take_inventory(defined)
+            leftovers = find_leftovers(defined, inventory.items, run_id)
             writer.record_resources(run_id, leftovers)
             if leftovers:
                 msg = f"left behind: {', '.join(leftovers)}; check and remove them by hand"
@@ -89,6 +109,7 @@ def _remove_resources(
         writer.transition(run_id, RunState.FAILED, detail)
         msg = f"{detail}\nlog: {steps.log_path}\nthen run again: adlab destroy {run_id}"
         raise DestructionError(msg) from exc
+    return inventory.unseen_disks
 
 
 def _delete_secrets(run_dir: Path) -> None:

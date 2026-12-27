@@ -185,6 +185,16 @@ def test_what_other_runs_and_the_templates_own_is_not_a_leftover(deployed, backe
     assert deployed.state is RunState.DESTROYED
 
 
+def test_disks_that_could_not_be_checked_are_never_reported_as_gone(deployed, backend):
+    deployed.unseen_disks = ("qemu/1001", "qemu/1003")
+
+    result = service.destroy_run(RUN_ID, backend)
+
+    assert result.unseen_disks == ("qemu/1001", "qemu/1003")
+    event = (deployed.root / RUN_ID / "events.jsonl").read_text(encoding="utf-8").splitlines()[-1]
+    assert "disks of qemu/1001, qemu/1003 not checked" in event
+
+
 # ── failures and interruptions ──────────────────────────────────────────────────────────
 
 
@@ -226,7 +236,7 @@ def test_deployment_interrupted_while_creating_vms_leaves_no_orphan(lab, backend
 
     service.destroy_run(RUN_ID, backend)
 
-    assert lab.list_inventory() == ()
+    assert lab.vms == ()
     assert lab.state is RunState.DESTROYED
 
 

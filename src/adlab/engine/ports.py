@@ -6,7 +6,7 @@ from dataclasses import dataclass, field
 from typing import TYPE_CHECKING, Protocol
 
 if TYPE_CHECKING:
-    from collections.abc import Mapping, Sequence
+    from collections.abc import Collection, Mapping, Sequence
     from pathlib import Path
 
     from adlab.engine.compiler import CompiledVm
@@ -40,6 +40,19 @@ class InventoryItem:
     tags: frozenset[str]
 
 
+@dataclass(frozen=True)
+class Inventory:
+    """What exists at the provider, and what the engine is not allowed to see there.
+
+    Attributes:
+        unseen_disks: References of the VMs that are gone and whose left-over disks, if there are
+            any, the provider would not list.
+    """
+
+    items: tuple[InventoryItem, ...]
+    unseen_disks: tuple[str, ...] = ()
+
+
 class Log(Protocol):
     """Where an adapter writes what its tool says; it masks the run's secrets."""
 
@@ -68,8 +81,8 @@ class Provisioner(Protocol):
     def list_defined_vms(self, run_dir: Path) -> tuple[str, ...]:
         """List the VMs in the run's definition, created or not."""
 
-    def list_inventory(self) -> tuple[InventoryItem, ...]:
-        """List every VM the platform can see, and every disk whose VM is gone."""
+    def take_inventory(self, vms: Collection[str]) -> Inventory:
+        """List what exists: every VM, whatever took the ids of ``vms``, and VM-less disks."""
 
     def discard_state(self, run_dir: Path) -> None:
         """Delete what the provisioner keeps of a destroyed run; it may hold its passwords."""

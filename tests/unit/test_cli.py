@@ -20,7 +20,7 @@ from adlab.errors import (
     RunError,
 )
 from adlab.models import Mode, Placement, ScenarioManifest
-from adlab.service import DeployedRun, DeploymentRequest
+from adlab.service import DeployedRun, DeploymentRequest, DestroyedRun
 from tests.helpers import flat
 
 runner = CliRunner()
@@ -319,6 +319,7 @@ def deployments(monkeypatch, tmp_path):
     def _destroy(run_id, on_step=None):
         calls.append(("destroy", run_id))
         on_step(run_id, "destruction")
+        return DestroyedRun(run_id, unseen_disks=())
 
     def _reset(run_id, on_step=None):
         calls.append(("reset", run_id))
@@ -408,6 +409,16 @@ def test_destroy_names_the_run_it_destroyed(deployments):
     assert deployments == [("destroy", "lab-local-01-0001")]
     assert "lab-local-01-0001: destruction" in result.output
     assert "nothing of it is left" in flat(result.output)
+
+
+def test_destroy_says_what_it_could_not_check(monkeypatch):
+    result = DestroyedRun("lab-local-01-0001", unseen_disks=("qemu/1001", "qemu/1002"))
+    monkeypatch.setattr("adlab.service.destroy_run", lambda *_args, **_kwargs: result)
+
+    output = flat(runner.invoke(app, ["destroy", "lab-local-01-0001"]).output)
+
+    assert "nothing of it is left" not in output
+    assert "disks of qemu/1001, qemu/1002" in output
 
 
 def test_reset_shows_the_run_that_replaces_the_old_one(deployments):

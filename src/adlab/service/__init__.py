@@ -15,7 +15,7 @@ from adlab.service.deployments import (
     reset_run,
     resume_run,
 )
-from adlab.service.destructions import destroy_run
+from adlab.service.destructions import DestroyedRun, destroy_run
 from adlab.service.environment import check_environment, environment_ready
 from adlab.service.identities import IdentitiesResult, write_identities
 from adlab.service.manifests import validate_manifests
@@ -26,6 +26,7 @@ __all__ = [
     "CompiledRun",
     "DeployedRun",
     "DeploymentRequest",
+    "DestroyedRun",
     "IdentitiesResult",
     "RunStatus",
     "check_environment",

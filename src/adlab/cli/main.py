@@ -232,8 +232,15 @@ def reset(run_id: str = typer.Argument(..., help="Run id.")) -> None:
 def destroy(run_id: str = typer.Argument(..., help="Run id.")) -> None:
     """Destroy only the selected run, and check that nothing of it is left (never the gateway)."""
     with _changing_a_run():
-        service.destroy_run(run_id, on_step=_print_step)
-    console.print(f"{run_id}: [bold]DESTROYED[/], nothing of it is left")
+        run = service.destroy_run(run_id, on_step=_print_step)
+    if not run.unseen_disks:
+        console.print(f"{run_id}: [bold]DESTROYED[/], nothing of it is left")
+        return
+    console.print(
+        f"{run_id}: [bold]DESTROYED[/], no VM of it is left\n"
+        f"[yellow]not checked:[/] the API token may not list left-over disks of "
+        f"{', '.join(run.unseen_disks)} (docs/guides/proxmox-automation-account.md)"
+    )
 
 
 # The engine runs this step itself. The command stays for a run configured by hand.
