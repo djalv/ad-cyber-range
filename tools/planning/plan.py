@@ -21,8 +21,9 @@ F7 = "F7 · Automated MVP"
 F8 = "F8 · Engagement + AI review"
 F9 = "F9 · Fundamental catalog"
 F10 = "F10 · Second node"
+F11 = "F11 · Study texts"
 ROUTINE = "Routine (review/light)"
-PHASES = [F0, F1, F2, F3, F4, F5, F6, F7, F8, F9, F10, ROUTINE]
+PHASES = [F0, F1, F2, F3, F4, F5, F6, F7, F8, F9, F10, F11, ROUTINE]
 
 BUILD, TRAINING, REVIEW, LIGHT = "Build", "Training", "Review", "Light"
 
@@ -75,6 +76,61 @@ class FamilyBuild:
     hardened: str
 
 
+@dataclass(frozen=True)
+class StudyText:
+    """The variable parts of a study-text day (plan phase F11).
+
+    Attributes:
+        code: Family identifier, e.g. ``"AD-04"``.
+        name: Family codename, e.g. ``"Archive"``.
+        title: The text's title: the concepts it teaches, never the exercise's answer.
+        concepts: What the concept chapters explain.
+        defense: What the risk and defense chapters explain.
+    """
+
+    code: str
+    name: str
+    title: str
+    concepts: str
+    defense: str
+
+
+def study_text(
+    text: StudyText, dep: int, milestone: str = "M5 (Fund.)", extra_steps: tuple[str, ...] = ()
+) -> Day:
+    """A day that writes the study text of one scenario family.
+
+    Args:
+        text: The text's variable parts.
+        dep: The day that built the family.
+        milestone: The milestone of the family's training.
+        extra_steps: Steps done before the writing starts.
+
+    Returns:
+        The study-text day.
+    """
+    return Day(
+        phase=F11,
+        milestone=milestone,
+        kind=BUILD,
+        task=f"Study text for {text.code} {text.name}: {text.title}",
+        steps=[
+            *extra_steps,
+            f"Outline in `docs/learn/{text.code.lower()}-{text.name.lower()}/`, modeled on the AD-01 text: concepts, risk and defense, the laboratory. Assume the AD-01 text and restate only what a chapter needs.",
+            f"Concept chapters: {text.concepts}.",
+            f"Risk and defense chapters: {text.defense}. Mechanisms and defenses only: no commands, tools or procedures for exploiting them.",
+            "Laboratory chapters from public material only (briefing.md, engagement.yaml, family.yaml, the secure baseline): architecture, how a run is built, the engagement.",
+            "Objectives, a summary and review questions in every chapter; SVG figures; appendices with a glossary, reference tables, the answers and primary sources.",
+            "Spoiler check against the rules of `docs/learn/README.md`: nothing says which identity, object or setting the `default` variant changes, or how to reach the target.",
+            "`make textbook`; look at every page; add the row to `docs/learn/README.md`; CHANGELOG; PR.",
+        ],
+        done=f"The {text.code} PDF is in `docs/learn/`, under 1 MiB and free of spoilers, before the family's training.",
+        hours=2,
+        dep=str(dep),
+        risks="Do it before the family's training, not on its planned date: study texts come last in the list so no day is renumbered. Check defaults that Microsoft is changing against the current documentation.",
+    )
+
+
 def engagement(code: str, name: str, dep: int) -> Day:
     """A blind engagement day against one Fundamental family.
 
@@ -92,6 +148,7 @@ def engagement(code: str, name: str, dep: int) -> Day:
         kind=TRAINING,
         task=f"🎯 Blind engagement — {code} {name}",
         steps=[
+            f"Before the day: read the {code} study text (`docs/learn/`) and answer its review questions.",
             f"`adlab deploy {code} --mode blind`; gates PASS; read the contract (client questions, scope, window).",
             "Kali from the “kali-clean” snapshot; `adlab vpn export`; stay in scope and inside the 2.5-hour window.",
             "Keep the scope register, asset register and evidence ledger as you go.",
@@ -170,7 +227,7 @@ def review(week: int, focus: str, extra_steps: list[str], dep: str) -> Day:
     )
 
 
-# ───────────────────────── the 74 days ─────────────────────────
+# ───────────────────────── the 81 days ─────────────────────────
 # Days 70 to 74 (the second node, ADR-0024) come last, so no day is renumbered. They are done
 # when the laptop arrives, outside the baseline order; the board's Week records when.
 DAYS = [
@@ -933,6 +990,7 @@ DAYS = [
         kind=TRAINING,
         task="🎯 TRAINING 1: AD-03 Echo (Standard) + replay on the hardened variant",
         steps=[
+            "Before the day: read the AD-03 study text (`docs/learn/`) and answer its review questions.",
             "`adlab deploy AD-03 --mode standard` (random seed); Kali from the clean snapshot; `adlab vpn export`.",
             "Investigate within the briefing's scope; build the identity × host × proven-access matrix.",
             "Sanitized report and recommendation (LAPS, independent credentials).",
@@ -1367,6 +1425,87 @@ DAYS = [
         dep="18, 73",
         risks="Measure pve02 as it will run: lid closed, on AC. Same rules as pve01: no swap, no ballooning, KSM only as an unbudgeted cushion.",
     ),
+    # 75
+    study_text(
+        StudyText(
+            code="AD-03",
+            name="Echo",
+            title="Local Administration in a Domain",
+            concepts="the local account database and the Administrators group, logon types, access tokens and remote administration, how a local identity differs from a domain identity",
+            defense="why a credential shared between hosts removes the boundary between them, Windows LAPS, separate administrative accounts and tiers, the logon events that show local administration, remediation that keeps legitimate support working",
+        ),
+        dep=41,
+        milestone="M1",
+        extra_steps=(
+            "`make textbook` builds every text: `tools/textbook/` takes the cover title and the output name from each source directory instead of constants (tests first); the AD-01 PDF does not change.",
+        ),
+    ),
+    # 76
+    study_text(
+        StudyText(
+            code="AD-04",
+            name="Archive",
+            title="File Services and Authorization",
+            concepts="SMB shares, security descriptors, NTFS permissions and inheritance, how share and NTFS permissions combine into effective access, role-based groups",
+            defense="how planned and effective access drift apart, access reviews, object-access auditing (SACL), remediation with positive and negative access tests",
+        ),
+        dep=55,
+    ),
+    # 77
+    study_text(
+        StudyText(
+            code="AD-05",
+            name="Sentinel",
+            title="Account Lifecycle and Password Policy",
+            concepts="the joiner, mover and leaver cycle, account states and attributes, organizational units, domain password and lockout policy, fine-grained password policies",
+            defense="the exposure of accounts nobody owns, what lockout does and does not prevent, monitoring authentication failures, stale-account reviews, remediation without locking out legitimate users",
+        ),
+        dep=57,
+    ),
+    # 78
+    study_text(
+        StudyText(
+            code="AD-06",
+            name="Locksmith",
+            title="Directory Permissions and Delegated Administration",
+            concepts="the security descriptor of a directory object, access control entries, extended rights and property sets, inheritance between organizational units, protected accounts, delegation of control",
+            defense="how a delegation outgrows the job it was made for, reviewing effective permissions, auditing directory changes, least-privilege delegation that keeps the help desk working",
+        ),
+        dep=59,
+    ),
+    # 79
+    study_text(
+        StudyText(
+            code="AD-02",
+            name="Ghost",
+            title="Kerberos Pre-Authentication",
+            concepts="the Authentication Service exchange in depth, what pre-authentication proves, encryption types and key derivation, why compatibility exceptions exist",
+            defense="what a missing proof of identity exposes and why password strength then matters, the authentication events that show it, reviewing exceptions, supported alternatives and verification that normal authentication still works",
+        ),
+        dep=62,
+    ),
+    # 80
+    study_text(
+        StudyText(
+            code="AD-07",
+            name="Legacy",
+            title="Windows Services and Local Privilege",
+            concepts="the Service Control Manager, the identities services run as, access tokens, privileges and integrity levels, the permissions on a service, its files and its registry keys",
+            defense="how a legacy application accumulates privilege, service-configuration reviews, the events that record service changes, remediation that keeps the application available",
+        ),
+        dep=64,
+    ),
+    # 81
+    study_text(
+        StudyText(
+            code="AD-08",
+            name="Vault",
+            title="Stored Credentials and Data Protection",
+            concepts="user profiles, Credential Manager, the Data Protection API and its key hierarchy, the role of the domain in key recovery, what Credential Guard isolates",
+            defense="why a stored credential inherits the exposure of the profile that holds it, reducing what is stored, separating identities, audit evidence, remediation that keeps legitimate workflows",
+        ),
+        dep=66,
+    ),
 ]
 
 
@@ -1721,7 +1860,7 @@ HOWTO = [
         "Day 12 containment ready · day 16 templates (closes M0) · day 28 FIRST TRAINING · day 40 "
         "adlab deploy with gates · day 47 release v0.1.0 (M1) · day 54 engagement + AI reviewer · "
         "day 69 Fundamental catalog (v0.2.0) · days 70–74 the second node (ADR-0024), when it "
-        "arrives.",
+        "arrives · days 75–81 the study texts, each before its family's training.",
     ),
     (
         "The second node",
@@ -1729,5 +1868,11 @@ HOWTO = [
         "more RAM. Days 70–74 add a second Proxmox node for capacity (ADR-0024); they come last in "
         "the list so no day is renumbered, and are done when the node arrives. The AWS backend "
         "stays the other way out. The RAM budget sheet shows why.",
+    ),
+    (
+        "The study texts",
+        "Days 75–81 write one textbook-style text per family (docs/learn/), modeled on the AD-01 "
+        "Cerberus one. They come last in the list so no day is renumbered; do each one after the "
+        "family is built and before its training, and set its Week on the board to match.",
     ),
 ]

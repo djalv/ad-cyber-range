@@ -60,7 +60,8 @@ that PC, and the station is first needed for the day 28 training session.
 | M1-D | Post-engagement AI reviewer (ADR-0022): `adlab review`, anchored rubric, calibration, simulated debrief |
 
 Neither is required for v0.1.0, but every Fundamental training run after them uses the
-engagement format. Dates are in the daily plan (`docs/planning/`).
+engagement format, after its study text ([`docs/learn/`](./learn/), plan days 75–81). Dates are in
+the daily plan (`docs/planning/`).
 
 ## Decisions to record
 

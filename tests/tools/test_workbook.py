@@ -35,7 +35,7 @@ def test_formula_count_is_stable(wb):
         for cell in row
     )
 
-    assert formulas == 351
+    assert formulas == 372
 
 
 def test_formulas_are_computed_when_opened(wb):

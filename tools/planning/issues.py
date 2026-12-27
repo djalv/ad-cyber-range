@@ -63,8 +63,8 @@ MILESTONES = [
         "M1 — MVP",
         dt.date(2027, 1, 18),
         "Terraform + Ansible, AD-01 and AD-03, the engine (plan/deploy/destroy/reset), gates, "
-        "preflight, acceptance tests and release v0.1.0. Plan days 17–47; first training on day 28 "
-        "(2026-12-30).",
+        "preflight, acceptance tests and release v0.1.0. Plan days 17–47 and 75; first training "
+        "on day 28 (2026-12-30).",
     ),
     (
         "M1-C/D — Engagement and AI review",
@@ -75,7 +75,8 @@ MILESTONES = [
     (
         "M5 — Fundamental catalog",
         dt.date(2027, 2, 9),
-        "AD-02 and AD-04…AD-08 built and piloted as engagements; release v0.2.0. Plan days 55–69.",
+        "AD-02 and AD-04…AD-08 built, taught by a study text and piloted as engagements; release "
+        "v0.2.0. Plan days 55–69 and 76–81.",
     ),
     (
         "M2-N — Second node",
@@ -159,6 +160,7 @@ AREAS_BY_DAY = {
     72: ["network", "gates", "security-review"],
     73: ["terraform", "packer"],
     74: ["infra", "docs"],
+    **{number: ["docs", "scenario"] for number in range(75, 82)},
 }
 TITLE_PATTERN = re.compile(r"D(\d\d) ·")
 TICKED = re.compile(r"^- \[x\] ", re.MULTILINE)

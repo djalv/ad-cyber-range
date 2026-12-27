@@ -59,6 +59,19 @@ def test_labels_and_milestone_of_a_review_day():
     assert issues.milestone_for(4, day) == "M0 — Foundation"
 
 
+def test_labels_and_milestones_of_the_study_texts():
+    days = {n: day for n, day in enumerate(plan.DAYS, start=1) if day.phase == plan.F11}
+
+    assert all(
+        issues.labels_for(n, day) == ["build", "docs", "scenario"] for n, day in days.items()
+    )
+    # AD-03 trains in the MVP; every other text belongs to the Fundamental catalog.
+    assert [issues.milestone_for(n, day) for n, day in days.items()] == [
+        "M1 — MVP",
+        *["M5 — Fundamental catalog"] * 6,
+    ]
+
+
 def test_body_links_dependencies_with_an_issue_and_names_the_others():
     day = plan.DAYS[4]  # D05 depends on days 1 and 4
 
