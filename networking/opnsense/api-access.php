@@ -24,7 +24,8 @@ function fail($message)
     exit(1);
 }
 
-if (posix_isatty(STDOUT)) {
+// OPNsense's PHP has no posix extension.
+if (stream_isatty(STDOUT)) {
     fail('this prints a secret: pipe it into the secret store (README.md, "The engine\'s API user")');
 }
 
