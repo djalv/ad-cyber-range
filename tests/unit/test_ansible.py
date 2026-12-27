@@ -5,6 +5,7 @@ import os
 import signal
 import sys
 import threading
+from pathlib import Path
 
 import pytest
 
@@ -14,16 +15,30 @@ from adlab.providers.ansible import AnsibleConfigurator
 pytest.importorskip("ansible_runner")
 
 # Stands in for ansible-playbook with ansible-runner's callback plugin: it records its call, sends
-# $FAKE/events.json the way the plugin does and exits with $FAKE/rc.
+# $FAKE/events.json the way the plugin does and exits with $FAKE/rc. If $FAKE/worker exists, it
+# starts a worker in a session of its own, as ansible-core does, and stops it when told to stop.
 FAKE_PLAYBOOK = """#!{python}
-import base64, json, os, sys, time, uuid
+import base64, json, os, signal, subprocess, sys, time, uuid
 from pathlib import Path
 
 fake = Path(os.environ["FAKE"])
-call = {{"argv": sys.argv[1:], "cwd": os.getcwd(), "env": dict(os.environ)}}
+call = {{"pid": os.getpid(), "argv": sys.argv[1:], "cwd": os.getcwd(), "env": dict(os.environ)}}
 (fake / "call.json").write_text(json.dumps(call))
 events = Path(os.environ["AWX_ISOLATED_DATA_DIR"]) / "job_events"
 events.mkdir(exist_ok=True)
+
+
+def stop(*_):
+    worker.kill()
+    sys.exit(1)
+
+
+if (fake / "worker").exists():
+    worker = subprocess.Popen(["sleep", "60"], start_new_session=True)
+    (fake / "worker").write_text(str(worker.pid))
+    signal.signal(signal.SIGTERM, stop)
+if (fake / "stubborn").exists():
+    signal.signal(signal.SIGTERM, signal.SIG_IGN)
 
 
 def token(document):
@@ -32,7 +47,7 @@ def token(document):
 
 
 for event in json.loads((fake / "events.json").read_text()):
-    event["uuid"] = str(uuid.uuid4())
+    event.update(uuid=str(uuid.uuid4()), pid=os.getpid())
     text = event.pop("stdout")
     (events / (event["uuid"] + "-partial.json")).write_text(json.dumps(event))
     print(token({{"uuid": event["uuid"]}}) + text + token({{}}), flush=True)
@@ -69,7 +84,10 @@ def fake(tmp_path, monkeypatch):
         return directory
 
     _set()
-    return _set
+    yield _set
+    worker = directory / "worker"
+    if worker.exists() and is_running(worker.read_text(encoding="utf-8")):
+        os.kill(int(worker.read_text(encoding="utf-8")), signal.SIGKILL)
 
 
 @pytest.fixture
@@ -195,18 +213,75 @@ def test_failure_before_any_task_is_still_an_error(fake, configurator, run_dir):
         run(configurator, run_dir)
 
 
+@pytest.fixture
+def interrupt():
+    """Press Ctrl+C one second from now."""
+    timer = threading.Timer(1.0, os.kill, [os.getpid(), signal.SIGINT])
+    timer.start()
+    yield
+    timer.cancel()
+
+
+def is_running(pid):
+    try:
+        return Path(f"/proc/{pid}/stat").read_text(encoding="utf-8").split()[2] != "Z"
+    except FileNotFoundError:
+        return False
+
+
+@pytest.mark.usefixtures("interrupt")
 def test_interrupted_playbook_is_stopped_and_the_signal_handlers_return(
     fake, configurator, run_dir
 ):
     before = signal.getsignal(signal.SIGINT)
     (fake() / "hang").touch()
-    timer = threading.Timer(1.0, os.kill, [os.getpid(), signal.SIGINT])
-    timer.start()
 
     with pytest.raises(KeyboardInterrupt):
         run(configurator, run_dir)
 
     assert signal.getsignal(signal.SIGINT) is before
+
+
+@pytest.mark.usefixtures("interrupt")
+def test_interrupted_playbook_takes_its_workers_with_it(fake, configurator, run_dir):
+    # A worker left behind would go on changing its host while a resumed deployment does the same.
+    directory = fake([stats()])
+    (directory / "hang").touch()
+    (directory / "worker").touch()
+
+    with pytest.raises(KeyboardInterrupt):
+        run(configurator, run_dir)
+
+    assert not is_running((directory / "worker").read_text(encoding="utf-8"))
+
+
+def test_playbook_that_never_ends_is_stopped_with_its_workers(
+    fake, configurator, run_dir, monkeypatch
+):
+    monkeypatch.setattr("adlab.providers.ansible.PLAYBOOK_TIMEOUT_SECONDS", 1)
+    directory = fake([stats()])
+    (directory / "hang").touch()
+    (directory / "worker").touch()
+
+    with pytest.raises(ProviderError, match="playbook common took longer than 1 s"):
+        run(configurator, run_dir)
+
+    assert not is_running((directory / "worker").read_text(encoding="utf-8"))
+
+
+@pytest.mark.usefixtures("interrupt")
+def test_playbook_that_ignores_the_request_to_stop_is_killed(
+    fake, configurator, run_dir, monkeypatch
+):
+    monkeypatch.setattr("adlab.providers.ansible.STOP_SECONDS", 1)
+    directory = fake([stats()])
+    (directory / "hang").touch()
+    (directory / "stubborn").touch()
+
+    with pytest.raises(KeyboardInterrupt):
+        run(configurator, run_dir)
+
+    assert not is_running(json.loads((directory / "call.json").read_text())["pid"])
 
 
 def test_missing_ansible_is_reported(configurator, run_dir, monkeypatch, tmp_path):

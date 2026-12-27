@@ -15,7 +15,8 @@ import shlex
 import shutil
 import signal
 import threading
-from contextlib import contextmanager
+import time
+from contextlib import contextmanager, suppress
 from tempfile import TemporaryDirectory
 from typing import TYPE_CHECKING
 
@@ -32,6 +33,8 @@ if TYPE_CHECKING:
     from adlab.engine.ports import Log
 
 PLAYBOOK_TIMEOUT_SECONDS = 3600
+STOP_SECONDS = 15  # for ansible-playbook to stop its workers before it is killed
+POLL_SECONDS = 1  # how often ansible-runner asks whether to stop while a task says nothing
 # The provisioner's credentials come first: a later file replaces a variable they share.
 FIRST_SECRETS_FILE = "credentials.yml"
 SECRET_VARIABLE = re.compile(r".*(TOKEN|PASSWORD|SECRET|KEY)")
@@ -50,6 +53,7 @@ class _Event(BaseModel):
     """What this module reads from an ansible-runner event."""
 
     event: str = ""
+    pid: int | None = None
     stdout: str = ""
     event_data: _EventData = _EventData()
 
@@ -59,6 +63,7 @@ class _Recorder:
 
     def __init__(self, log: Log) -> None:
         self._log = log
+        self.pid: int | None = None
         self.failure = ""
         self.unreachable: tuple[str, ...] = ()
 
@@ -68,6 +73,7 @@ class _Recorder:
             event = _Event.model_validate(document)
         except ValidationError:
             return False
+        self.pid = event.pid or self.pid
         if event.stdout:
             self._log.write(event.stdout)
         data = event.event_data
@@ -77,6 +83,35 @@ class _Recorder:
         if event.event == "playbook_on_stats" and not data.failures:
             self.unreachable = tuple(sorted(data.dark))
         return False
+
+
+class _Stopper:
+    """Decides when a playbook must end: the operator stopped it, or it takes too long.
+
+    ansible-runner kills only ansible-playbook's process group, but each of its workers has a
+    session of its own (ansible-core 2.19) and would go on changing its host. ansible-playbook
+    stops them itself when it is asked to end, so it is asked first.
+    """
+
+    def __init__(self, recorder: _Recorder, interrupted: threading.Event) -> None:
+        self._recorder = recorder
+        self._interrupted = interrupted
+        self._deadline = time.monotonic() + PLAYBOOK_TIMEOUT_SECONDS
+        self._asked_at: float | None = None
+        self.timed_out = False
+
+    def must_kill(self) -> bool:
+        """Tell ansible-runner whether to kill the playbook; ask it to end first."""
+        self.timed_out = self.timed_out or time.monotonic() > self._deadline
+        if not self.timed_out and not self._interrupted.is_set():
+            return False
+        if self._recorder.pid is None:
+            return True  # nothing has run yet, so there are no workers
+        if self._asked_at is None:
+            self._asked_at = time.monotonic()
+            with suppress(ProcessLookupError):
+                os.kill(self._recorder.pid, signal.SIGTERM)
+        return time.monotonic() - self._asked_at > STOP_SECONDS
 
 
 class AnsibleConfigurator:
@@ -109,8 +144,9 @@ class AnsibleConfigurator:
         recorder = _Recorder(log)
         with (
             TemporaryDirectory(prefix="ansible-", dir=run_dir) as private_dir,
-            _watch_signals() as stopped,
+            _watch_signals() as interrupted,
         ):
+            stopper = _Stopper(recorder, interrupted)
             result = runner.run(
                 private_data_dir=private_dir,
                 project_dir=str(self.project_dir),
@@ -119,12 +155,15 @@ class AnsibleConfigurator:
                 cmdline=shlex.join(_build_options(run_dir, variables)),
                 envvars=_build_environment(),
                 event_handler=recorder.handle,
-                cancel_callback=stopped.is_set,
-                timeout=PLAYBOOK_TIMEOUT_SECONDS,
+                cancel_callback=stopper.must_kill,
+                settings={"pexpect_timeout": POLL_SECONDS},
                 quiet=True,
             )
-        if stopped.is_set():
+        if interrupted.is_set():
             raise KeyboardInterrupt
+        if stopper.timed_out:
+            msg = f"playbook {playbook} took longer than {PLAYBOOK_TIMEOUT_SECONDS} s"
+            raise ProviderError(msg)
         if result.status != "successful":
             raise _build_error(playbook, recorder)
 
@@ -167,12 +206,12 @@ def _watch_signals() -> Iterator[threading.Event]:
 
     An exception raised inside ansible-runner would leave the playbook running on its own.
     """
-    stopped = threading.Event()
+    interrupted = threading.Event()
     previous = {number: signal.getsignal(number) for number in STOP_SIGNALS}
     for number in STOP_SIGNALS:
-        signal.signal(number, lambda *_: stopped.set())
+        signal.signal(number, lambda *_: interrupted.set())
     try:
-        yield stopped
+        yield interrupted
     finally:
         for number, handler in previous.items():
             signal.signal(number, handler)
