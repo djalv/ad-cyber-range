@@ -7,7 +7,7 @@ import pytest
 import yaml
 
 from adlab import service
-from adlab.engine.runs import RunRegistry
+from adlab.engine.runs import RunRegistry, RunWriter
 from adlab.engine.states import RunState
 from adlab.errors import (
     CapacityError,
@@ -668,11 +668,32 @@ def test_probes_leave_no_key_and_no_definition_behind(lab, backend):
 # ── the admin path ──────────────────────────────────────────────────────────────────────
 
 
-@pytest.mark.parametrize("error", [ProviderError("role failed"), KeyboardInterrupt()])
-def test_admin_path_is_closed_however_the_deployment_ends(lab, backend, error):
-    lab.errors[PHASES[1]] = [error]
+@pytest.mark.parametrize("step", ["open admin path", PHASES[1]])
+@pytest.mark.parametrize(
+    ("error", "raised"),
+    [
+        (ProviderError("role failed"), DeploymentError),
+        (KeyboardInterrupt(), DeploymentError),
+        (ZeroDivisionError(), ZeroDivisionError),  # a bug of the engine's own
+    ],
+)
+def test_admin_path_is_closed_however_the_deployment_ends(lab, backend, step, error, raised):
+    lab.errors[step] = [error]
 
-    with pytest.raises(DeploymentError):
+    with pytest.raises(raised):
+        deploy(backend)
+
+    assert not lab.admin_path_is_open
+
+
+def test_admin_path_is_closed_even_if_the_failure_cannot_be_recorded(lab, backend, monkeypatch):
+    def full_disk(*_args):
+        raise OSError(28, "No space left on device")
+
+    lab.errors[PHASES[1]] = [ProviderError("role failed")]
+    lab.on_playbook = lambda *_args: monkeypatch.setattr(RunWriter, "transition", full_disk)
+
+    with pytest.raises(OSError, match="No space"):
         deploy(backend)
 
     assert not lab.admin_path_is_open

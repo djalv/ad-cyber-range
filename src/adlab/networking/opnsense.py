@@ -142,9 +142,7 @@ class OpnsenseGateway:
         Raises:
             ProviderError: If the gateway cannot be reached, refuses, or it is still open.
         """
-        self._empty(ADMIN_TABLE)
-        self._cut(ADMIN_ADDRESS)
-        self._require_closed(ADMIN_TABLE, ADMIN_ADDRESS)
+        self._shut(ADMIN_TABLE, ADMIN_ADDRESS)
 
     def authorize(self, public_key: str, networks: Collection[IPv4Network]) -> TunnelEndpoint:
         """Let the holder of a WireGuard key reach a run's networks.
@@ -159,7 +157,7 @@ class OpnsenseGateway:
         Raises:
             ProviderError: If the gateway cannot be reached, refuses, or did not do it.
         """
-        self._empty(STUDENT_TABLE)
+        self._shut(STUDENT_TABLE, STUDENT_ADDRESS)
         # The key first: the previous student must not get in while it is replaced.
         self._change_student(enabled=True, public_key=public_key)
         if public_key not in self._list_peer_keys():
@@ -174,10 +172,8 @@ class OpnsenseGateway:
         Raises:
             ProviderError: If the gateway cannot be reached, refuses, or a way is still open.
         """
-        self._empty(STUDENT_TABLE)
+        self._shut(STUDENT_TABLE, STUDENT_ADDRESS)
         public_key = self._change_student(enabled=False)
-        self._cut(STUDENT_ADDRESS)
-        self._require_closed(STUDENT_TABLE, STUDENT_ADDRESS)
         if public_key in self._list_peer_keys():
             msg = "the student's tunnel is still up"
             raise ProviderError(msg)
@@ -192,24 +188,21 @@ class OpnsenseGateway:
             msg = f"the gateway did not open {table}"
             raise ProviderError(msg)
 
-    def _empty(self, table: str) -> None:
+    def _shut(self, table: str, address: str) -> None:
+        """Empty a table, cut what its rule had let through, and check both."""
         self._change(f"firewall/alias_util/flush/{table}")
-
-    def _list_table(self, table: str) -> set[str]:
-        rows = self._request("GET", f"firewall/alias_util/list/{table}", _Rows).rows
-        return {row.ip for row in rows}
-
-    def _cut(self, address: str) -> None:
-        # pf keeps an open connection alive after its rule is gone.
+        # pf keeps an open connection alive after its rule stops matching.
         self._change("diagnostics/firewall/kill_states", {"filter": address})
-
-    def _require_closed(self, table: str, address: str) -> None:
         states = self._request(
             "POST", "diagnostics/firewall/query_states", _Rows, {"searchPhrase": address}
         )
         if self._list_table(table) or states.rows:
             msg = f"{table} is still open on the gateway"
             raise ProviderError(msg)
+
+    def _list_table(self, table: str) -> set[str]:
+        rows = self._request("GET", f"firewall/alias_util/list/{table}", _Rows).rows
+        return {row.ip for row in rows}
 
     # The student's WireGuard peer.
 

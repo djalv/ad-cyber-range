@@ -2,9 +2,9 @@
 
 The command surface mirrors the specification (§4.1, §13.8, §15). This module only parses
 input, calls :mod:`adlab.service` and renders the result; it holds no business rules.
-``version``, ``catalog``, ``doctor``, ``validate``, ``plan``, ``deploy``, ``status``, ``reset`` and
-``destroy`` do real work; the other lifecycle commands are interface stubs that exit cleanly until
-their milestone lands.
+``version``, ``catalog``, ``doctor``, ``validate``, ``plan``, ``deploy``, ``status``, ``reset``,
+``destroy`` and ``vpn`` do real work; the other lifecycle commands are interface stubs that exit
+cleanly until their milestone lands.
 """
 
 from __future__ import annotations
@@ -43,7 +43,7 @@ app = typer.Typer(
     no_args_is_help=True,
     add_completion=False,
 )
-vpn_app = typer.Typer(help="VPN access lifecycle (export/revoke/verify).", no_args_is_help=True)
+vpn_app = typer.Typer(help="Open a run to its student and close it.", no_args_is_help=True)
 assistant_app = typer.Typer(
     help="Optional MCP assistant (read-only by default).", no_args_is_help=True
 )
@@ -246,6 +246,31 @@ def destroy(run_id: str = typer.Argument(..., help="Run id.")) -> None:
     )
 
 
+@vpn_app.command("export")
+def vpn_export(
+    run_id: str = typer.Argument(..., help="Run id."),
+    public_key: str = typer.Option(
+        ..., help="The student's WireGuard public key; the private one stays with them."
+    ),
+) -> None:
+    """Open a run to a student and print their WireGuard configuration, which holds no secret."""
+    try:
+        config = service.export_access(run_id, public_key)
+    except AdlabError as exc:
+        _abort(exc)
+    typer.echo(config, nl=False)
+
+
+@vpn_app.command("revoke")
+def vpn_revoke(run_id: str = typer.Argument(..., help="Run id.")) -> None:
+    """Shut the student out, cut their connections and check that nothing is left open."""
+    try:
+        service.revoke_access(run_id)
+    except AdlabError as exc:
+        _abort(exc)
+    console.print(f"{run_id}: access revoked")
+
+
 # The engine runs this step itself. The command stays for a run configured by hand.
 @app.command(hidden=True)
 def identities(
@@ -302,18 +327,6 @@ def retest(run_id: str = typer.Argument(..., help="Run id.")) -> None:
 def review(run_id: str = typer.Argument(..., help="Run id.")) -> None:
     """Advisory AI review of a finished run's report; lab facts take precedence (ADR-0022)."""
     _not_implemented("M1-D")
-
-
-@vpn_app.command("export")
-def vpn_export(run_id: str = typer.Argument(..., help="Run id.")) -> None:
-    """Emit authorized access configuration (secrets are never logged)."""
-    _not_implemented("M1")
-
-
-@vpn_app.command("revoke")
-def vpn_revoke(run_id: str = typer.Argument(..., help="Run id.")) -> None:
-    """Revoke the peer and verify that blocking is effective."""
-    _not_implemented("M1")
 
 
 @assistant_app.command("setup")
@@ -419,7 +432,8 @@ def _changing_a_run() -> Iterator[None]:
         with _interrupted_by_signals():
             yield
     except (CapacityError, DeploymentError, DestructionError) as exc:
-        console.print(f"[red]failed:[/] {escape(str(exc))}")
+        message = "\n".join([str(exc), *getattr(exc, "__notes__", ())])
+        console.print(f"[red]failed:[/] {escape(message)}")
         raise typer.Exit(code=EXIT_FAILED) from exc
     except AdlabError as exc:
         _abort(exc)

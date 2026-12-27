@@ -210,13 +210,24 @@ def test_revocation_that_did_not_work_is_an_error(fake, gateway, call):
         gateway.revoke()
 
 
-def test_revocation_closes_the_firewall_before_anything_can_fail(fake, gateway):
+def test_student_is_out_even_if_the_tunnel_cannot_be_changed(fake, gateway, monkeypatch):
     gateway.authorize(STUDENT_KEY, RUN_NETWORKS)
-    fake.requests.clear()
+    fake.states = ["10.220.0.10"]
+    monkeypatch.setattr(fake, "client_set_client", lambda *_args, **_form: {"result": "failed"})
 
-    gateway.revoke()
+    with pytest.raises(ProviderError, match="did not accept"):
+        gateway.revoke()
 
-    assert fake.requests[0] == ("POST", "/api/firewall/alias_util/flush/RUN_ALLOWED")
+    assert fake.tables["RUN_ALLOWED"] == set()
+    assert fake.states == []
+
+
+def test_connections_of_the_previous_student_end_with_their_access(fake, gateway):
+    fake.states = ["10.220.0.10"]
+
+    gateway.authorize(STUDENT_KEY, RUN_NETWORKS)
+
+    assert fake.states == []
 
 
 # ── the API ─────────────────────────────────────────────────────────────────────────────

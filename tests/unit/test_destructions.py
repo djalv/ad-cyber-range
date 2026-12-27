@@ -53,7 +53,8 @@ def entered(lab):
 def test_destroyed_run_owns_nothing_and_makes_room_for_the_next(deployed, backend):
     service.destroy_run(RUN_ID, backend)
 
-    assert deployed.calls == ["plan destruction", "destroy", "discard state"]
+    closed = ["revoke", "close admin path"]
+    assert deployed.calls == [*closed, "plan destruction", "destroy", "discard state"]
     assert deployed.record.resources == ()
     assert entered(deployed)[-3:] == ["VALIDATING", "DESTROYING", "DESTROYED"]
     assert RunRegistry(deployed.root).find_active() is None
@@ -336,13 +337,23 @@ def test_student_is_shut_out_before_the_lab_goes(deployed, backend, states):
 
     service.destroy_run(RUN_ID, backend)
 
-    assert deployed.calls[:2] == ["revoke", "plan destruction"]
+    assert deployed.calls[:3] == ["revoke", "close admin path", "plan destruction"]
     assert entered(deployed)[-3:] == ["FINISHED", "DESTROYING", "DESTROYED"]
 
 
-def test_lab_stays_while_the_student_cannot_be_shut_out(deployed, backend):
+def test_admin_path_of_a_killed_deployment_is_closed_with_its_run(deployed, backend):
+    deployed.set_state("CONFIGURING")
+    deployed.admin_path_is_open = True
+
+    service.destroy_run(RUN_ID, backend)
+
+    assert not deployed.admin_path_is_open
+
+
+@pytest.mark.parametrize("call", ["revoke", "close admin path"])
+def test_lab_stays_while_a_way_into_it_cannot_be_closed(deployed, backend, call):
     deployed.set_state("READY", "ACTIVE")
-    deployed.errors["revoke"] = [ProviderError("RUN_ALLOWED is still open on the gateway")]
+    deployed.errors[call] = [ProviderError("RUN_ALLOWED is still open on the gateway")]
 
     with pytest.raises(DestructionError, match="still open"):
         service.destroy_run(RUN_ID, backend)

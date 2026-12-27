@@ -68,7 +68,7 @@ def destroy_run(
         if record.state is not RunState.PLANNED:  # a planned run never reached the provider
             backend = backend or build_backend()
             _enter_destroying(record, writer)
-            unseen = _remove_resources(record, writer, run_dir, backend, on_step)
+            unseen = _remove_resources(run_id, writer, run_dir, backend, on_step)
         _delete_secrets(run_dir)
         detail = f"left-over disks of {', '.join(unseen)} not checked" if unseen else ""
         writer.transition(run_id, RunState.DESTROYED, detail)
@@ -86,18 +86,18 @@ def _enter_destroying(record: RunRecord, writer: RunWriter) -> None:
 
 
 def _remove_resources(
-    record: RunRecord,
+    run_id: str,
     writer: RunWriter,
     run_dir: Path,
     backend: Backend,
     on_step: StepListener | None,
 ) -> tuple[str, ...]:
-    run_id, provisioner = record.run_id, backend.provisioner
+    provisioner = backend.provisioner
     steps = Steps(run_dir, backend.secrets, on_step)
     try:
         with steps.step(DESTRUCTION_STEP) as log:
-            if any(entry.state in ACCESS_OPEN_STATES for entry in record.history):
-                backend.gateway.revoke()
+            backend.gateway.revoke()
+            backend.gateway.close_admin_path()  # a killed deployment may have left it open
             remove_probes(run_id, run_dir, provisioner, log)
             destroy_own_vms(run_id, run_dir, provisioner, log)
             defined = provisioner.list_defined_vms(run_dir)

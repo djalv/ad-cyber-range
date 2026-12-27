@@ -17,6 +17,7 @@ from adlab.errors import (
     CatalogError,
     DeploymentError,
     DestructionError,
+    ProviderError,
     RunError,
 )
 from adlab.models import Mode, Placement, ScenarioManifest
@@ -301,8 +302,6 @@ def test_plan_that_cannot_be_made_exits_with_error_code(args):
         ["report", "run-1"],
         ["retest", "run-1"],
         ["review", "run-1"],
-        ["vpn", "export", "run-1"],
-        ["vpn", "revoke", "run-1"],
         ["assistant", "setup"],
         ["assistant", "status"],
         ["assistant", "disable"],
@@ -506,3 +505,70 @@ def test_closed_session_stops_an_operation_like_ctrl_c(monkeypatch, args, number
 
     assert seen == [number]
     assert signal.getsignal(number) is before
+
+
+@pytest.mark.parametrize("command", [["deploy", "AD-01"], ["destroy", "lab-local-01-0001"]])
+def test_operator_reads_what_a_failure_left_open(monkeypatch, command):
+    def _fail(*_args, **_options):
+        error = DeploymentError("common: role failed")
+        error.add_note("ADMIN_PATH may be open: no answer")
+        raise error
+
+    monkeypatch.setattr(f"adlab.service.{command[0]}_run", _fail)
+
+    result = runner.invoke(app, command)
+
+    assert result.exit_code == EXIT_FAILED
+    assert "ADMIN_PATH may be open: no answer" in flat(result.output)
+
+
+# ── vpn ─────────────────────────────────────────────────────────────────────────────────
+
+
+def test_vpn_export_prints_a_configuration_ready_to_save(monkeypatch):
+    """Nothing but the file itself, whatever the terminal: it is piped to a file."""
+    config = f"# Save as a file\n[Interface]\nAllowedIPs = {'10.29.10.0/24, ' * 9}\n"
+    monkeypatch.setattr(
+        "adlab.service.export_access",
+        lambda run_id, key: config if (run_id, key) == ("run-1", "a-public-key") else "",
+    )
+
+    result = runner.invoke(app, ["vpn", "export", "run-1", "--public-key", "a-public-key"])
+
+    assert result.exit_code == 0
+    assert result.output == config
+
+
+def test_vpn_export_needs_the_students_key():
+    assert runner.invoke(app, ["vpn", "export", "run-1"]).exit_code == EXIT_ERROR
+
+
+def test_vpn_revoke_says_the_student_is_out(monkeypatch):
+    revoked = []
+    monkeypatch.setattr("adlab.service.revoke_access", revoked.append)
+
+    result = runner.invoke(app, ["vpn", "revoke", "run-1"])
+
+    assert result.exit_code == 0
+    assert revoked == ["run-1"]
+    assert "run-1: access revoked" in result.output
+
+
+@pytest.mark.parametrize(
+    ("use_case", "command"),
+    [
+        ("export_access", ["export", "run-1", "--public-key", "x"]),
+        ("revoke_access", ["revoke", "run-1"]),
+    ],
+)
+def test_vpn_change_that_failed_exits_with_error_code(monkeypatch, use_case, command):
+    def _refuse(*_args):
+        msg = "RUN_ALLOWED is still open on the gateway"
+        raise ProviderError(msg)
+
+    monkeypatch.setattr(f"adlab.service.{use_case}", _refuse)
+
+    result = runner.invoke(app, ["vpn", *command])
+
+    assert result.exit_code == EXIT_ERROR
+    assert "still open" in flat(result.output)

@@ -167,8 +167,8 @@ class FakeLab:
         return (Pin("a-tool", "1.2.3", "1.2.3"),)
 
     def open_admin_path(self):
+        self.admin_path_is_open = True  # half-way is open too
         self._call("open admin path")
-        self.admin_path_is_open = True
 
     def close_admin_path(self):
         self._call("close admin path")

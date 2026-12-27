@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import secrets
 import time
+from contextlib import contextmanager
 from dataclasses import dataclass
 from typing import TYPE_CHECKING
 
@@ -47,6 +48,7 @@ from adlab.settings import ANSIBLE_DIR, installation_path, runs_dir
 from adlab.validation.gates import Gate, find_blockers
 
 if TYPE_CHECKING:
+    from collections.abc import Iterator
     from pathlib import Path
 
     from adlab.engine.compiler import CompiledRun
@@ -239,24 +241,46 @@ class _Deployment:
             # A phase's name gives the theme away as much as the family's (spec §8.1).
             numbered = enumerate(phases, start=1)
             self._steps.labels = {name: f"phase {n} of {len(phases)}" for n, name in numbered}
-        try:
-            self._writer.transition(self._run.run_id, RunState.PROVISIONING)
-            with self._steps.step(CONTAINMENT_STEP) as log:
-                self._backend.gateway.open_admin_path()
-                _require_pass(self._gates.judge_boundary(log), record.mode)
-            self._provision(done)
-            self._writer.transition(self._run.run_id, RunState.CONFIGURING)
-            self._bootstrap(done, manifest)
-            for phase in phases:
-                if phase not in done:
-                    self._configure(phase, record.variant)
-            record = self._writer.transition(self._run.run_id, RunState.VALIDATING)
-            with self._steps.step(GATES_STEP) as log:
-                _require_pass(self._gates.judge(log), record.mode)
-                self._backend.gateway.close_admin_path()
-        except (AdlabError, OSError, KeyboardInterrupt) as exc:
-            raise self._fail(exc) from exc
+        with self._closing_admin_path_on_failure():
+            try:
+                return self._advance(record, manifest, phases, done)
+            except (AdlabError, OSError, KeyboardInterrupt) as exc:
+                raise self._fail(exc) from exc
+
+    def _advance(
+        self,
+        record: RunRecord,
+        manifest: ScenarioManifest,
+        phases: tuple[str, ...],
+        done: frozenset[str],
+    ) -> RunRecord:
+        self._writer.transition(self._run.run_id, RunState.PROVISIONING)
+        with self._steps.step(CONTAINMENT_STEP) as log:
+            self._backend.gateway.open_admin_path()
+            _require_pass(self._gates.judge_boundary(log), record.mode)
+        self._provision(done)
+        self._writer.transition(self._run.run_id, RunState.CONFIGURING)
+        self._bootstrap(done, manifest)
+        for phase in phases:
+            if phase not in done:
+                self._configure(phase, record.variant)
+        record = self._writer.transition(self._run.run_id, RunState.VALIDATING)
+        with self._steps.step(GATES_STEP) as log:
+            _require_pass(self._gates.judge(log), record.mode)
+            self._backend.gateway.close_admin_path()
         return record
+
+    @contextmanager
+    def _closing_admin_path_on_failure(self) -> Iterator[None]:
+        """Shut the controller out of the lab whatever stopped it, a bug or a full disk included."""
+        try:
+            yield
+        except BaseException as exc:
+            try:
+                self._backend.gateway.close_admin_path()
+            except AdlabError as left_open:
+                exc.add_note(f"ADMIN_PATH may be open: {left_open}")
+            raise
 
     def _provision(self, done: frozenset[str]) -> None:
         provisioner = self._backend.provisioner
@@ -331,10 +355,6 @@ class _Deployment:
         else:
             self._writer.transition(run_id, RunState.FAILED, detail)
             advice = f"continue with: adlab deploy --resume {run_id}"
-        try:
-            self._backend.gateway.close_admin_path()
-        except AdlabError as exc:
-            advice += f"\nADMIN_PATH may be open: {self._steps.mask.apply(str(exc))}"
         return DeploymentError(f"{detail}\nlog: {log_path}\n{advice}")
 
     def _isolate(self) -> str:
