@@ -47,6 +47,7 @@ PC (bridged to the home LAN), not the laptop dual boot first planned (ADR-0019 u
 | 10.29.x.10–199 | A run's VMs | The compiler picks each address from the scenario's seed (`adlab.engine.addressing`) |
 | 10.29.30.250 | `g2-probe` (VM 209), VLAN 30 | G2 probe; `.250` is reserved for test VMs on every lab VLAN |
 | 10.29.10.250 | `g2-peer` (VM 208), VLAN 10 | Peer for the probe's inter-VLAN tests |
+| 10.29.x.250 | A run's containment probes | They exist only while gate G2 runs (ADR-0028); keep 208 and 209 off during a deployment |
 
 ## Bridges
 
@@ -65,7 +66,7 @@ the precondition of gate G2d. Check it with `ip -br a` (no address on `vmbr1`) a
 |---|---|
 | 100–199 | The maintainer's own VMs (not part of the lab) |
 | 200–209 | Permanent lab infrastructure: 200 `adlab-ctl`, 201 OPNsense, 208 `g2-peer` and 209 `g2-probe` (diskless G2 test VMs, stopped between tests) |
-| 1000+ | Scenario VMs, created and destroyed by the engine |
+| 1000+ | Scenario VMs, created and destroyed by the engine: 1001 to 1005 a run's own, 1000 + VLAN its containment probes |
 | 9000–9099 | Image templates built by Packer. WS2022 Core: 9000 the updated base (never cloned by runs), 9000 + N its release rN (9001 = `tpl-ws2022-core-r001`). Windows 11 Enterprise: 9010 the base, 9010 + N its release rN (9011 = `tpl-win11-ent-r001`). Linux probe: 9020 + N (9021 = `tpl-probe-debian-r001`) |
 
 ## Firewalls

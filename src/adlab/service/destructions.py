@@ -6,11 +6,12 @@ import shutil
 from dataclasses import dataclass
 from typing import TYPE_CHECKING
 
-from adlab.engine.ownership import find_foreign, find_leftovers
+from adlab.engine.ownership import find_leftovers
 from adlab.engine.runs import INVENTORY_FILE, SECRETS_DIR, RunRegistry
 from adlab.engine.states import RunState
 from adlab.errors import AdlabError, DestructionError, ProviderError, RunError
 from adlab.service.backends import build_backend
+from adlab.service.containment import destroy_own_vms, remove_probes
 from adlab.service.steps import Steps
 from adlab.settings import runs_dir
 
@@ -89,13 +90,8 @@ def _remove_resources(
     steps = Steps(run_dir, backend.secrets, on_step)
     try:
         with steps.step(DESTRUCTION_STEP) as log:
-            provisioner.plan_destruction(run_dir, log)
-            held = provisioner.list_vms(run_dir)
-            foreign = find_foreign(held, provisioner.take_inventory(held).items, run_id)
-            if foreign:
-                msg = f"{', '.join(foreign)} in its state: not this run's any more, nothing touched"
-                raise ProviderError(msg)
-            provisioner.apply(run_dir, log)
+            remove_probes(run_id, run_dir, provisioner, log)
+            destroy_own_vms(run_id, run_dir, provisioner, log)
             defined = provisioner.list_defined_vms(run_dir)
             inventory = provisioner.take_inventory(defined)
             leftovers = find_leftovers(defined, inventory.items, run_id)

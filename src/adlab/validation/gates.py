@@ -37,6 +37,7 @@ class Gate(str, Enum):
 
     G0 = "G0"
     G1 = "G1"
+    G2 = "G2"
     G3 = "G3"
 
 
@@ -75,6 +76,30 @@ def find_blockers(results: Iterable[GateResult]) -> tuple[GateResult, ...]:
     return tuple(result for result in results if result.verdict in BLOCKING)
 
 
+def conclude(
+    gate: Gate,
+    check: str,
+    passed: str,
+    failures: Collection[str] = (),
+    unknowns: Collection[str] = (),
+) -> GateResult:
+    """Conclude a check: one failure is enough to fail, and only a complete answer passes.
+
+    Args:
+        gate: The gate it belongs to.
+        check: The check's stable name.
+        passed: The evidence if nothing is wrong.
+        failures: What is wrong.
+        unknowns: What nobody could tell.
+
+    Returns:
+        The verdict.
+    """
+    verdict = Verdict.FAIL if failures else Verdict.UNKNOWN if unknowns else Verdict.PASS
+    evidence = "; ".join((*failures, *unknowns)) or passed
+    return GateResult(gate=gate, id=check, verdict=verdict, evidence=evidence)
+
+
 def check_contract(
     run: CompiledRun, file_errors: Collection[str], pins: Collection[Pin]
 ) -> tuple[GateResult, ...]:
@@ -96,9 +121,9 @@ def check_contract(
         for load in run.loads
     )
     return (
-        _judge(Gate.G0, "schema", f"{run.scenario} revision {run.revision}", file_errors),
-        _judge(Gate.G0, "versions", versions, wrong, [] if pins else ["no pinned version found"]),
-        _judge(Gate.G0, "capacity", capacity),
+        conclude(Gate.G0, "schema", f"{run.scenario} revision {run.revision}", file_errors),
+        conclude(Gate.G0, "versions", versions, wrong, [] if pins else ["no pinned version found"]),
+        conclude(Gate.G0, "capacity", capacity),
     )
 
 
@@ -140,9 +165,9 @@ def check_infrastructure(run: CompiledRun, tagged: Collection[VmFacts]) -> tuple
     absent = ["not every VM was seen"] if expected.keys() - found.keys() else []
     vlans = ", ".join(f"{vm.name} in VLAN {vm.vlan_id}" for vm in run.vms)
     return (
-        _judge(Gate.G1, "vms", f"{len(expected)} VMs, all running", presence),
-        _judge(Gate.G1, "hardware", "cores, memory and disks as defined", hardware, absent),
-        _judge(Gate.G1, "networks", vlans, networks, absent),
+        conclude(Gate.G1, "vms", f"{len(expected)} VMs, all running", presence),
+        conclude(Gate.G1, "hardware", "cores, memory and disks as defined", hardware, absent),
+        conclude(Gate.G1, "networks", vlans, networks, absent),
     )
 
 
@@ -166,7 +191,7 @@ def check_identity(
 
     def judge(check: str, passed: str, about: Iterable[str], rule: _Rule) -> GateResult:
         failures, unknowns = _ask(hosts, about, rule)
-        return _judge(Gate.G3, check, passed, failures, unknowns)
+        return conclude(Gate.G3, check, passed, failures, unknowns)
 
     domain = run.dns_domain
     return (
@@ -231,19 +256,6 @@ def _find_absent(users: Collection[str], host: HostIdentity) -> str | None:
         return None
     missing = len(set(users) - set(host.users))
     return f"{missing} of {len(users)} users are missing" if missing else ""
-
-
-def _judge(
-    gate: Gate,
-    check: str,
-    passed: str,
-    failures: Collection[str] = (),
-    unknowns: Collection[str] = (),
-) -> GateResult:
-    """Conclude: one failure is enough to fail, and only a complete answer passes."""
-    verdict = Verdict.FAIL if failures else Verdict.UNKNOWN if unknowns else Verdict.PASS
-    evidence = "; ".join((*failures, *unknowns)) or passed
-    return GateResult(gate=gate, id=check, verdict=verdict, evidence=evidence)
 
 
 def _describe_pin(pin: Pin) -> str:

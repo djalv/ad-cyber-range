@@ -12,7 +12,7 @@ from http.client import HTTPException, HTTPSConnection
 from typing import TYPE_CHECKING, TypeVar
 from urllib.parse import urlencode, urlsplit
 
-from pydantic import BaseModel, TypeAdapter, ValidationError
+from pydantic import BaseModel, Field, TypeAdapter, ValidationError
 
 from adlab.errors import ProviderError
 
@@ -75,6 +75,18 @@ class Volume(BaseModel):
 
     volid: str
     vmid: int | None = None
+
+
+class NetworkInterface(BaseModel):
+    """A network interface of a node; the fields it does not have are absent."""
+
+    iface: str
+    vlan_raw_device: str | None = Field(default=None, alias="vlan-raw-device")
+    address: str | None = None
+    cidr: str | None = None
+    address6: str | None = None
+    cidr6: str | None = None
+    bridge_ports: str | None = None
 
 
 class _Storage(BaseModel):
@@ -147,6 +159,21 @@ class ProxmoxApi:
             disks += _parse(TypeAdapter(list[Volume]), self._request("GET", path))
         return disks
 
+    def list_interfaces(self, node: str) -> list[NetworkInterface]:
+        """List the network interfaces of a node.
+
+        Args:
+            node: The node's name.
+
+        Returns:
+            The interfaces, as configured; of the bridges, only the ones the token may use.
+
+        Raises:
+            ProviderError: If the API cannot be reached or refuses.
+        """
+        data = self._request("GET", f"/nodes/{node}/network")
+        return _parse(TypeAdapter(list[NetworkInterface]), data)
+
     def is_vm_id_free(self, vm_id: int) -> bool:
         """Tell whether no guest has an id, one the token has no rights on included.
 
@@ -214,6 +241,23 @@ class ProxmoxApi:
         form = {"timeout": str(SHUTDOWN_TIMEOUT_SECONDS)}
         data = self._request("POST", f"{_vm_path(node, vm_id)}/status/reboot", form)
         return _parse(TypeAdapter(str), data)
+
+    def stop_vm(self, node: str, vm_id: int) -> str:
+        """Pull a VM's power, as it were: its guest is not asked.
+
+        Args:
+            node: The VM's node.
+            vm_id: The VM's identifier.
+
+        Returns:
+            The task that does it.
+
+        Raises:
+            ProviderError: If the API cannot be reached or refuses.
+        """
+        return _parse(
+            TypeAdapter(str), self._request("POST", f"{_vm_path(node, vm_id)}/status/stop", {})
+        )
 
     def wait_for_task(self, node: str, task: str) -> None:
         """Wait until a task ends.

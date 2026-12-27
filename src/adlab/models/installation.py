@@ -1,11 +1,12 @@
 """The parts of ``installation.yaml`` the engine reads (``schemas/installation.schema.json``).
 
-The JSON Schema is the whole contract. The other sections (network, security, credential
-references) get their models with the adapters that use them.
+The JSON Schema is the whole contract. The other sections (security, credential references) get
+their models with the adapters that use them.
 """
 
 from __future__ import annotations
 
+from ipaddress import IPv4Address  # pydantic needs it at run time
 from typing import Annotated
 
 from pydantic import AfterValidator, BaseModel, ConfigDict, Field
@@ -26,6 +27,9 @@ def _release_template(vm_id: int) -> int:
     return vm_id
 
 
+ReleaseTemplate = Annotated[int, AfterValidator(_release_template)]
+
+
 class Node(BaseModel):
     """A Proxmox node that runs scenario VMs.
 
@@ -34,6 +38,7 @@ class Node(BaseModel):
         ram_gb: RAM the node's system sees, in GiB.
         reserved_gb: RAM scenarios never get, in GiB: Proxmox and the permanent guests.
         templates: VM ID of each image's release template on this node.
+        probe_template: VM ID of the Linux probe's, which gate G2 clones.
     """
 
     model_config = ConfigDict(extra="forbid", frozen=True)
@@ -41,7 +46,8 @@ class Node(BaseModel):
     name: str = Field(min_length=1)
     ram_gb: float = Field(gt=0)
     reserved_gb: float = Field(ge=0)
-    templates: dict[ImageTemplate, Annotated[int, AfterValidator(_release_template)]]
+    templates: dict[ImageTemplate, ReleaseTemplate]
+    probe_template: ReleaseTemplate
 
 
 class Resources(BaseModel):
@@ -52,6 +58,28 @@ class Resources(BaseModel):
     nodes: tuple[Node, ...] = Field(min_length=1)
 
 
+class ProtectedHost(BaseModel):
+    """A machine outside the lab that no run may ever reach.
+
+    Attributes:
+        port: A TCP port it answers on.
+    """
+
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    name: str = Field(min_length=1, max_length=60)
+    address: IPv4Address
+    port: int = Field(ge=1, le=65535)
+
+
+class Network(BaseModel):
+    """What surrounds the lab."""
+
+    model_config = ConfigDict(extra="ignore", frozen=True)
+
+    protected: tuple[ProtectedHost, ...] = Field(min_length=1)
+
+
 class Installation(BaseModel):
     """One installation of the platform."""
 
@@ -60,3 +88,4 @@ class Installation(BaseModel):
 
     installation_id: str = Field(pattern=r"^[a-z0-9][a-z0-9-]{1,61}[a-z0-9]$")
     resources: Resources
+    network: Network

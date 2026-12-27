@@ -17,3 +17,4 @@ to the git-ignored `runs/` and `evidence/` directories ([evaluation.md](../evalu
 | 2026-11-28 | N-01 | [The WireGuard tunnel and its two peers (day 10)](./2026-11-28-n01-day10-wireguard.md) | PASS |
 | 2026-11-28 | G2 | [Retest after the week's changes (day 11)](./2026-11-28-g2-day11-retest.md) | PASS |
 | 2026-12-21 | G2/G3/G4/G6 | [AD-01 manual pilot (day 27)](./AD-01-manual-pilot.md) | PASS |
+| 2026-12-27 | G2 | [The automated probes (day 37)](./2026-12-27-g2-day37-automated-probes.md) | FAIL: unused lab addresses are routed to the WAN |
