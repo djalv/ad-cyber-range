@@ -272,6 +272,7 @@ uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   copied per node with node-coded IDs (91xx on `pve02`), and the RAM budget is counted per node.
 
 ### Changed
+- The weekly backup includes the controller's installation file (`docs/guides/backups.md`).
 - `ansible/collections/requirements.yml` pins exact versions, which gate G0 compares with the
   installed ones.
 - Each configuration phase is one playbook named after it: `identities.yml` is now
