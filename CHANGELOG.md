@@ -8,6 +8,13 @@ uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 ## [Unreleased]
 
 ### Added
+- `adlab next` (plan day 45, ADR-0032): destroys the finished run and deploys a family nobody has trained
+  here, drawn at random in the modes that hide it. It never destroys an unfinished run it was not given.
+- `adlab logs RUN [PHASE]`, and an `adlab status` that shows the student's access, the time left, why a
+  run stopped and the commands that can follow.
+- `adlab catalog` tells which families fit this installation.
+- `--json` on every command that only reads. Exit codes, keys and the way out of a failure are in the new
+  guide `docs/guides/command-line.md`.
 - Gates G4 and G5 (plan day 40, ADR-0030), and with them the state READY: `adlab deploy` now ends with a
   run that can be opened to its student. Each family checks its own exercise with a playbook
   (`gate_ad01.yml`); the engine checks that the briefing and the contract hold no secret and describe
@@ -283,6 +290,10 @@ uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   copied per node with node-coded IDs (91xx on `pve02`), and the RAM budget is counted per node.
 
 ### Changed
+- A family that was piloted and released is `validated` in the catalog, no longer `stable`; it can also be
+  `awaiting regression` or `retired`, as the specification names them.
+- `adlab` writes its error messages to the standard error, and a failure names the command that shows its
+  log instead of a path.
 - AD-01's intranet site takes only integrated Windows authentication, with the pool's managed account
   decrypting the Kerberos tickets; it used to answer anyone.
 - The weekly backup includes the controller's installation file (`docs/guides/backups.md`).
@@ -344,6 +355,8 @@ uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   follow.
 
 ### Fixed
+- A deployment that failed in the blind or exam mode named the phase and the machines, which gives the
+  family away. Now only the log does.
 - The gateway let the lab send packets to the parts of 10.29.0.0/16 that no segment uses, and those
   left through the WAN towards the home router. `LAB_NETS` now lists the real segments only. Run
   `policy.php` again on the gateway to apply it.

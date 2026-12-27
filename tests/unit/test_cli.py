@@ -1,9 +1,12 @@
 """Command-line interface: rendering, exit codes and the stub contract."""
 
+import json
 import os
 import re
 import signal
 import time
+from dataclasses import replace
+from datetime import UTC, datetime
 
 import pytest
 import yaml
@@ -22,11 +25,18 @@ from adlab.errors import (
 )
 from adlab.models import Mode, Placement, ScenarioManifest
 from adlab.preflight import Verdict
-from adlab.service import DeployedRun, DeploymentRequest, DestroyedRun
+from adlab.service import (
+    DeployedRun,
+    DeploymentRequest,
+    DestroyedRun,
+    StudentAccess,
+    find_run_status,
+)
 from adlab.validation.gates import Gate, GateResult
 from tests.helpers import flat
 
 runner = CliRunner()
+NOON = datetime(2026, 12, 27, 12, tzinfo=UTC)
 
 
 def test_version_prints_the_package_version():
@@ -55,6 +65,27 @@ def test_catalog_error_exits_with_error_code(monkeypatch):
 
     assert result.exit_code == EXIT_ERROR
     assert "catalog is broken" in result.output
+
+
+@pytest.mark.usefixtures("installation")
+def test_catalog_says_what_fits_this_installation():
+    output = flat(runner.invoke(app, ["catalog"]).output)
+
+    assert re.search(r"AD-01 │.*?│ experimental │ yes", output)
+    assert re.search(r"AD-02 │.*?│ planned │ -", output)
+
+
+def test_catalog_says_why_a_family_does_not_fit(installation, valid_installation):
+    valid_installation["resources"]["nodes"][0]["ram_gb"] = 12
+    installation()
+
+    result = runner.invoke(app, ["catalog"])
+
+    output = flat(result.output)
+    assert result.exit_code == 0
+    assert re.search(r"AD-01 │.*?│ experimental │ no", output)
+    assert re.search(r"AD-01: .*MiB short", output)
+    assert "AD-02:" not in output  # "not built yet" is what "planned" says already
 
 
 def test_doctor_exits_zero_when_ready():
@@ -199,6 +230,282 @@ def test_status_of_an_unknown_run_exits_with_error_code(tmp_path, monkeypatch):
     assert "no run 'absent-run'" in flat(result.output)
 
 
+# ── status of a run in trouble, or in use ───────────────────────────────────────────────
+
+
+def test_status_of_a_stopped_run_offers_the_ways_on(deploy_run, tmp_path):
+    deploy_run()
+    with RunRegistry(tmp_path).writing() as writer:
+        writer.transition("run-0001", RunState.FAILED, "ad_ds: dc01 [refused]")
+
+    output = flat(runner.invoke(app, ["status"]).output)
+
+    assert "Stopped: ad_ds: dc01 [refused]" in output
+    for command in ("logs run-0001", "deploy --resume run-0001", "destroy run-0001"):
+        assert f"adlab {command}" in output
+
+
+def test_status_of_a_quarantined_run_only_offers_to_destroy_it(deploy_run, tmp_path):
+    deploy_run()
+    with RunRegistry(tmp_path).writing() as writer:
+        writer.transition("run-0001", RunState.QUARANTINED, "containment: G2 management FAIL")
+
+    output = flat(runner.invoke(app, ["status"]).output)
+
+    assert "adlab destroy run-0001" in output
+    assert "--resume" not in output
+
+
+def test_status_of_a_stopped_run_warns_about_logs_that_give_the_family_away(deploy_run, tmp_path):
+    deploy_run("blind")
+    with RunRegistry(tmp_path).writing() as writer:
+        writer.transition("run-0001", RunState.FAILED, "phase 5 of 8: failed")
+
+    assert "adlab logs run-0001 --reveal" in flat(runner.invoke(app, ["status"]).output)
+
+
+def test_status_of_a_deployment_that_may_be_running_offers_nothing(deploy_run):
+    deploy_run()
+
+    output = runner.invoke(app, ["status"]).output
+
+    assert "Stopped" not in output
+    assert "adlab destroy" not in output
+
+
+@pytest.mark.parametrize(
+    ("access", "expected"),
+    [
+        (StudentAccess(is_open=False, opened_at=None, minutes_left=None), "Access: closed"),
+        (StudentAccess(is_open=True, opened_at=None, minutes_left=None), "Access: open"),
+        (StudentAccess(True, NOON, 95), "Access: open since 12:00 UTC, 1 h 35 min left"),
+        (StudentAccess(True, NOON, 0), "Access: open since 12:00 UTC, 0 h 00 min left"),
+        (StudentAccess(True, NOON, -62), "the engagement ended 1 h 02 min ago"),
+    ],
+)
+def test_status_shows_the_access_and_the_time_left(deploy_run, monkeypatch, access, expected):
+    deploy_run()
+    status = replace(find_run_status("run-0001"), access=access)
+    monkeypatch.setattr("adlab.service.find_run_status", lambda _run_id: status)
+
+    output = flat(runner.invoke(app, ["status"]).output)
+
+    assert expected in output
+    assert ("adlab vpn revoke run-0001" in output) is ("ended" in expected)
+
+
+# ── logs ────────────────────────────────────────────────────────────────────────────────
+
+
+@pytest.fixture
+def logged(deploy_run, tmp_path):
+    """A run with the logs of two phases."""
+
+    def _log(mode="guided"):
+        deploy_run(mode)
+        directory = tmp_path / "run-0001/logs"
+        directory.mkdir()
+        for age, phase in enumerate(("ad_ds", "common")):
+            path = directory / f"{phase}.log"
+            path.write_text(f"[{phase}] {'said ' * 40}\n", encoding="utf-8")
+            os.utime(path, (NOON.timestamp() - age * 60, NOON.timestamp() - age * 60))
+
+    return _log
+
+
+def test_logs_lists_the_phases_the_last_one_at_the_end(logged):
+    logged()
+
+    result = runner.invoke(app, ["logs", "run-0001"])
+
+    assert result.exit_code == 0
+    assert "common │ 2026-12-27 11:59:00 │ │ ad_ds │ 2026-12-27 12:00:00" in flat(result.output)
+
+
+def test_logs_shows_a_phase_as_it_was_written(logged):
+    logged()
+
+    result = runner.invoke(app, ["logs", "run-0001", "ad_ds"])
+
+    assert result.exit_code == 0
+    assert result.output == f"[ad_ds] {'said ' * 40}\n"
+
+
+def test_logs_of_a_hidden_family_need_an_explicit_choice(logged):
+    logged("exam")
+
+    refused = runner.invoke(app, ["logs", "run-0001"])
+    shown = runner.invoke(app, ["logs", "run-0001", "--reveal"])
+
+    assert refused.exit_code == EXIT_ERROR
+    assert "ad_ds" not in refused.output
+    assert "ad_ds" in shown.output
+
+
+def test_run_without_logs_says_so(deploy_run):
+    deploy_run()
+
+    assert "no logs yet" in runner.invoke(app, ["logs", "run-0001"]).output
+
+
+# ── output for scripts ──────────────────────────────────────────────────────────────────
+
+
+def read_json(*args, code=0):
+    result = runner.invoke(app, [*args, "--json"])
+    assert result.exit_code == code, result.output
+    return json.loads(result.stdout)
+
+
+def test_version_as_json():
+    assert list(read_json("version")) == ["version"]
+
+
+@pytest.mark.usefixtures("installation")
+def test_catalog_as_json():
+    families = {family["id"]: family for family in read_json("catalog")["families"]}
+
+    assert len(families) == 32
+    assert families["AD-01"] == {
+        "id": "AD-01",
+        "codename": "Cerberus",
+        "level": "fundamental",
+        "vms": 3,
+        "theme": "Service accounts & Kerberoasting",
+        "status": "experimental",
+        "fits": True,
+        "note": "",
+    }
+    assert families["AD-02"]["fits"] is None
+
+
+def test_doctor_as_json(monkeypatch):
+    ready = read_json("doctor")
+    monkeypatch.setattr("adlab.service.environment_ready", lambda _checks: False)
+
+    assert ready["ready"] is True
+    assert ready["checks"][-1] == {
+        "name": "catalog",
+        "verdict": "PASS",
+        "detail": "32 families",
+        "mandatory": True,
+    }
+    assert read_json("doctor", code=EXIT_FAILED)["ready"] is False
+
+
+def test_validate_as_json(write_manifest, valid_manifest):
+    valid = read_json("validate", str(write_manifest(valid_manifest)))
+    valid_manifest["policy"]["egress"] = "allow"
+    invalid = read_json("validate", str(write_manifest(valid_manifest)), code=EXIT_FAILED)
+
+    assert (valid["valid"], valid["files"][0]["errors"]) == (True, [])
+    assert invalid["valid"] is False
+    assert any("egress must be 'deny'" in error for error in invalid["files"][0]["errors"])
+    assert invalid["files"][0]["path"].endswith("manifest.yaml")
+
+
+def test_validate_as_json_of_nothing_is_valid(tmp_path):
+    assert read_json("validate", str(tmp_path)) == {"valid": True, "files": []}
+
+
+@pytest.mark.usefixtures("installation")
+def test_plan_as_json():
+    plan = read_json("plan", "AD-01")
+
+    assert "82914" not in json.dumps(plan)
+    vms = {vm.pop("name"): vm for vm in plan.pop("vms")}
+    assert vms["dc01"].pop("address").startswith("10.29.30.")
+    assert vms["dc01"] == {
+        "role": "dc",
+        "segment": "LAB-IDENTITY",
+        "vlan": 30,
+        "image": "ws2022-core",
+        "cores": 2,
+        "memory_mb": 2048,
+        "disk_gb": 50,
+    }
+    assert plan == {
+        "run_id": "lab-local-01-0001",
+        "scenario": "AD-01",
+        "revision": 1,
+        "domain": "polaris.test",
+        "minutes": 31,
+        "memory": [{"node": "pve01", "needed_mb": 8704, "available_mb": 10393}],
+    }
+
+
+def test_status_as_json(deploy_run, tmp_path):
+    deploy_run()
+    (tmp_path / "run-0001/gates.json").write_text(GATES, encoding="utf-8")
+
+    status = read_json("status")
+
+    assert [entry["state"] for entry in status.pop("history")] == ["PLANNED", "PROVISIONING"]
+    assert status.pop("gates")[1] == {
+        "gate": "G3",
+        "id": "dns",
+        "verdict": "UNKNOWN",
+        "evidence": "ws01 did not [answer]",
+    }
+    assert status == {
+        "run_id": "run-0001",
+        "mode": "guided",
+        "scenario": "AD-01",
+        "state": "PROVISIONING",
+        "access": {"is_open": False, "opened_at": None, "minutes_left": None},
+        "failure": "",
+        "resumable": True,
+    }
+
+
+@pytest.mark.parametrize("mode", ["blind", "exam"])
+def test_status_as_json_hides_what_the_mode_hides(deploy_run, tmp_path, mode):
+    deploy_run(mode)
+    (tmp_path / "run-0001/gates.json").write_text(GATES, encoding="utf-8")
+
+    status = read_json("status")
+
+    assert status["scenario"] is None
+    text = json.dumps(status)
+    assert not any(private in text for private in ("AD-01", "82914", "ws01"))
+
+
+def test_status_as_json_without_an_active_run_is_null(tmp_path, monkeypatch):
+    monkeypatch.setenv("ADLAB_RUNS_DIR", str(tmp_path))
+
+    assert read_json("status") is None
+
+
+def test_logs_as_json(logged):
+    logged()
+
+    assert read_json("logs", "run-0001") == {
+        "run_id": "run-0001",
+        "logs": [
+            {"phase": "common", "updated_at": "2026-12-27T11:59:00Z"},
+            {"phase": "ad_ds", "updated_at": "2026-12-27T12:00:00Z"},
+        ],
+    }
+    assert read_json("logs", "run-0001", "ad_ds") == {
+        "run_id": "run-0001",
+        "phase": "ad_ds",
+        "text": f"[ad_ds] {'said ' * 40}\n",
+    }
+
+
+@pytest.mark.parametrize(
+    "args", [["status", "absent-run", "--json"], ["vpn", "export", "run-1", "--public-key", "x"]]
+)
+def test_errors_never_mix_with_what_a_script_reads(tmp_path, monkeypatch, args):
+    monkeypatch.setenv("ADLAB_RUNS_DIR", str(tmp_path))
+
+    result = runner.invoke(app, args)
+
+    assert result.exit_code == EXIT_ERROR
+    assert result.stdout == ""
+    assert "error:" in result.stderr
+
+
 @pytest.fixture
 def installation(tmp_path, monkeypatch, valid_installation):
     """Point adlab at an installation file and an empty runs directory; rewrite it on demand."""
@@ -297,7 +604,6 @@ def test_plan_that_cannot_be_made_exits_with_error_code(args):
     "args",
     [
         ["init"],
-        ["next"],
         ["finish", "run-1"],
         ["report", "run-1"],
         ["retest", "run-1"],
@@ -357,6 +663,12 @@ def deployments(monkeypatch, tmp_path):
         on_step(run_id, "destruction")
         return _describe(Mode.guided, 82914)
 
+    def _next(mode, variant, destroy, on_step=None):
+        calls.append(("next", mode, variant, destroy))
+        on_step("lab-local-01-0002", "provisioning")
+        return _describe(mode, 82914)
+
+    monkeypatch.setattr("adlab.service.next_run", _next)
     monkeypatch.setattr("adlab.service.deploy_run", _deploy)
     monkeypatch.setattr("adlab.service.resume_run", _resume)
     monkeypatch.setattr("adlab.service.destroy_run", _destroy)
@@ -434,6 +746,23 @@ def test_deploy_takes_a_scenario_or_a_run_but_not_both(deployments, args):
     assert deployments == []
 
 
+def test_next_leaves_the_choice_of_family_to_the_engine(deployments):
+    result = runner.invoke(app, ["next"])
+
+    assert result.exit_code == 0
+    assert deployments == [("next", Mode.blind, "hardened", None)]
+    assert "READY" in result.output
+
+
+def test_next_passes_every_choice_on(deployments):
+    options = ["--mode", "guided", "--variant", "default", "--destroy", "lab-local-01-0001"]
+
+    result = runner.invoke(app, ["next", *options])
+
+    assert result.exit_code == 0
+    assert deployments == [("next", Mode.guided, "default", "lab-local-01-0001")]
+
+
 def test_destroy_names_the_run_it_destroyed(deployments):
     result = runner.invoke(app, ["destroy", "lab-local-01-0001"])
 
@@ -461,7 +790,9 @@ def test_reset_shows_the_run_that_replaces_the_old_one(deployments):
     assert "READY" in result.output
 
 
-@pytest.mark.parametrize("args", [["deploy", "AD-01"], ["destroy", "run-1"], ["reset", "run-1"]])
+@pytest.mark.parametrize(
+    "args", [["deploy", "AD-01"], ["destroy", "run-1"], ["reset", "run-1"], ["next"]]
+)
 @pytest.mark.parametrize(
     ("error", "code"),
     [
@@ -484,7 +815,9 @@ def test_failed_operation_is_told_from_a_refused_request(monkeypatch, args, erro
     assert str(error) in result.output
 
 
-@pytest.mark.parametrize("args", [["deploy", "AD-01"], ["destroy", "run-1"], ["reset", "run-1"]])
+@pytest.mark.parametrize(
+    "args", [["deploy", "AD-01"], ["destroy", "run-1"], ["reset", "run-1"], ["next"]]
+)
 @pytest.mark.parametrize("number", [signal.SIGTERM, signal.SIGHUP])
 def test_closed_session_stops_an_operation_like_ctrl_c(monkeypatch, args, number):
     # The engine then stops Terraform or Ansible and marks the run FAILED.

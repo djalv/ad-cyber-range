@@ -51,10 +51,12 @@ def export_access(run_id: str, public_key: str, backend: Backend | None = None) 
         networks = _list_networks(registry.root / run_id)
         gateway = (backend or build_backend()).gateway
         gateway.close_admin_path()  # the student and the controller are never in at the same time
+        writer.record_access(run_id, is_open=True)  # first: a killed process may leave it open
         try:
             endpoint = gateway.authorize(public_key, networks)
         except BaseException:
             gateway.revoke()
+            writer.record_access(run_id, is_open=False)
             raise
         if record.state is RunState.READY:
             writer.transition(run_id, RunState.ACTIVE, "access opened")
@@ -73,9 +75,10 @@ def revoke_access(run_id: str, backend: Backend | None = None) -> None:
         ProviderError: If the gateway did not confirm it: the access may still be open.
     """
     registry = RunRegistry(runs_dir())
-    with registry.writing():
+    with registry.writing() as writer:
         registry.get(run_id)
         (backend or build_backend()).gateway.revoke()
+        writer.record_access(run_id, is_open=False)
 
 
 def _list_networks(run_dir: Path) -> tuple[IPv4Network, ...]:

@@ -1,0 +1,317 @@
+"""What the CLI prints: tables for people, JSON for scripts.
+
+The JSON objects are an interface (docs/guides/command-line.md): a key may be added, and none is
+renamed or removed without a note in the changelog.
+"""
+
+from __future__ import annotations
+
+import json
+from datetime import UTC, timedelta
+from pathlib import Path
+from typing import TYPE_CHECKING, Any
+
+import typer
+from pydantic import TypeAdapter
+from rich.console import Console
+from rich.markup import escape
+from rich.table import Table
+
+if TYPE_CHECKING:
+    from collections.abc import Sequence
+
+    from rich.console import JustifyMethod
+
+    from adlab.models import Family
+    from adlab.service import (
+        Check,
+        CompiledRun,
+        DeployedRun,
+        Fit,
+        GateResult,
+        ManifestResult,
+        RunLog,
+        RunStatus,
+    )
+
+STATUS_STYLE = {
+    "validated": "green",
+    "experimental": "yellow",
+    "awaiting regression": "yellow",
+    "planned": "dim",
+    "retired": "dim",
+}
+VERDICT_STYLE = {"PASS": "green", "WARN": "yellow", "FAIL": "red", "UNKNOWN": "red"}
+FIT_LABEL = {True: "[green]yes[/]", False: "[red]no[/]", None: "[dim]-[/]"}
+MIB_PER_GIB = 1024
+MINUTES_PER_HOUR = 60
+
+console = Console()
+errors = Console(stderr=True)  # so a script never reads an error as a result
+
+
+def print_json(value: object) -> None:
+    """Print a value as JSON.
+
+    Args:
+        value: Anything the use cases return, alone or inside dictionaries and lists.
+    """
+    # Not through Rich, which wraps lines at the terminal's width.
+    document = TypeAdapter(Any).dump_python(value, mode="json")
+    typer.echo(json.dumps(document, indent=2, ensure_ascii=False))
+
+
+def describe_family(family: Family, fit: Fit) -> dict[str, object]:
+    """Build the JSON object of a family.
+
+    Args:
+        family: The family.
+        fit: Whether it fits this installation.
+
+    Returns:
+        The catalog's entry, with the answer in it.
+    """
+    return {**family.model_dump(), "fits": fit.fits, "note": fit.note}
+
+
+def describe_plan(run: CompiledRun) -> dict[str, object]:
+    """Build the JSON object of a planned run.
+
+    Args:
+        run: The compiled run.
+
+    Returns:
+        What the run needs; never its seed.
+    """
+    return {
+        "run_id": run.run_id,
+        "scenario": run.scenario,
+        "revision": run.revision,
+        "domain": run.dns_domain,
+        "minutes": round(run.estimated_time / timedelta(minutes=1)),
+        "memory": run.loads,
+        "vms": [
+            {
+                "name": vm.name,
+                "role": vm.role,
+                "segment": vm.segment,
+                "vlan": vm.vlan_id,
+                "address": vm.address.ip,
+                "image": vm.template,
+                "cores": vm.cores,
+                "memory_mb": vm.memory_mb,
+                "disk_gb": vm.disk_gb,
+            }
+            for vm in run.vms
+        ],
+    }
+
+
+def print_catalog(entries: Sequence[tuple[Family, Fit]]) -> None:
+    """Print the catalog as a table, and why each family that does not fit does not.
+
+    Args:
+        entries: Each family with whether it fits this installation.
+    """
+    table = Table(title="AD Cyber Range — Scenario Catalog")
+    for column in ("ID", "Codename", "Level", "VMs", "Theme", "Status", "Fits"):
+        # In a narrow terminal only the theme takes more lines.
+        justify: JustifyMethod = "right" if column == "VMs" else "left"
+        table.add_column(column, justify=justify, no_wrap=column != "Theme")
+    for family, fit in entries:
+        style = STATUS_STYLE[family.status.value]
+        table.add_row(
+            family.id,
+            family.codename,
+            family.level.value,
+            str(family.vms),
+            family.theme,
+            f"[{style}]{family.status.value}[/]",
+            FIT_LABEL[fit.fits],
+        )
+    console.print(table)
+    console.print(f"[dim]{len(entries)} families[/]")
+    for family, fit in entries:
+        if fit.note and family.status.value != "planned":
+            console.print(f"{family.id}: {escape(fit.note)}")
+
+
+def print_checks(checks: Sequence[Check]) -> None:
+    """Print the checks of the control environment.
+
+    Args:
+        checks: The checks, with their verdicts.
+    """
+    table = Table(title="adlab doctor")
+    for column in ("Check", "Verdict", "Detail"):
+        table.add_column(column)
+    for check in checks:
+        style = VERDICT_STYLE[check.verdict.value]
+        table.add_row(check.name, f"[{style}]{check.verdict.value}[/]", escape(check.detail))
+    console.print(table)
+    console.print("[dim]Backend, VPN and firewall probes arrive with the adapters (M1).[/]")
+
+
+def print_validation(results: Sequence[ManifestResult]) -> None:
+    """Print which scenario files are valid, and what is wrong with the others.
+
+    Args:
+        results: One result for each file.
+    """
+    if not results:
+        console.print("[yellow]no manifests found[/]")
+        return
+    for result in results:
+        if result.ok:
+            console.print(f"  [green]ok[/]   {display_path(result.path)}")
+            continue
+        console.print(f"  [red]FAIL[/] {display_path(result.path)}")
+        for error in result.errors:
+            console.print(f"         - {escape(error)}")
+    valid = sum(result.ok for result in results)
+    console.print(f"\n{valid}/{len(results)} scenario files valid")
+
+
+def print_plan(run: CompiledRun) -> None:
+    """Print a planned run and what it needs.
+
+    Args:
+        run: The compiled run.
+    """
+    networks = {vm.segment.value: vm.vlan_id for vm in run.vms}
+    images = {vm.template.value: vm.template_vm_id for vm in run.vms}
+    console.print(f"Run:      {run.run_id} [dim](the next free id; nothing is created)[/]")
+    console.print(f"Scenario: {run.scenario}, revision {run.revision}")
+    console.print(f"Domain:   {run.dns_domain}")
+    console.print(
+        f"Networks: {', '.join(f'{name} (VLAN {vlan})' for name, vlan in networks.items())}"
+    )
+    console.print(f"Images:   {', '.join(f'{name} ({vm_id})' for name, vm_id in images.items())}")
+    table = Table()
+    for column in ("VM", "Role", "Segment", "Address", "vCPU", "RAM", "Disk"):
+        table.add_column(column, justify="right" if column in {"vCPU", "RAM", "Disk"} else "left")
+    for vm in run.vms:
+        table.add_row(
+            vm.name,
+            vm.role,
+            vm.segment.value,
+            str(vm.address.ip),
+            str(vm.cores),
+            f"{vm.memory_mb / MIB_PER_GIB:g} GB",
+            f"{vm.disk_gb} GB",
+        )
+    console.print(table)
+    for load in run.loads:
+        needed, available = load.needed_mb / MIB_PER_GIB, load.available_mb / MIB_PER_GIB
+        console.print(f"RAM:      {needed:g} of {available:.1f} GB available on {load.node}")
+    console.print(f"Disk:     {sum(vm.disk_gb for vm in run.vms)} GB")
+    console.print(f"Time:     about {round(run.estimated_time / timedelta(minutes=1))} min")
+
+
+def print_status(run: RunStatus) -> None:
+    """Print where a run is, and the ways on if it stopped.
+
+    Args:
+        run: Its status.
+    """
+    console.print(f"Run:    {run.run_id}")
+    console.print(f"Family: {run.scenario or f'hidden in {run.mode.value} mode'}")
+    console.print(f"Mode:   {run.mode.value}")
+    console.print(f"State:  [bold]{run.state.value}[/]")
+    console.print(f"Access: {_describe_access(run)}")
+    if run.failure:
+        console.print(f"[red]Stopped:[/] {escape(run.failure)}")
+        console.print(f"  read why:  adlab logs {run.run_id}{'' if run.scenario else ' --reveal'}")
+        if run.resumable:
+            console.print(f"  go on:     adlab deploy --resume {run.run_id}")
+        console.print(f"  or remove: adlab destroy {run.run_id}")
+    table = Table(title="Phases")
+    for column in ("State", "Entered at (UTC)"):
+        table.add_column(column)
+    for entry in run.history:
+        table.add_row(entry.state.value, f"{entry.at.astimezone(UTC):%Y-%m-%d %H:%M:%S}")
+    console.print(table)
+    if run.gates:
+        _print_gates(run.gates)
+    else:
+        console.print("Gates: no result recorded")
+
+
+def _describe_access(run: RunStatus) -> str:
+    access = run.access
+    if not access.is_open:
+        return "closed"
+    if access.opened_at is None or access.minutes_left is None:
+        return "open"
+    since = f"open since {access.opened_at.astimezone(UTC):%H:%M} UTC"
+    hours, minutes = divmod(abs(access.minutes_left), MINUTES_PER_HOUR)
+    time = f"{hours} h {minutes:02} min"
+    if access.minutes_left >= 0:
+        return f"{since}, {time} left"
+    return (
+        f"{since}; [red]the engagement ended {time} ago[/], close it with "
+        f"adlab vpn revoke {run.run_id}"
+    )
+
+
+def print_logs(logs: Sequence[RunLog]) -> None:
+    """Print which phases of a run have a log.
+
+    Args:
+        logs: The logs, the one written last at the end.
+    """
+    if not logs:
+        console.print("no logs yet")
+        return
+    table = Table()
+    for column in ("Phase", "Last written (UTC)"):
+        table.add_column(column)
+    for log in logs:
+        table.add_row(log.phase, f"{log.updated_at:%Y-%m-%d %H:%M:%S}")
+    console.print(table)
+
+
+def print_deployed(run: DeployedRun) -> None:
+    """Print a run that reached READY, and what opens it.
+
+    Args:
+        run: The deployed run.
+    """
+    console.print(f"Run:    {run.run_id}")
+    console.print(f"Family: {run.scenario or f'hidden in {run.mode.value} mode'}")
+    if run.seed is not None:
+        console.print(f"Seed:   {run.seed}")
+    console.print(f"State:  [bold]{run.state.value}[/]")
+    console.print(f"Logs:   {display_path(run.logs_dir)}")
+    _print_gates(run.gates)
+    console.print(
+        f"Open it to its student with: adlab vpn export {run.run_id} --public-key KEY",
+        soft_wrap=True,
+    )
+
+
+def _print_gates(results: tuple[GateResult, ...]) -> None:
+    table = Table(title="Gates")
+    for column in ("Gate", "Check", "Verdict", "Evidence"):
+        table.add_column(column)
+    for result in results:
+        verdict = result.verdict.value
+        style = VERDICT_STYLE[verdict]
+        evidence = escape(result.evidence)
+        table.add_row(result.gate.value, result.id, f"[{style}]{verdict}[/]", evidence)
+    console.print(table)
+
+
+def display_path(path: Path) -> str:
+    """Shorten a path that is under the current directory.
+
+    Args:
+        path: The path.
+
+    Returns:
+        It, relative to the current directory if it can be.
+    """
+    try:
+        return str(path.resolve().relative_to(Path.cwd()))
+    except ValueError:
+        return str(path)

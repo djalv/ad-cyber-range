@@ -359,3 +359,23 @@ def test_lab_stays_while_a_way_into_it_cannot_be_closed(deployed, backend, call)
         service.destroy_run(RUN_ID, backend)
 
     assert deployed.vms
+
+
+@pytest.mark.parametrize("mode", [Mode.blind, Mode.exam])
+def test_failed_destruction_names_no_machine_in_the_modes_that_hide_the_family(lab, backend, mode):
+    service.deploy_run(DeploymentRequest("AD-01", mode=mode), backend)
+    lab.errors["destroy"] = [ProviderError('module.vm["app01"] is locked')]
+
+    with pytest.raises(DestructionError) as caught:
+        service.destroy_run(RUN_ID, backend)
+
+    assert "app01" not in str(caught.value)
+    assert f"adlab logs {RUN_ID} --reveal" in str(caught.value)
+    assert "app01" not in service.find_run_status(RUN_ID).failure
+
+
+def test_failed_destruction_says_which_log_to_read(deployed, backend):
+    deployed.errors["destroy"] = [ProviderError("no answer")]
+
+    with pytest.raises(DestructionError, match=f"adlab logs {RUN_ID} destruction\n"):
+        service.destroy_run(RUN_ID, backend)

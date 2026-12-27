@@ -5,7 +5,15 @@ student never sees the line that names a family's technical theme. Topologies ar
 references and may grow as long as the family's teaching invariants hold. VM counts **exclude**
 the student's workstation and the IaC controller.
 
-Machine-readable index: [`scenarios/catalog.yaml`](../scenarios/catalog.yaml).
+Machine-readable index: [`scenarios/catalog.yaml`](../scenarios/catalog.yaml), with each family's status:
+
+| Status | Meaning |
+|---|---|
+| `planned` | Reserved in the catalog; its lab is not written |
+| `experimental` | Its lab is written or being written; nobody has piloted it yet |
+| `validated` | Piloted, and it passed its gates on the current images |
+| `awaiting regression` | It was validated, and an image or a role it uses has changed since |
+| `retired` | Kept for its history; `adlab next` never chooses it |
 
 ## Fundamental — 1 domain; 15–40 identities; 3–4 VMs
 

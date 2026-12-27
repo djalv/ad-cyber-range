@@ -98,13 +98,17 @@ adlab catalog                      # list the 32 families, their status and comp
 adlab validate                     # validate scenario manifests against the contract
 adlab plan    AD-01 --placement single
 adlab deploy  AD-01 --mode blind --seed 82914
-adlab status                       # current phase and the result of each gate
+adlab status                       # state, gates, access and time left, and why a run stopped
+adlab logs    <run-id> [phase]     # what each phase said, with the secrets masked
+adlab next    --mode blind         # destroy the finished run and deploy an untrained family
 adlab vpn export  <run-id> --public-key <key>   # open a run to a student
 adlab finish  <run-id>             # end the engagement window and revoke access
 adlab report  <run-id>             # verify the report against lab facts
 adlab reset   <run-id>             # deploy the same exercise again, as a new run
 adlab destroy <run-id>             # destroy only this run and check that nothing is left
 ```
+
+Exit codes, `--json` and what to do after a failure: [the command line](./docs/guides/command-line.md).
 
 ## Quick start
 
@@ -119,8 +123,8 @@ adlab catalog       # print the catalog from scenarios/catalog.yaml
 adlab plan AD-01    # what a run needs; set up ~/.config/adlab/installation.yaml first
 ```
 
-On the controller, `adlab deploy AD-01` also builds and configures a run. It judges gates G0 to G3;
-the others are still checked by hand. Once milestone M1 lands, a lab run will look like this:
+On the controller, `adlab deploy AD-01` also builds and configures a run, and judges gates G0 to G5.
+Once milestone M1 lands, a lab run will look like this:
 
 ```bash
 # 1. Prerequisites: docs/guides/getting-started.md and docs/support-matrix.md
