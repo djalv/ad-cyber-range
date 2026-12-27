@@ -116,10 +116,11 @@ apply)
     tf apply -input=false -no-color "$plan"
     rm -f "$plan" "$dir/plan.txt"
     # After a destruction the state is empty, but its backup and the Ansible files still hold the
-    # run's passwords.
+    # run's passwords. A scenario role keeps what it draws for the run in <scenario>-secrets.yml;
+    # a file left here would give the next run the same secret.
     if [ -z "$(tf state list)" ]; then
         rm -f "$dir/terraform.tfstate.backup" "$dir/credentials.yml" "$dir/inventory.yml" \
-            "$dir/identity-passwords.yml"
+            "$dir/identity-passwords.yml" "$dir"/*-secrets.yml
         echo "run '$run_id' holds no resource; its state backup, Ansible files and passwords were removed"
     fi
     ;;

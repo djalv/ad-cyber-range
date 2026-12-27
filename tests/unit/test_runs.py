@@ -277,6 +277,24 @@ def test_unreadable_record_blocks_a_new_run(planned, manifest):
         writer.create("lab-local-01-ad03-0002", manifest)
 
 
+def test_file_in_place_of_the_run_directory_raises_run_error(registry, manifest):
+    registry.root.mkdir()
+    (registry.root / RUN_ID).write_text("", encoding="utf-8")
+
+    with registry.writing() as writer, pytest.raises(RunError, match="cannot create"):
+        writer.create(RUN_ID, manifest)
+
+
+def test_registry_that_cannot_be_opened_raises_run_error(tmp_path):
+    (tmp_path / "runs").write_text("", encoding="utf-8")
+
+    with (
+        pytest.raises(RunError, match="cannot open the installation lock"),
+        RunRegistry(tmp_path / "runs").writing(),
+    ):
+        pytest.fail("the lock cannot be held")
+
+
 def test_directory_with_other_files_is_never_adopted(registry, manifest):
     run_dir = registry.root / RUN_ID
     run_dir.mkdir(parents=True)
