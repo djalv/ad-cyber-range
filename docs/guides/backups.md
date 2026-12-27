@@ -60,6 +60,24 @@ with the gateway's (`age -d -i age-identity.txt FILE | sha256sum`), do the same 
 installation file, list the host tarball (`age -d … | tar -tf -`), and compare the store tarball's
 hash on both ends.
 
+## The restore test
+
+A backup nobody restored is not a backup. After the Sunday routine:
+
+```bash
+scripts/restore-test.sh
+```
+
+It takes the newest store tarball from `pve01`, unpacks it in the controller's memory, decrypts every
+backup in it and compares the newest ones with the live files: the secret store, the installation file,
+the gateway's `config.xml` and each file of the host's configuration. It prints verdicts, never a
+content, writes no plaintext anywhere and removes its scratch place. `DIFFERENT` means that the backup
+is damaged or older than the last change: take a new one and run it again.
+
+First run on 2026-12-27 (plan day 46): 14 backups decrypted, and 16 comparisons, all the same. It proves
+that the copies are whole, not that the services come up from them; that is the off-host copy and the
+rebuild below.
+
 ## Restoring
 
 - **The gateway**: *System › Configuration › Backups › Restore* with the decrypted `config.xml`, or
