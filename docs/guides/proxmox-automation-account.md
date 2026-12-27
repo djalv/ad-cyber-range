@@ -63,6 +63,32 @@ Day 17 confirmed the set is enough for the `vm` module, with no new grant:
   The token's first clone of a template still on `vmbr0` was refused with a 403 and created
   nothing. Granting `vmbr0` instead would let Terraform put lab VMs on the management network.
 
+## Left-over VMs and disks
+
+`adlab destroy` deletes only what is in the run's Terraform state, and reports the rest
+([ADR-0027](../adr/0027-destroy-by-state-prove-by-tag.md)). For a VM it names, check the tag on the
+Proxmox host, delete the VM, and run `adlab destroy` again:
+
+```bash
+qm config 1001 | grep ^tags       # must show run-<run id>
+qm stop 1001 && qm destroy 1001 --purge --destroy-unreferenced-disks 1
+```
+
+**Not granted yet: seeing left-over disks.** The token's rights come from the pool, and a disk whose
+VM is gone is in no pool, so Proxmox leaves it out of the list. `adlab destroy` then says "not
+checked". To check by hand: `pvesm list local-lvm`, where no `vm-10xx-` volume should remain
+between runs. To let the engine check, grant one privilege on the ids a run may use: from 1001, as
+many as your largest family has VMs. It gives no right on any other VM, nor on a template:
+
+```bash
+pveum role add AdlabDiskAudit --privs VM.Config.Disk
+for id in 1001 1002 1003 1004 1005; do
+  pveum acl modify /vms/$id --users adlab@pve --tokens 'adlab@pve!terraform' --roles AdlabDiskAudit
+done
+```
+
+Do not grant `Datastore.Allocate` on `local-lvm` instead: it also deletes the gateway's disk.
+
 ## Tokens
 
 - Privilege separation on (`privsep=1`), expiry **2027-06-30**. Rotate before then: create a new

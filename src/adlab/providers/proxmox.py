@@ -110,7 +110,7 @@ class ProxmoxProvisioner(Terraform):
 
     def _get_own_config(self, run_id: str, vm: CompiledVm) -> VmConfig:
         config = self._api.get_vm_config(vm.node, vm.vm_id)
-        # Ownership is the run's tag, never the VM's id or name (ADR-0012).
+        # Ownership is the run's tag, never the VM's id or name (ADR-0027).
         tag = build_run_tag(run_id)
         if tag not in _parse_tags(str(config.get("tags", ""))):
             msg = f"VM {vm.vm_id} does not carry the tag {tag}; it is not this run's"
