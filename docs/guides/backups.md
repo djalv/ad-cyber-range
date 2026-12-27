@@ -11,6 +11,7 @@ into the repository.
 | The secret store (`secrets.env.age`: the Proxmox tokens, the OPNsense root password) | Already age-encrypted, on the controller in `/root/.config/adlab/` | When a secret changes |
 | OPNsense `config.xml` (the gateway's whole configuration, its WireGuard key included) | `backups/opnsense-config-<date>-<day>.xml.age` in the store | After every change to the gateway |
 | The host's own configuration: `/etc/network/interfaces`, `/etc/hosts`, the Proxmox firewall, storages, users, roles and ACLs (`user.cfg`: no token secrets, those are in `priv/`), the SSH hardening, the module list, and the configs of LXC 200 and VMs 201, 208 and 209 | `backups/pve01-host-config-<date>-<day>.tar.age` in the store | Weekly, and after a change to the host |
+| The installation file (`installation.yaml`: the nodes, their templates and the machines no run may reach), without which no run can be planned | `backups/installation-<date>-<day>.yaml.age` in the store | After a change to it |
 | **The age identity** (`age-identity.txt`) | **Not in any of these**: in the maintainer's password manager | Once |
 | The store as a whole | `pve01:/root/adlab-backups/adlab-store-<date>-<day>.tar` (only ciphertext) | Weekly |
 
@@ -45,14 +46,19 @@ ssh adlab-pve 'tar -C / -cf - etc/network/interfaces etc/hosts etc/pve/firewall 
   ssh adlab-ctl "cd /root/.config/adlab && umask 077 &&
   age -r \"\$(age-keygen -y age-identity.txt)\" -o backups/pve01-host-config-$d.tar.age"
 
-# 3. The store, out of the container
+# 3. The installation file, if it changed
+ssh adlab-ctl "cd /root/.config/adlab && umask 077 &&
+  age -r \"\$(age-keygen -y age-identity.txt)\" -o backups/installation-$d.yaml.age installation.yaml"
+
+# 4. The store, out of the container
 ssh adlab-ctl 'cd /root/.config/adlab && tar -cf - secrets.env.age backups' |
   ssh adlab-pve "umask 077 && mkdir -p /root/adlab-backups && cat > /root/adlab-backups/adlab-store-$d.tar"
 ```
 
-Check each copy, never by looking at its contents: compare the SHA-256 of the decrypted
-`config.xml` with the gateway's (`age -d -i age-identity.txt FILE | sha256sum`), list the host
-tarball (`age -d … | tar -tf -`), and compare the store tarball's hash on both ends.
+Check each copy, never by looking at its contents: compare the SHA-256 of the decrypted `config.xml`
+with the gateway's (`age -d -i age-identity.txt FILE | sha256sum`), do the same with the
+installation file, list the host tarball (`age -d … | tar -tf -`), and compare the store tarball's
+hash on both ends.
 
 ## Restoring
 

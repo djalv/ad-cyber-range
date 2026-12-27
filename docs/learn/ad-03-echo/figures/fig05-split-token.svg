@@ -1,0 +1,42 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 700 236" width="660" font-family="Noto Sans, sans-serif" font-size="10" fill="#1b1b1b">
+  <defs>
+    <marker id="e5a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0 0 L10 5 L0 10 z" fill="#1f3a5f"/>
+    </marker>
+  </defs>
+  <style>
+    .e5box { fill:#f2f5f9; stroke:#1f3a5f; stroke-width:1.2; }
+    .e5in { fill:#fff; stroke:#9aa3ad; stroke-width:1; }
+    .e5hi { fill:#fbf3f3; stroke:#9b2c2c; stroke-width:1.2; }
+    .e5ar { stroke:#1f3a5f; stroke-width:1.4; fill:none; marker-end:url(#e5a); }
+    .e5b { font-weight:700; }
+    .e5s { font-size:9px; fill:#4a4a4a; }
+  </style>
+  <rect class="e5in" x="8" y="86" width="132" height="60" rx="4"/>
+  <text x="74" y="108" text-anchor="middle" class="e5b">Interactive logon</text>
+  <text x="74" y="123" text-anchor="middle" class="e5s">by a member of</text>
+  <text x="74" y="135" text-anchor="middle" class="e5s">Administrators</text>
+  <path class="e5ar" d="M140 104 L196 62"/>
+  <path class="e5ar" d="M140 128 L196 172"/>
+  <rect class="e5box" x="200" y="14" width="212" height="88" rx="4"/>
+  <text x="306" y="34" text-anchor="middle" class="e5b">Filtered token</text>
+  <text x="306" y="52" text-anchor="middle" class="e5s">Administrators: usable only to deny</text>
+  <text x="306" y="67" text-anchor="middle" class="e5s">administrative privileges removed</text>
+  <text x="306" y="82" text-anchor="middle" class="e5s">integrity: medium</text>
+  <rect class="e5hi" x="200" y="132" width="212" height="88" rx="4"/>
+  <text x="306" y="152" text-anchor="middle" class="e5b">Full token</text>
+  <text x="306" y="170" text-anchor="middle" class="e5s">Administrators: active</text>
+  <text x="306" y="185" text-anchor="middle" class="e5s">administrative privileges present</text>
+  <text x="306" y="200" text-anchor="middle" class="e5s">integrity: high</text>
+  <line class="e5ar" x1="412" y1="58" x2="476" y2="58"/>
+  <rect class="e5in" x="480" y="30" width="212" height="56" rx="4"/>
+  <text x="586" y="52" text-anchor="middle" class="e5b">The desktop and its programs</text>
+  <text x="586" y="69" text-anchor="middle" class="e5s">act as an ordinary user</text>
+  <line class="e5ar" x1="412" y1="176" x2="476" y2="176"/>
+  <rect class="e5in" x="480" y="148" width="212" height="56" rx="4"/>
+  <text x="586" y="170" text-anchor="middle" class="e5b">A new, elevated process</text>
+  <text x="586" y="187" text-anchor="middle" class="e5s">acts as an administrator</text>
+  <line class="e5ar" x1="586" y1="86" x2="586" y2="144"/>
+  <text x="580" y="111" text-anchor="end" class="e5s">requests elevation;</text>
+  <text x="580" y="124" text-anchor="end" class="e5s">the person consents</text>
+</svg>

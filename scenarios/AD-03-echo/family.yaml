@@ -1,0 +1,64 @@
+# AD-03 — Echo — the family's VMs, segments and roles.
+#
+# This file is PUBLIC: it describes the topology the engine builds, not the risk condition, which
+# lives in the scenario role (ADR-0025). It was written before the lab, with the study text
+# (docs/learn/ad-03-echo/), and the lab implements it.
+---
+schema_version: 1
+family: AD-03
+codename: Echo
+theme: Local administration — a local identity against a domain identity, host by host.
+
+# One run's machines. role → the Ansible groups and roles applied to it; template → the image.
+# 10 GB in all: the most this host can give one run (docs/capacity.md).
+vms:
+  dc01:
+    role: dc
+    template: ws2022-core
+    segment: LAB-IDENTITY
+    cpu: 2
+    memory_gb: 2
+    disk_gb: 50
+  files01:                 # the documents of the firm's clients
+    role: file_server
+    template: ws2022-core
+    segment: LAB-SERVER
+    cpu: 1
+    memory_gb: 2
+    disk_gb: 50
+  ledger01:                # the firm's own books
+    role: ledger_server
+    template: ws2022-core
+    segment: LAB-SERVER
+    cpu: 1
+    memory_gb: 2
+    disk_gb: 50
+  ws01:                    # a workstation the help desk looks after
+    role: workstation
+    template: win11-ent
+    segment: LAB-CLIENT
+    cpu: 2
+    memory_gb: 4
+    disk_gb: 64
+
+# Lab segments this family uses (ADR-0020). The gateway of each is OPNsense at .1; containment is
+# the gateway's, never a host's.
+segments:
+  - LAB-IDENTITY   # VLAN 30, the domain controller
+  - LAB-SERVER     # VLAN 20, the two member servers
+  - LAB-CLIENT     # VLAN 10, the workstation
+
+# The Ansible phases that configure the family, in order. Only the shared baseline exists so far;
+# the family's own phases come with its lab (plan day 42).
+phases:
+  - common
+  - ad_ds
+  - synthetic_identities
+  - domain_member
+
+# The variants a run may select, with -e adlab_variant=<variant>. hardened is the default.
+variants:
+  - default      # the condition the briefing describes is present
+  - hardened     # it is absent, and the help desk can still do its work
+
+# The engagement contract (ADR-0021) lives next to this file, in engagement.yaml.

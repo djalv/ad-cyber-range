@@ -8,6 +8,7 @@ questions (answers in an appendix).
 | Text | Family | PDF | Sources |
 |---|---|---|---|
 | *Active Directory Fundamentals: Identity, Kerberos and Service Accounts* | AD-01 Cerberus | [`AD-Fundamentals-Cerberus.pdf`](./AD-Fundamentals-Cerberus.pdf) | [`ad-01-cerberus/`](./ad-01-cerberus/) |
+| *Local Administration in a Domain: Local Identities, Access Tokens and Windows LAPS* | AD-03 Echo | [`AD-Local-Administration-Echo.pdf`](./AD-Local-Administration-Echo.pdf) | [`ad-03-echo/`](./ad-03-echo/) |
 
 Every other family gets its text in the [daily plan](../planning/), **before its lab is built**. The
 text's day starts with the family's public design (`family.yaml`, the briefing and the engagement
@@ -33,10 +34,12 @@ explained in general terms (Chapter 15 of the AD-01 text), not as the answer to 
 
 ```text
 ad-01-cerberus/
+├── book.yaml   # the cover's title, subtitle and edition, and the PDF's name
 ├── chapters/   # Markdown, read in file-name order (NN-name.md)
-├── figures/    # SVG figures, inlined at build time
-└── style.css   # print layout (A4)
+└── figures/    # SVG figures, inlined at build time
 ```
+
+The print layout, `tools/textbook/style.css`, is the same for every text.
 
 - A chapter is a level-1 heading with `{#id data-label="Chapter N"}`; a part opener is a
   `<section class="part-page">` holding an `<h1 class="part">`. Sections are level-2 headings
@@ -52,7 +55,7 @@ ad-01-cerberus/
 ## Building
 
 ```bash
-make textbook        # python -m tools.textbook.build
+make textbook        # every text; one: python -m tools.textbook.build docs/learn/ad-01-cerberus
 ```
 
 It needs the `tools` extra (`make setup`) and Chromium or Chrome on `PATH`. The fonts are Noto

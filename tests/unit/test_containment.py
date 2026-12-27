@@ -68,6 +68,19 @@ def test_probe_tries_every_protected_host_by_its_service_and_by_ping(run):
     assert Packet("icmp", HYPERVISOR.address) in packets
 
 
+def test_probe_tries_the_gateway_of_every_segment(run):
+    packets = plan_packets(run, CLIENT)["gateway"]
+
+    assert {str(packet.address) for packet in packets} == {"10.29.10.1", "10.29.20.1", "10.29.30.1"}
+
+
+@pytest.mark.parametrize("check", ["segments", "internet"])
+def test_boundary_is_tried_over_tcp_udp_and_ping(run, check):
+    packets = plan_packets(run, CLIENT)[check]
+
+    assert {packet.protocol for packet in packets} == {"tcp", "udp", "icmp"}
+
+
 def test_paths_the_policy_allows_go_to_the_gateway_and_the_other_segments(run):
     packets = plan_packets(run, SERVER)["paths"]
 
@@ -116,6 +129,15 @@ def test_answer_counts_even_when_an_allowed_path_is_broken(run, contained):
 
 def test_packet_without_a_result_is_unknown(run, contained):
     answers = {packet: value for packet, value in contained.answers.items() if packet != HYPERVISOR}
+
+    results = judge(run, {CLIENT: ProbeReport(answers, ())})
+
+    assert results["management"].verdict is Verdict.UNKNOWN
+
+
+def test_silence_proves_nothing_while_an_allowed_path_was_not_tried(run, contained):
+    allowed = next(packet for packet, answered in contained.answers.items() if answered)
+    answers = {packet: value for packet, value in contained.answers.items() if packet != allowed}
 
     results = judge(run, {CLIENT: ProbeReport(answers, ())})
 

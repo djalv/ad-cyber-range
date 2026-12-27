@@ -5,8 +5,9 @@
 
 ## Background
 
-The help desk at **Echo Accounting**, a fictitious firm, manages its machines with inconsistent
-local administration practices. Similar account names show up on different hosts.
+**Echo Accounting**, a fictitious firm, keeps its clients' documents on one server and its own books
+on another. Its help desk manages every machine with inconsistent local administration practices.
+Similar account names show up on different hosts.
 
 ## Authorized scope
 

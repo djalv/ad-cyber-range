@@ -1,0 +1,6 @@
+# What the cover shows, and the PDF that `make textbook` writes beside this directory.
+---
+title: Local Administration in a Domain
+subtitle: Local Identities, Access Tokens and Windows LAPS, Studied Through the AD-03 Echo Lab
+edition: First edition · December 2026
+output: AD-Local-Administration-Echo.pdf
