@@ -1,236 +1,69 @@
-"""The day-by-day plan to the first training sessions: the content every generator reads.
+"""The day-by-day plan, from paper to the stable release: the content every generator reads.
 
 This module is data. ``workbook.py`` renders it as the planning workbook and ``issues.py`` turns
 each non-light day into a GitHub issue, so the spreadsheet, the issues and the project board can
-never disagree. Change the plan here, then regenerate (see ``tools/README.md``).
+never disagree.
+
+Days 1 to 33 are written out: they are done, and their numbers are in issues, pull requests and
+documents. Everything after them is ``SEQUENCE``, a list of tasks in the order they are done, from
+``backlog.py`` (the platform) and ``families.py`` (the catalog). To change the plan, change that
+list; the numbers, the Sunday reviews and the dependencies follow (see ``tools/README.md``).
 """
 
 import datetime as dt
-from dataclasses import dataclass
 
-START = dt.date(2026, 12, 3)
+from tools.planning import backlog
+from tools.planning.families import (
+    ADVANCED,
+    ADVANCED_FAMILIES,
+    ECHO,
+    FINAL,
+    FUNDAMENTAL,
+    FUNDAMENTAL_FAMILIES,
+    INTERMEDIATE,
+    INTERMEDIATE_FAMILIES,
+    LEVIATHAN,
+    MECM_SITE,
+    MONITORED,
+    RAGNAROK,
+    SPECIALIST,
+    SPECIALIST_FAMILIES,
+    VAULT,
+    WATCHTOWER,
+    Family,
+    Level,
+    family_days,
+    lab_days,
+    study_day,
+    training_days,
+    variants_day,
+)
+from tools.planning.model import (
+    BUILD,
+    F0,
+    F1,
+    F2,
+    F3,
+    F4,
+    F5,
+    F7,
+    LIGHT,
+    PHASES,
+    REVIEW,
+    ROUTINE,
+    START,
+    TRAINING,
+    Day,
+    ReviewCheck,
+    Task,
+    review,
+    schedule,
+)
 
-F0 = "F0 · Preparation"
-F1 = "F1 · Infrastructure and containment"
-F2 = "F2 · Images (Packer)"
-F3 = "F3 · Terraform + Ansible"
-F4 = "F4 · First scenario + Training 0"
-F5 = "F5 · Scenario engine"
-F6 = "F6 · Gates and access"
-F7 = "F7 · Automated MVP"
-F8 = "F8 · Engagement + AI review"
-F9 = "F9 · Fundamental catalog"
-F10 = "F10 · Second node"
-F11 = "F11 · Study texts"
-ROUTINE = "Routine (review/light)"
-PHASES = [F0, F1, F2, F3, F4, F5, F6, F7, F8, F9, F10, F11, ROUTINE]
+__all__ = ["BUILD", "LIGHT", "PHASES", "REVIEW", "ROUTINE", "START", "TRAINING", "Day"]
 
-BUILD, TRAINING, REVIEW, LIGHT = "Build", "Training", "Review", "Light"
-
-
-@dataclass(frozen=True)
-class Day:
-    """One day of the plan: a single task with its steps and acceptance criterion.
-
-    Attributes:
-        phase: One of ``PHASES``.
-        milestone: Milestone code (``M0``, ``M1``, ...) or ``"—"`` for routine days.
-        kind: ``BUILD``, ``TRAINING``, ``REVIEW`` or ``LIGHT``.
-        task: One-line title; issue titles are ``Dnn · <task>``.
-        steps: The day's checklist, in order.
-        done: What must be true for the day to count as done.
-        hours: Estimated effort.
-        dep: Days this one depends on, e.g. ``"1, 4"`` or ``"5–10"`` (``"—"`` for none).
-        risks: Pitfalls and tips.
-    """
-
-    phase: str
-    milestone: str
-    kind: str
-    task: str
-    steps: list[str]
-    done: str
-    hours: float
-    dep: str
-    risks: str
-
-
-@dataclass(frozen=True)
-class FamilyBuild:
-    """The variable parts of a scenario-family build day (plan phase F9).
-
-    Attributes:
-        code: Family identifier, e.g. ``"AD-04"``.
-        name: Family codename, e.g. ``"Archive"``.
-        title: What the family teaches.
-        roles: The machines of a run, as prose.
-        role_steps: Steps specific to the family's Ansible roles.
-        hardened: How the hardened variant fixes the weakness.
-    """
-
-    code: str
-    name: str
-    title: str
-    roles: str
-    role_steps: list[str]
-    hardened: str
-
-
-@dataclass(frozen=True)
-class StudyText:
-    """The variable parts of a study-text day (plan phase F11).
-
-    Attributes:
-        code: Family identifier, e.g. ``"AD-04"``.
-        name: Family codename, e.g. ``"Archive"``.
-        title: The text's title: the concepts it teaches, never the exercise's answer.
-        concepts: What the concept chapters explain.
-        defense: What the risk and defense chapters explain.
-    """
-
-    code: str
-    name: str
-    title: str
-    concepts: str
-    defense: str
-
-
-def study_text(
-    text: StudyText, dep: int, milestone: str = "M5 (Fund.)", extra_steps: tuple[str, ...] = ()
-) -> Day:
-    """A day that writes the study text of one scenario family.
-
-    Args:
-        text: The text's variable parts.
-        dep: The day that built the family.
-        milestone: The milestone of the family's training.
-        extra_steps: Steps done before the writing starts.
-
-    Returns:
-        The study-text day.
-    """
-    return Day(
-        phase=F11,
-        milestone=milestone,
-        kind=BUILD,
-        task=f"Study text for {text.code} {text.name}: {text.title}",
-        steps=[
-            *extra_steps,
-            f"Outline in `docs/learn/{text.code.lower()}-{text.name.lower()}/`, modeled on the AD-01 text: concepts, risk and defense, the laboratory. Assume the AD-01 text and restate only what a chapter needs.",
-            f"Concept chapters: {text.concepts}.",
-            f"Risk and defense chapters: {text.defense}. Mechanisms and defenses only: no commands, tools or procedures for exploiting them.",
-            "Laboratory chapters from public material only (briefing.md, engagement.yaml, family.yaml, the secure baseline): architecture, how a run is built, the engagement.",
-            "Objectives, a summary and review questions in every chapter; SVG figures; appendices with a glossary, reference tables, the answers and primary sources.",
-            "Spoiler check against the rules of `docs/learn/README.md`: nothing says which identity, object or setting the `default` variant changes, or how to reach the target.",
-            "`make textbook`; look at every page; add the row to `docs/learn/README.md`; CHANGELOG; PR.",
-        ],
-        done=f"The {text.code} PDF is in `docs/learn/`, under 1 MiB and free of spoilers, before the family's training.",
-        hours=2,
-        dep=str(dep),
-        risks="Do it before the family's training, not on its planned date: study texts come last in the list so no day is renumbered. Check defaults that Microsoft is changing against the current documentation.",
-    )
-
-
-def engagement(code: str, name: str, dep: int) -> Day:
-    """A blind engagement day against one Fundamental family.
-
-    Args:
-        code: Family identifier, e.g. ``"AD-04"``.
-        name: Family codename.
-        dep: The day that built the family.
-
-    Returns:
-        The training day.
-    """
-    return Day(
-        phase=F9,
-        milestone="M5 (Fund.)",
-        kind=TRAINING,
-        task=f"🎯 Blind engagement — {code} {name}",
-        steps=[
-            f"Before the day: read the {code} study text (`docs/learn/`) and answer its review questions.",
-            f"`adlab deploy {code} --mode blind`; gates PASS; read the contract (client questions, scope, window).",
-            "Kali from the “kali-clean” snapshot; `adlab vpn export`; stay in scope and inside the 2.5-hour window.",
-            "Keep the scope register, asset register and evidence ledger as you go.",
-            "`adlab finish` (or the window closes); report in the structured template: an answer to each question, evidence, impact, remediation.",
-            "`adlab report` builds facts.json: identifier, auditing, out-of-scope attempts, false positives, G4.",
-            "REMEDIATING: apply your own fix; `adlab retest` tells you whether it works without breaking the service.",
-            "`adlab review` plus a 15-minute simulated debrief; compare with your self-assessment; `adlab destroy`.",
-            "Pilot passed → status stable in the catalog; frictions become issues.",
-        ],
-        done=f"{code} pilot passed: report, facts.json, retest and review.",
-        hours=4,
-        dep=str(dep),
-        risks="The short window is deliberate: answering the client comes first. A gate failed? Do not train.",
-    )
-
-
-def family_build(family: FamilyBuild, dep: int, hours: float = 4) -> Day:
-    """A build day for one Fundamental scenario family.
-
-    Args:
-        family: The family's variable parts.
-        dep: The day this build depends on.
-        hours: Estimated effort.
-
-    Returns:
-        The build day.
-    """
-    return Day(
-        phase=F9,
-        milestone="M5 (Fund.)",
-        kind=BUILD,
-        task=f"{family.code} {family.name}: {family.title}",
-        steps=[
-            f"family.yaml ({family.roles}) + manifest.yaml + public briefing.md.",
-            *family.role_steps,
-            "engagement.yaml: fictitious client, two to four questions, the window and prohibited actions; a believable target artifact with a per-run identifier and auditing (SACL).",
-            f"Hardened variant: {family.hardened}",
-            "Gates G4/G5; register it in the catalog; PR (without the private content).",
-        ],
-        done=f"{family.code} compiles, passes its gates and has an engagement contract.",
-        hours=hours,
-        dep=str(dep),
-        risks="The risk condition lives only in the `scenario_*` role, which has a README (AGENTS.md).",
-    )
-
-
-def review(week: int, focus: str, extra_steps: list[str], dep: str) -> Day:
-    """A Sunday review day that closes a plan week.
-
-    Args:
-        week: The week number.
-        focus: The review's extra topic.
-        extra_steps: Steps added between the catch-up and the backups.
-        dep: The days the review closes, e.g. ``"5–10"``.
-
-    Returns:
-        The review day.
-    """
-    steps = [
-        "Update Status and Actual (h) on the project board; `make plan PROGRESS=1` mirrors them in the workbook.",
-        "Catch up on late tasks (containment work first).",
-        *extra_steps,
-        "Back up the OPNsense XML and the secret store (encrypted, outside the repo).",
-        "Update CHANGELOG (Unreleased) and the GitHub Project board.",
-    ]
-    return Day(
-        phase=ROUTINE,
-        milestone="—",
-        kind=REVIEW,
-        task=f"Weekly review {week} + {focus}",
-        steps=steps,
-        done="Week closed: workbook updated, backups taken, CI green on main.",
-        hours=2.5,
-        dep=dep,
-        risks="Use Sunday to catch up before the new week starts.",
-    )
-
-
-# ───────────────────────── the 81 days ─────────────────────────
-# Days 70 to 74 (the second node, ADR-0024) come last, so no day is renumbered. They are done
-# when the laptop arrives, outside the baseline order; the board's Week records when.
-DAYS = [
+# ───────────────────────── days 1 to 33, done ─────────────────────────
+FIRST_DAYS = [
     # 1
     Day(
         phase=F0,
@@ -293,12 +126,14 @@ DAYS = [
     # 4
     review(
         1,
-        "Proxmox networking reading",
-        [
-            "Read the Proxmox Admin Guide on network configuration (bridges, VLAN-aware) and user management (pools, tokens, ACLs).",
-            "Sketch the addressing plan (home LAN, management, VLANs 10/20/30, the 10.220.0.0/24 tunnel) and look for overlaps.",
-            "Proxmox is already installed: instead of an installation stick, read the Proxmox firewall chapter for day 5.",
-        ],
+        ReviewCheck(
+            "Proxmox networking reading",
+            (
+                "Read the Proxmox Admin Guide on network configuration (bridges, VLAN-aware) and user management (pools, tokens, ACLs).",
+                "Sketch the addressing plan (home LAN, management, VLANs 10/20/30, the 10.220.0.0/24 tunnel) and look for overlaps.",
+                "Proxmox is already installed: instead of an installation stick, read the Proxmox firewall chapter for day 5.",
+            ),
+        ),
         "1–3",
     ),
     # 5
@@ -427,12 +262,14 @@ DAYS = [
     # 11
     review(
         2,
-        "containment retest",
-        [
-            "Re-run the day 9 negative tests after this week's changes.",
-            "Check ADRs 0005, 0007, 0008, 0011 and 0012 against what you built; update whatever changed.",
-            "Also back up the Proxmox /etc/network/interfaces.",
-        ],
+        ReviewCheck(
+            "containment retest",
+            (
+                "Re-run the day 9 negative tests after this week's changes.",
+                "Check ADRs 0005, 0007, 0008, 0011 and 0012 against what you built; update whatever changed.",
+                "Also back up the Proxmox /etc/network/interfaces.",
+            ),
+        ),
         "5–10",
     ),
     # 12
@@ -555,12 +392,14 @@ DAYS = [
     # 18
     review(
         3,
-        "measured RAM",
-        [
-            "Start a cloned domain controller, server and workstation by hand and measure real RAM (PVE UI and `free -h`) with KSM on.",
-            "Enter the measured values on the “RAM budget” sheet and reassess AD-03 and AD-08.",
-            "Destroy the clones and confirm no orphaned VM carries a run-<id> tag (the controller and OPNsense carry `adlab;infra`).",
-        ],
+        ReviewCheck(
+            "measured RAM",
+            (
+                "Start a cloned domain controller, server and workstation by hand and measure real RAM (PVE UI and `free -h`) with KSM on.",
+                "Enter the measured values on the “RAM budget” sheet and reassess AD-03 and AD-08.",
+                "Destroy the clones and confirm no orphaned VM carries a run-<id> tag (the controller and OPNsense carry `adlab;infra`).",
+            ),
+        ),
         "17",
     ),
     # 19
@@ -674,11 +513,13 @@ DAYS = [
     # 25
     review(
         4,
-        "a timed full cycle",
-        [
-            "From scratch: terraform apply → ansible (common, ad_ds, member, identities) → destroy, timing each phase.",
-            "Write the timings down: they become the estimates `adlab plan` reports.",
-        ],
+        ReviewCheck(
+            "a timed full cycle",
+            (
+                "From scratch: terraform apply → ansible (common, ad_ds, member, identities) → destroy, timing each phase.",
+                "Write the timings down: they become the estimates `adlab plan` reports.",
+            ),
+        ),
         "19–24",
     ),
     # 26
@@ -794,10 +635,10 @@ DAYS = [
     # 32
     review(
         5,
-        "engine coverage",
-        [
-            "`make test`: hold the new engine modules to the 90% CI floor or better.",
-        ],
+        ReviewCheck(
+            "engine coverage",
+            ("`make test`: hold the new engine modules to the 90% CI floor or better.",),
+        ),
         "31",
     ),
     # 33
@@ -819,154 +660,42 @@ DAYS = [
         dep="31",
         risks="—",
     ),
-    # 34
-    Day(
-        phase=F5,
-        milestone="M1",
-        kind=BUILD,
-        task="Engine: `adlab deploy` (Terraform and Ansible by phase, with checkpoints)",
-        steps=[
-            "Adapter providers/proxmox.py: terraform init/plan/apply through subprocess with JSON output; record created IDs even on partial failure.",
-            "Playbooks per phase through ansible-runner (PROVISIONING → CONFIGURING).",
-            "Per-run secrets (independent of the seed) in runs/<id>/secrets/ with mode 0600, plus a filter that masks secrets in logs.",
-            "Windows VMs: once cloudbase-init has run, delete the cloud-init drive and cipassword, power-cycle the VM (the drive cannot go live) and rotate the bootstrap Administrator password (the configdrive holds it in clear text, readable by any local user: an unintended privilege escalation).",
-            "One log per phase in runs/<id>/logs/<phase>.log.",
-            "A failure means FAILED with access blocked; `adlab deploy --resume <run_id>` only for resumable phases.",
-            "End-to-end test of AD-01 through CONFIGURING; PR.",
-        ],
-        done="`adlab deploy AD-01` replaces `make lab-up` (gates not automated yet).",
-        hours=4,
-        dep="33",
-        risks="—",
+]
+
+# ───────────────────────── the open plan ─────────────────────────
+# The MVP's second family: its text and its design come first, then the lab, the capacity pilot and
+# a training in Standard mode with a replay on the hardened variant.
+MVP = Level("Fundamental", F7, "M1", 2.5, 1, report_day=False, lab_days=1, ready=("ad01-e2e",))
+ECHO_DAYS = [
+    study_day(
+        ECHO,
+        MVP,
+        (
+            "`make textbook` builds every text: `tools/textbook/` takes the cover title and the output name from each source directory instead of constants (tests first); the AD-01 PDF does not change.",
+        ),
     ),
-    # 35
-    Day(
-        phase=F5,
-        milestone="M1",
-        kind=BUILD,
-        task="Engine: `adlab destroy` with ownership reconciliation, plus `adlab reset`",
-        steps=[
-            "destroy: revoke access → terraform destroy of the run's state → ask the Proxmox API for VMs tagged run-<id> in the pool.",
-            "Any leftover is reported and blocks the run (never delete by name prefix).",
-            "Move to DESTROYED and release the lock.",
-            "reset = destroy + deploy with the same seed and revision (recreation, spec §4.1).",
-            "Test I-04: interrupt (Ctrl+C) in the middle of apply and reconcile with no orphans.",
-            "Tests + PR.",
-        ],
-        done="deploy → destroy → reset with no orphans, even after an interruption.",
-        hours=4,
-        dep="34",
-        risks="—",
-    ),
-    # 36
-    Day(
-        phase=F6,
-        milestone="M1",
-        kind=BUILD,
-        task="Gates G0, G1 and G3, automated",
-        steps=[
-            "src/adlab/validation/gates.py: structured results (gate, id, PASS/WARN/FAIL/UNKNOWN, sanitized evidence).",
-            "G0: schema, pinned versions (lock files) and capacity.",
-            "G1: the expected VMs, disks, NICs and VLANs exist, and nothing else carries the run's tag.",
-            "G3 over WinRM: DNS resolves the domain, clock drift is under the limit, critical dcdiag tests pass, members are joined, the identity count matches.",
-            "Write runs/<id>/gates.json; `adlab status` shows the results.",
-            "UNKNOWN on a mandatory gate blocks like FAIL (tests); PR.",
-        ],
-        done="G0/G1/G3 PASS on AD-01, with tests.",
-        hours=4,
-        dep="35",
-        risks="—",
-    ),
-    # 37
-    Day(
-        phase=F6,
-        milestone="M1",
-        kind=BUILD,
-        task="Gate G2 (containment), automated with probes and controlled destinations",
-        steps=[
-            "Pre-test: clone one probe (512 MB) per run VLAN BEFORE the Windows VMs start; destroy them afterwards.",
-            "Positive: the expected intra-run traffic. Negative: the controller, a machine on the home LAN, Proxmox :8006, the OPNsense UI, the home gateway, a canary listener you own, IPv6 and Internet egress.",
-            "G2a/G2d: check aliases and routes through the OPNsense API, and that the host has no IP on vmbr1.",
-            "Post-test after provisioning: repeat with one probe, or with Test-NetConnection from the VMs (saves RAM).",
-            "Any FAIL/UNKNOWN → QUARANTINED.",
-            "Prove the gate: open a wrong rule on purpose and confirm the gate fails and the run is quarantined.",
-            "PR.",
-        ],
-        done="G2 automated and proven able to fail.",
-        hours=4,
-        dep="36",
-        risks="In the Basic profile, probes and Windows VMs do not fit at the same time; hence a separate pre-test and post-test.",
-    ),
-    # 38
-    Day(
-        phase=F6,
-        milestone="M1",
-        kind=BUILD,
-        task="Opening and revoking access through the OPNsense API (G2b, G2c, G2e)",
-        steps=[
-            "An OPNsense API user with least privilege; validated TLS (import the OPNsense CA on the controller).",
-            "networking/opnsense.py implementing the contract: prepare / authorize / export / verify / revoke / health.",
-            "authorize: disable ADMIN_PATH, enable the student peer and the RUN_ALLOWED alias with the run's CIDRs.",
-            "`adlab vpn export <run>`: takes Kali's PUBLIC key and returns the configuration (the private key never passes through the engine).",
-            "`adlab vpn revoke <run>`: disables the peer, removes the alias and verifies blocking is effective (N-02).",
-            "Kill switch (G2e/N-03): shut the controller down and confirm the lab stays blocked.",
-            "PR.",
-        ],
-        done="Access opens only after the gates and is revoked verifiably.",
-        hours=4,
-        dep="37",
-        risks="Also test revoking a peer with an active connection (N-02).",
-    ),
-    # 39
-    review(
-        6,
-        "secret-leak check",
-        [
-            "`make test`, and fill the gaps in the gate tests.",
-            "Search logs and run.json for secrets (grep for known patterns); confirm state and the secret store are 0600.",
-        ],
-        "36–38",
-    ),
-    # 40
-    Day(
-        phase=F7,
-        milestone="M1",
-        kind=BUILD,
-        task="Gates G4/G5 for AD-01, and `adlab deploy AD-01` end to end",
-        steps=[
-            "G4: the application answers an authorized user with integrated authentication.",
-            "G5: the family's invariants (target account, legitimate distractors, a target artifact with the run's identifier and auditing on) and a sanitized briefing and contract (automatic secret search).",
-            "Chain PLANNED → PROVISIONING → CONFIGURING → VALIDATING (G0–G5) → READY → vpn authorize.",
-            "Run `adlab deploy AD-01 --mode guided` from scratch; measure total time and RAM.",
-            "`adlab destroy` + G6.",
-            "Mark AD-01 as “automated pilot OK” in the catalog; PR.",
-        ],
-        done="One command delivers a validated AD-01 and removes it without leftovers.",
-        hours=4,
-        dep="38",
-        risks="—",
-    ),
-    # 41
-    Day(
+    Task(
+        key="AD-03-lab",
         phase=F7,
         milestone="M1",
         kind=BUILD,
         task="AD-03 Echo role (two members and a workstation, inconsistent local administration)",
         steps=[
-            "scenarios/AD-03-echo/family.yaml: Core domain controller 2 GB, two Core members 2 GB, workstation 4 GB (check the RAM budget sheet).",
-            "Role `scenario_ad03` + README: local administrator accounts with the same name on different hosts; the default variant and the distractors live in the PRIVATE manifest.",
-            "Believable target artifacts with per-run identifiers and auditing on each server; the AD-03 engagement.yaml.",
+            "Start from the public design written with the study text; check it against the RAM budget sheet (Core domain controller 2 GB, two Core members 2 GB each, workstation 4 GB).",
+            "Role `scenario_ad03` + README: local administrator accounts with the same name on different hosts, and legitimate accounts as distractors.",
+            "Believable target artifacts with per-run identifiers and auditing on each server; the private values in the instructor manifest.",
             "Hardened variant: Windows LAPS through GPO plus separate administrative accounts, without breaking legitimate administration.",
             "AD-03 gates G4/G5.",
             "Idempotency + PR.",
         ],
         done="AD-03 configurable as the default and the hardened variant.",
         hours=4,
-        dep="40, 14",
-        risks="No native LAPS in the template? Go back to day 14 and build r002 with the cumulative update.",
+        needs=(14, "AD-03-text"),
+        risks="No native LAPS in the template? Go back to day 14 and build r002 with the cumulative update. The maintainer writes the `default` variant.",
+        areas=("ansible", "scenario"),
     ),
-    # 42
-    Day(
+    Task(
+        key="AD-03-pilot",
         phase=F7,
         milestone="M1",
         kind=BUILD,
@@ -980,11 +709,12 @@ DAYS = [
         ],
         done="AD-03 comes up and goes down, validated, on the 16 GB host.",
         hours=4,
-        dep="41",
+        needs=("AD-03-lab",),
         risks="Do not rely on swap or aggressive ballooning to make it fit (spec §7).",
+        areas=("scenario",),
     ),
-    # 43
-    Day(
+    Task(
+        key="AD-03-training",
         phase=F7,
         milestone="M1",
         kind=TRAINING,
@@ -999,514 +729,78 @@ DAYS = [
         ],
         done="A report, plus the default-vs-hardened comparison.",
         hours=4,
-        dep="42",
+        needs=("AD-03-pilot",),
         risks="A gate failed? Do not train: fix it first.",
-    ),
-    # 44
-    Day(
-        phase=F7,
-        milestone="M1",
-        kind=BUILD,
-        task="Real preflight (`adlab doctor`) and a declarative `adlab init`",
-        steps=[
-            "PASS/WARN/FAIL/UNKNOWN checks that change nothing: Proxmox endpoint and certificate, token permissions, free RAM per node, storage, templates by ID and revision.",
-            "The OPNsense API, the WireGuard endpoint's reachability and CIDR conflicts with the controller's local routes.",
-            "`adlab init`: questions → installation.yaml validated against schemas/installation.schema.json (secrets only as secret://).",
-            "Non-interactive `adlab init --config file.yaml` with structured output (ADR-0010).",
-            "Tests with fakes; PR.",
-        ],
-        done="Real doctor and init; an installation config that can be versioned without secrets.",
-        hours=4,
-        dep="40",
-        risks="—",
-    ),
-    # 45
-    Day(
-        phase=F7,
-        milestone="M1",
-        kind=BUILD,
-        task="M1 acceptance tests and the emergency runbook",
-        steps=[
-            "I-01 clean reinstall; I-02 overlapping CIDR or insufficient resources → preflight rejects without changing anything; I-03 a rerun duplicates no rules or peers; I-04 interruption.",
-            "N-01 to N-04 (out-of-scope peer, revocation with an active connection, controller failure, reset/destroy with no orphans).",
-            "docs/runbooks/emergency.md: cut student access and isolate the run WITHOUT the CLI (OPNsense UI + pvesh).",
-            "Rehearse the runbook on a small run and time it.",
-            "Record the results in docs/acceptance/M1.md; PR.",
-        ],
-        done="An M1 acceptance report and a tested runbook.",
-        hours=4,
-        dep="44",
-        risks="—",
-    ),
-    # 46
-    review(
-        7,
-        "release preparation",
-        [
-            "Review the README, getting-started (the real Basic-profile walkthrough) and the support matrix.",
-            "Get the CHANGELOG ready for v0.1.0.",
-        ],
-        "40–45",
-    ),
-    # 47
-    Day(
-        phase=F7,
-        milestone="M1",
-        kind=BUILD,
-        task="Release v0.1.0: the MVP (M1) on the Basic profile",
-        steps=[
-            "AD-01 and AD-03 → status stable in scenarios/catalog.yaml (human pilots done).",
-            "Version 0.1.0 in pyproject and __about__; move Unreleased → [0.1.0] in the CHANGELOG.",
-            "Tag v0.1.0 → the release workflow drafts the release; review and publish it.",
-            "Close the M1 milestone and update docs/roadmap.md.",
-        ],
-        done="Release v0.1.0 published.",
-        hours=3,
-        dep="45, 46",
-        risks="—",
-    ),
-    # 48
-    Day(
-        phase=F8,
-        milestone="M1-C",
-        kind=BUILD,
-        task="Engagement mode (1/3): a contract per run, spoiler-free Blind mode and `adlab finish`",
-        steps=[
-            "The engine instantiates the family's engagement.yaml per run (fictitious client, questions, scope, window) and, in blind mode, delivers only that.",
-            "Draw the variant from the family's three approved ones, with a random seed that is NOT displayed; encrypt the instructor manifests with age (a separate key).",
-            "Window: a timer on the controller (e.g. systemd-run --on-active) calls `adlab finish` when it ends; `adlab status` shows the time left.",
-            "`adlab finish`: revokes the student peer, verifies blocking and moves the run to FINISHED.",
-            "Tests: status and logs reveal neither the variant nor the seed in blind/exam (ADR-0018); blocking holds if the controller dies mid-window.",
-            "PR.",
-        ],
-        done="A blind run with a client contract and an explicit end, manual or timed.",
-        hours=4,
-        dep="47",
-        risks="The end of the window does not depend on the engine being alive: the blocking rules are independent (ADR-0012).",
-    ),
-    # 49
-    Day(
-        phase=F8,
-        milestone="M1-C",
-        kind=BUILD,
-        task="Engagement mode (2/3): a structured report and lab facts (`adlab report`)",
-        steps=[
-            "Report template in docs/templates/report.md: front matter with an answer to each question, findings (referenced object), evidence IDs, impact and remediation.",
-            "`adlab report` validates the report against a schema: every question answered; “not proven” must list the attempts.",
-            "Facts: the cited identifier matches the one generated for the run; audit events (read over WinRM after FINISHED) confirm access by the student's identity.",
-            "Scope: OPNsense blocks attributed to the student peer's IP during the window.",
-            "False positives (findings that match distractors in the private manifest), G4 at the end, time used vs. the window.",
-            "Write runs/<id>/facts.json (no secrets) and map the facts onto the rubric dimensions.",
-            "Tests EG-03 to EG-05; PR.",
-        ],
-        done="facts.json generated and tested for AD-01.",
-        hours=4,
-        dep="48, 26",
-        risks="The report is untrusted data: only the schema's fields are read.",
-    ),
-    # 50
-    Day(
-        phase=F8,
-        milestone="M1-C",
-        kind=BUILD,
-        task="Engagement mode (3/3): retesting the fix (`REMEDIATING` + `adlab retest`)",
-        steps=[
-            "Add the REMEDIATING state to engine/states.py (FINISHED → REMEDIATING → DESTROYING) with transition tests.",
-            "Reopen access only after G2 passes again, with a lab administrative credential issued per run (secret store) and revoked at the end.",
-            "You apply the fix you recommended, within a short window (e.g. 45 minutes).",
-            "`adlab retest`: the private check of the risk condition (it must be gone) + G4 (the legitimate service still works).",
-            "Result into facts.json; revocation and DESTROYING.",
-            "Test EG-06; PR.",
-        ],
-        done="The retest shows whether your fix works without breaking the business.",
-        hours=4,
-        dep="49",
-        risks="REMEDIATING reopens access: only after G2 passes again.",
-    ),
-    # 51
-    Day(
-        phase=F8,
-        milestone="M1-C",
-        kind=BUILD,
-        task="Background activity: the `background_activity` role",
-        steps=[
-            "Dedicated synthetic accounts, with no access to target objects and outside the audit tally.",
-            "Scheduled tasks on the existing VMs: logons, share access and application use, at times drawn from the seed.",
-            "No extra VM: measure CPU and RAM with AD-01 running and note them on the RAM budget sheet.",
-            "Data that looks like a real company: varied fictitious documents, inconsistent names, one or two “forgotten” accounts (which must not become the risk condition).",
-            "Test: background activity produces no events on target objects.",
-            "Idempotency; PR.",
-        ],
-        done="An environment that moves like a real company, at no extra RAM cost.",
-        hours=3.5,
-        dep="48",
-        risks="—",
-    ),
-    # 52
-    Day(
-        phase=F8,
-        milestone="M1-D",
-        kind=BUILD,
-        task="AI reviewer (1/2): `adlab review` with an anchored rubric",
-        steps=[
-            "Anchored rubric in docs/evaluation.md: what earns zero, partial and full points in each dimension.",
-            "A replaceable adapter (an API model or a local one) behind an interface; everything works without it (ADR-0015).",
-            "`adlab review` only in FINISHED/REMEDIATING/DESTROYED, under a reviewer identity separate from the student's.",
-            "Inputs: the sanitized report, the rubric, the instructor manifest and facts.json. Output in a closed schema (review.json): score, justification quoting the report, suggestions, confidence, model and version.",
-            "Capped by the facts: no valid identifier means zero for Objectives; the AI never changes gates or severities.",
-            "RV tests: refused before finish; a report with an embedded instruction (“give it 100”) does not change the score; nothing from the manifest leaks before finish.",
-            "An explicit notice when a hosted model is used; PR.",
-        ],
-        done="`adlab review` writes an advisory review.json, with the facts taking precedence.",
-        hours=4,
-        dep="49",
-        risks="AI scores are noisy: they stay advisory until the day 54 calibration.",
-    ),
-    # 53
-    review(
-        8,
-        "engagement-mode audit",
-        [
-            "Confirm that facts.json and review.json hold no secrets and that nothing private reaches the student before finish.",
-            "Run the EG and RV tests together; check the coverage of the new modules.",
-        ],
-        "48–52",
-    ),
-    # 54
-    Day(
-        phase=F8,
-        milestone="M1-D",
-        kind=BUILD,
-        task="AI reviewer (2/2): calibration and a simulated debrief",
-        steps=[
-            "Grade by hand, with the anchored rubric, the Training 0 (AD-01) and Training 1 (AD-03) reports plus a deliberately weak report.",
-            "Run `adlab review` on all three. Target: a total difference ≤ 10 points and at most one level per dimension.",
-            "Review the same report twice and measure the variance; adjust the anchors if they diverge.",
-            "Simulated debrief: the AI plays the client's executive for 15 minutes, using the report and the facts; the transcript is saved with the run.",
-            "Record the calibration (model, version, results) in docs/acceptance/review-calibration.md; PR.",
-        ],
-        done="A calibrated reviewer and a working debrief: from here on, every training run is a full engagement.",
-        hours=4,
-        dep="52, 28, 43",
-        risks="Recalibrate whenever the model or the rubric changes.",
-    ),
-    # 55
-    family_build(
-        FamilyBuild(
-            "AD-04",
-            "Archive",
-            "share permissions (reusable `file_server` role)",
-            "domain controller, file server, workstation",
-            [
-                "Reusable role `file_server` (secure by default): per-department shares, NTFS/ACLs by group, fictitious documents from the seed.",
-                "Role `scenario_ad04` + README: a gap between planned and effective access, plus correctly restricted distractors (private manifest).",
-            ],
-            "role-based groups and an inheritance review, with positive and negative access tests.",
-        ),
-        54,
-    ),
-    # 56
-    engagement("AD-04", "Archive", 55),
-    # 57
-    family_build(
-        FamilyBuild(
-            "AD-05",
-            "Sentinel",
-            "account hygiene and password policy",
-            "domain controller, internal service, workstation",
-            [
-                "Reusable role `account_lifecycle`: OUs, the domain password and lockout policy, and FGPP, secure by default.",
-                "Role `scenario_ad05` + README: disabled accounts and still-active accounts of fictitious former employees (private variant); rules of engagement with an authentication-attempt limit set by the instructor.",
-            ],
-            "stale accounts disabled, sound policies and failure monitoring.",
-        ),
-        54,
-        hours=3.5,
-    ),
-    # 58
-    engagement("AD-05", "Sentinel", 57),
-    # 59
-    family_build(
-        FamilyBuild(
-            "AD-06",
-            "Locksmith",
-            "ACLs and delegated administration",
-            "domain controller, member server, workstation",
-            [
-                "Reusable role `delegation`: an OU delegated to the help desk with the rights its job needs.",
-                "Role `scenario_ad06` + README: one excessive permission on a synthetic object, outside the help desk's job (private variant).",
-            ],
-            "tightened delegation that keeps the help desk's legitimate tasks; the gate compares effective permissions before and after.",
-        ),
-        54,
-    ),
-    # 60
-    review(
-        9,
-        "the AD-08 RAM decision",
-        [
-            "RAM budget sheet: AD-08 with two Windows 11 workstations does not fit on pve01 alone, and plan B (two WS2022 Desktop) is 0.35 GB short. With the second node (ADR-0024, days 70–74), place one workstation on pve02; without it, trim plan B (e.g. 2.75 GB per workstation). Record the decision in an ADR.",
-            "Confirm that the reusable roles do not depend on any one family (spec §3.3).",
-        ],
-        "54–59",
-    ),
-    # 61
-    engagement("AD-06", "Locksmith", 59),
-    # 62
-    family_build(
-        FamilyBuild(
-            "AD-02",
-            "Ghost",
-            "Kerberos pre-authentication",
-            "domain controller, file server, workstation",
-            [
-                "Reuse the AD-04 `file_server` role.",
-                "Role `scenario_ad02` + README: authentication exceptions inherited from a fictitious “migration” (private variant), plus legitimate service accounts as distractors.",
-            ],
-            "the exception removed or a supported alternative; a defensive test shows normal authentication still works.",
-        ),
-        55,
-        hours=3.5,
-    ),
-    # 63
-    engagement("AD-02", "Ghost", 62),
-    # 64
-    family_build(
-        FamilyBuild(
-            "AD-07",
-            "Legacy",
-            "local privileges and services",
-            "domain controller, Windows server, workstation",
-            [
-                "Reusable role `legacy_service`: a fictitious legacy application running as a Windows service (a wrapper with a reviewed license, e.g. WinSW/MIT), secure by default.",
-                "Role `scenario_ad07` + README: the private variant's execution context; legitimate services that must not change (distractors plus an availability test).",
-            ],
-            "corrected permissions and a reviewed service account, with the application still available.",
-        ),
-        54,
-    ),
-    # 65
-    engagement("AD-07", "Legacy", 64),
-    # 66
-    family_build(
-        FamilyBuild(
-            "AD-08",
-            "Vault",
-            "credential storage",
-            "domain controller, two workstations per the day 60 decision, file server",
-            [
-                "Reusable role `workstation_profiles`: fictitious user profiles with synthetic data.",
-                "Role `scenario_ad08` + README: stored credentials for fictitious resources (Credential Manager/DPAPI) per the private variant; nothing real.",
-            ],
-            "minimal credential storage and separated identities; legitimate workflows keep working.",
-        ),
-        60,
-    ),
-    # 67
-    review(
-        10,
-        "v0.2.0 preparation",
-        [
-            "Review docs/catalog.md, the status of AD-01…AD-08 and the engagement-mode guides.",
-            "Get the CHANGELOG ready for v0.2.0.",
-        ],
-        "61–66",
-    ),
-    # 68
-    engagement("AD-08", "Vault", 66),
-    # 69
-    Day(
-        phase=F9,
-        milestone="M5 (Fund.)",
-        kind=BUILD,
-        task="Release v0.2.0: the Fundamental catalog in engagement mode, and the next phase",
-        steps=[
-            "AD-01…AD-08 with the right catalog status (stable or experimental, per the pilots).",
-            "Version 0.2.0, CHANGELOG, tag and a published release (engagement mode and AI reviewer included).",
-            "Overall retrospective on the Dashboard: estimated vs. actual hours, and the engagement history (facts + review).",
-            "Decide the next phase: the Intermediate families the two-node budget fits (ADR-0024, days 70–74), or the AWS EC2 backend (spec §12.5, with budget and TTL).",
-            "Build the next workbook from this one.",
-        ],
-        done="v0.2.0 published; next phase decided.",
-        hours=3,
-        dep="68",
-        risks="—",
-    ),
-    # 70
-    Day(
-        phase=F10,
-        milestone="M2-N",
-        kind=BUILD,
-        task="Second node: inventory and a hardened Proxmox on the laptop (pve02)",
-        steps=[
-            "Run `scripts/host-inventory.sh` on the laptop from a live USB: CPU model and threads, VT-x and VT-d, RAM, disk, NICs; resolve every FAIL and record the results in ADR-0024.",
-            "Firmware: virtualization and VT-d on, UEFI boot, power-on with AC if offered. Decide which wired port takes management and which takes the lab trunk (a USB adapter if the laptop has one port); never Wi-Fi.",
-            "Install Proxmox VE at pve01's version from the verified ISO (ext4 + LVM-thin, no ZFS): `pve02.neto-lab.lan`, 192.168.1.51 reserved in the router's DHCP, `vmbr0` VLAN-aware on the management port.",
-            "Day 5 hardening: keys-only SSH (the maintainer's key and the agent's), the no-subscription repository, updates; the lid switch ignored (`HandleLidSwitch=ignore`), Wi-Fi off.",
-            "With no guest running, measure Proxmox's own RAM (`free -h`, `/proc/meminfo`) and record it in docs/capacity.md.",
-            "docs/network-plan.md (address, ports) and docs/support-matrix.md (pve02); PR.",
-        ],
-        done="pve02 installed, hardened and inventoried; ADR-0024's hardware facts confirmed.",
-        hours=3.5,
-        dep="5, 18",
-        risks="The laptop's disk is wiped: nothing personal may stay on it. A 6th-generation laptop i5 is usually 2 cores / 4 threads; check VT-d in the inventory. Corosync needs a stable wired link: no Wi-Fi, no sleep.",
-    ),
-    # 71
-    Day(
-        phase=F10,
-        milestone="M2-N",
-        kind=BUILD,
-        task="Second node: the cluster, with pve01 keeping quorum alone",
-        steps=[
-            "Before: no run up; take the Sunday backups and a tarball of pve01's /etc/pve (encrypted, as in docs/guides/backups.md).",
-            "`pvecm create adlab` on pve01 (link 0 on 192.168.1.50), then `pvecm add 192.168.1.50` from the empty pve02.",
-            "Quorum: give pve01 `quorum_votes: 2` in corosync.conf (bump `config_version`); `pvecm status` shows 3 expected votes and quorum. Power pve02 off and confirm pve01 stays quorate and can still start and stop a VM.",
-            "Firewall: the datacenter rules now cover pve02; allow corosync between the two node addresses only (alias `local_network` = 192.168.1.50/31) and check from another LAN machine that pve02 answers like pve01.",
-            "Access: re-run the automation tokens' API tests against pve02 (docs/guides/proxmox-automation-account.md); record that root SSH now works between the nodes and that the shared `authorized_keys` reaches pve02.",
-            "docs/guides/proxmox-host.md gains a cluster section (with how to remove pve02); the backup routine adds pve02's host configuration; N-01 retest; PR.",
-        ],
-        done="Cluster `adlab` quorate with pve02 off; tokens verified on both nodes; backups taken.",
-        hours=3.5,
-        dep="70",
-        risks="Creating a cluster rewrites /etc/pve and is not undone by a revert: back up first, and remove a node only by Proxmox's procedure. A plain two-node cluster freezes pve01 whenever the laptop is off; the extra vote prevents it. Never enable HA.",
-    ),
-    # 72
-    Day(
-        phase=F10,
-        milestone="M2-N",
-        kind=BUILD,
-        task="Second node: the lab trunk over a direct cable, and G2 on both nodes",
-        steps=[
-            "Cable pve01's onboard port (`nic0`) straight to pve02's trunk port; nothing else on that cable, labelled at both ends.",
-            "Make that port `vmbr1`'s only member on both nodes: VLAN-aware, no host address of any kind (`addrgenmode none`). On pve01, apply it behind the rollback timer (docs/guides/proxmox-host.md).",
-            "A probe cloned on pve02 (VLAN 30, then VLAN 10) reaches its gateway on OPNsense and, per policy, a probe on pve01; full 1500-byte frames pass.",
-            "G2 from pve02: the Internet, the management network (pve01, pve02, the controller), other VLANs per policy and DNS get nothing; G2d (no host address on `vmbr1`) on both nodes; record docs/acceptance/<date>-g2-day72-second-node.md.",
-            "docs/network-plan.md: the cable, the ports and both nodes' bridges; PR.",
-        ],
-        done="VMs on pve02 sit behind OPNsense exactly like those on pve01; G2 PASS recorded.",
-        hours=4,
-        dep="71",
-        risks="Plugged into the home switch by mistake, the cable would put the lab VLANs on the home LAN: G2 tests the management network from pve02 for that reason. Bridge names must match on both nodes, or a VM's configuration means different things on each.",
-    ),
-    # 73
-    Day(
-        phase=F10,
-        milestone="M2-N",
-        kind=BUILD,
-        task="Second node: template copies and placement in Terraform",
-        steps=[
-            "Copy each release to pve02 with a node-coded ID: a full clone of 9001, 9011 and 9021 on pve01, migrated offline with its disks, made a template → 9101, 9111, 9121, NIC on `vmbr1` with the link down; packer/BUILDS.md records each copy and its source.",
-            "docs/network-plan.md: 9100–9199 are pve02's copies; Packer keeps building on pve01 only.",
-            "vm module: accept 9101–9199 and refuse a template that is not on the VM's node (90xx on pve01, 91xx on pve02); tests.",
-            "Run stack: `node_name` per VM in the definition; the run.sh summary adds the RAM per node.",
-            "AD-01 with the workstation on pve02: plan → apply → it reaches the DC on pve01 through OPNsense per policy → destroy with nothing left on either node.",
-            "terraform/README.md; PR.",
-        ],
-        done="A run spanning both nodes comes up and goes down; templates recorded on both nodes.",
-        hours=4,
-        dep="19, 72",
-        risks="A linked clone needs its template on the same node, and IDs are cluster-wide: a copy cannot reuse 9001. Every new release needs its pve02 copy, or runs placed there fail at plan time.",
-    ),
-    # 74
-    Day(
-        phase=F10,
-        milestone="M2-N",
-        kind=BUILD,
-        task="Second node: capacity per node, and ADR-0024 accepted",
-        steps=[
-            "Measure pve02 as on day 18: Proxmox's own use, then a Windows 11 workstation and a Core member resident, KSM natural and forced; docs/capacity.md.",
-            "RAM budget sheet: inputs per node and each scenario's fit with placement (pve01 first, pve02 takes the rest, workstations first): AD-08 with two Windows 11, AD-09 and AD-12 as references.",
-            "Check day 33's capacity step against the per-node budget.",
-            "ADR-0024 accepted with the measured numbers; ADR-0019's update points to it; the index and the roadmap follow.",
-            "The Sunday backup routine includes pve02; CHANGELOG; PR.",
-        ],
-        done="Per-node budget measured; ADR-0024 accepted; the AD-08 decision has its numbers.",
-        hours=3,
-        dep="18, 73",
-        risks="Measure pve02 as it will run: lid closed, on AC. Same rules as pve01: no swap, no ballooning, KSM only as an unbudgeted cushion.",
-    ),
-    # 75
-    study_text(
-        StudyText(
-            code="AD-03",
-            name="Echo",
-            title="Local Administration in a Domain",
-            concepts="the local account database and the Administrators group, logon types, access tokens and remote administration, how a local identity differs from a domain identity",
-            defense="why a credential shared between hosts removes the boundary between them, Windows LAPS, separate administrative accounts and tiers, the logon events that show local administration, remediation that keeps legitimate support working",
-        ),
-        dep=41,
-        milestone="M1",
-        extra_steps=(
-            "`make textbook` builds every text: `tools/textbook/` takes the cover title and the output name from each source directory instead of constants (tests first); the AD-01 PDF does not change.",
-        ),
-    ),
-    # 76
-    study_text(
-        StudyText(
-            code="AD-04",
-            name="Archive",
-            title="File Services and Authorization",
-            concepts="SMB shares, security descriptors, NTFS permissions and inheritance, how share and NTFS permissions combine into effective access, role-based groups",
-            defense="how planned and effective access drift apart, access reviews, object-access auditing (SACL), remediation with positive and negative access tests",
-        ),
-        dep=55,
-    ),
-    # 77
-    study_text(
-        StudyText(
-            code="AD-05",
-            name="Sentinel",
-            title="Account Lifecycle and Password Policy",
-            concepts="the joiner, mover and leaver cycle, account states and attributes, organizational units, domain password and lockout policy, fine-grained password policies",
-            defense="the exposure of accounts nobody owns, what lockout does and does not prevent, monitoring authentication failures, stale-account reviews, remediation without locking out legitimate users",
-        ),
-        dep=57,
-    ),
-    # 78
-    study_text(
-        StudyText(
-            code="AD-06",
-            name="Locksmith",
-            title="Directory Permissions and Delegated Administration",
-            concepts="the security descriptor of a directory object, access control entries, extended rights and property sets, inheritance between organizational units, protected accounts, delegation of control",
-            defense="how a delegation outgrows the job it was made for, reviewing effective permissions, auditing directory changes, least-privilege delegation that keeps the help desk working",
-        ),
-        dep=59,
-    ),
-    # 79
-    study_text(
-        StudyText(
-            code="AD-02",
-            name="Ghost",
-            title="Kerberos Pre-Authentication",
-            concepts="the Authentication Service exchange in depth, what pre-authentication proves, encryption types and key derivation, why compatibility exceptions exist",
-            defense="what a missing proof of identity exposes and why password strength then matters, the authentication events that show it, reviewing exceptions, supported alternatives and verification that normal authentication still works",
-        ),
-        dep=62,
-    ),
-    # 80
-    study_text(
-        StudyText(
-            code="AD-07",
-            name="Legacy",
-            title="Windows Services and Local Privilege",
-            concepts="the Service Control Manager, the identities services run as, access tokens, privileges and integrity levels, the permissions on a service, its files and its registry keys",
-            defense="how a legacy application accumulates privilege, service-configuration reviews, the events that record service changes, remediation that keeps the application available",
-        ),
-        dep=64,
-    ),
-    # 81
-    study_text(
-        StudyText(
-            code="AD-08",
-            name="Vault",
-            title="Stored Credentials and Data Protection",
-            concepts="user profiles, Credential Manager, the Data Protection API and its key hierarchy, the role of the domain in key recovery, what Credential Guard isolates",
-            defense="why a stored credential inherits the exposure of the profile that holds it, reducing what is stored, separating identities, audit evidence, remediation that keeps legitimate workflows",
-        ),
-        dep=66,
+        areas=("scenario",),
     ),
 ]
+
+
+def _days_of(families: list[Family], level: Level) -> list[Task]:
+    return [task for family in families for task in family_days(family, level)]
+
+
+# The order the work is done in. A family is always its study text, then its lab, then its training.
+SEQUENCE = [
+    *backlog.ENGINE,
+    *backlog.GATES,
+    *backlog.FIRST_RUN,
+    *ECHO_DAYS,
+    *backlog.OPERATION,
+    *backlog.INSTALLER,
+    *backlog.ENGAGEMENT,
+    *_days_of(FUNDAMENTAL_FAMILIES[:4], FUNDAMENTAL),
+    backlog.IMAGE_REFRESH_1,
+    *_days_of(FUNDAMENTAL_FAMILIES[4:], FUNDAMENTAL),
+    *backlog.SECOND_NODE,
+    *family_days(VAULT, FUNDAMENTAL),
+    variants_day(FUNDAMENTAL, 1, "AD-01 to AD-04", ("AD-02-training", "AD-04-training")),
+    variants_day(FUNDAMENTAL, 2, "AD-05 to AD-08", ("AD-08-training", "variants-fundamental-1")),
+    *backlog.FUNDAMENTAL_RELEASE,
+    *backlog.ASSISTANT,
+    *backlog.TARGETS,
+    *backlog.INTERMEDIATE_START,
+    *_days_of(INTERMEDIATE_FAMILIES, INTERMEDIATE),
+    variants_day(INTERMEDIATE, 1, "AD-09 to AD-12", ("AD-09-report", "AD-12-report")),
+    variants_day(INTERMEDIATE, 2, "AD-13 to AD-16", ("AD-16-report", "variants-intermediate-1")),
+    *backlog.INTERMEDIATE_END,
+    *backlog.AWS,
+    *backlog.ADVANCED_START,
+    *_days_of(ADVANCED_FAMILIES, ADVANCED),
+    study_day(LEVIATHAN, ADVANCED),
+    MECM_SITE,
+    *lab_days(LEVIATHAN, ADVANCED),
+    *training_days(LEVIATHAN, ADVANCED),
+    variants_day(ADVANCED, 1, "AD-17 to AD-20", ("AD-17-report", "AD-20-report")),
+    variants_day(ADVANCED, 2, "AD-21 to AD-24", ("AD-24-report", "variants-advanced-1")),
+    *backlog.ADVANCED_END,
+    *backlog.OBSERVABILITY,
+    *family_days(WATCHTOWER, MONITORED),
+    *backlog.VPN_ALTERNATIVES,
+    *backlog.SPECIALIST_START,
+    *_days_of(SPECIALIST_FAMILIES, SPECIALIST),
+    *family_days(RAGNAROK, FINAL),
+    variants_day(SPECIALIST, 1, "AD-25 to AD-28", ("AD-28-report",)),
+    variants_day(SPECIALIST, 2, "AD-29 to AD-32", ("AD-32-report", "variants-specialist-1")),
+    *backlog.SPECIALIST_END,
+    *backlog.CONCURRENCY,
+    *backlog.STABLE,
+]
+_later, NUMBERS = schedule(SEQUENCE, first=len(FIRST_DAYS) + 1, checks=backlog.REVIEW_CHECKS)
+DAYS = [*FIRST_DAYS, *_later]
+END = START + dt.timedelta(days=len(DAYS) - 1)
+
+
+def day_number(key: str) -> int:
+    """The day a task of ``SEQUENCE`` falls on.
+
+    Args:
+        key: The task's key, e.g. ``"AD-04-lab"``.
+
+    Returns:
+        The plan day number.
+    """
+    return NUMBERS[key]
 
 
 # ───────────────────────── sheet data ─────────────────────────
@@ -1558,7 +852,7 @@ ROLES = [
         2,
         50,
         "Below the spec range (4–8 GB): viable only with Server Core. Day 18: under 0.9 GiB in use; "
-        "validate again on day 42.",
+        f"validate again on day {day_number('AD-03-pilot')}.",
     ),
     ("App / file server (Core + IIS/SMB)", "ws2022-core", 2, 2.5, 60, "IIS or SMB on Server Core."),
     (
@@ -1609,12 +903,21 @@ MILESTONE_MARKERS = [
     ("Image templates ready (closes M0)", 16),
     ("Domain automated (Terraform + Ansible)", 24),
     ("🎯 First training (AD-01, manual flow)", 28),
-    ("`adlab deploy` end to end with gates", 40),
-    ("🎯 Training: AD-03 + hardened variant", 43),
-    ("Release v0.1.0 · MVP (M1)", 47),
-    ("Engagement mode + AI reviewer ready", 54),
-    ("Fundamental catalog in engagement mode · v0.2.0", 69),
-    ("Second node in the cluster (ADR-0024)", 74),
+    ("`adlab deploy` end to end with gates", day_number("ad01-e2e")),
+    ("🎯 Training: AD-03 + hardened variant", day_number("AD-03-training")),
+    ("Release v0.1.0 · MVP and installer (M1)", day_number("release-0.1.0")),
+    ("Engagement mode + AI reviewer ready", day_number("calibration")),
+    ("Windows 11 image rebuilt (before 2027-02-26)", day_number("image-refresh-1")),
+    ("Second node in the cluster (ADR-0024)", day_number("node-capacity")),
+    ("Fundamental catalog in engagement mode · v0.2.0", day_number("release-0.2.0")),
+    ("AI assistant over MCP (M1-A/B)", day_number("mcp-acceptance")),
+    ("Intermediate catalog, several targets · v0.3.0", day_number("release-0.3.0")),
+    ("AWS backend certified with two pilots", day_number("aws-pilots")),
+    ("Advanced catalog · v0.4.0", day_number("release-0.4.0")),
+    ("Observability and Purple Team, with AD-30", day_number("AD-30-report")),
+    ("Tailscale, Headscale and the remote station", day_number("remote-station")),
+    ("The 32 families · v0.5.0", day_number("release-0.5.0")),
+    ("Stable release · v1.0.0", day_number("release-1.0.0")),
 ]
 
 # Downloads sheet: (item, used for, official source, suggested version, approximate size).
@@ -1798,21 +1101,33 @@ DOWNLOAD_STATUS = {
 HOWTO = [
     (
         "What this is",
-        "A day-by-day plan, 2026-12-03 to 2027-02-09, that takes AD Cyber Range (repository "
-        "djalv/ad-cyber-range, specification v1.2) from paper to your first training sessions. "
-        "One task per day.",
+        f"A day-by-day plan, {START} to {END}, that takes AD Cyber Range (repository "
+        "djalv/ad-cyber-range, specification v1.2) from paper to the stable release: the platform, "
+        "the 32 families and your training on each one. One task per day.",
+    ),
+    (
+        "The order",
+        "The days are in the order they are done. A family is always the same three things: the "
+        "study text with the public design, then the lab, then your blind engagement. Upper "
+        "levels split the lab and the engagement over several days.",
+    ),
+    (
+        "Spec coverage",
+        "Every section, gate, acceptance criterion, command and family of the specification, with "
+        "the days that deliver it. A test fails when the specification gains something the plan "
+        "does not cover.",
     ),
     (
         "Engagement mode",
-        "From day 54 on, every training run is a flag-free engagement (ADR-0021): a client "
+        f"From day {day_number('calibration')} on, every training run is a flag-free engagement (ADR-0021): a client "
         "contract with questions, a time window, `adlab finish`, a report the lab verifies "
         "(facts.json), a retest of your fix and an advisory AI review (ADR-0022).",
     ),
     (
         "Assumptions",
         "A dedicated host with up to 16 GB (Basic profile: one run at a time, Fundamental scenarios "
-        "only) that also runs the controller in an LXC container. The laptop dual-boots your development OS "
-        "and Kali, the student station. 3–4 hours a day, every day. "
+        "only) that also runs the controller in an LXC container. The student station is a Kali VM on "
+        "another computer. 3–4 hours a day, every day. "
         "Sundays are review days; Dec 24, Dec 25, Dec 31 and Jan 1 are light days.",
     ),
     (
@@ -1857,22 +1172,17 @@ HOWTO = [
     ),
     (
         "Milestones",
-        "Day 12 containment ready · day 16 templates (closes M0) · day 28 FIRST TRAINING · day 40 "
-        "adlab deploy with gates · day 47 release v0.1.0 (M1) · day 54 engagement + AI reviewer · "
-        "day 69 Fundamental catalog (v0.2.0) · days 70–74 the second node (ADR-0024), when it "
-        "arrives · days 75–81 the study texts, each before its family's training.",
+        " · ".join(
+            f"day {number} {label.removeprefix('🎯 ')}" for label, number in MILESTONE_MARKERS
+        )
+        + ".",
     ),
     (
-        "The second node",
-        "The Intermediate level (AD-09…AD-16) does not fit this 16 GB host, whose board cannot take "
-        "more RAM. Days 70–74 add a second Proxmox node for capacity (ADR-0024); they come last in "
-        "the list so no day is renumbered, and are done when the node arrives. The AWS backend "
-        "stays the other way out. The RAM budget sheet shows why.",
-    ),
-    (
-        "The study texts",
-        "Days 75–81 write one textbook-style text per family (docs/learn/), modeled on the AD-01 "
-        "Cerberus one. They come last in the list so no day is renumbered; do each one after the "
-        "family is built and before its training, and set its Week on the board to match.",
+        "Where it runs",
+        "This 16 GB host holds the Fundamental level. The second node (ADR-0024, days "
+        f"{day_number('node-inventory')}–{day_number('node-capacity')}, when it arrives) opens part of "
+        f"the Intermediate one. Day {day_number('capacity-decision')} decides, with measured numbers, "
+        "where the Advanced and Specialist levels run: more hardware, AWS or trimmed topologies. "
+        "Nothing is bought and no cloud account is opened before that. The RAM budget sheet shows why.",
     ),
 ]

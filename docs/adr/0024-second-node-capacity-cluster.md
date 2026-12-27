@@ -1,6 +1,6 @@
 # ADR 0024 — A second Proxmox node, for capacity only
 
-- **Status:** Proposed (plan day 70 confirms the hardware; day 74 accepts it with measurements)
+- **Status:** Proposed (plan day 87 confirms the hardware; day 92 accepts it with measurements)
 - **Date:** 2026-11-29
 - **Deciders:** Platform maintainer
 
@@ -12,7 +12,7 @@ board stops at 16 GB. After Proxmox, OPNsense, the controller and the margin, a 
 Intermediate level out. ADR-0019 says it gives way when a second host or the AWS backend arrives.
 
 A second host is arriving: a laptop with a 6th-generation Intel Core i5 and **8 GB** of RAM
-(details on plan day 70). Today's design assumes a single node in five places:
+(details on plan day 87). Today's design assumes a single node in five places:
 
 - **The lab bridge.** `vmbr1` has no physical port. A VM on another node could not reach
   OPNsense, the only gateway and the containment boundary (ADR-0007, ADR-0008).
@@ -72,7 +72,7 @@ For carrying the lab VLANs to the second node:
    template that is not on the VM's node.
 5. **A per-node budget, and runs that may span both nodes.** `pve01` keeps its 10.15 GiB.
    `pve02` gets its measured usable RAM, less Proxmox's own use and the same 10% margin (an
-   estimate of 5 GiB, to be measured on day 74). Still one run at a time. Placement fills `pve01`
+   estimate of 5 GiB, to be measured on day 92). Still one run at a time. Placement fills `pve01`
    first, and `pve02` takes what does not fit, workstations first. The engine's capacity check
    (plan day 33) checks each node.
 6. **Access stays as it is, now cluster-wide.** The tokens' ACLs are paths (`/pool/adlab`,
@@ -84,7 +84,7 @@ For carrying the lab VLANs to the second node:
 
 - (+) AD-08 fits with two Windows 11 workstations: a DC, an app server and one workstation on
   `pve01` (8.5 GB), the other workstation on `pve02` (4 GB). Some Intermediate families, AD-09
-  (11 GB) and AD-12 (13.5 GB), also fit on paper with a split; day 74's measurements decide.
+  (11 GB) and AD-12 (13.5 GB), also fit on paper with a split; day 92's measurements decide.
 - (+) Containment does not change shape: one gateway, one policy, and lab traffic between the
   nodes on a wire that touches nothing else.
 - (+) With the laptop off, nothing changes for `pve01`, which keeps running the Basic profile.
@@ -100,6 +100,6 @@ For carrying the lab VLANs to the second node:
 - Gates: G2 gains `pve02`'s management address as a negative target. G2d (no host address on
   `vmbr1`) applies to both nodes, and G2 is re-run from a probe on `pve02` before any run uses
   it. N-01 is retested after the cluster forms.
-- Plan: days 70–74 (milestone "M2-N — Second node"), done when the laptop arrives, outside the
-  baseline order. This is the first step of the roadmap's portability milestone M2 (a single
+- Plan: days 87–92 (milestone "M2-N — Second node"), before AD-08 in the plan and done when
+  the laptop arrives. This is the first step of the roadmap's portability milestone M2 (a single
   multi-node cluster).

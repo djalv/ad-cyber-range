@@ -5,7 +5,7 @@ of the `adlab` package and never run on lab machines.
 
 | Generator | Source of truth | Produces |
 |---|---|---|
-| `python -m tools.planning workbook` (`make plan`) | `tools/planning/plan.py` | `docs/planning/AD-Cyber-Range_Daily-Plan.xlsx` |
+| `python -m tools.planning workbook` (`make plan`) | `tools/planning/plan.py`, with `backlog.py`, `families.py` and `coverage.py` | `docs/planning/AD-Cyber-Range_Daily-Plan.xlsx` |
 | `python -m tools.planning labels\|milestones\|issues` | `tools/planning/issues.py` + `plan.py` | Labels, milestones and one issue per non-light day |
 | `python -m tools.planning sync [DAY ...]` (`make plan-sync`) | `plan.py` | Rewrites issue titles and bodies that drifted from the plan |
 | `python -m tools.planning project` | `tools/planning/project.py` + `plan.py` | The "AD Cyber Range" GitHub Project: fields, views, items |
@@ -19,7 +19,16 @@ everything from the repository root.
 
 ## Changing the plan
 
-1. Edit the day in `tools/planning/plan.py`. It is data: one `Day` per plan day.
+Days 1 to 33 are done and written out in `tools/planning/plan.py`. The rest is `SEQUENCE`, a list
+of tasks in the order they are done: the platform's are in `backlog.py`, and the families' are
+generated from their data in `families.py` (study text, then lab, then training). Tasks have keys
+instead of numbers; `model.py` numbers them, puts a review on every Sunday and turns what each one
+needs into day numbers. `coverage.py` ties the specification to the tasks, and the tests fail when
+a section, criterion, command or open day is missing from it.
+
+1. Edit the task, or add one where it belongs in the list, and point `coverage.py` to it. Adding or
+   moving a task renumbers the days after it: rename their issues before `sync` runs, since issues
+   are matched by the number in their title.
 2. `make plan` regenerates the workbook; commit it with the change.
 3. `make plan-sync` lists the issues that now differ from the plan; `make plan-sync APPLY=1`
    updates them. Issues with ticked steps are never overwritten: the ticks are your progress
@@ -65,7 +74,7 @@ have tests in `tests/tools/`. The exceptions, all declared in `pyproject.toml`, 
 
 - `print` (T201): they are command-line programs that report progress.
 - Typographic characters (RUF001): the documents they write use real dashes, quotes and signs.
-- Long lines (E501) in `plan.py` and the specification chapters: one plan step or paragraph per
+- Long lines (E501) in the plan's content modules and the specification chapters: one plan step or paragraph per
   line reads and diffs better than wrapped prose; the chapters also exceed the statement limit
   (PLR0915) because each is a single story of flowables.
 - `tools/planning/github.py` may start a process (TID251): it is the only module that calls the

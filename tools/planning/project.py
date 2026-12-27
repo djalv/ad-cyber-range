@@ -15,13 +15,15 @@ import re
 
 from tools.planning import plan
 from tools.planning.github import JSON, GitHub
-from tools.planning.issues import TITLE_PATTERN
+from tools.planning.issues import existing_issues, milestones
 
 TITLE = "AD Cyber Range"
+END = plan.END
+ISSUE_DAYS = [n for n, day in enumerate(plan.DAYS, start=1) if day.kind != plan.LIGHT]
 SHORT_DESCRIPTION = (
-    "Daily build and training plan: 77 tasks from 2026-12-03 to 2027-02-21 across five milestones."
+    f"Build and training plan for the whole specification: {len(ISSUE_DAYS)} tasks from "
+    f"{plan.START} to {END}, in {len(milestones())} milestones."
 )
-END = dt.date(2027, 2, 21)
 
 # (name, color, description, GitHub default it replaces). Keeping the default option ids keeps
 # the built-in "item closed" and "pull request merged" workflows landing on Done.
@@ -32,21 +34,16 @@ STATUS_OPTIONS = [
     ("Blocked", "RED", "Waiting on something; see the latest issue comment", None),
     ("Done", "GREEN", "Merged and closed", "Done"),
 ]
-PHASE_COLORS = [
-    "GRAY",
-    "BLUE",
-    "GREEN",
-    "YELLOW",
-    "ORANGE",
-    "RED",
-    "PINK",
-    "PURPLE",
-    "BLUE",
-    "GREEN",
-    "ORANGE",
-    "YELLOW",
-    "GRAY",
-]
+PHASE_COLORS = dict(
+    zip(
+        plan.PHASES,
+        itertools.chain(
+            ["GRAY"],
+            itertools.cycle(["BLUE", "GREEN", "YELLOW", "ORANGE", "RED", "PINK", "PURPLE"]),
+        ),
+        strict=False,
+    )
+) | {plan.ROUTINE: "GRAY"}
 KIND_OPTIONS = [
     ("Build", "BLUE", "Platform construction"),
     ("Training", "GREEN", "Training session or engagement: you as the student"),
@@ -124,13 +121,16 @@ VIEWS = [
 README = """\
 # AD Cyber Range — build and training plan
 
-One issue per plan day, **D01 to D81** (Thu 2026-12-03 → Sun 2027-02-21), generated from
+One issue per plan day, **D01 to D{last}** ({start} → {end}), generated from the same source as
 `docs/planning/AD-Cyber-Range_Daily-Plan.xlsx`. The issue says *what* to do (steps, done-when,
 dependencies, risks); this project says *when* and *where it stands*. The four holiday days
-(Dec 24–25, Dec 31–Jan 1) have no issue. Days 70–74, the second node (ADR-0024), come last so
-no day is renumbered: do them when the node arrives and move their **Week** to when you do.
-Days 75–81, the study texts, come last for the same reason: do each one after its family is built
-and before that family's training; their **Week** says when, not their planned date.
+(Dec 24–25, Dec 31–Jan 1) have no issue.
+
+The plan covers the whole specification: the workbook's **Spec coverage** sheet lists every
+section, gate, criterion, command and family with the days that deliver it.
+
+**The days are in the order they are done.** A family is always the same: its **study text** and
+public design, then its **lab**, then your **blind engagement**.
 
 ## Daily routine (3–4 h)
 
@@ -147,25 +147,33 @@ and before that family's training; their **Week** says when, not their planned d
 The review issue closes the week: catch up on anything left in Today or Blocked, take backups,
 update **Actual (h)**, and post a project status update (On track / At risk / Off track).
 
-## Falling behind
+## Falling behind, or ahead
 
-Do not rewrite **Planned date**: it is the baseline. Move unfinished items to the next **Week**
-instead, so the Roadmap shows the slip honestly. Light days and Sunday reviews are the buffer.
+Do not rewrite **Planned date**: it is the baseline, and only a change of the plan itself moves it.
+Move the item to another **Week** instead, so the Roadmap shows the difference honestly.
+
+## Decisions that wait for you
+
+- **Second node (days {node})**: when the laptop arrives. Without it, AD-08 uses plan B.
+- **Capacity (day {capacity})**: where the Advanced and Specialist levels run. Nothing is bought and
+  no cloud account is opened before it.
+- **AWS (days {aws})**: your approval of the budget comes first.
 
 ## Fields
 
 | Field | Meaning |
 |---|---|
 | Status | Backlog → Today → In review → Done, or Blocked |
-| Day | Plan day number (1–81); the issue title starts with it |
-| Planned date | Baseline date from the plan; never edited |
+| Day | Plan day number (1–{last}); the issue title starts with it |
+| Planned date | Baseline date from the plan; never edited by hand |
 | Week | Mon–Sun iteration; week 1 is the short Thu–Sun start. Move this when you slip |
-| Phase | F0 Preparation … F11 Study texts, plus the review routine |
+| Phase | F0 Preparation … F21 Stable release, plus the review routine |
 | Kind | Build, Training or Review |
 | Estimate (h) / Actual (h) | Planned vs. real effort, to calibrate later phases |
 
-Milestones: **M0 Foundation** (Dec 18), **M1 MVP** (Jan 18), **M1-C/D Engagement and AI review**
-(Jan 25), **M5 Fundamental catalog** (Feb 9), **M2-N Second node** (when it arrives).
+## Milestones
+
+{milestones}
 
 ## Views
 
@@ -187,21 +195,24 @@ query($id: ID!) { node(id: $id) { ... on ProjectV2 {
   fields(first: 50) { nodes {
     ... on ProjectV2FieldCommon { id name dataType }
     ... on ProjectV2SingleSelectField { options { id name } }
-    ... on ProjectV2IterationField { configuration { iterations { id title startDate } } }
+    ... on ProjectV2IterationField { configuration {
+      iterations { id title startDate } completedIterations { id title startDate } } }
   } }
 } } }"""
 ITEMS_QUERY = """
-query($id: ID!) { node(id: $id) { ... on ProjectV2 { items(first: 100) { nodes { id
-  content { ... on Issue { number title } }
-  status: fieldValueByName(name: "Status") { ... on ProjectV2ItemFieldSingleSelectValue { name } }
-  week: fieldValueByName(name: "Week") { ... on ProjectV2ItemFieldIterationValue { title } }
-} } } } }"""
-PROGRESS_QUERY = """
-query($id: ID!) { node(id: $id) { ... on ProjectV2 { items(first: 100) { nodes {
-  day: fieldValueByName(name: "Day") { ... on ProjectV2ItemFieldNumberValue { number } }
-  status: fieldValueByName(name: "Status") { ... on ProjectV2ItemFieldSingleSelectValue { name } }
-  actual: fieldValueByName(name: "Actual (h)") { ... on ProjectV2ItemFieldNumberValue { number } }
-} } } } }"""
+query($id: ID!, $after: String) { node(id: $id) { ... on ProjectV2 {
+  items(first: 100, after: $after) { pageInfo { hasNextPage endCursor } nodes { id
+    content { ... on Issue { number title } }
+    day: fieldValueByName(name: "Day") { ... on ProjectV2ItemFieldNumberValue { number } }
+    planned: fieldValueByName(name: "Planned date") { ... on ProjectV2ItemFieldDateValue { date } }
+    phase: fieldValueByName(name: "Phase") { ... on ProjectV2ItemFieldSingleSelectValue { name } }
+    kind: fieldValueByName(name: "Kind") { ... on ProjectV2ItemFieldSingleSelectValue { name } }
+    estimate: fieldValueByName(name: "Estimate (h)") {
+      ... on ProjectV2ItemFieldNumberValue { number } }
+    status: fieldValueByName(name: "Status") { ... on ProjectV2ItemFieldSingleSelectValue { name } }
+    week: fieldValueByName(name: "Week") { ... on ProjectV2ItemFieldIterationValue { title } }
+    actual: fieldValueByName(name: "Actual (h)") { ... on ProjectV2ItemFieldNumberValue { number } }
+  } } } } }"""
 FIELD_SELECTION = "projectV2Field { ... on ProjectV2FieldCommon { name } }"
 # Board status → the workbook's status list (workbook.STATUSES).
 BOARD_TO_WORKBOOK = {
@@ -211,6 +222,27 @@ BOARD_TO_WORKBOOK = {
     "Blocked": "Blocked",
     "Done": "Done",
 }
+
+
+def readme() -> str:
+    """The project's README, with the numbers and dates of the current plan.
+
+    Returns:
+        Markdown.
+    """
+
+    def span(first: str, last: str) -> str:
+        return f"{plan.day_number(first)}–{plan.day_number(last)}"
+
+    return README.format(
+        last=len(plan.DAYS),
+        start=plan.START,
+        end=END,
+        node=span("node-inventory", "node-capacity"),
+        capacity=plan.day_number("capacity-decision"),
+        aws=span("aws-account", "aws-pilots"),
+        milestones="\n".join(f"- **{title}**: {due}" for title, due, _ in milestones()),
+    )
 
 
 def weeks() -> list[dict[str, JSON]]:
@@ -316,12 +348,12 @@ def _wanted_fields() -> list[dict[str, JSON]]:
     phases = [
         {
             "name": phase,
-            "color": PHASE_COLORS[index],
+            "color": PHASE_COLORS[phase],
             "description": "Sunday reviews, every 7 days from day 4"
             if phase == plan.ROUTINE
             else f"Plan days {low}–{high}",
         }
-        for index, (phase, (low, high)) in enumerate(phase_ranges().items())
+        for phase, (low, high) in phase_ranges().items()
     ]
     kinds = [
         {"name": name, "color": color, "description": description}
@@ -379,7 +411,69 @@ def setup_fields(gh: GitHub, project_id: str) -> dict[str, dict[str, JSON]]:
                 selection=FIELD_SELECTION,
             )
             print(f"updated  field {name}: new options")
+        elif name == "Week":
+            extend_weeks(gh, project_id, fields[name], weeks())
     return _fields(gh, project_id)
+
+
+def _iterations(week_field: dict[str, JSON]) -> list[dict[str, JSON]]:
+    configuration = week_field["configuration"]
+    return [*configuration["completedIterations"], *configuration["iterations"]]
+
+
+def extend_weeks(
+    gh: GitHub, project_id: str, field: dict[str, JSON], wanted: list[dict[str, JSON]]
+) -> None:
+    """Add the weeks a longer plan needs, keeping the week each item is in.
+
+    The API replaces the whole list of iterations and gives every one a new id, which empties the
+    field on every item: the items' weeks are read first and written back by title.
+
+    Args:
+        gh: GitHub client.
+        project_id: Project node id.
+        field: The Week field, as the board has it.
+        wanted: The iterations the plan needs.
+    """
+    if {str(w["title"]) for w in wanted} <= {str(it["title"]) for it in _iterations(field)}:
+        return
+    week_of = {
+        str(item["id"]): str(item["week"]["title"])
+        for item in _items(gh, ITEMS_QUERY, project_id)
+        if item["week"]
+    }
+    gh.mutate_many(
+        "updateProjectV2Field",
+        [
+            {
+                "fieldId": field["id"],
+                "iterationConfiguration": {
+                    "startDate": wanted[0]["startDate"],
+                    "duration": 7,
+                    "iterations": wanted,
+                },
+            }
+        ],
+        selection=FIELD_SELECTION,
+    )
+    renewed = {
+        str(it["title"]): str(it["id"]) for it in _iterations(_fields(gh, project_id)["Week"])
+    }
+    gh.mutate_many(
+        "updateProjectV2ItemFieldValue",
+        [
+            {
+                "projectId": project_id,
+                "itemId": item_id,
+                "fieldId": field["id"],
+                "value": {"iterationId": renewed[title]},
+            }
+            for item_id, title in week_of.items()
+        ],
+        selection="clientMutationId",
+        chunk=15,
+    )
+    print(f"updated  field Week: {len(wanted)} weeks, {len(week_of)} items kept theirs")
 
 
 def _options_with_new(wanted: dict[str, JSON], existing: dict[str, JSON]) -> list[JSON]:
@@ -399,113 +493,134 @@ def _options_with_new(wanted: dict[str, JSON], existing: dict[str, JSON]) -> lis
     return options if any("id" not in o for o in options) else []
 
 
-def _plan_issue_ids(gh: GitHub) -> dict[int, str]:
-    data = gh.graphql(
-        """query($login: String!, $repo: String!) {
-      repository(owner: $login, name: $repo) {
-        issues(first: 100, orderBy: {field: CREATED_AT, direction: ASC}) {
-          nodes { id title } } } }""",
-        login=gh.owner,
-        repo=gh.name,
-    )
-    found = {}
-    for issue in data["repository"]["issues"]["nodes"]:
-        match = TITLE_PATTERN.match(str(issue["title"]))
-        if match:
-            found[int(match.group(1))] = str(issue["id"])
-    return found
+def _items(gh: GitHub, query: str, project_id: str) -> list[JSON]:
+    """Every item of the board, page by page."""
+    nodes: list[JSON] = []
+    cursor: dict[str, str] = {}
+    while True:
+        page = gh.graphql(query, id=project_id, **cursor)["node"]["items"]
+        nodes += page["nodes"]
+        if not page["pageInfo"]["hasNextPage"]:
+            return nodes
+        cursor = {"after": str(page["pageInfo"]["endCursor"])}
 
 
-def add_items(gh: GitHub, project_id: str) -> dict[int, str]:
-    """Add every plan issue to the project, keeping the manual order equal to day order.
+def _moves(current: list[str], wanted: list[str]) -> list[tuple[str, str | None]]:
+    """The moves that turn one order into the other, as ``(item, the item before it)``."""
+    order, moves = list(current), []
+    for index, item in enumerate(wanted):
+        if order[index] != item:
+            order.remove(item)
+            order.insert(index, item)
+            moves.append((item, wanted[index - 1] if index else None))
+    return moves
+
+
+def add_items(gh: GitHub, project_id: str) -> dict[int, dict[str, JSON]]:
+    """Add the plan issues the project lacks, and keep the manual order equal to day order.
 
     Args:
         gh: GitHub client.
         project_id: Project node id.
 
     Returns:
-        Plan day → project item id.
+        Plan day → project item, with its field values.
     """
-    issues = _plan_issue_ids(gh)
-    ordered = sorted(issues)
-    added = gh.mutate_many(
+    issues = existing_issues(gh)
+    on_board = {item["content"].get("number") for item in _items(gh, ITEMS_QUERY, project_id)}
+    missing = [d for d in sorted(issues) if issues[d]["number"] not in on_board]
+    gh.mutate_many(
         "addProjectV2ItemById",
-        [{"projectId": project_id, "contentId": issues[d]} for d in ordered],
+        [{"projectId": project_id, "contentId": issues[d]["id"]} for d in missing],
         selection="item { id }",
     )
-    item_of = {d: str(r["item"]["id"]) for d, r in zip(ordered, added, strict=True)}
-    current = gh.graphql(ITEMS_QUERY, id=project_id)["node"]["items"]["nodes"]
-    if [str(item["id"]) for item in current] != [item_of[d] for d in ordered]:
-        # Repositioning is slow server-side: one call per request, and only when out of order.
-        gh.mutate_many(
-            "updateProjectV2ItemPosition",
-            [
-                {"projectId": project_id, "itemId": item_of[d], "afterId": item_of[p]}
-                for p, d in itertools.pairwise(ordered)
-            ],
-            selection="clientMutationId",
-            chunk=1,
-        )
-    print(f"items    {len(item_of)} in day order")
+    items = _items(gh, ITEMS_QUERY, project_id)
+    by_issue = {item["content"].get("number"): item for item in items}
+    item_of = {d: by_issue[issues[d]["number"]] for d in sorted(issues)}
+    wanted = [str(item["id"]) for item in item_of.values()]
+    others = [str(item["id"]) for item in items if str(item["id"]) not in set(wanted)]
+    moves = _moves([str(item["id"]) for item in items], wanted + others)
+    # Repositioning is slow server-side: one call per request, and only for what is out of place.
+    gh.mutate_many(
+        "updateProjectV2ItemPosition",
+        [
+            {"projectId": project_id, "itemId": item} | ({"afterId": after} if after else {})
+            for item, after in moves
+        ],
+        selection="clientMutationId",
+        chunk=1,
+    )
+    print(f"items    {len(item_of)} in day order ({len(missing)} added, {len(moves)} moved)")
     return item_of
 
 
-def _iteration_for(date: dt.date, week_field: dict[str, JSON]) -> str | None:
-    chosen = None
-    for iteration in sorted(
-        week_field["configuration"]["iterations"], key=lambda it: str(it["startDate"])
-    ):
-        if dt.date.fromisoformat(str(iteration["startDate"])) <= date:
-            chosen = str(iteration["id"])
-    return chosen
+def _week_of(date: dt.date) -> str:
+    return next(
+        str(week["title"])
+        for week in reversed(weeks())
+        if dt.date.fromisoformat(str(week["startDate"])) <= date
+    )
 
 
-def _maintainer_values(gh: GitHub, project_id: str) -> dict[str, dict[str, JSON]]:
-    nodes = gh.graphql(ITEMS_QUERY, id=project_id)["node"]["items"]["nodes"]
-    return {str(n["id"]): {"Status": n["status"], "Week": n["week"]} for n in nodes}
+def _changed_values(number: int, item: dict[str, JSON]) -> dict[str, JSON]:
+    """The plan's values an item lacks; Status and Week only when they are empty."""
+    day = plan.DAYS[number - 1]
+    date = plan.START + dt.timedelta(days=number - 1)
+    owned = {
+        "Day": ("day", "number", number),
+        "Planned date": ("planned", "date", date.isoformat()),
+        "Phase": ("phase", "name", day.phase),
+        "Kind": ("kind", "name", day.kind),
+        "Estimate (h)": ("estimate", "number", day.hours),
+    }
+    changed: dict[str, JSON] = {
+        field: value
+        for field, (alias, attribute, value) in owned.items()
+        if (item.get(alias) or {}).get(attribute) != value
+    }
+    if not item.get("status"):
+        changed["Status"] = "Backlog"
+    if not item.get("week"):
+        changed["Week"] = _week_of(date)
+    return changed
 
 
 def set_values(
-    gh: GitHub, project_id: str, fields: dict[str, dict[str, JSON]], item_of: dict[int, str]
+    gh: GitHub,
+    project_id: str,
+    fields: dict[str, dict[str, JSON]],
+    item_of: dict[int, dict[str, JSON]],
 ) -> None:
-    """Write the plan's fields on every item; Status and Week only where they are still empty.
+    """Write the plan's fields where they differ; Status and Week only where they are empty.
 
     Args:
         gh: GitHub client.
         project_id: Project node id.
         fields: Fields by name (from ``setup_fields``).
-        item_of: Plan day → item id.
+        item_of: Plan day → item (from ``add_items``).
     """
-    option = {
+    ids = {
         name: {str(o["name"]): str(o["id"]) for o in fields[name]["options"]}
         for name in ("Status", "Phase", "Kind")
     }
-    owned_by_maintainer = _maintainer_values(gh, project_id)
+    ids["Week"] = {str(it["title"]): str(it["id"]) for it in _iterations(fields["Week"])}
     updates: list[dict[str, JSON]] = []
-    for number, item_id in item_of.items():
-        day = plan.DAYS[number - 1]
-        date = plan.START + dt.timedelta(days=number - 1)
-        values: dict[str, JSON] = {
-            "Day": {"number": number},
-            "Planned date": {"date": date.isoformat()},
-            "Phase": {"singleSelectOptionId": option["Phase"][day.phase]},
-            "Kind": {"singleSelectOptionId": option["Kind"][day.kind]},
-            "Estimate (h)": {"number": float(day.hours)},
-        }
-        current = owned_by_maintainer.get(item_id, {})
-        if not current.get("Status"):
-            values["Status"] = {"singleSelectOptionId": option["Status"]["Backlog"]}
-        if not current.get("Week"):
-            values["Week"] = {"iterationId": _iteration_for(date, fields["Week"])}
-        updates += [
-            {
-                "projectId": project_id,
-                "itemId": item_id,
-                "fieldId": fields[name]["id"],
-                "value": value,
-            }
-            for name, value in values.items()
-        ]
+    for number, item in item_of.items():
+        for name, value in _changed_values(number, item).items():
+            if name in ("Status", "Phase", "Kind"):
+                written: dict[str, JSON] = {"singleSelectOptionId": ids[name][str(value)]}
+            elif name == "Week":
+                written = {"iterationId": ids[name][str(value)]}
+            else:
+                written = {"date" if name == "Planned date" else "number": value}
+            updates.append(
+                {
+                    "projectId": project_id,
+                    "itemId": item["id"],
+                    "fieldId": fields[name]["id"],
+                    "value": written,
+                }
+            )
     gh.mutate_many("updateProjectV2ItemFieldValue", updates, selection="clientMutationId", chunk=15)
     print(f"values   {len(updates)} written")
 
@@ -559,7 +674,7 @@ def describe(gh: GitHub, project_id: str) -> None:
         [
             {
                 "projectId": project_id,
-                "readme": README,
+                "readme": readme(),
                 "shortDescription": SHORT_DESCRIPTION,
                 "public": False,
             }
@@ -583,7 +698,7 @@ def fetch_progress(gh: GitHub) -> dict[int, tuple[str, float | None]]:
         login=gh.owner,
     )
     project = next(p for p in data["user"]["projectsV2"]["nodes"] if p["title"] == TITLE)
-    nodes = gh.graphql(PROGRESS_QUERY, id=project["id"])["node"]["items"]["nodes"]
+    nodes = _items(gh, ITEMS_QUERY, str(project["id"]))
     progress: dict[int, tuple[str, float | None]] = {}
     for node in nodes:
         if not node.get("day"):

@@ -13,6 +13,7 @@ from tools.planning import plan
 from tools.planning.github import JSON, GitHub
 from tools.planning.plan import Day
 
+LONGEST_ROUTINE = 3  # consecutive review and light days: Dec 31, Jan 1 and a Sunday
 AREA = "D4C5F9"
 # name → (color, description)
 LABELS = {
@@ -51,66 +52,37 @@ LABELS_TO_DELETE = [
     "wontfix",
 ]
 
-# (title, due date, description)
-MILESTONES = [
-    (
-        "M0 — Foundation",
-        dt.date(2026, 12, 18),
-        "Host, containment (OPNsense + WireGuard), the Kali station and the image templates. "
-        "Plan days 1–16.",
-    ),
-    (
-        "M1 — MVP",
-        dt.date(2027, 1, 18),
-        "Terraform + Ansible, AD-01 and AD-03, the engine (plan/deploy/destroy/reset), gates, "
-        "preflight, acceptance tests and release v0.1.0. Plan days 17–47 and 75; first training "
-        "on day 28 (2026-12-30).",
-    ),
-    (
-        "M1-C/D — Engagement and AI review",
-        dt.date(2027, 1, 25),
-        "Engagement mode (contract, finish, verified report, retest, background activity) and the "
-        "post-engagement AI reviewer with calibration. Plan days 48–54; ADR-0021 and ADR-0022.",
-    ),
-    (
-        "M5 — Fundamental catalog",
-        dt.date(2027, 2, 9),
-        "AD-02 and AD-04…AD-08 built, taught by a study text and piloted as engagements; release "
-        "v0.2.0. Plan days 55–69 and 76–81.",
-    ),
-    (
-        "M2-N — Second node",
-        dt.date(2027, 2, 14),
-        "A second Proxmox node for capacity (ADR-0024): a hardened pve02, a cluster where pve01 "
-        "keeps quorum, the lab trunk on a direct cable with G2 on both nodes, per-node templates "
-        "and placement, and a per-node budget. Plan days 70–74, done when the node arrives, "
-        "outside the baseline order.",
-    ),
-]
+# title → description; the due date and the plan days come from the plan (``milestones``).
+MILESTONES = {
+    "M0 — Foundation": "Host, containment (OPNsense + WireGuard), the Kali station and the image templates.",
+    "M1 — MVP": "Terraform + Ansible, AD-01 and AD-03, the engine (plan/deploy/destroy/reset/next), gates, preflight, the installer with its TUI, acceptance tests and release v0.1.0.",
+    "M1-C/D — Engagement and AI review": "Engagement mode (contract, finish, verified report, retest, background activity, the six modes) and the post-engagement AI reviewer with calibration. ADR-0021 and ADR-0022.",
+    "M5 — Fundamental catalog": "AD-02 and AD-04…AD-08: study text, lab, then a blind engagement for each; approved variants; release v0.2.0.",
+    "M2-N — Second node": "A second Proxmox node for capacity (ADR-0024): a hardened pve02, a cluster where pve01 keeps quorum, the lab trunk on a direct cable with G2 on both nodes, per-node templates and placement, and a per-node budget. Done when the node arrives.",
+    "M1-A/B — AI assistant (MCP)": "An optional, local MCP server: read-only diagnostics and planning first, then operation requests approved outside the model. AI-01 to AI-08.",
+    "M2 — Several targets and the Intermediate catalog": "N targets behind one contract, a run spread over two sites, and AD-09 to AD-16 with their study texts; the capacity decision for the upper levels; release v0.3.0.",
+    "M3 — AWS and the Advanced catalog": "The EC2 backend (private VPC, gateway, cost limits, expiry, two certified pilots) and AD-17 to AD-24 with PKI and several domains; release v0.4.0.",
+    "M4 — Observability and alternative VPNs": "Collector, agents, Purple Team mode and AD-30; Tailscale, Headscale and a remote training station behind the same access contract.",
+    "M5 — Specialist catalog": "Sites, a DMZ and organizations of up to a thousand identities; AD-25 to AD-32; release v0.5.0 with the 32 families.",
+    "M6 — Optimization and stable release": "Concurrent runs, blue-green, scheduler, coordinated snapshots and metrics; regression, guides, licenses, verifiable releases and v1.0.0.",
+}
 MILESTONE_BY_CODE = {
     "M0": "M0 — Foundation",
     "M1": "M1 — MVP",
+    "M1-A": "M1-A/B — AI assistant (MCP)",
+    "M1-B": "M1-A/B — AI assistant (MCP)",
     "M1-C": "M1-C/D — Engagement and AI review",
     "M1-D": "M1-C/D — Engagement and AI review",
-    "M1-C/D": "M1-C/D — Engagement and AI review",
-    "M5 (Fund.)": "M5 — Fundamental catalog",
-    "M5": "M5 — Fundamental catalog",
+    "M2": "M2 — Several targets and the Intermediate catalog",
     "M2-N": "M2-N — Second node",
-}
-# Review days have no milestone in the plan; they close the week of the milestone around them.
-REVIEW_MILESTONE = {
-    4: "M0",
-    11: "M0",
-    18: "M1",
-    25: "M1",
-    32: "M1",
-    39: "M1",
-    46: "M1",
-    53: "M1-C/D",
-    60: "M5",
-    67: "M5",
+    "M3": "M3 — AWS and the Advanced catalog",
+    "M4": "M4 — Observability and alternative VPNs",
+    "M5": "M5 — Specialist catalog",
+    "M5 (Fund.)": "M5 — Fundamental catalog",
+    "M6": "M6 — Optimization and stable release",
 }
 KIND_LABEL = {plan.BUILD: "build", plan.TRAINING: "training", plan.REVIEW: "review"}
+# Days 1 to 33; the tasks after them carry their own area labels.
 AREAS_BY_DAY = {
     1: ["infra"],
     2: ["devops"],
@@ -136,33 +108,8 @@ AREAS_BY_DAY = {
     28: ["scenario"],
     31: ["engine"],
     33: ["engine"],
-    34: ["engine", "security-review"],
-    35: ["engine", "security-review"],
-    36: ["gates", "engine"],
-    37: ["gates", "network", "security-review"],
-    38: ["network", "engine", "security-review"],
-    40: ["gates", "scenario"],
-    41: ["ansible", "scenario"],
-    42: ["scenario"],
-    43: ["scenario"],
-    44: ["engine"],
-    45: ["gates", "security-review"],
-    47: ["devops"],
-    48: ["engine", "security-review"],
-    49: ["engine"],
-    50: ["engine", "gates", "security-review"],
-    51: ["ansible"],
-    52: ["ai", "security-review"],
-    54: ["ai"],
-    69: ["devops", "docs"],
-    70: ["infra", "security-review"],
-    71: ["infra", "security-review"],
-    72: ["network", "gates", "security-review"],
-    73: ["terraform", "packer"],
-    74: ["infra", "docs"],
-    **{number: ["docs", "scenario"] for number in range(75, 82)},
 }
-TITLE_PATTERN = re.compile(r"D(\d\d) ·")
+TITLE_PATTERN = re.compile(r"D(\d{2,3}) ·")
 TICKED = re.compile(r"^- \[x\] ", re.MULTILINE)
 
 
@@ -189,16 +136,13 @@ def labels_for(number: int, day: Day) -> list[str]:
     Returns:
         Label names.
     """
-    labels = [KIND_LABEL[day.kind]]
-    if number in AREAS_BY_DAY:
-        labels += AREAS_BY_DAY[number]
-    elif day.phase == plan.F9 and day.kind in (plan.BUILD, plan.TRAINING):
-        labels += ["scenario", "ansible"] if day.kind == plan.BUILD else ["scenario"]
-    return labels
+    return [KIND_LABEL[day.kind], *(day.areas or AREAS_BY_DAY.get(number, ()))]
 
 
 def milestone_for(number: int, day: Day) -> str:
     """The GitHub milestone title a plan day belongs to.
+
+    A review has no milestone in the plan: it closes a week of the work before it.
 
     Args:
         number: Plan day number.
@@ -207,7 +151,48 @@ def milestone_for(number: int, day: Day) -> str:
     Returns:
         The milestone title.
     """
-    return MILESTONE_BY_CODE[REVIEW_MILESTONE.get(number, day.milestone)]
+    while day.phase == plan.ROUTINE:
+        number -= 1
+        day = plan.DAYS[number - 1]
+    return MILESTONE_BY_CODE[day.milestone]
+
+
+def milestones() -> list[tuple[str, dt.date, str]]:
+    """The plan's milestones, each due on its last day.
+
+    Returns:
+        ``(title, due date, description)``, in the order of ``MILESTONES``.
+    """
+    days: dict[str, list[int]] = {title: [] for title in MILESTONES}
+    for number, day in enumerate(plan.DAYS, start=1):
+        if day.phase != plan.ROUTINE:
+            days[MILESTONE_BY_CODE[day.milestone]].append(number)
+    return [
+        (
+            title,
+            plan.START + dt.timedelta(days=days[title][-1] - 1),
+            f"{description} Plan days {day_ranges(days[title])}.",
+        )
+        for title, description in MILESTONES.items()
+    ]
+
+
+def day_ranges(numbers: list[int]) -> str:
+    """Day numbers as prose, e.g. ``"69–83, 93–99"``; a gap of a review day does not split them.
+
+    Args:
+        numbers: Day numbers, in order.
+
+    Returns:
+        The ranges.
+    """
+    ranges: list[list[int]] = []
+    for number in numbers:
+        if ranges and number - ranges[-1][1] <= LONGEST_ROUTINE + 1:
+            ranges[-1][1] = number
+        else:
+            ranges.append([number, number])
+    return ", ".join(f"{a}–{b}" if a != b else str(a) for a, b in ranges)
 
 
 def parse_deps(dep: str) -> list[int]:
@@ -303,7 +288,7 @@ def existing_issues(gh: GitHub) -> dict[int, dict[str, JSON]]:
         gh: GitHub client.
 
     Returns:
-        Plan day → ``{"number", "title", "body"}``.
+        Plan day → ``{"id", "number", "title", "body"}``.
     """
     found = gh.run(
         "issue",
@@ -313,9 +298,9 @@ def existing_issues(gh: GitHub) -> dict[int, dict[str, JSON]]:
         "--state",
         "all",
         "--limit",
-        "300",
+        "1000",
         "--json",
-        "number,title,body",
+        "id,number,title,body",
     )
     issues: dict[int, dict[str, JSON]] = {}
     for issue in found if isinstance(found, list) else []:
@@ -379,7 +364,7 @@ def setup_milestones(gh: GitHub, *, apply: bool) -> None:
         apply: Change GitHub; otherwise only print the plan.
     """
     existing = milestone_numbers(gh)
-    for title, due, description in MILESTONES:
+    for title, due, description in milestones():
         payload = [
             "-f",
             f"title={title}",

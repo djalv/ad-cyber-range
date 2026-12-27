@@ -1,8 +1,8 @@
 """Render the plan as the planning workbook (``docs/planning/AD-Cyber-Range_Daily-Plan.xlsx``).
 
-Sheets: Dashboard, Schedule, RAM budget, Downloads and How to use. Every number a reader may
-change (status, hours, measured RAM) is a yellow input cell; everything else is a formula over
-those inputs, so the workbook stays consistent when edited by hand.
+Sheets: Dashboard, Schedule, Spec coverage, RAM budget, Downloads and How to use. Every number a
+reader may change (status, hours, measured RAM) is a yellow input cell; everything else is a formula
+over those inputs, so the workbook stays consistent when edited by hand.
 
 openpyxl writes formulas without cached results. ``fullCalcOnLoad`` makes Excel and LibreOffice
 compute them on open; ``tools/README.md`` explains how to cache the values for other readers.
@@ -19,7 +19,7 @@ from openpyxl.utils import get_column_letter
 from openpyxl.worksheet.datavalidation import DataValidation
 from openpyxl.worksheet.worksheet import Worksheet
 
-from tools.planning import plan
+from tools.planning import coverage, plan
 from tools.planning.plan import Day
 
 DATE_FMT = "yyyy-mm-dd"
@@ -220,7 +220,7 @@ def fill_schedule(ws: Worksheet, days: list[Day], progress: Progress | None = No
     Returns:
         The last day row.
     """
-    ws["A1"] = "AD Cyber Range · Day-by-day plan to training"
+    ws["A1"] = "AD Cyber Range · Day-by-day plan"
     ws["A1"].font = font(bold=True, size=14)
     ws["A2"] = (
         "One task per day. Status and Actual hours mirror the GitHub Project "
@@ -469,6 +469,73 @@ def fill_dashboard(ws: Worksheet, first: int, last: int) -> None:
     _dashboard_day_types(ws, rng, milestones_last + 2)
 
 
+# ───────────────────────── Spec coverage ─────────────────────────
+COVERAGE_GROUPS = [
+    ("Sections of the specification", coverage.SECTIONS),
+    ("Requirements, gates and acceptance criteria", coverage.CRITERIA),
+    ("Commands", coverage.COMMANDS),
+    ("Scenario families", coverage.FAMILIES),
+]
+
+
+def _coverage_row(ws: Worksheet, r: int, requirement: coverage.Requirement, rng: _Ranges) -> None:
+    numbers = requirement.numbers()
+    values = [
+        requirement.ref,
+        requirement.text,
+        ", ".join(str(number) for number in numbers) or "—",
+        numbers[-1] if numbers else None,
+        f"=INDEX({rng.date},MATCH(D{r},{rng.day},0))" if numbers else None,
+        f"=INDEX({rng.status},MATCH(D{r},{rng.day},0))" if numbers else "Not planned",
+        requirement.note,
+    ]
+    for col, value in enumerate(values, start=1):
+        cell = ws.cell(row=r, column=col, value=value)
+        cell.font = font(bold=(col == 1))
+        cell.alignment = CENTER_TOP if col in (4, 5, 6) else TOP
+        cell.border = BORDER
+    ws.cell(row=r, column=5).number_format = DATE_FMT
+    lines = max(
+        _text_lines(requirement.text, 62),
+        _text_lines(str(values[2]), 38),
+        _text_lines(requirement.note, 50),
+    )
+    ws.row_dimensions[r].height = lines * 12.75 + 6
+
+
+def fill_coverage(ws: Worksheet, first: int, last: int) -> None:
+    """Write one row per requirement of the specification, with the days that deliver it.
+
+    Args:
+        ws: The Spec coverage sheet.
+        first: First day row on the Schedule sheet.
+        last: Last day row on the Schedule sheet.
+    """
+    rng = _Ranges(first, last)
+    ws["A1"] = "Where the plan covers the specification (v1.2)"
+    ws["A1"].font = font(bold=True, size=14)
+    ws["A2"] = (
+        "Each row is something the specification asks for. It is delivered when its last day is "
+        "done. “Not planned” rows say why."
+    )
+    ws["A2"].font = font(italic=True, color=INK2)
+    head = ["Reference", "What it asks for", "Plan days", "Last day", "Date", "Status", "Note"]
+    header_row(ws, 4, head, [16, 62, 38, 10, 12, 14, 50])
+    r = 5
+    for group, requirements in COVERAGE_GROUPS:
+        ws.cell(row=r, column=2, value=group).font = font(bold=True)
+        for col in range(1, len(head) + 1):
+            ws.cell(row=r, column=col).fill = ROUTINE_FILL
+        r += 1
+        for requirement in requirements:
+            _coverage_row(ws, r, requirement, rng)
+            r += 1
+    ws.freeze_panes = "C5"
+    ws.auto_filter.ref = f"A4:G{r - 1}"
+    for label, fill, color in STATUS_STYLES:
+        ws.conditional_formatting.add(f"F5:F{r - 1}", _status_rule("F5", label, fill, color))
+
+
 # ───────────────────────── RAM budget ─────────────────────────
 def _ram_parameters(ws: Worksheet) -> None:
     for k, label in enumerate(["Parameter", "Value", "Unit"]):
@@ -643,8 +710,8 @@ def fill_ram_budget(ws: Worksheet) -> None:
     ws["A1"] = "RAM budget · Basic profile"
     ws["A1"].font = font(bold=True, size=14)
     ws["A2"] = (
-        "Yellow = edit with measured values (days 1, 18 and 42). Everything else is "
-        "calculated. Ranges come from specification v1.2, §7 and §12.3."
+        f"Yellow = edit with measured values (days 1, 18 and {plan.day_number('AD-03-pilot')}). "
+        "Everything else is calculated. Ranges come from specification v1.2, §7 and §12.3."
     )
     ws["A2"].font = font(italic=True, color=INK2)
     _ram_parameters(ws)
@@ -748,6 +815,7 @@ def _print_setup(wb: Workbook, schedule: Worksheet) -> None:
         ws.sheet_properties.pageSetUpPr.fitToPage = True
         ws.print_options.horizontalCentered = True
     schedule.print_title_rows = "4:4"
+    wb["Spec coverage"].print_title_rows = "4:4"
     schedule.sheet_view.zoomScale = 90
 
 
@@ -766,11 +834,13 @@ def build_workbook(days: list[Day] | None = None, progress: Progress | None = No
     dashboard = wb.active
     dashboard.title = "Dashboard"
     schedule = wb.create_sheet("Schedule")
+    covered = wb.create_sheet("Spec coverage")
     ram = wb.create_sheet("RAM budget")
     downloads = wb.create_sheet("Downloads")
     howto = wb.create_sheet("How to use")
     last = fill_schedule(schedule, days, progress)
     fill_dashboard(dashboard, FIRST_DAY_ROW, last)
+    fill_coverage(covered, FIRST_DAY_ROW, last)
     fill_ram_budget(ram)
     fill_downloads(downloads)
     fill_howto(howto)

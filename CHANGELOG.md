@@ -26,9 +26,13 @@ uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   poorly managed service identities, with no solution to the exercise. Its Markdown sources are
   built by `make textbook` (`tools/textbook/`, headless Chromium); the `tools` extra now pins
   markdown and pypdf.
-- Daily plan: days 75–81 write one study text per remaining Fundamental family (AD-02 to AD-08,
-  phase F11), modeled on the AD-01 one. They are appended so no day is renumbered, and each is done
-  before its family's training, whose first step is now to read it.
+- Daily plan for the whole specification: 318 days, 2026-12-03 to 2027-10-16, up to v1.0.0. New: the
+  installer with its TUI, the MCP assistant (M1-A/B), several targets, AD-09 to AD-32, the AWS
+  backend, telemetry and Purple Team, Tailscale and Headscale, concurrent runs and the stable
+  release. Each family is a study text with its public design, then the lab, then the blind
+  engagement; three approved variants per family follow each level.
+- The planning workbook's "Spec coverage" sheet: every section, gate, criterion, command and family
+  of the specification with the days that deliver it, checked against the specification's sources.
 - Repository scaffolding for milestone **M0 — Foundation**: the `adlab` CLI skeleton with the
   command surface from the specification, the scenario and installation JSON Schemas, Pydantic
   manifest models, the 32-family catalog index with the AD-01 (Cerberus) and AD-03 (Echo)
@@ -229,7 +233,7 @@ uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   a member and a Windows 11 workstation were cloned by the `vm` module and measured on the host
   and in the guests. Each Windows VM is resident for its whole allocation, so the RAM budget's
   arithmetic is the real cost. AD-03 holds with its members at 2 GB, AD-08 stays undecided until
-  day 60, and KSM, forced on, saved about 1 GiB. ADR-0019 has a dated update, and the RAM budget
+  the second node is measured, and KSM, forced on, saved about 1 GiB. ADR-0019 has a dated update, and the RAM budget
   sheet carries the measured values. The week's backups were taken (gateway, host configuration,
   store).
 - ADR-0024 (proposed): a second Proxmox node, a laptop with 8 GB, for capacity only. It joins
@@ -251,10 +255,12 @@ uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   other error still fail it.
 - CI installs the Ansible collections from their official repositories, pinned by commit
   (`ansible/collections/requirements-git.yml`), when Ansible Galaxy is down.
-- Daily plan: days 70–74 build the second node (milestone "M2-N — Second node", phase F10). They
-  come after day 69 so no day is renumbered, and are done when the node arrives. Days 33, 60 and
-  69 now count capacity per node. The project generator adds a new phase option without
-  touching existing values.
+- Daily plan: the open days are numbered in the order they are done, so days 41 to 81 have new
+  numbers; days 1 to 40 keep theirs. Milestones are due on their last day (M1 moves from January 18
+  to January 30, 2027, with the installer in it). The second node (ADR-0024) is days 87–92, before
+  AD-08, and is done when it arrives.
+- The project generator reads and writes boards of more than 100 items, adds weeks and phases
+  without losing the items' values, and writes or moves only what changed.
 - CI's Packer job also runs `packer validate -syntax-only` on every template; a full validate needs
   the Proxmox endpoint and the build password, which only the controller has.
 - All repository content is written in English; the specification (v1.2) and the daily plan

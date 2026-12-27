@@ -34,7 +34,7 @@ Still to come:
 
 - revoking a peer with the same teardown (G2b, N-02: plan day 38);
 - the kill switch test (G2e, day 38);
-- the emergency runbook without the CLI (day 45).
+- the emergency runbook without the CLI (day 58).
 
 Sensitive state is age-encrypted, and the backups hold only ciphertext
 ([backups](../guides/backups.md)).

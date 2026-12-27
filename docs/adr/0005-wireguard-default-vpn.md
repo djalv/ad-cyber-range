@@ -29,5 +29,5 @@ Basic profile allows for now:
   open (ADR-0012).
 
 The endpoint is on the home LAN, so the Basic profile needs no NAT traversal; the preflight still
-checks the UDP endpoint (plan day 44). The decision itself held under test (N-01): a client that
+checks the UDP endpoint (plan day 47). The decision itself held under test (N-01): a client that
 routed `0.0.0.0/0` into the tunnel still reached only `RUN_SCOPE`.

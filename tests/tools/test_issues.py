@@ -1,5 +1,7 @@
 """Issue generation: dependency parsing, labels, body rendering and the drift sync."""
 
+import datetime as dt
+
 import pytest
 
 from tools.planning import issues, plan
@@ -60,16 +62,57 @@ def test_labels_and_milestone_of_a_review_day():
 
 
 def test_labels_and_milestones_of_the_study_texts():
-    days = {n: day for n, day in enumerate(plan.DAYS, start=1) if day.phase == plan.F11}
+    first, last = plan.day_number("AD-03-text"), plan.day_number("AD-08-text")
 
-    assert all(
-        issues.labels_for(n, day) == ["build", "docs", "scenario"] for n, day in days.items()
-    )
-    # AD-03 trains in the MVP; every other text belongs to the Fundamental catalog.
-    assert [issues.milestone_for(n, day) for n, day in days.items()] == [
-        "M1 — MVP",
-        *["M5 — Fundamental catalog"] * 6,
-    ]
+    # AD-03 trains in the MVP; the rest of the level belongs to the Fundamental catalog.
+    assert issues.labels_for(first, plan.DAYS[first - 1]) == ["build", "docs", "scenario"]
+    assert issues.milestone_for(first, plan.DAYS[first - 1]) == "M1 — MVP"
+    assert issues.milestone_for(last, plan.DAYS[last - 1]) == "M5 — Fundamental catalog"
+
+
+def test_a_review_belongs_to_the_milestone_of_the_work_before_it():
+    number = plan.day_number("release-0.1.0") + 1
+
+    assert plan.DAYS[number - 1].kind == plan.REVIEW
+    assert issues.milestone_for(number, plan.DAYS[number - 1]) == "M1 — MVP"
+
+
+def test_every_day_has_a_milestone():
+    titles = {title for title, _, _ in issues.milestones()}
+
+    assert {
+        issues.milestone_for(n, day)
+        for n, day in enumerate(plan.DAYS, start=1)
+        if day.kind != plan.LIGHT
+    } == titles
+
+
+def test_a_milestone_is_due_on_its_last_day():
+    due = {title: date for title, date, _ in issues.milestones()}
+
+    assert due["M0 — Foundation"] == dt.date(2026, 12, 18)
+    assert due["M1 — MVP"] == plan.START + dt.timedelta(days=plan.day_number("release-0.1.0") - 1)
+
+
+@pytest.mark.parametrize(
+    ("numbers", "expected"),
+    [
+        ([5], "5"),
+        ([5, 6, 7], f"5{EN_DASH}7"),
+        ([5, 6, 8], f"5{EN_DASH}8"),  # day 7 is a review
+        ([5, 6, 12, 13], f"5{EN_DASH}6, 12{EN_DASH}13"),
+    ],
+)
+def test_day_ranges(numbers, expected):
+    assert issues.day_ranges(numbers) == expected
+
+
+def test_titles_with_three_digit_days_are_recognized():
+    day = plan.DAYS[99]
+    gh = FakeGitHub([{"number": 200, "title": issues.issue_title(100, day), "body": ""}])
+
+    assert issues.issue_title(100, day).startswith("D100 · ")
+    assert list(issues.existing_issues(gh)) == [100]
 
 
 def test_body_links_dependencies_with_an_issue_and_names_the_others():

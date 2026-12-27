@@ -70,7 +70,7 @@ daily plan, and the engine's plan compiler (plan day 33) enforces the same arith
   containment gates test the path a real attacker would take, and Blind mode stays blind.
 - (−) **AD-03 fits with only 0.15 GiB to spare.** Plan day 18 measures real usage with KSM on;
   if it does not hold, AD-03's two Core members drop to 1.75 GB each (the family needs both).
-- (−) AD-08 needs a decision on plan day 60: two Windows 11 workstations do not fit, and plan B
+- (−) AD-08 needs a decision on plan day 92: two Windows 11 workstations do not fit, and plan B
   (two WS2022 Desktop) is 0.35 GiB short; 2.75 GB per workstation would fit.
 - (−) **Storage is the tightest resource.** The 240 GB SSD is below the 250 GB the inventory
   asks for: templates and linked clones share a 130 GiB thin pool with the existing VMs, and
@@ -99,10 +99,10 @@ A domain controller, a member and a Windows 11 workstation were measured
   The 1.75 GB fallback stays available. On the host, Proxmox used 1.5 GiB, not the budgeted 1.8,
   and a full AD-03 would push memory low enough for `ksmtuned` to start KSM. Forced on, KSM saved
   about 1 GiB with three VMs. Both stay out of the arithmetic as unbudgeted cushions; the AD-03
-  pilot (plan days 42–45) measures the whole scenario.
+  pilot (plan day 43) measures the whole scenario.
 - **AD-08 is unchanged.** Two 4 GB workstations do not fit. A workstation used up to 2.25 GiB
   while Defender scanned after its first boot, so 2.75 GB would leave about 0.5 GiB at that
-  peak. The plan day 60 decision should weigh that against plan B.
+  peak. The plan day 92 decision should weigh that against plan B.
 - **CPU**: ten vCPUs on four threads idled at about 44% busy, mostly the workstation's first-boot
   scan.
 
@@ -111,7 +111,7 @@ A domain controller, a member and a Windows 11 workstation were measured
 A laptop with 8 GB will join `pve01` as a capacity node. [ADR-0024](./0024-second-node-capacity-cluster.md)
 (proposed) keeps this profile on `pve01` unchanged and adds a per-node budget, a cluster where
 `pve01` holds the quorum, a direct cable for the lab trunk and per-node template copies. Plan
-days 70–74 build it; AD-08's decision (day 60) takes its measurements into account.
+days 87–92 build it, and AD-08's decision is taken with its measurements (day 92).
 
 ## Update — 2026-12-24 (the student station is a Kali VM)
 
