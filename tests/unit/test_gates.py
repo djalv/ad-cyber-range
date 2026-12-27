@@ -89,6 +89,12 @@ def test_not_knowing_blocks_like_failing(verdict, blocks):
     assert bool(find_blockers([result])) is blocks
 
 
+def test_evidence_from_a_host_cannot_control_the_terminal():
+    result = GateResult(gate=Gate.G3, id="dns", verdict=Verdict.FAIL, evidence="a\x1b[2J\r\nb")
+
+    assert result.evidence == "a [2J b"
+
+
 # ── G0 ──────────────────────────────────────────────────────────────────────────────────
 
 
@@ -143,6 +149,14 @@ def test_missing_vm_fails(run, vms):
 
     assert result.verdict is Verdict.FAIL
     assert "ws01 (qemu/1003) is missing" in result.evidence
+
+
+def test_nobody_vouches_for_the_hardware_of_a_missing_vm(run, vms):
+    del vms["ws01"]
+
+    results = verdicts(check_infrastructure(run, vms.values()))
+
+    assert {results["hardware"], results["networks"]} == {Verdict.UNKNOWN}
 
 
 def test_stopped_vm_fails(run, vms):

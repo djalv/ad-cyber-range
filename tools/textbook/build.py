@@ -1,4 +1,4 @@
-"""Print the study text to PDF: ``python -m tools.textbook.build [SOURCE] [OUT]``.
+"""Print the study texts to PDF: ``python -m tools.textbook.build [SOURCE...]``, or all of them.
 
 Chromium prints the HTML that ``document.py`` assembles, twice: the first pass gives the page of
 every heading (read back from the PDF's named destinations), the second prints the contents with
@@ -17,10 +17,9 @@ from pathlib import Path
 from pypdf import PdfReader, PdfWriter
 from pypdf.generic import IndirectObject
 
-from tools.textbook.document import Heading, HeadingKind, build_html
+from tools.textbook.document import Heading, HeadingKind, build_html, find_sources, load_book
 
-DEFAULT_SOURCE = Path("docs/learn/ad-01-cerberus")
-DEFAULT_OUT = Path("docs/learn/AD-Fundamentals-Cerberus.pdf")
+TEXTS_DIR = Path("docs/learn")
 CHROMIUM_NAMES = ("chromium", "chromium-browser", "google-chrome", "google-chrome-stable")
 
 
@@ -150,10 +149,10 @@ def build_textbook(source: Path, out: Path) -> int:
 
 
 def main() -> None:
-    """Build the PDF from the paths given on the command line, or the repository defaults."""
-    source = Path(sys.argv[1]) if len(sys.argv) > 1 else DEFAULT_SOURCE
-    out = Path(sys.argv[2]) if len(sys.argv) > 2 else DEFAULT_OUT  # noqa: PLR2004  # argv index
-    print(f"saved    {out} ({build_textbook(source, out)} pages)")
+    """Build the texts given on the command line, or every one in the repository."""
+    for source in map(Path, sys.argv[1:]) if len(sys.argv) > 1 else find_sources(TEXTS_DIR):
+        out = load_book(source).output
+        print(f"saved    {out} ({build_textbook(source, out)} pages)")
 
 
 if __name__ == "__main__":

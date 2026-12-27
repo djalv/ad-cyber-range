@@ -14,6 +14,7 @@ from pypdf import PdfReader  # after the optional-dependency checks
 from tools.textbook import build, document
 from tools.textbook.document import Heading, HeadingKind
 
+SOURCES = document.find_sources(Path("docs/learn"))
 SOURCE = Path("docs/learn/ad-01-cerberus")
 MAX_COMMITTED_BYTES = 1024 * 1024  # the pre-commit hook's check-added-large-files limit
 
@@ -89,17 +90,65 @@ def test_the_contents_list_parts_and_chapters_with_pages():
     assert 'href="#s1"' in document.render_section_links(headings)
 
 
-def test_the_committed_sources_assemble():
-    html, headings = document.build_html(SOURCE, None)
+def write_book(directory, text):
+    directory.mkdir()
+    (directory / "book.yaml").write_text(text, encoding="utf-8")
+    return directory
 
-    chapters = [item for item in headings if item.label.startswith("Chapter")]
-    assert len(chapters) == 18
-    assert html.count("<figure>") == 4
+
+BOOK = """
+title: Local Administration
+subtitle: Studied Through the AD-03 Echo Lab
+edition: First edition
+output: Local.pdf
+"""
+
+
+def test_the_cover_says_what_the_sources_say(tmp_path):
+    book = document.load_book(write_book(tmp_path / "ad-03", BOOK))
+
+    cover = document.render_cover(book)
+
+    assert ">Local Administration</h1>" in cover
+    assert 'Studied Through the <span class="nb">AD-03</span> Echo Lab' in cover
+    assert ">First edition</p>" in cover
+
+
+def test_the_pdf_goes_beside_the_sources(tmp_path):
+    book = document.load_book(write_book(tmp_path / "ad-03", BOOK))
+
+    assert book.output == tmp_path / "Local.pdf"
+
+
+def test_a_book_without_a_title_is_refused(tmp_path):
+    source = write_book(tmp_path / "ad-03", BOOK.replace("title: Local Administration", ""))
+
+    with pytest.raises(document.BookError, match=r"book\.yaml: .*title"):
+        document.load_book(source)
+
+
+def test_every_directory_with_a_book_is_found_in_order(tmp_path):
+    for name in ("ad-03", "ad-01"):
+        write_book(tmp_path / name, BOOK)
+    (tmp_path / "notes").mkdir()
+
+    assert [source.name for source in document.find_sources(tmp_path)] == ["ad-01", "ad-03"]
+
+
+@pytest.mark.parametrize("source", SOURCES, ids=lambda path: path.name)
+def test_the_committed_sources_assemble(source):
+    html, headings = document.build_html(source, None)
+
+    chapters = [item.label for item in headings if item.label.startswith("Chapter")]
+    assert chapters == [f"Chapter {number}" for number in range(1, len(chapters) + 1)]
+    figures = list((source / "figures").glob("*.svg"))
+    assert html.count("<figure>") == len(figures) > 0
     assert "<img" not in html
 
 
-def test_the_committed_pdf_fits_the_large_file_hook():
-    assert Path("docs/learn/AD-Fundamentals-Cerberus.pdf").stat().st_size < MAX_COMMITTED_BYTES
+@pytest.mark.parametrize("source", SOURCES, ids=lambda path: path.name)
+def test_the_committed_pdf_fits_the_large_file_hook(source):
+    assert document.load_book(source).output.stat().st_size < MAX_COMMITTED_BYTES
 
 
 def test_a_missing_browser_is_reported(monkeypatch):

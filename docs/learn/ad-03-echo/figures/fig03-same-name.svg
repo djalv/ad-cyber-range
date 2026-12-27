@@ -1,0 +1,35 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 700 196" width="660" font-family="Noto Sans, sans-serif" font-size="10" fill="#1b1b1b">
+  <style>
+    .e3box { fill:#f2f5f9; stroke:#1f3a5f; stroke-width:1.2; }
+    .e3loc { fill:#fbf7ef; stroke:#8a5a00; stroke-width:1.2; }
+    .e3in { fill:#fff; stroke:#9aa3ad; stroke-width:1; }
+    .e3b { font-weight:700; }
+    .e3s { font-size:9px; fill:#4a4a4a; }
+    .e3x { stroke:#9b2c2c; stroke-width:1.4; }
+    .e3r { fill:#9b2c2c; font-weight:700; font-size:14px; }
+  </style>
+  <rect class="e3loc" x="8" y="10" width="212" height="146" rx="4"/>
+  <text x="114" y="30" text-anchor="middle" class="e3b">srv-a (its own SAM)</text>
+  <rect class="e3in" x="20" y="42" width="188" height="100"/>
+  <text x="114" y="60" text-anchor="middle" class="e3b">SRV-A\localadmin</text>
+  <text x="114" y="80" text-anchor="middle" class="e3s">SID: machine SID of srv-a, 1001</text>
+  <text x="114" y="98" text-anchor="middle" class="e3s">verified by srv-a</text>
+  <text x="114" y="116" text-anchor="middle" class="e3s">member of Administrators on srv-a</text>
+  <rect class="e3loc" x="244" y="10" width="212" height="146" rx="4"/>
+  <text x="350" y="30" text-anchor="middle" class="e3b">srv-b (its own SAM)</text>
+  <rect class="e3in" x="256" y="42" width="188" height="100"/>
+  <text x="350" y="60" text-anchor="middle" class="e3b">SRV-B\localadmin</text>
+  <text x="350" y="80" text-anchor="middle" class="e3s">SID: machine SID of srv-b, 1004</text>
+  <text x="350" y="98" text-anchor="middle" class="e3s">verified by srv-b</text>
+  <text x="350" y="116" text-anchor="middle" class="e3s">member of Users on srv-b</text>
+  <rect class="e3box" x="480" y="10" width="212" height="146" rx="4"/>
+  <text x="586" y="30" text-anchor="middle" class="e3b">the domain (the directory)</text>
+  <rect class="e3in" x="492" y="42" width="188" height="100"/>
+  <text x="586" y="60" text-anchor="middle" class="e3b">EXAMPLE\localadmin</text>
+  <text x="586" y="80" text-anchor="middle" class="e3s">SID: domain SID, 1187</text>
+  <text x="586" y="98" text-anchor="middle" class="e3s">verified by a domain controller</text>
+  <text x="586" y="116" text-anchor="middle" class="e3s">member of Domain Users</text>
+  <text x="232" y="96" text-anchor="middle" class="e3r">≠</text>
+  <text x="468" y="96" text-anchor="middle" class="e3r">≠</text>
+  <text x="350" y="182" text-anchor="middle">The names are equal. The SIDs, the authorities and the rights are not.</text>
+</svg>

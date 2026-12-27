@@ -1,0 +1,46 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 700 262" width="660" font-family="Noto Sans, sans-serif" font-size="10" fill="#1b1b1b">
+  <defs>
+    <marker id="e2a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0 0 L10 5 L0 10 z" fill="#1f3a5f"/>
+    </marker>
+  </defs>
+  <style>
+    .e2box { fill:#f2f5f9; stroke:#1f3a5f; stroke-width:1.2; }
+    .e2in { fill:#fff; stroke:#9aa3ad; stroke-width:1; }
+    .e2loc { fill:#fbf7ef; stroke:#8a5a00; stroke-width:1; }
+    .e2ar { stroke:#1f3a5f; stroke-width:1.4; fill:none; marker-end:url(#e2a); }
+    .e2b { font-weight:700; }
+    .e2s { font-size:9px; fill:#4a4a4a; }
+  </style>
+  <rect class="e2box" x="8" y="10" width="330" height="240" rx="4"/>
+  <text x="173" y="30" text-anchor="middle" class="e2b">The directory (domain EXAMPLE)</text>
+  <rect class="e2in" x="24" y="46" width="130" height="40"/>
+  <text x="89" y="63" text-anchor="middle" class="e2b">jbecker-adm</text>
+  <text x="89" y="77" text-anchor="middle" class="e2s">domain account</text>
+  <rect class="e2in" x="192" y="46" width="130" height="40"/>
+  <text x="257" y="63" text-anchor="middle" class="e2b">Night Shift</text>
+  <text x="257" y="77" text-anchor="middle" class="e2s">domain group</text>
+  <rect class="e2in" x="192" y="122" width="130" height="40"/>
+  <text x="257" y="139" text-anchor="middle" class="e2b">Server Support</text>
+  <text x="257" y="153" text-anchor="middle" class="e2s">domain group</text>
+  <rect class="e2in" x="192" y="196" width="130" height="40"/>
+  <text x="257" y="213" text-anchor="middle" class="e2b">Domain Admins</text>
+  <text x="257" y="227" text-anchor="middle" class="e2s">added by the join</text>
+  <line class="e2ar" x1="154" y1="66" x2="188" y2="66"/>
+  <line class="e2ar" x1="257" y1="86" x2="257" y2="118"/>
+  <rect class="e2box" x="412" y="10" width="280" height="240" rx="4"/>
+  <text x="552" y="30" text-anchor="middle" class="e2b">The member computer (srv-a)</text>
+  <rect class="e2in" x="430" y="46" width="244" height="188"/>
+  <text x="552" y="64" text-anchor="middle" class="e2b">BUILTIN\Administrators</text>
+  <text x="552" y="78" text-anchor="middle" class="e2s">S-1-5-32-544, on srv-a only</text>
+  <rect class="e2loc" x="446" y="90" width="212" height="24"/>
+  <text x="552" y="106" text-anchor="middle">SRV-A\Administrator (local, RID 500)</text>
+  <rect class="e2in" x="446" y="130" width="212" height="24"/>
+  <text x="552" y="146" text-anchor="middle">EXAMPLE\Server Support</text>
+  <rect class="e2in" x="446" y="204" width="212" height="24"/>
+  <text x="552" y="220" text-anchor="middle">EXAMPLE\Domain Admins</text>
+  <line class="e2ar" x1="322" y1="142" x2="442" y2="142"/>
+  <text x="375" y="134" text-anchor="middle" class="e2s">direct member</text>
+  <line class="e2ar" x1="322" y1="216" x2="442" y2="216"/>
+  <text x="375" y="208" text-anchor="middle" class="e2s">direct member</text>
+</svg>
