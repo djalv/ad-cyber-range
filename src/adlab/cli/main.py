@@ -118,7 +118,7 @@ def validate(
         for error in result.errors:
             console.print(f"         - {escape(error)}")
     failed = sum(not result.ok for result in results)
-    console.print(f"\n{len(results) - failed}/{len(results)} manifests valid")
+    console.print(f"\n{len(results) - failed}/{len(results)} scenario files valid")
     if failed:
         raise typer.Exit(code=EXIT_FAILED)
 

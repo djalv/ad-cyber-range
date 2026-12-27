@@ -47,8 +47,17 @@ COMPANY_WORDS = (
 TLD = "test"
 
 
-def _index(seed: int, purpose: str, size: int) -> int:
-    """A stable index from a seed: the same on every platform and Python version."""
+def stable_index(seed: int, purpose: str, size: int) -> int:
+    """Derive an index from a seed: the same on every platform and Python version.
+
+    Args:
+        seed: The scenario manifest's seed.
+        purpose: What the index chooses, so that two choices do not move together.
+        size: Number of options.
+
+    Returns:
+        An index from 0 to ``size - 1``.
+    """
     digest = hashlib.sha256(f"{purpose}:{seed}".encode()).digest()
     return int.from_bytes(digest[:8], "big") % size
 
@@ -68,7 +77,7 @@ def domain_name(seed: int) -> str:
     if seed < 0:
         msg = f"seed must be non-negative, got {seed}"
         raise ValueError(msg)
-    return f"{COMPANY_WORDS[_index(seed, 'domain', len(COMPANY_WORDS))]}.{TLD}"
+    return f"{COMPANY_WORDS[stable_index(seed, 'domain', len(COMPANY_WORDS))]}.{TLD}"
 
 
 def netbios_name(domain: str) -> str:

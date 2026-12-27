@@ -1,4 +1,7 @@
-"""Static validation of scenario manifests: JSON Schema plus model invariants.
+"""Static validation of scenario files: JSON Schema plus model invariants.
+
+A scenario has a manifest (``manifest.yaml``) and, once its topology is authored, a family
+definition (``family.yaml``); each file name has its own contract.
 
 It needs no infrastructure, so CI and pre-commit can run it on every change (gate G0).
 Presentation (printing, exit codes) belongs to the interface layer: ``adlab validate``.
@@ -16,23 +19,37 @@ from jsonschema.exceptions import SchemaError as JsonSchemaError
 from pydantic import ValidationError
 
 from adlab.errors import ManifestError, SchemaError
-from adlab.models import ScenarioManifest
+from adlab.models import FamilyDefinition, ScenarioManifest
 
 if TYPE_CHECKING:
-    from collections.abc import Iterable
+    from collections.abc import Iterable, Mapping
     from pathlib import Path
 
-MANIFEST_FILENAMES = frozenset({"manifest.yaml", "manifest.yml"})
+    from pydantic import BaseModel
+
+MANIFEST = "manifest"
+FAMILY = "family"
+SCENARIO_FILENAMES = frozenset(
+    f"{stem}{suffix}" for stem in (MANIFEST, FAMILY) for suffix in (".yaml", ".yml")
+)
 TEMPLATE_DIRNAME = "_template"  # the copyable template is not a real family
 
 
 @dataclass(frozen=True)
+class Contract:
+    """What a kind of scenario file must satisfy: its schema and its model's invariants."""
+
+    validator: Draft202012Validator
+    model: type[BaseModel]
+
+
+@dataclass(frozen=True)
 class ManifestResult:
-    """Outcome of validating one manifest file.
+    """Outcome of validating one scenario file.
 
     Attributes:
-        path: Manifest that was validated.
-        errors: Problems found; empty when the manifest is valid.
+        path: File that was validated.
+        errors: Problems found; empty when the file is valid.
     """
 
     path: Path
@@ -40,7 +57,7 @@ class ManifestResult:
 
     @property
     def ok(self) -> bool:
-        """Whether the manifest passed every check."""
+        """Whether the file passed every check."""
         return not self.errors
 
 
@@ -64,30 +81,52 @@ def load_schema_validator(schema_path: Path) -> Draft202012Validator:
     return Draft202012Validator(schema)
 
 
-def find_manifests(target: Path) -> list[Path]:
-    """List the manifest files under a path.
+def load_contracts(schemas_dir: Path) -> dict[str, Contract]:
+    """Load the contract of each kind of scenario file.
 
     Args:
-        target: A manifest file, or a directory searched recursively.
+        schemas_dir: Directory with the repository's JSON Schemas.
 
     Returns:
-        Sorted manifest paths; ``target`` itself when it is a file.
+        The contracts, by file name without its suffix.
+
+    Raises:
+        SchemaError: If a schema is missing or invalid.
+    """
+    return {
+        MANIFEST: Contract(
+            load_schema_validator(schemas_dir / "scenario.schema.json"), ScenarioManifest
+        ),
+        FAMILY: Contract(
+            load_schema_validator(schemas_dir / "family.schema.json"), FamilyDefinition
+        ),
+    }
+
+
+def find_manifests(target: Path) -> list[Path]:
+    """List the scenario files (manifests and family definitions) under a path.
+
+    Args:
+        target: A scenario file, or a directory searched recursively.
+
+    Returns:
+        Sorted paths; ``target`` itself when it is a file.
     """
     if target.is_file():
         return [target]
     return sorted(
         path
         for path in target.rglob("*.y*ml")
-        if path.name in MANIFEST_FILENAMES and TEMPLATE_DIRNAME not in path.parts
+        if path.name in SCENARIO_FILENAMES and TEMPLATE_DIRNAME not in path.parts
     )
 
 
-def validate_manifest_file(path: Path, validator: Draft202012Validator) -> ManifestResult:
-    """Validate one manifest against the schema and the model invariants.
+def validate_manifest_file(path: Path, contract: Contract) -> ManifestResult:
+    """Validate one scenario file against the schema and the model invariants.
 
     Args:
-        path: Manifest file to validate.
-        validator: Validator built by :func:`load_schema_validator`.
+        path: File to validate.
+        contract: The contract of that kind of file.
 
     Returns:
         The result; parse errors are reported in it instead of being raised.
@@ -96,23 +135,29 @@ def validate_manifest_file(path: Path, validator: Draft202012Validator) -> Manif
         document = _load_mapping(path)
     except ManifestError as exc:
         return ManifestResult(path, (str(exc),))
-    return ManifestResult(path, (*_schema_errors(document, validator), *_model_errors(document)))
+    return ManifestResult(
+        path,
+        (
+            *_schema_errors(document, contract.validator),
+            *_model_errors(document, contract.model),
+        ),
+    )
 
 
 def validate_manifests(
-    targets: Iterable[Path], validator: Draft202012Validator
+    targets: Iterable[Path], contracts: Mapping[str, Contract]
 ) -> list[ManifestResult]:
-    """Validate every manifest found under the given paths.
+    """Validate every scenario file found under the given paths.
 
     Args:
-        targets: Manifest files or directories.
-        validator: Validator built by :func:`load_schema_validator`.
+        targets: Scenario files or directories. A file with any other name is a manifest.
+        contracts: Contracts built by :func:`load_contracts`.
 
     Returns:
-        One result per manifest found, in discovery order.
+        One result per file found, in discovery order.
     """
     return [
-        validate_manifest_file(path, validator)
+        validate_manifest_file(path, contracts.get(path.stem, contracts[MANIFEST]))
         for target in targets
         for path in find_manifests(target)
     ]
@@ -133,10 +178,10 @@ def _schema_errors(document: dict[str, object], validator: Draft202012Validator)
     return [f"schema[{_location(error.path)}]: {error.message}" for error in errors]
 
 
-def _model_errors(document: dict[str, object]) -> list[str]:
+def _model_errors(document: dict[str, object], model: type[BaseModel]) -> list[str]:
     # The model adds cross-field invariants the schema cannot express (egress, forests...).
     try:
-        ScenarioManifest.model_validate(document)
+        model.model_validate(document)
     except ValidationError as exc:
         return [f"model[{_location(error['loc'], '.')}]: {error['msg']}" for error in exc.errors()]
     return []

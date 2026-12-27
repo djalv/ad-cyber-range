@@ -60,7 +60,7 @@ def test_validate_passes_on_repository_scenarios():
     result = runner.invoke(app, ["validate"])
 
     assert result.exit_code == 0
-    assert "manifests valid" in result.output
+    assert "scenario files valid" in result.output
 
 
 def test_validate_reports_errors_verbatim_and_exits_one(write_manifest, valid_manifest):

@@ -18,7 +18,6 @@ REPO_ROOT = Path(__file__).resolve().parents[2]
 SCENARIOS_DIR = REPO_ROOT / "scenarios"
 CATALOG_PATH = SCENARIOS_DIR / "catalog.yaml"
 SCHEMAS_DIR = REPO_ROOT / "schemas"
-SCENARIO_SCHEMA_PATH = SCHEMAS_DIR / "scenario.schema.json"
 
 
 def runs_dir() -> Path:

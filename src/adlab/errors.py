@@ -33,3 +33,11 @@ class InvalidTransitionError(RunError):
 
 class RunLockedError(RunError):
     """Another operation holds the installation lock."""
+
+
+class CompileError(AdlabError):
+    """A scenario cannot be compiled into a run for this installation."""
+
+
+class CapacityError(CompileError):
+    """The installation lacks the RAM the run needs."""

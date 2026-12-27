@@ -312,3 +312,17 @@ def test_find_active_skips_directories_without_a_record(registry):
     (registry.root / "made-by-run-sh").mkdir(parents=True)
 
     assert registry.find_active() is None
+
+
+# ── run ids ─────────────────────────────────────────────────────────────────────────────
+
+
+def test_first_run_id_starts_the_sequence(registry):
+    assert registry.next_run_id("lab-local-01") == "lab-local-01-0001"
+
+
+def test_next_run_id_follows_the_highest_one(registry):
+    for name in ("lab-local-01-0002", "lab-local-01-0010", "lab-local-01-ad01-0099", "other-0500"):
+        (registry.root / name).mkdir(parents=True)
+
+    assert registry.next_run_id("lab-local-01") == "lab-local-01-0011"
