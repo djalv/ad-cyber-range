@@ -383,7 +383,7 @@ DAYS = [
         phase=F1,
         milestone="M1",
         kind=BUILD,
-        task="Student station: Kali on the laptop (dual boot)",
+        task="Student station: Kali VM on the Windows PC",
         steps=[
             "Back up the laptop, then install Kali on its own disk next to your development OS (the 1 TB HDD, so the encrypted NVMe stays untouched); pick it from the firmware boot menu.",
             "Full-disk encryption and a Btrfs root; no repository checkout, tokens or other lab secrets on Kali.",

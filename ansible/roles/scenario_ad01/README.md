@@ -42,7 +42,7 @@ The legacy account's password is **not in this repository and not in the public 
 variant draws it once, on the first application, from a small pattern space and records it in
 `adlab_run_dir/ad-01-secrets.yml` on the controller (owner-only, next to
 `identity-passwords.yml`). Reruns read it back and never reset it. Every task that carries the
-secret is `no_log`. Remove the file with the run's directory on destroy.
+secret is `no_log`. `run.sh` removes the file when the run is destroyed.
 
 ## Hiding the condition for a course
 

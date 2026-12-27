@@ -32,8 +32,8 @@ isolation ADR) and the row above. The work is plan days 1–16.
 | Pilot lab | Gateway, tunnel and three image templates (`packer/BUILDS.md`) | The infrastructure is done; the AD-01 pilot run is day 27 (M1) |
 | Version matrix | `docs/support-matrix.md`, image templates included | Done |
 
-Day 12, the student station (Kali on the laptop), moved to M1: it needs the maintainer at the
-laptop, and the station is first needed for the day 28 training session.
+Day 12, the student station (a Kali VM on the Windows PC), moved to M1: it needed the maintainer at
+that PC, and the station is first needed for the day 28 training session.
 
 ## Portability (in parallel with the catalog)
 

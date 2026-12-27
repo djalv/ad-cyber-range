@@ -273,6 +273,9 @@ uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   follow.
 
 ### Fixed
+- Destroying a run left the scenario's own secret (`ad-01-secrets.yml`) in the run's directory, so
+  the next run with the same id reused it instead of drawing a new one. `run.sh` now removes every
+  `<scenario>-secrets.yml` with the run's other secrets (plan day 32).
 - A task delegated from `app01` to `dc01` (AD-01's `default` variant creates its service account
   on the domain controller) was UNREACHABLE: the run inventory defined the Windows hosts'
   `ansible_password` once, as a reference through `inventory_hostname`, and under `delegate_to`
