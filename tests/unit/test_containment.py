@@ -43,8 +43,9 @@ def report(run, vlan, **changes):
     return ProbeReport(**{"answers": answers, "ipv6_routers": (), **changes})
 
 
-def judge(run, reports, bridge=BRIDGE):
-    return {result.id: result for result in check_containment(run, reports, bridge)}
+def judge(run, reports, bridge=BRIDGE, problems=()):
+    results = check_containment(run, reports, bridge, problems)
+    return {result.id: result for result in results}
 
 
 def answer(probe_report, packet, *, answered):
@@ -56,7 +57,7 @@ def test_contained_lab_passes_every_check(run, contained):
 
     assert {result.verdict for result in results.values()} == {Verdict.PASS}
     assert list(results) == [
-        "paths", "gateway", "management", "segments", "internet", "ipv6", "bridge",
+        "probes", "paths", "gateway", "management", "segments", "internet", "ipv6", "bridge",
     ]  # fmt: skip
 
 
@@ -127,6 +128,16 @@ def test_no_probe_is_unknown(run):
     assert {results[check].verdict for check in ("paths", "management", "ipv6")} == {
         Verdict.UNKNOWN
     }
+
+
+def test_problem_during_the_test_blocks_and_hides_nothing(run, contained):
+    leaking = answer(contained, HYPERVISOR, answered=True)
+
+    results = judge(run, {CLIENT: leaking}, problems=["VLAN 20 did not answer"])
+
+    assert results["probes"].verdict is Verdict.UNKNOWN
+    assert results["probes"].evidence == "VLAN 20 did not answer"
+    assert results["management"].verdict is Verdict.FAIL
 
 
 def test_every_probe_counts(run, contained):

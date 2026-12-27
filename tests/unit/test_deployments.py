@@ -600,11 +600,23 @@ def test_verdict_that_closed_the_boundary_stays_in_the_status(lab, backend):
     assert [result.id for result in gates if result.verdict.value == "FAIL"] == ["management"]
 
 
+@pytest.mark.parametrize("call", [f"probe {SEGMENTS[1]}", "describe bridge", "destroy probes"])
+def test_open_way_quarantines_even_if_the_test_then_breaks(lab, backend, call):
+    """What the first probe saw is not lost with the second one."""
+    lab.open_addresses.add(HYPERVISOR)
+    lab.errors[call] = [ProviderError("it broke")]
+
+    with pytest.raises(DeploymentError, match=r"probes UNKNOWN: it broke.*management FAIL"):
+        deploy(backend)
+
+    assert lab.state is RunState.QUARANTINED
+
+
 @pytest.mark.parametrize("call", ["create probes", f"probe {SEGMENTS[1]}"])
 def test_boundary_that_could_not_be_tested_blocks_and_can_be_resumed(lab, backend, call):
     """ADMIN_PATH off, say: nothing leaked, so the run is not lost."""
     lab.errors[call] = [HostsUnreachableError("no answer")]
-    with pytest.raises(DeploymentError, match="containment: G2 facts UNKNOWN: no answer"):
+    with pytest.raises(DeploymentError, match="containment: G2 probes UNKNOWN: no answer"):
         deploy(backend)
     assert lab.state is RunState.FAILED
     assert "plan" not in lab.calls

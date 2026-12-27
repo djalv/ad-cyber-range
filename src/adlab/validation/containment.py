@@ -65,7 +65,10 @@ def plan_packets(run: CompiledRun, vlan: int) -> dict[str, tuple[Packet, ...]]:
 
 
 def check_containment(
-    run: CompiledRun, reports: Mapping[int, ProbeReport], bridge: Bridge | None
+    run: CompiledRun,
+    reports: Mapping[int, ProbeReport],
+    bridge: Bridge | None,
+    problems: Collection[str] = (),
 ) -> tuple[GateResult, ...]:
     """Judge gate G2 from what the probes saw.
 
@@ -73,6 +76,7 @@ def check_containment(
         run: The compiled run.
         reports: Each probe's report, by the VLAN of its segment.
         bridge: The lab's bridge on the hypervisor; ``None`` if it could not be read.
+        problems: What went wrong during the test. It blocks, and what was seen still counts.
 
     Returns:
         One result per check.
@@ -98,7 +102,10 @@ def check_containment(
     paths = f"{segments} reach the gateway and the run's segments"
     # The silence of a probe that is not heard on an allowed path proves nothing.
     doubts = ["a probe is not heard on an allowed path"] if broken or untried else []
-    results = [conclude(Gate.G2, ALLOWED_CHECK, paths, broken, [*untried, *absent])]
+    results = [
+        conclude(Gate.G2, "probes", f"asked from {segments}, then removed", unknowns=problems),
+        conclude(Gate.G2, ALLOWED_CHECK, paths, broken, [*untried, *absent]),
+    ]
     for check in FORBIDDEN_CHECKS:
         ways, untried = compare(check, expected=False)
         unknowns = [*untried, *doubts, *absent]

@@ -18,7 +18,7 @@ if TYPE_CHECKING:
 
     from adlab.engine.compiler import CompiledVm
     from adlab.engine.ports import Log
-    from adlab.providers.proxmox_api import NetworkBridge, VmConfig, VmResource
+    from adlab.providers.proxmox_api import NetworkInterface, VmConfig, VmResource
 
 ENDPOINT_VARIABLE = "PROXMOX_VE_ENDPOINT"  # both are the Terraform provider's own names
 TOKEN_VARIABLE = "PROXMOX_VE_API_TOKEN"  # noqa: S105  # a variable's name, not a token
@@ -105,7 +105,7 @@ class ProxmoxProvisioner(Terraform):
         )
 
     def get_lab_bridge(self, node: str) -> Bridge | None:
-        """Describe the lab's bridge on a node.
+        """Describe the lab's bridge on a node, with the node's interfaces in its VLANs.
 
         Args:
             node: The node's name.
@@ -116,8 +116,14 @@ class ProxmoxProvisioner(Terraform):
         Raises:
             ProviderError: If the API cannot be reached or refuses.
         """
-        bridges = {bridge.iface: bridge for bridge in self._api.list_bridges(node)}
-        return _describe_bridge(bridges[LAB_BRIDGE]) if LAB_BRIDGE in bridges else None
+        interfaces = self._api.list_interfaces(node)
+        bridge = next((item for item in interfaces if item.iface == LAB_BRIDGE), None)
+        if bridge is None:
+            return None
+        # An address in one of its VLANs makes the node a neighbour of that segment's VMs.
+        vlans = [item for item in interfaces if _is_vlan_of_lab(item)]
+        addresses = (address for item in (bridge, *vlans) for address in _list_addresses(item))
+        return Bridge(tuple(addresses), tuple((bridge.bridge_ports or "").split()))
 
     def power_off(self, run_id: str, log: Log) -> None:
         """Stop every VM that carries a run's tag, without asking its guest.
@@ -127,13 +133,21 @@ class ProxmoxProvisioner(Terraform):
             log: Where progress goes.
 
         Raises:
-            ProviderError: If the API cannot be reached or a VM does not stop.
+            ProviderError: If the VMs cannot be listed, or once every one was tried, if some did
+                not stop.
         """
-        running = [vm for vm in self._list_own_vms(run_id) if vm.status == "running"]
-        tasks = {vm.id: (vm.node, self._api.stop_vm(vm.node, vm.vm_id)) for vm in running}
-        for ref, (node, task) in tasks.items():
-            self._api.wait_for_task(node, task)
-            log.write(f"{ref}: powered off")
+        failures = []
+        for vm in self._list_own_vms(run_id):
+            if vm.status == "stopped":
+                continue
+            try:
+                self._api.wait_for_task(vm.node, self._api.stop_vm(vm.node, vm.vm_id))
+            except ProviderError as exc:
+                failures.append(f"{vm.id}: {exc}")
+            else:
+                log.write(f"{vm.id}: powered off")
+        if failures:
+            raise ProviderError("; ".join(failures))
 
     def remove_bootstrap_media(self, run_id: str, vms: Sequence[CompiledVm], log: Log) -> None:
         """Take the cloud-init drive and password out of the VMs, and restart the changed ones.
@@ -189,13 +203,14 @@ def _describe_vm(vm: VmResource, config: VmConfig) -> VmFacts:
     )
 
 
-def _describe_bridge(bridge: NetworkBridge) -> Bridge:
+def _is_vlan_of_lab(interface: NetworkInterface) -> bool:
+    return interface.vlan_raw_device == LAB_BRIDGE or interface.iface.startswith(f"{LAB_BRIDGE}.")
+
+
+def _list_addresses(interface: NetworkInterface) -> list[str]:
     # Proxmox gives an address twice: alone, and with its prefix length when it has one.
-    addresses = (bridge.cidr or bridge.address, bridge.cidr6 or bridge.address6)
-    return Bridge(
-        addresses=tuple(address for address in addresses if address),
-        ports=tuple((bridge.bridge_ports or "").split()),
-    )
+    found = (interface.cidr or interface.address, interface.cidr6 or interface.address6)
+    return [address for address in found if address]
 
 
 def _describe_nic(value: str) -> str:

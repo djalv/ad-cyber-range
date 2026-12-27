@@ -27,6 +27,8 @@ class FakeProxmox:
         self.disks = {}  # volume -> the VM id in its name
         self.disk_rights = set()  # ids whose disks the token may see without a VM in the pool
         self.bridge = {"iface": "vmbr1", "bridge_ports": ""}
+        self.vlan_interfaces = []
+        self.unstoppable = set()  # ids of the VMs that refuse to stop
         self.requests = []
         self.task_result = "OK"
         self.power_cycle_works = True
@@ -54,7 +56,7 @@ class FakeProxmox:
             "nextid": self.check_id,
             "permissions": self.list_rights,
             "content": self.list_volumes,
-            "network": self.list_bridges,
+            "network": self.list_interfaces,
         }
         if parts[-1] in lists:
             query = parse_qs(url.query)
@@ -62,19 +64,24 @@ class FakeProxmox:
         if "tasks" in parts:
             return {"status": "stopped", "exitstatus": self.task_result}
         vm = self.vms[int(parts[6])]
-        if parts[-1] == "stop":
-            vm["status"] = "stopped"
-            return f"UPID:pve01:{parts[6]}"
-        if parts[-1] == "reboot":
-            if self.power_cycle_works:
-                vm["config"] = {k: v for k, v in vm["config"].items() if k not in vm["pending"]}
-            return f"UPID:pve01:{parts[6]}"
+        if method == "POST":
+            return self.change_power(parts[-1], int(parts[6]))
         if method == "PUT":
             vm["pending"] |= {*form["delete"].split(",")}
             return None
         running = parse_qs(url.query).get("current") == ["1"]
         hidden = set() if running else vm["pending"]
         return {k: v for k, v in vm["config"].items() if k not in hidden}
+
+    def change_power(self, change, vm_id):
+        vm = self.vms[vm_id]
+        if change == "stop" and vm_id in self.unstoppable:
+            self.refused = 500
+        elif change == "stop":
+            vm["status"] = "stopped"
+        elif self.power_cycle_works:
+            vm["config"] = {k: v for k, v in vm["config"].items() if k not in vm["pending"]}
+        return f"UPID:pve01:{vm_id}"
 
     def sees_disks(self, vm_id):
         return vm_id in self.vms or vm_id in self.disk_rights
@@ -88,9 +95,12 @@ class FakeProxmox:
         vm_id = int(path.removeprefix("/vms/"))
         return {path: {"VM.Config.Disk": 1} if self.sees_disks(vm_id) else {}}
 
-    def list_bridges(self, kind):
-        assert kind == "any_bridge"
-        return [{"iface": "vmbr9", "address": "192.0.2.1"}, *([self.bridge] if self.bridge else [])]
+    def list_interfaces(self):
+        others = [
+            {"iface": "vmbr9", "address": "192.0.2.1"},
+            {"iface": "vmbr10.1", "address": "::"},
+        ]
+        return [*others, *self.vlan_interfaces, *([self.bridge] if self.bridge else [])]
 
     def list_volumes(self, _content):
         seen = {volume: vm_id for volume, vm_id in self.disks.items() if self.sees_disks(vm_id)}
@@ -411,6 +421,16 @@ def test_lab_bridge_tells_every_address_and_port(proxmox, provisioner):
     assert bridge == Bridge(addresses=("10.29.0.2/16", "fd00::2"), ports=("nic0", "nic1"))
 
 
+@pytest.mark.parametrize(
+    "interface", [{"iface": "vmbr1.10"}, {"iface": "lab10", "vlan-raw-device": "vmbr1"}]
+)
+def test_address_on_one_of_the_bridges_vlans_counts(proxmox, provisioner, interface):
+    """The hypervisor would be a neighbour of that segment's VMs, past the gateway."""
+    proxmox.vlan_interfaces = [{**interface, "cidr": "10.29.10.9/24"}]
+
+    assert provisioner.get_lab_bridge("pve01").addresses == ("10.29.10.9/24",)
+
+
 def test_lab_bridge_the_token_cannot_see_is_not_an_empty_one(proxmox, provisioner):
     proxmox.bridge = None
 
@@ -427,6 +447,17 @@ def test_only_the_runs_running_vms_are_powered_off(proxmox, provisioner):
 
     stopped = [path for _method, path, _form in proxmox.requests if path.endswith("status/stop")]
     assert stopped == ["qemu/1001/status/stop"]
+
+
+def test_vm_that_refuses_to_stop_does_not_spare_the_others(proxmox, provisioner):
+    proxmox.add_vm(1001)
+    proxmox.add_vm(1002)
+    proxmox.unstoppable.add(1001)
+
+    with pytest.raises(ProviderError, match="qemu/1001"):
+        provisioner.power_off(RUN_ID, ListLog())
+
+    assert proxmox.vms[1002]["status"] == "stopped"
 
 
 def test_vm_that_cannot_be_powered_off_is_an_error(proxmox, provisioner):

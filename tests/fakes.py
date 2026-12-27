@@ -120,6 +120,8 @@ class FakeLab:
 
     def get_lab_bridge(self, node):
         assert node == "pve01"
+        if self.errors.get("describe bridge"):
+            raise self.errors["describe bridge"].pop(0)
         return Bridge(addresses=(), ports=())
 
     def power_off(self, run_id, log):

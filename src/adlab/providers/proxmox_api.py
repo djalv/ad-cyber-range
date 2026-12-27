@@ -12,7 +12,7 @@ from http.client import HTTPException, HTTPSConnection
 from typing import TYPE_CHECKING, TypeVar
 from urllib.parse import urlencode, urlsplit
 
-from pydantic import BaseModel, TypeAdapter, ValidationError
+from pydantic import BaseModel, Field, TypeAdapter, ValidationError
 
 from adlab.errors import ProviderError
 
@@ -77,10 +77,11 @@ class Volume(BaseModel):
     vmid: int | None = None
 
 
-class NetworkBridge(BaseModel):
-    """A bridge of a node; the fields it does not have are absent."""
+class NetworkInterface(BaseModel):
+    """A network interface of a node; the fields it does not have are absent."""
 
     iface: str
+    vlan_raw_device: str | None = Field(default=None, alias="vlan-raw-device")
     address: str | None = None
     cidr: str | None = None
     address6: str | None = None
@@ -158,20 +159,20 @@ class ProxmoxApi:
             disks += _parse(TypeAdapter(list[Volume]), self._request("GET", path))
         return disks
 
-    def list_bridges(self, node: str) -> list[NetworkBridge]:
-        """List the bridges of a node that the token may use.
+    def list_interfaces(self, node: str) -> list[NetworkInterface]:
+        """List the network interfaces of a node.
 
         Args:
             node: The node's name.
 
         Returns:
-            The bridges, as configured.
+            The interfaces, as configured; of the bridges, only the ones the token may use.
 
         Raises:
             ProviderError: If the API cannot be reached or refuses.
         """
-        data = self._request("GET", f"/nodes/{node}/network?type=any_bridge")
-        return _parse(TypeAdapter(list[NetworkBridge]), data)
+        data = self._request("GET", f"/nodes/{node}/network")
+        return _parse(TypeAdapter(list[NetworkInterface]), data)
 
     def is_vm_id_free(self, vm_id: int) -> bool:
         """Tell whether no guest has an id, one the token has no rights on included.
