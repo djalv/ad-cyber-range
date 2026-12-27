@@ -4,6 +4,8 @@
 # pipes and compared with the live files. Only hashes and verdicts are printed.
 #   scripts/restore-test.sh      from a machine with the adlab-* SSH aliases
 # Exit code: 0 only if everything can be restored and is the same as the live files.
+# Values are expanded here on purpose, and each one is checked first.
+# shellcheck disable=SC2029
 set -euo pipefail
 
 scratch=$(ssh adlab-ctl 'umask 077 && mktemp -d /dev/shm/adlab-restore-XXXXXX')
