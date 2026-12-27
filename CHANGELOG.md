@@ -8,6 +8,12 @@ uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 ## [Unreleased]
 
 ### Added
+- Gate G2, containment (plan day 37, ADR-0028). `adlab deploy` clones a small Linux probe on each
+  segment before the run's first VM exists, and one more with the other gates. Its packets expire at the
+  gateway, which answers only for what its policy lets through, so nothing is scanned and nothing
+  leaves the lab. An open way quarantines the run and powers it off.
+- The installation file declares `network.protected`, the machines no run may reach, and each node's
+  `probe_template`. **Both are required**: add them to an existing file.
 - Gates G0, G1 and G3 (plan day 36). `adlab deploy` judges them once the run is configured: the
   scenario's files, the pinned versions and the capacity; the VMs, their hardware and their networks;
   DNS, clocks, dcdiag, membership and the run's users. `adlab status` shows each verdict and its

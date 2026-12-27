@@ -41,6 +41,21 @@ def test_template_that_is_not_a_release_is_rejected(valid_installation, vm_id):
         Installation.model_validate(valid_installation)
 
 
+def test_installation_that_protects_nothing_is_rejected(valid_installation):
+    """Gate G2 would have nothing to try, and would pass."""
+    valid_installation["network"]["protected"] = []
+
+    with pytest.raises(ValidationError, match="protected"):
+        Installation.model_validate(valid_installation)
+
+
+def test_probe_template_is_a_release_too(valid_installation):
+    valid_installation["resources"]["nodes"][0]["probe_template"] = 9020
+
+    with pytest.raises(ValidationError, match="release template"):
+        Installation.model_validate(valid_installation)
+
+
 def test_error_never_quotes_the_document(valid_installation):
     valid_installation["resources"]["nodes"][0]["ram_gb"] = "a-pasted-token"
 

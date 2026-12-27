@@ -8,7 +8,7 @@ import pytest
 import yaml
 
 from adlab.engine.compiler import compile_run
-from adlab.engine.render import render_inventory, render_tfvars
+from adlab.engine.render import render_inventory, render_probe_tfvars, render_tfvars
 from adlab.models import FamilyDefinition, Installation, ScenarioManifest
 from adlab.settings import REPO_ROOT
 
@@ -75,12 +75,14 @@ def test_tfvars_set_only_what_the_stack_declares(run):
     declared = (STACK / "variables.tf").read_text(encoding="utf-8")
 
     tfvars = json.loads(render_tfvars(run))
+    probes = json.loads(render_probe_tfvars(run, run.probes, "ssh-ed25519 AAAA"))
 
-    assert set(tfvars) == set(re.findall(r'^variable "(\w+)"', declared, re.MULTILINE))
+    assert {*tfvars, *probes} == set(re.findall(r'^variable "(\w+)"', declared, re.MULTILINE))
     attributes = set(
         re.findall(r"^    (\w+) += (?:string|number|optional)", declared, re.MULTILINE)
     )
-    assert all(set(vm) == attributes for vm in tfvars["vms"].values())
+    vms = [*tfvars["vms"].values(), *probes["vms"].values()]
+    assert all(set(vm) == attributes for vm in vms)
 
 
 def test_inventory_is_the_one_the_stack_writes(run, stack_inventory, tmp_path):
@@ -97,3 +99,24 @@ def test_inventory_quotes_the_run_directory(run, tmp_path):
     inventory = yaml.safe_load(render_inventory(run, run_dir))
 
     assert inventory["all"]["vars"]["adlab_run_dir"] == str(run_dir)
+
+
+def test_probe_is_a_small_linux_vm_on_the_address_reserved_for_it(run):
+    tfvars = json.loads(render_probe_tfvars(run, run.probes[:1], "ssh-ed25519 AAAA"))
+
+    assert tfvars["run_id"] == "lab-local-01-0001"
+    assert tfvars["ssh_public_keys"] == ["ssh-ed25519 AAAA"]
+    assert tfvars["vms"] == {
+        "probe10": {
+            "role": "probe",
+            "vm_id": 1010,
+            "template_vm_id": 9021,
+            "os_family": "linux",
+            "vlan_id": 10,
+            "ipv4_address": "10.29.10.250/24",
+            "cores": 1,
+            "memory_mb": 512,
+            "disk_gb": 3,
+            "node_name": "pve01",
+        }
+    }

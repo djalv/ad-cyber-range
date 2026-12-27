@@ -19,6 +19,7 @@ from adlab.engine.states import RunState
 from adlab.errors import (
     AdlabError,
     CompileError,
+    ContainmentError,
     DeploymentError,
     GateError,
     HostsUnreachableError,
@@ -26,6 +27,7 @@ from adlab.errors import (
     RunError,
 )
 from adlab.models import HARDENED_VARIANT
+from adlab.preflight import Verdict
 from adlab.service.backends import build_backend
 from adlab.service.destructions import destroy_run
 from adlab.service.files import write_private
@@ -42,7 +44,7 @@ from adlab.service.run_secrets import load_or_create_passwords, write_credential
 from adlab.service.scenarios import load_installation, load_scenario
 from adlab.service.steps import Steps
 from adlab.settings import ANSIBLE_DIR, installation_path, runs_dir
-from adlab.validation.gates import find_blockers
+from adlab.validation.gates import Gate, find_blockers
 
 if TYPE_CHECKING:
     from pathlib import Path
@@ -55,8 +57,10 @@ if TYPE_CHECKING:
     from adlab.service.steps import StepListener
     from adlab.validation.gates import GateResult
 
+CONTAINMENT_STEP = "containment"
 PROVISIONING_STEP = "provisioning"
 GATES_STEP = "gates"
+QUARANTINE_STEP = "quarantine"
 BOOTSTRAP_PHASE = "bootstrap"  # before a family's own phases, in every run
 ADMIN_PASSWORDS_FILE = "admin-passwords.yml"
 RANDOM_SEEDS = 1_000_000_000
@@ -221,6 +225,7 @@ class _Deployment:
         self._run_dir = run_dir
         self._backend = backend
         self._steps = Steps(run_dir, backend.secrets, on_step)
+        self._gates = GateKeeper(run, run_dir, backend, self._steps.mask)
 
     def execute(
         self, record: RunRecord, manifest: ScenarioManifest, phases: tuple[str, ...]
@@ -235,6 +240,9 @@ class _Deployment:
             numbered = enumerate(phases, start=1)
             self._steps.labels = {name: f"phase {n} of {len(phases)}" for n, name in numbered}
         try:
+            self._writer.transition(self._run.run_id, RunState.PROVISIONING)
+            with self._steps.step(CONTAINMENT_STEP) as log:
+                _require_pass(self._gates.judge_boundary(log), record.mode)
             self._provision(done)
             self._writer.transition(self._run.run_id, RunState.CONFIGURING)
             self._bootstrap(done, manifest)
@@ -242,13 +250,13 @@ class _Deployment:
                 if phase not in done:
                     self._configure(phase, record.variant)
             record = self._writer.transition(self._run.run_id, RunState.VALIDATING)
-            self._judge_gates(record.mode)
+            with self._steps.step(GATES_STEP) as log:
+                _require_pass(self._gates.judge(log), record.mode)
         except (AdlabError, OSError, KeyboardInterrupt) as exc:
             raise self._fail(exc) from exc
         return record
 
     def _provision(self, done: frozenset[str]) -> None:
-        self._writer.transition(self._run.run_id, RunState.PROVISIONING)
         provisioner = self._backend.provisioner
         with self._steps.step(PROVISIONING_STEP) as log:
             rebuilt = provisioner.plan(self._run_dir, log)
@@ -310,21 +318,37 @@ class _Deployment:
             self._backend.configurator.run_playbook(phase, self._run_dir, variables, log)
         self._writer.complete_phase(self._run.run_id, phase)
 
-    def _judge_gates(self, mode: Mode) -> None:
-        with self._steps.step(GATES_STEP) as log:
-            keeper = GateKeeper(self._run, self._run_dir, self._backend, self._steps.mask)
-            blockers = find_blockers(keeper.judge(log))
-        if blockers:
-            raise GateError("; ".join(map(describe_result, hide_evidence(blockers, mode))))
-
     def _fail(self, cause: BaseException) -> DeploymentError:
-        # fail-closed (ADR-0012): a FAILED run's access stays shut until it is resumed or destroyed.
+        # fail-closed (ADR-0012): access stays shut until the run is resumed or destroyed.
         detail = self._steps.describe_failure(cause)
+        log_path = self._steps.log_path
         run_id = self._run.run_id
-        self._writer.transition(run_id, RunState.FAILED, detail)
-        return DeploymentError(
-            f"{detail}\nlog: {self._steps.log_path}\ncontinue with: adlab deploy --resume {run_id}"
-        )
+        if isinstance(cause, ContainmentError):
+            self._writer.transition(run_id, RunState.QUARANTINED, detail)
+            advice = f"{self._isolate()}\nclose the boundary, then: adlab destroy {run_id}"
+        else:
+            self._writer.transition(run_id, RunState.FAILED, detail)
+            advice = f"continue with: adlab deploy --resume {run_id}"
+        return DeploymentError(f"{detail}\nlog: {log_path}\n{advice}")
+
+    def _isolate(self) -> str:
+        """Power the run off: it can only be destroyed now, and something outside is exposed."""
+        try:
+            with self._steps.step(QUARANTINE_STEP) as log:
+                self._backend.provisioner.power_off(self._run.run_id, log)
+        except (AdlabError, OSError) as exc:
+            reason = self._steps.mask.apply(str(exc))
+            return f"QUARANTINED, but its VMs could not be powered off: {reason}"
+        return "QUARANTINED, with its VMs powered off"
+
+
+def _require_pass(results: tuple[GateResult, ...], mode: Mode) -> None:
+    blockers = find_blockers(results)
+    if not blockers:
+        return
+    message = "; ".join(map(describe_result, hide_evidence(blockers, mode)))
+    leaks = any(result.gate is Gate.G2 and result.verdict is Verdict.FAIL for result in blockers)
+    raise ContainmentError(message) if leaks else GateError(message)
 
 
 def _load_request(

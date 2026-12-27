@@ -11,6 +11,7 @@ from pydantic import AwareDatetime, BaseModel, ConfigDict, ValidationError
 from adlab.errors import AdlabError, RunError
 from adlab.models import Mode
 from adlab.preflight import Verdict
+from adlab.service.containment import judge_containment
 from adlab.service.files import write_private
 from adlab.service.identities import IDENTITIES_FILE
 from adlab.service.manifests import validate_manifests
@@ -21,15 +22,17 @@ from adlab.validation.gates import (
     check_contract,
     check_identity,
     check_infrastructure,
+    find_blockers,
 )
 
 if TYPE_CHECKING:
-    from collections.abc import Callable
+    from collections.abc import Callable, Sequence
     from pathlib import Path
 
     from adlab.engine.compiler import CompiledRun
     from adlab.engine.logs import SecretMask
     from adlab.engine.ports import Log
+    from adlab.engine.probes import Probe
     from adlab.service.backends import Backend
 
 GATES_FILE = "gates.json"
@@ -70,13 +73,31 @@ class GateKeeper:
         results = (
             *self._judge(Gate.G0, self._judge_contract),
             *self._judge(Gate.G1, self._judge_infrastructure),
+            *self._judge(Gate.G2, lambda: self._judge_containment(self._run.probes[:1], log)),
             *self._judge(Gate.G3, lambda: self._judge_identity(log)),
         )
+        self._record(results, log)
+        return results
+
+    def judge_boundary(self, log: Log) -> tuple[GateResult, ...]:
+        """Judge gate G2 alone, from every segment, before the run has a VM.
+
+        Args:
+            log: Where the tools' output and the verdicts go.
+
+        Returns:
+            The verdicts; they are recorded only if one blocks, because the run is about to change.
+        """
+        results = self._judge(Gate.G2, lambda: self._judge_containment(self._run.probes, log))
+        if find_blockers(results):
+            self._record(results, log)
+        return results
+
+    def _record(self, results: tuple[GateResult, ...], log: Log) -> None:
         for result in results:
             log.write(describe_result(result))
         report = GateReport(run_id=self._run.run_id, judged_at=datetime.now(UTC), results=results)
         write_private(self._run_dir / GATES_FILE, report.model_dump_json(indent=2) + "\n")
-        return results
 
     def _judge(
         self, gate: Gate, collect: Callable[[], tuple[GateResult, ...]]
@@ -106,6 +127,9 @@ class GateKeeper:
         return check_infrastructure(
             self._run, self._backend.provisioner.list_tagged_vms(self._run.run_id)
         )
+
+    def _judge_containment(self, probes: Sequence[Probe], log: Log) -> tuple[GateResult, ...]:
+        return judge_containment(self._run, self._run_dir, self._backend, probes, log)
 
     def _judge_identity(self, log: Log) -> tuple[GateResult, ...]:
         identities = json.loads((self._run_dir / IDENTITIES_FILE).read_text(encoding="utf-8"))

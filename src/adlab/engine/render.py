@@ -8,12 +8,15 @@ from typing import TYPE_CHECKING
 from jinja2 import Environment, PackageLoader, StrictUndefined
 
 if TYPE_CHECKING:
+    from collections.abc import Iterable
     from pathlib import Path
 
     from adlab.engine.compiler import CompiledRun
+    from adlab.engine.probes import Probe
 
 INVENTORY_TEMPLATE = "inventory.yml.j2"
 OS_FAMILY = "windows"  # every ImageTemplate is a Windows release
+PROBE_HARDWARE = {"cores": 1, "memory_mb": 512, "disk_gb": 3}  # the probe template's own
 
 _templates = Environment(  # noqa: S701  # the output is YAML, not HTML
     loader=PackageLoader("adlab.engine"),
@@ -51,6 +54,38 @@ def render_tfvars(run: CompiledRun) -> str:
                 "node_name": vm.node,
             }
             for vm in run.vms
+        },
+    }
+    return json.dumps(document, indent=2) + "\n"
+
+
+def render_probe_tfvars(run: CompiledRun, probes: Iterable[Probe], public_key: str) -> str:
+    """Render the same stack's variables for a run's containment probes.
+
+    Args:
+        run: The run they belong to.
+        probes: The probes.
+        public_key: The SSH key they trust.
+
+    Returns:
+        The text of the probes' own ``run.auto.tfvars.json``.
+    """
+    document = {
+        "run_id": run.run_id,
+        "dns_domain": run.dns_domain,
+        "ssh_public_keys": [public_key],
+        "vms": {
+            probe.name: {
+                "role": "probe",
+                "vm_id": probe.vm_id,
+                "template_vm_id": probe.template_vm_id,
+                "os_family": "linux",
+                "vlan_id": probe.vlan_id,
+                "ipv4_address": str(probe.address),
+                **PROBE_HARDWARE,
+                "node_name": probe.node,
+            }
+            for probe in probes
         },
     }
     return json.dumps(document, indent=2) + "\n"

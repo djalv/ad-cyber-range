@@ -20,6 +20,12 @@ network:
   run_pool: 10.29.0.0/16           # ADR-0020: the third octet is the segment's VLAN
   default_policy: deny
   internet_egress: false
+  protected:                       # what no run may ever reach; gate G2 tries every one
+    - {name: home router, address: 192.0.2.1, port: 80}
+    - {name: hypervisor, address: 192.0.2.50, port: 8006}
+    - {name: controller, address: 192.0.2.240, port: 22}
+    - {name: gateway WAN, address: 192.0.2.241, port: 443}
+    - {name: student tunnel, address: 10.220.0.10, port: 22}
 resources:
   profile: basic
   nodes:                           # filled in this order
@@ -29,6 +35,7 @@ resources:
       templates:                   # release templates (packer/BUILDS.md)
         ws2022-core: 9001
         win11-ent: 9011
+      probe_template: 9021         # the Linux probe gate G2 clones
 security:
   containment_validation: required
   fail_closed: true
