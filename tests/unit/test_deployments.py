@@ -25,7 +25,15 @@ from adlab.service.deployments import HOST_ATTEMPTS
 from tests.fakes import FakeLab
 
 RUN_ID = FakeLab.RUN_ID
-GATE_CALLS = ["describe VMs", "collect identity"]
+SEGMENTS = ("10.29.10.250", "10.29.20.250", "10.29.30.250")
+BOUNDARY_CALLS = ["create probes", *(f"probe {address}" for address in SEGMENTS), "destroy probes"]
+GATE_CALLS = [
+    "describe VMs",
+    "create probes",
+    f"probe {SEGMENTS[0]}",
+    "destroy probes",
+    "collect identity",
+]
 BOOT_PASSWORD = FakeLab.BOOT_PASSWORD
 PHASES = [
     "common",
@@ -50,7 +58,15 @@ def test_deployment_runs_every_phase_in_order_and_then_the_gates(lab, backend):
     run = deploy(backend)
 
     assert run.run_id == RUN_ID
-    configuring = ["plan", "apply", "bootstrap", "remove media", "bootstrap", *PHASES]
+    configuring = [
+        *BOUNDARY_CALLS,
+        "plan",
+        "apply",
+        "bootstrap",
+        "remove media",
+        "bootstrap",
+        *PHASES,
+    ]
     assert lab.calls == [*configuring, *GATE_CALLS]
     assert run.state is lab.state is RunState.VALIDATING
     assert [entry.state.value for entry in lab.record.history] == [
@@ -73,7 +89,8 @@ def test_operator_hears_about_each_step(backend):
 
     service.deploy_run(DeploymentRequest("AD-01"), backend, lambda *step: steps.append(step))
 
-    assert steps == [(RUN_ID, step) for step in ("provisioning", "bootstrap", *PHASES, "gates")]
+    names = ("containment", "provisioning", "bootstrap", *PHASES, "gates")
+    assert steps == [(RUN_ID, step) for step in names]
 
 
 @pytest.mark.parametrize("mode", [Mode.blind, Mode.exam])
@@ -85,7 +102,7 @@ def test_steps_do_not_name_the_theme_in_the_modes_that_hide_it(backend, mode):
     )
 
     numbered = [f"phase {number} of {len(PHASES)}" for number in range(1, len(PHASES) + 1)]
-    assert steps == ["provisioning", "bootstrap", *numbered, "gates"]
+    assert steps == ["containment", "provisioning", "bootstrap", *numbered, "gates"]
 
 
 def test_variant_reaches_ansible_and_is_the_safe_one_by_default(lab, backend):
@@ -149,13 +166,10 @@ def test_unknown_family_is_refused(backend):
         service.deploy_run(DeploymentRequest("AD-99"), backend)
 
 
-def test_run_that_does_not_fit_is_never_registered(lab, backend, monkeypatch, tmp_path):
-    small = {"name": "pve01", "ram_gb": 8, "reserved_gb": 4}
-    small["templates"] = {"ws2022-core": 9001, "win11-ent": 9011}
-    path = tmp_path / "small.yaml"
-    document = {"installation_id": "lab-local-01", "resources": {"nodes": [small]}}
-    path.write_text(yaml.safe_dump(document), encoding="utf-8")
-    monkeypatch.setenv("ADLAB_INSTALLATION_FILE", str(path))
+def test_run_that_does_not_fit_is_never_registered(lab, backend, tmp_path, valid_installation):
+    valid_installation["resources"]["nodes"][0]["ram_gb"] = 8
+    path = tmp_path / "installation.yaml"  # the one the lab uses
+    path.write_text(yaml.safe_dump(valid_installation), encoding="utf-8")
 
     with pytest.raises(CapacityError):
         deploy(backend)
@@ -222,11 +236,13 @@ def test_every_phase_has_its_log_and_no_log_holds_a_secret(lab, backend):
     run = deploy(backend)
 
     logs = {path.name: path.read_text(encoding="utf-8") for path in run.logs_dir.iterdir()}
-    assert set(logs) == {f"{name}.log" for name in ("provisioning", "bootstrap", *PHASES, "gates")}
+    names = ("containment", "provisioning", "bootstrap", *PHASES, "gates")
+    assert set(logs) == {f"{name}.log" for name in names}
     assert "common" in logs["common.log"]
-    # The VMs' passwords exist only after Terraform has made them.
     assert "api-Hunter2" not in "".join(logs.values())
-    assert all("Hunter2" not in text for name, text in logs.items() if name != "provisioning.log")
+    # The VMs' passwords exist only after Terraform has made them.
+    earlier = {"containment.log", "provisioning.log"}
+    assert all("Hunter2" not in text for name, text in logs.items() if name not in earlier)
 
 
 # ── failures ────────────────────────────────────────────────────────────────────────────
@@ -317,7 +333,8 @@ def test_resumed_deployment_skips_the_phases_already_applied(failed, backend):
     run = service.resume_run(RUN_ID, backend)
 
     # The hosts may have been restarted, so they are waited for again; their drive is gone.
-    assert failed.calls == ["plan", "apply", "bootstrap", *PHASES[1:], *GATE_CALLS]
+    resumed = ["plan", "apply", "bootstrap", *PHASES[1:]]
+    assert failed.calls == [*BOUNDARY_CALLS, *resumed, *GATE_CALLS]
     assert run.state is failed.state is RunState.VALIDATING
     assert failed.variables == {"adlab_variant": "default"}
 
@@ -414,7 +431,7 @@ def recorded(lab):
 def test_gates_are_judged_and_recorded(lab, backend):
     run = deploy(backend)
 
-    assert {result.gate.value for result in run.gates} == {"G0", "G1", "G3"}
+    assert {result.gate.value for result in run.gates} == {"G0", "G1", "G2", "G3"}
     assert {result.verdict.value for result in run.gates} == {"PASS"}
     document = recorded(lab)
     assert document["run_id"] == RUN_ID
@@ -458,7 +475,7 @@ def test_resuming_after_a_failed_gate_judges_every_gate_again(lab, backend):
 
     run = service.resume_run(RUN_ID, backend)
 
-    assert lab.calls == ["plan", "apply", "bootstrap", *GATE_CALLS]
+    assert lab.calls == [*BOUNDARY_CALLS, "plan", "apply", "bootstrap", *GATE_CALLS]
     assert {result.verdict.value for result in run.gates} == {"PASS"}
 
 
@@ -519,3 +536,112 @@ def test_stopping_the_gates_fails_the_run_and_it_can_be_resumed(lab, backend):
         deploy(backend)
 
     assert service.resume_run(RUN_ID, backend).state is RunState.VALIDATING
+
+
+# ── containment ─────────────────────────────────────────────────────────────────────────
+
+HYPERVISOR = "192.168.1.50"
+
+
+def test_leaking_boundary_quarantines_the_run_before_any_vm_exists(lab, backend):
+    lab.open_addresses.add(HYPERVISOR)
+
+    with pytest.raises(DeploymentError, match="containment: G2 management FAIL: VLAN 10 to hyp"):
+        deploy(backend)
+
+    assert lab.state is RunState.QUARANTINED
+    assert "plan" not in lab.calls
+    assert lab.vms == lab.probes == ()
+
+
+def test_boundary_that_opened_meanwhile_quarantines_the_run_and_powers_it_off(lab, backend):
+    def open_the_boundary(playbook):
+        if playbook == PHASES[-1]:
+            lab.open_addresses.add(HYPERVISOR)
+
+    lab.on_playbook = open_the_boundary
+
+    with pytest.raises(DeploymentError, match="gates: G2 management FAIL") as caught:
+        deploy(backend)
+
+    assert lab.state is RunState.QUARANTINED
+    assert lab.calls[-1] == "power off"
+    assert f"adlab destroy {RUN_ID}" in str(caught.value)
+    assert "--resume" not in str(caught.value)
+
+
+def test_quarantine_holds_when_the_vms_cannot_be_powered_off(lab, backend):
+    lab.open_addresses.add(HYPERVISOR)
+    lab.errors["power off"] = [ProviderError("refused api-Hunter2")]
+
+    with pytest.raises(DeploymentError, match=r"could not be powered off: refused \*{8}"):
+        deploy(backend)
+
+    assert lab.state is RunState.QUARANTINED
+
+
+def test_quarantined_run_is_never_resumed(lab, backend):
+    lab.open_addresses.add(HYPERVISOR)
+    with pytest.raises(DeploymentError):
+        deploy(backend)
+
+    with pytest.raises(RunError, match="QUARANTINED and cannot be resumed"):
+        service.resume_run(RUN_ID, backend)
+
+
+def test_verdict_that_closed_the_boundary_stays_in_the_status(lab, backend):
+    lab.open_addresses.add(HYPERVISOR)
+    with pytest.raises(DeploymentError):
+        deploy(backend)
+
+    gates = service.find_run_status(RUN_ID).gates
+
+    assert {result.gate.value for result in gates} == {"G2"}
+    assert [result.id for result in gates if result.verdict.value == "FAIL"] == ["management"]
+
+
+@pytest.mark.parametrize("call", ["create probes", f"probe {SEGMENTS[1]}"])
+def test_boundary_that_could_not_be_tested_blocks_and_can_be_resumed(lab, backend, call):
+    """ADMIN_PATH off, say: nothing leaked, so the run is not lost."""
+    lab.errors[call] = [HostsUnreachableError("no answer")]
+    with pytest.raises(DeploymentError, match="containment: G2 facts UNKNOWN: no answer"):
+        deploy(backend)
+    assert lab.state is RunState.FAILED
+    assert "plan" not in lab.calls
+    assert lab.probes == ()
+
+    run = service.resume_run(RUN_ID, backend)
+
+    assert run.state is RunState.VALIDATING
+
+
+def test_probes_an_interrupted_test_left_are_destroyed_first(lab, backend):
+    lab.errors[f"probe {SEGMENTS[0]}"] = [KeyboardInterrupt()]
+    lab.errors["destroy probes"] = [ProviderError("still locked")]
+    with pytest.raises(DeploymentError):
+        deploy(backend)
+    assert lab.probes
+    lab.calls.clear()
+
+    service.resume_run(RUN_ID, backend)
+
+    assert lab.calls[:2] == ["destroy probes", "create probes"]
+
+
+def test_probe_that_became_somebody_elses_is_never_destroyed(lab, backend):
+    lab.errors["destroy probes"] = [ProviderError("still locked")]
+    with pytest.raises(DeploymentError):
+        deploy(backend)
+    lab.calls.clear()
+    lab.owner = "another-run-0001"
+
+    with pytest.raises(DeploymentError, match="not this run's any more"):
+        service.resume_run(RUN_ID, backend)
+
+    assert lab.calls == []
+
+
+def test_probes_leave_no_key_and_no_definition_behind(lab, backend):
+    deploy(backend)
+
+    assert not (lab.root / RUN_ID / "probes").exists()

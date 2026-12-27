@@ -71,7 +71,14 @@ VALID_INSTALLATION = {
                 "ram_gb": 15.5,
                 "reserved_gb": 3.8,
                 "templates": {"ws2022-core": 9001, "win11-ent": 9011},
+                "probe_template": 9021,
             }
+        ],
+    },
+    "network": {
+        "protected": [
+            {"name": "hypervisor", "address": "192.168.1.50", "port": 8006},
+            {"name": "controller", "address": "192.168.1.240", "port": 22},
         ],
     },
 }
@@ -120,5 +127,5 @@ def lab(tmp_path, monkeypatch, valid_installation):
 
 @pytest.fixture
 def backend(lab):
-    """The imaginary lab as both adapters of an operation."""
-    return Backend(provisioner=lab, configurator=lab, secrets=("api-Hunter2",))
+    """The imaginary lab as every adapter of an operation."""
+    return Backend(provisioner=lab, configurator=lab, prober=lab, secrets=("api-Hunter2",))

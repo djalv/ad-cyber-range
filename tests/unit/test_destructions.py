@@ -271,7 +271,7 @@ def test_reset_of_a_destroyed_run_only_deploys(deployed, backend):
     deployed.calls.clear()
 
     assert service.reset_run(RUN_ID, backend).run_id == "lab-local-01-0002"
-    assert deployed.calls[0] == "plan"
+    assert deployed.calls[0] == "create probes"
 
 
 def test_reset_never_returns_a_hidden_seed(lab, backend):
@@ -314,3 +314,15 @@ def test_reset_stops_when_the_old_run_left_something_behind(deployed, backend):
         service.reset_run(RUN_ID, backend)
 
     assert not (deployed.root / "lab-local-01-0002").exists()
+
+
+def test_destruction_takes_the_probes_a_killed_test_left(lab, backend):
+    lab.errors["destroy probes"] = [ProviderError("still locked")]
+    with pytest.raises(DeploymentError):
+        service.deploy_run(DeploymentRequest("AD-01"), backend)
+    assert lab.probes
+
+    service.destroy_run(FakeLab.RUN_ID, backend)
+
+    assert lab.probes == ()
+    assert lab.state is RunState.DESTROYED

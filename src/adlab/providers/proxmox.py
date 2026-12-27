@@ -7,7 +7,7 @@ import re
 from typing import TYPE_CHECKING
 
 from adlab.engine.ownership import build_run_tag
-from adlab.engine.ports import Inventory, InventoryItem, VmFacts
+from adlab.engine.ports import Bridge, Inventory, InventoryItem, VmFacts
 from adlab.errors import ProviderError
 from adlab.providers.proxmox_api import ProxmoxApi
 from adlab.providers.terraform import Terraform
@@ -18,7 +18,7 @@ if TYPE_CHECKING:
 
     from adlab.engine.compiler import CompiledVm
     from adlab.engine.ports import Log
-    from adlab.providers.proxmox_api import VmConfig, VmResource
+    from adlab.providers.proxmox_api import NetworkBridge, VmConfig, VmResource
 
 ENDPOINT_VARIABLE = "PROXMOX_VE_ENDPOINT"  # both are the Terraform provider's own names
 TOKEN_VARIABLE = "PROXMOX_VE_API_TOKEN"  # noqa: S105  # a variable's name, not a token
@@ -26,6 +26,7 @@ SYSTEM_DISK = "scsi0"
 NIC = re.compile(r"net\d+")
 SIZE = re.compile(r"(?P<number>\d+)(?P<unit>[KMGT])")
 GIB_PER_UNIT = {"K": 1 / 1024**2, "M": 1 / 1024, "G": 1, "T": 1024}
+LAB_BRIDGE = "vmbr1"
 CLOUD_INIT_PASSWORD = "cipassword"  # noqa: S105  # an option's name, not a password
 
 
@@ -98,12 +99,41 @@ class ProxmoxProvisioner(Terraform):
         Raises:
             ProviderError: If the API cannot be reached or refuses.
         """
-        tag = build_run_tag(run_id)
-        vms = (vm for vm in self._api.list_vms() if tag in _parse_tags(vm.tags))
         return tuple(
             _describe_vm(vm, self._api.get_vm_config(vm.node, vm.vm_id))
-            for vm in sorted(vms, key=lambda vm: vm.vm_id)
+            for vm in self._list_own_vms(run_id)
         )
+
+    def get_lab_bridge(self, node: str) -> Bridge | None:
+        """Describe the lab's bridge on a node.
+
+        Args:
+            node: The node's name.
+
+        Returns:
+            The bridge; ``None`` if the token does not see it.
+
+        Raises:
+            ProviderError: If the API cannot be reached or refuses.
+        """
+        bridges = {bridge.iface: bridge for bridge in self._api.list_bridges(node)}
+        return _describe_bridge(bridges[LAB_BRIDGE]) if LAB_BRIDGE in bridges else None
+
+    def power_off(self, run_id: str, log: Log) -> None:
+        """Stop every VM that carries a run's tag, without asking its guest.
+
+        Args:
+            run_id: The run's identifier.
+            log: Where progress goes.
+
+        Raises:
+            ProviderError: If the API cannot be reached or a VM does not stop.
+        """
+        running = [vm for vm in self._list_own_vms(run_id) if vm.status == "running"]
+        tasks = {vm.id: (vm.node, self._api.stop_vm(vm.node, vm.vm_id)) for vm in running}
+        for ref, (node, task) in tasks.items():
+            self._api.wait_for_task(node, task)
+            log.write(f"{ref}: powered off")
 
     def remove_bootstrap_media(self, run_id: str, vms: Sequence[CompiledVm], log: Log) -> None:
         """Take the cloud-init drive and password out of the VMs, and restart the changed ones.
@@ -132,6 +162,11 @@ class ProxmoxProvisioner(Terraform):
                 raise ProviderError(msg)
             log.write(f"{vm.name}: restarted without its first-boot drive")
 
+    def _list_own_vms(self, run_id: str) -> list[VmResource]:
+        tag = build_run_tag(run_id)
+        vms = (vm for vm in self._api.list_vms() if tag in _parse_tags(vm.tags))
+        return sorted(vms, key=lambda vm: vm.vm_id)
+
     def _get_own_config(self, run_id: str, vm: CompiledVm) -> VmConfig:
         config = self._api.get_vm_config(vm.node, vm.vm_id)
         # Ownership is the run's tag, never the VM's id or name (ADR-0027).
@@ -151,6 +186,15 @@ def _describe_vm(vm: VmResource, config: VmConfig) -> VmFacts:
         memory_mb=int(config.get("memory", 0)),
         disk_gb=_parse_disk_size(str(config.get(SYSTEM_DISK, ""))),
         networks=tuple(_describe_nic(str(config[name])) for name in nics),
+    )
+
+
+def _describe_bridge(bridge: NetworkBridge) -> Bridge:
+    # Proxmox gives an address twice: alone, and with its prefix length when it has one.
+    addresses = (bridge.cidr or bridge.address, bridge.cidr6 or bridge.address6)
+    return Bridge(
+        addresses=tuple(address for address in addresses if address),
+        ports=tuple((bridge.bridge_ports or "").split()),
     )
 
 

@@ -30,7 +30,8 @@ class RunState(str, Enum):
 # Allowed forward transitions. A run can drop to FAILED/QUARANTINED from any active state.
 TRANSITIONS: dict[RunState, set[RunState]] = {
     RunState.PLANNED: {RunState.PROVISIONING, RunState.DESTROYED},
-    RunState.PROVISIONING: {RunState.CONFIGURING, RunState.FAILED},
+    # Gate G2 tries the boundary before the first VM is created.
+    RunState.PROVISIONING: {RunState.CONFIGURING, RunState.QUARANTINED, RunState.FAILED},
     RunState.CONFIGURING: {RunState.VALIDATING, RunState.FAILED},
     # Access was never open before READY, so there is no window to finish first.
     RunState.VALIDATING: {

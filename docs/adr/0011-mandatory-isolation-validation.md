@@ -29,3 +29,9 @@ automated suite comes on plan day 37.
   address (TEST-NET-3), and a capture on the gateway's WAN shows that nothing left.
 - **Each blocked test names the rule that dropped it** (the filter log). A "timeout" alone would
   not distinguish a drop from a broken probe; the positive tests run first for the same reason.
+
+## Update — 2026-12-27 (plan day 37)
+
+The suite is automated ([ADR-0028](./0028-containment-probes-expire-at-the-gateway.md)). The probes
+send packets that expire at the gateway, so a test needs no destination at all. The two diskless
+probes stay for tests by hand.

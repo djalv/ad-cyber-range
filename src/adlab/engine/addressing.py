@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from ipaddress import IPv4Interface
+from ipaddress import IPv4Address, IPv4Interface
 from types import MappingProxyType
 from typing import TYPE_CHECKING
 
@@ -25,6 +25,31 @@ SEGMENT_VLANS: Mapping[Segment, int] = MappingProxyType(
 # .1 is the gateway and .250 the containment probe (docs/network-plan.md).
 FIRST_HOST = 10
 LAST_HOST = 199
+PROBE_HOST = 250
+
+
+def get_gateway(vlan: int) -> IPv4Address:
+    """Give the gateway's address on a segment.
+
+    Args:
+        vlan: The segment's VLAN.
+
+    Returns:
+        The address.
+    """
+    return IPv4Address(f"10.29.{vlan}.1")
+
+
+def get_probe_address(vlan: int) -> IPv4Interface:
+    """Give the containment probe's address on a segment.
+
+    Args:
+        vlan: The segment's VLAN.
+
+    Returns:
+        The address, with the segment's prefix length.
+    """
+    return IPv4Interface(f"10.29.{vlan}.{PROBE_HOST}/24")
 
 
 def pick_address(

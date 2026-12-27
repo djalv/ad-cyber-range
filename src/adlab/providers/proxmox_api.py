@@ -77,6 +77,17 @@ class Volume(BaseModel):
     vmid: int | None = None
 
 
+class NetworkBridge(BaseModel):
+    """A bridge of a node; the fields it does not have are absent."""
+
+    iface: str
+    address: str | None = None
+    cidr: str | None = None
+    address6: str | None = None
+    cidr6: str | None = None
+    bridge_ports: str | None = None
+
+
 class _Storage(BaseModel):
     storage: str
     node: str
@@ -147,6 +158,21 @@ class ProxmoxApi:
             disks += _parse(TypeAdapter(list[Volume]), self._request("GET", path))
         return disks
 
+    def list_bridges(self, node: str) -> list[NetworkBridge]:
+        """List the bridges of a node that the token may use.
+
+        Args:
+            node: The node's name.
+
+        Returns:
+            The bridges, as configured.
+
+        Raises:
+            ProviderError: If the API cannot be reached or refuses.
+        """
+        data = self._request("GET", f"/nodes/{node}/network?type=any_bridge")
+        return _parse(TypeAdapter(list[NetworkBridge]), data)
+
     def is_vm_id_free(self, vm_id: int) -> bool:
         """Tell whether no guest has an id, one the token has no rights on included.
 
@@ -214,6 +240,23 @@ class ProxmoxApi:
         form = {"timeout": str(SHUTDOWN_TIMEOUT_SECONDS)}
         data = self._request("POST", f"{_vm_path(node, vm_id)}/status/reboot", form)
         return _parse(TypeAdapter(str), data)
+
+    def stop_vm(self, node: str, vm_id: int) -> str:
+        """Pull a VM's power, as it were: its guest is not asked.
+
+        Args:
+            node: The VM's node.
+            vm_id: The VM's identifier.
+
+        Returns:
+            The task that does it.
+
+        Raises:
+            ProviderError: If the API cannot be reached or refuses.
+        """
+        return _parse(
+            TypeAdapter(str), self._request("POST", f"{_vm_path(node, vm_id)}/status/stop", {})
+        )
 
     def wait_for_task(self, node: str, task: str) -> None:
         """Wait until a task ends.

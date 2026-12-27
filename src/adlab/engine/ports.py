@@ -3,10 +3,11 @@
 from __future__ import annotations
 
 from dataclasses import dataclass, field
-from typing import TYPE_CHECKING, Protocol
+from typing import TYPE_CHECKING, Literal, Protocol
 
 if TYPE_CHECKING:
     from collections.abc import Collection, Mapping, Sequence
+    from ipaddress import IPv4Address
     from pathlib import Path
 
     from adlab.engine.compiler import CompiledVm
@@ -107,6 +108,48 @@ class HostIdentity:
     users: tuple[str, ...] | None = None
 
 
+@dataclass(frozen=True)
+class Bridge:
+    """The lab's virtual switch on a node.
+
+    Attributes:
+        addresses: The node's own addresses on it.
+        ports: The physical network cards plugged into it.
+    """
+
+    addresses: tuple[str, ...]
+    ports: tuple[str, ...]
+
+
+@dataclass(frozen=True)
+class Packet:
+    """One packet a containment probe sends; ``port`` is ``None`` for a ping."""
+
+    protocol: Literal["tcp", "udp", "icmp"]
+    address: IPv4Address
+    port: int | None = None
+
+    def __str__(self) -> str:
+        """Name it in a gate's evidence."""
+        service = "ping" if self.port is None else f"{self.protocol}/{self.port}"
+        return f"{self.address} {service}"
+
+
+@dataclass(frozen=True)
+class ProbeReport:
+    """What a containment probe saw from its segment.
+
+    Attributes:
+        answers: Whether anything answered each packet. The packets expire at the gateway, which
+            says so only for one its policy lets through: an answer means the way is open, even
+            if the destination does not exist.
+        ipv6_routers: IPv6 routers on the segment; ``None`` if the probe could not ask.
+    """
+
+    answers: Mapping[Packet, bool]
+    ipv6_routers: tuple[str, ...] | None
+
+
 class Log(Protocol):
     """Where an adapter writes what its tool says; it masks the run's secrets."""
 
@@ -144,6 +187,12 @@ class Provisioner(Protocol):
     def list_pins(self, run_dir: Path) -> tuple[Pin, ...]:
         """List the versions the run's infrastructure was built with."""
 
+    def get_lab_bridge(self, node: str) -> Bridge | None:
+        """Describe the lab's bridge on a node; ``None`` if it cannot be seen."""
+
+    def power_off(self, run_id: str, log: Log) -> None:
+        """Stop every VM that carries a run's tag, at once."""
+
     def discard_state(self, run_dir: Path) -> None:
         """Delete what the provisioner keeps of a destroyed run; it may hold its passwords."""
 
@@ -170,3 +219,15 @@ class Configurator(Protocol):
 
     def list_pins(self) -> tuple[Pin, ...]:
         """List the versions of what the playbooks are built from."""
+
+
+class Prober(Protocol):
+    """Asks a run's containment probes what they can reach."""
+
+    def create_key(self, directory: Path) -> str:
+        """Create the key pair the next probes trust; return the public one."""
+
+    def probe(
+        self, address: IPv4Address, directory: Path, packets: Sequence[Packet]
+    ) -> ProbeReport:
+        """Send packets that expire at the gateway from a probe, once it has booted."""

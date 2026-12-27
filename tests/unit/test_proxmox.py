@@ -8,7 +8,7 @@ from urllib.parse import parse_qs, urlsplit
 import pytest
 
 from adlab.engine.compiler import CompiledVm
-from adlab.engine.ports import InventoryItem, VmFacts
+from adlab.engine.ports import Bridge, InventoryItem, VmFacts
 from adlab.errors import ProviderError
 from adlab.models.family import ImageTemplate, Segment
 from adlab.providers.proxmox import ProxmoxProvisioner
@@ -26,6 +26,7 @@ class FakeProxmox:
         self.hidden_vms = set()  # they exist, but the token has no rights on them
         self.disks = {}  # volume -> the VM id in its name
         self.disk_rights = set()  # ids whose disks the token may see without a VM in the pool
+        self.bridge = {"iface": "vmbr1", "bridge_ports": ""}
         self.requests = []
         self.task_result = "OK"
         self.power_cycle_works = True
@@ -53,6 +54,7 @@ class FakeProxmox:
             "nextid": self.check_id,
             "permissions": self.list_rights,
             "content": self.list_volumes,
+            "network": self.list_bridges,
         }
         if parts[-1] in lists:
             query = parse_qs(url.query)
@@ -60,6 +62,9 @@ class FakeProxmox:
         if "tasks" in parts:
             return {"status": "stopped", "exitstatus": self.task_result}
         vm = self.vms[int(parts[6])]
+        if parts[-1] == "stop":
+            vm["status"] = "stopped"
+            return f"UPID:pve01:{parts[6]}"
         if parts[-1] == "reboot":
             if self.power_cycle_works:
                 vm["config"] = {k: v for k, v in vm["config"].items() if k not in vm["pending"]}
@@ -82,6 +87,10 @@ class FakeProxmox:
     def list_rights(self, path):
         vm_id = int(path.removeprefix("/vms/"))
         return {path: {"VM.Config.Disk": 1} if self.sees_disks(vm_id) else {}}
+
+    def list_bridges(self, kind):
+        assert kind == "any_bridge"
+        return [{"iface": "vmbr9", "address": "192.0.2.1"}, *([self.bridge] if self.bridge else [])]
 
     def list_volumes(self, _content):
         seen = {volume: vm_id for volume, vm_id in self.disks.items() if self.sees_disks(vm_id)}
@@ -385,3 +394,44 @@ def test_stopped_vm_is_described_as_stopped(proxmox, provisioner):
     proxmox.vms[1001]["status"] = "stopped"
 
     assert not provisioner.list_tagged_vms(RUN_ID)[0].running
+
+
+# ── containment ─────────────────────────────────────────────────────────────────────────
+
+
+def test_lab_bridge_without_address_or_port(proxmox, provisioner):  # noqa: ARG001
+    assert provisioner.get_lab_bridge("pve01") == Bridge(addresses=(), ports=())
+
+
+def test_lab_bridge_tells_every_address_and_port(proxmox, provisioner):
+    proxmox.bridge |= {"cidr": "10.29.0.2/16", "address6": "fd00::2", "bridge_ports": "nic0 nic1"}
+
+    bridge = provisioner.get_lab_bridge("pve01")
+
+    assert bridge == Bridge(addresses=("10.29.0.2/16", "fd00::2"), ports=("nic0", "nic1"))
+
+
+def test_lab_bridge_the_token_cannot_see_is_not_an_empty_one(proxmox, provisioner):
+    proxmox.bridge = None
+
+    assert provisioner.get_lab_bridge("pve01") is None
+
+
+def test_only_the_runs_running_vms_are_powered_off(proxmox, provisioner):
+    proxmox.add_vm(1001)
+    proxmox.add_vm(1002)
+    proxmox.add_vm(1003, tags="adlab;run-another-0001")
+    proxmox.vms[1002]["status"] = "stopped"
+
+    provisioner.power_off(RUN_ID, ListLog())
+
+    stopped = [path for _method, path, _form in proxmox.requests if path.endswith("status/stop")]
+    assert stopped == ["qemu/1001/status/stop"]
+
+
+def test_vm_that_cannot_be_powered_off_is_an_error(proxmox, provisioner):
+    proxmox.add_vm(1001)
+    proxmox.task_result = "timeout"
+
+    with pytest.raises(ProviderError, match="timeout"):
+        provisioner.power_off(RUN_ID, ListLog())

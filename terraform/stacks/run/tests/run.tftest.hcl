@@ -68,3 +68,20 @@ run "empty_run_is_refused" {
 
   expect_failures = [var.vms]
 }
+
+run "containment_probes_are_linux_vms_of_the_run" {
+  command = plan
+
+  variables {
+    dns_servers     = null
+    ssh_public_keys = ["ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIExampleExampleExampleExampleExampleExampleExam adlab-probe"]
+    vms = {
+      probe10 = { role = "probe", vm_id = 1010, template_vm_id = 9021, os_family = "linux", vlan_id = 10, ipv4_address = "10.29.10.250/24", cores = 1, memory_mb = 512, disk_gb = 3 }
+    }
+  }
+
+  assert {
+    condition     = output.vms["probe10"].ip == "10.29.10.250" && contains(module.vm["probe10"].tags, "role-probe")
+    error_message = "The probe sits on .250 of its segment and carries its role's tag."
+  }
+}

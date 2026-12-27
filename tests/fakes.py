@@ -5,17 +5,21 @@ from dataclasses import replace
 
 from adlab.engine.ports import (
     BootstrapCredentials,
+    Bridge,
     HostIdentity,
     Inventory,
     InventoryItem,
     Pin,
+    ProbeReport,
     VmFacts,
 )
 from adlab.engine.runs import RunRegistry
 
+PROBES_DIR = "probes"  # a run's containment probes have a definition and a state of their own
+
 
 class FakeLab:
-    """Both ports over one imaginary lab; it records what the engine asked, in order."""
+    """Every port over one imaginary lab; it records what the engine asked, in order."""
 
     RUN_ID = "lab-local-01-0001"
     BOOT_PASSWORD = "Boot-Hunter2"  # noqa: S105  # a made-up value
@@ -24,6 +28,8 @@ class FakeLab:
         self.root = root
         self.calls = []
         self.vms = ()  # what the run's Terraform state holds
+        self.probes = ()  # what the state of its containment probes holds
+        self.open_addresses = set()  # what the lab reaches and should not
         self.others = []  # what else exists at the provider
         self.unseen_disks = ()  # VMs whose left-over disks the engine may not list
         self.owner = None  # the run its VMs are tagged with
@@ -31,6 +37,7 @@ class FakeLab:
         self.errors = {}  # the call -> the errors its next calls raise, in order
         self.changed_vms = {}  # VM name -> what differs from its definition
         self.changed_hosts = {}  # host name -> what differs from a healthy answer
+        self.on_playbook = lambda _playbook: None  # what else happens while a playbook runs
         self.variables = {}
         self.said = ""
         self._destroying = False
@@ -43,17 +50,24 @@ class FakeLab:
             raise self.errors[name].pop(0)
 
     def plan(self, run_dir, log):
-        self.definition = json.loads((run_dir / "run.auto.tfvars.json").read_text())
-        self.owner = self.definition["run_id"]
         self._destroying = False
+        if run_dir.name == PROBES_DIR:
+            self.owner = self._read_definition(run_dir)["run_id"]
+            return frozenset()
+        self.definition = self._read_definition(run_dir)
+        self.owner = self.definition["run_id"]
         self._call("plan", log)
         return self.rebuilt
 
-    def plan_destruction(self, run_dir, log):  # noqa: ARG002  # the port's signature
+    def plan_destruction(self, run_dir, log):
         self._destroying = True
-        self._call("plan destruction", log)
+        if run_dir.name != PROBES_DIR:
+            self._call("plan destruction", log)
 
-    def apply(self, run_dir, log):  # noqa: ARG002
+    def apply(self, run_dir, log):
+        if run_dir.name == PROBES_DIR:
+            self._apply_probes(run_dir, log)
+            return
         if self._destroying:
             self._call("destroy", log)
             self.vms = ()
@@ -63,16 +77,27 @@ class FakeLab:
         self.vms = ("qemu/1001", "qemu/1002", "qemu/1003")
         self.rebuilt = frozenset()
 
-    def list_vms(self, run_dir):  # noqa: ARG002
-        return self.vms
+    def _apply_probes(self, run_dir, log):
+        if self._destroying:
+            self._call("destroy probes", log)
+            self.probes = ()
+            return
+        self.probes = self.list_defined_vms(run_dir)
+        self._call("create probes", log)
+
+    def _read_definition(self, run_dir):
+        return json.loads((run_dir / "run.auto.tfvars.json").read_text())
+
+    def list_vms(self, run_dir):
+        return self.probes if run_dir.name == PROBES_DIR else self.vms
 
     def list_defined_vms(self, run_dir):
-        definition = json.loads((run_dir / "run.auto.tfvars.json").read_text())
-        return tuple(f"qemu/{vm['vm_id']}" for vm in definition["vms"].values())
+        vms = self._read_definition(run_dir)["vms"].values()
+        return tuple(f"qemu/{vm['vm_id']}" for vm in vms)
 
     def take_inventory(self, vms):  # noqa: ARG002
         tags = frozenset({"adlab", f"run-{self.owner}"})
-        items = (*(InventoryItem(vm, vm, tags) for vm in self.vms), *self.others)
+        items = (*(InventoryItem(vm, vm, tags) for vm in (*self.vms, *self.probes)), *self.others)
         return Inventory(items, self.unseen_disks)
 
     def list_tagged_vms(self, run_id):
@@ -93,6 +118,30 @@ class FakeLab:
             for name, vm in self.definition["vms"].items()
         )
 
+    def get_lab_bridge(self, node):
+        assert node == "pve01"
+        return Bridge(addresses=(), ports=())
+
+    def power_off(self, run_id, log):
+        assert run_id == self.owner
+        self._call("power off", log)
+
+    def create_key(self, directory):
+        (directory / "key").write_text("a private key")
+        return "ssh-ed25519 AAAA"
+
+    def probe(self, address, directory, packets):
+        """Answer like a gateway that lets the lab reach itself, and what the test opened."""
+        assert (directory / "key").exists()
+        self._call(f"probe {address}")
+        inside = {f"10.29.{vlan}" for vlan in (10, 20, 30)}
+        answers = {}
+        for packet in packets:
+            segment, _, host = str(packet.address).rpartition(".")
+            allowed = segment in inside and (host != "1" or packet.protocol == "icmp")
+            answers[packet] = allowed or str(packet.address) in self.open_addresses
+        return ProbeReport(answers, ())
+
     def collect_identity(self, run_dir, log):
         self._call("collect identity", log)
         users = json.loads((run_dir / "identities.json").read_text(encoding="utf-8"))["users"]
@@ -112,8 +161,9 @@ class FakeLab:
     def list_pins(self, *_run_dir):
         return (Pin("a-tool", "1.2.3", "1.2.3"),)
 
-    def discard_state(self, run_dir):  # noqa: ARG002
-        self._call("discard state")
+    def discard_state(self, run_dir):
+        if run_dir.name != PROBES_DIR:
+            self._call("discard state")
 
     def get_credentials(self, run_dir):  # noqa: ARG002
         names = dict.fromkeys(("dc01", "app01", "ws01"), self.BOOT_PASSWORD)
@@ -126,6 +176,7 @@ class FakeLab:
 
     def run_playbook(self, playbook, run_dir, variables, log):
         self.variables = dict(variables)
+        self.on_playbook(playbook)
         self.secret_files = sorted(path.name for path in (run_dir / "secrets").iterdir())
         self._call(playbook, log)
 
