@@ -1,24 +1,22 @@
-"""Turn the study text's Markdown chapters into one printable HTML document.
+"""Turn a study text's Markdown chapters into one printable HTML document.
 
-The chapters live in ``docs/learn/ad-01-cerberus/chapters/`` and are read in file-name order.
-Everything here is a pure text transformation, so it is tested without a browser; ``build.py``
-prints the result with Chromium.
+A text is a directory of ``docs/learn/`` with a ``book.yaml``, which says what its cover shows and
+where its PDF goes. Its chapters, in ``chapters/``, are read in file-name order. Everything here
+is a pure text transformation, so it is tested without a browser; ``build.py`` prints the result
+with Chromium.
 """
 
 import html
 import re
-from dataclasses import dataclass
+from dataclasses import dataclass, fields
 from enum import Enum
 from pathlib import Path
 
 import markdown
+import yaml
 
-TITLE = "Active Directory Fundamentals"
-SUBTITLE = (
-    'Identity, Kerberos and Service Accounts, Studied Through the <span class="nb">AD-01</span> '
-    "Cerberus Lab"
-)
-EDITION = "First edition · December 2026"
+BOOK_FILE = "book.yaml"
+STYLE = Path(__file__).with_name("style.css")  # print layout (A4), the same for every text
 
 MARKDOWN_EXTENSIONS = [
     "tables",
@@ -74,6 +72,64 @@ class Heading:
     anchor: str
     title: str
     label: str
+
+
+class BookError(ValueError):
+    """A ``book.yaml`` lacks something the cover or the build needs."""
+
+
+@dataclass(frozen=True)
+class Book:
+    """A study text, as its ``book.yaml`` describes it.
+
+    Args:
+        title: The cover's title, which is also the document's.
+        subtitle: The line under it.
+        edition: The edition and its date.
+        output: The PDF; ``book.yaml`` gives its name, and it goes beside the sources.
+    """
+
+    title: str
+    subtitle: str
+    edition: str
+    output: Path
+
+
+def find_sources(root: Path) -> list[Path]:
+    """Find every study text's directory.
+
+    Args:
+        root: The directory that holds them.
+
+    Returns:
+        The directories with a ``book.yaml``, in name order.
+    """
+    return sorted(path.parent for path in root.glob(f"*/{BOOK_FILE}"))
+
+
+def load_book(source: Path) -> Book:
+    """Read what a study text says about itself.
+
+    Args:
+        source: The study text's directory.
+
+    Returns:
+        The book.
+
+    Raises:
+        BookError: If something is missing.
+    """
+    path = source / BOOK_FILE
+    values = yaml.safe_load(path.read_text(encoding="utf-8")) or {}
+    missing = [field.name for field in fields(Book) if not values.get(field.name)]
+    if missing:
+        raise BookError(f"{path}: it does not say its {', '.join(missing)}")
+    return Book(
+        title=values["title"],
+        subtitle=values["subtitle"],
+        edition=values["edition"],
+        output=source.parent / values["output"],
+    )
 
 
 def render_markdown(text: str) -> str:
@@ -246,20 +302,24 @@ def render_section_links(headings: list[Heading]) -> str:
     return f'<div class="hidden-links">{links}</div>'
 
 
-def render_cover() -> str:
+def render_cover(book: Book) -> str:
     """Render the cover page.
+
+    Args:
+        book: What the cover shows.
 
     Returns:
         The cover's HTML.
     """
+    subtitle = keep_identifiers_together(html.escape(book.subtitle))
     return f"""
 <section class="cover">
   <div class="cover-rule"></div>
   <p class="cover-series">AD Cyber Range · Study Text</p>
-  <h1 class="notoc cover-title">{TITLE}</h1>
-  <p class="cover-subtitle">{SUBTITLE}</p>
+  <h1 class="notoc cover-title">{html.escape(book.title)}</h1>
+  <p class="cover-subtitle">{subtitle}</p>
   <div class="cover-rule"></div>
-  <p class="cover-edition">{EDITION}</p>
+  <p class="cover-edition">{html.escape(book.edition)}</p>
   <p class="cover-note">For authorized identity-security training in disposable, isolated
   laboratories. This text explains concepts and defenses; it contains no solution to any
   exercise.</p>
@@ -270,21 +330,22 @@ def build_html(source: Path, pages: dict[str, int] | None) -> tuple[str, list[He
     """Assemble the whole document from the chapters, the figures and the stylesheet.
 
     Args:
-        source: The study text's directory (``chapters/``, ``figures/``, ``style.css``).
+        source: The study text's directory (``book.yaml``, ``chapters/``, ``figures/``).
         pages: Page number per anchor for the contents, or ``None`` for the first pass.
 
     Returns:
         The HTML document and its headings.
     """
+    book = load_book(source)
     chapters = sorted((source / "chapters").glob("*.md"))
     body = "\n".join(render_markdown(path.read_text(encoding="utf-8")) for path in chapters)
     body = style_callouts(inline_figures(keep_identifiers_together(body), source))
     body, headings = collect_headings(body)
-    css = (source / "style.css").read_text(encoding="utf-8")
+    css = STYLE.read_text(encoding="utf-8")
     document = (
         '<!DOCTYPE html><html lang="en"><head><meta charset="utf-8">'
-        f"<title>{TITLE}</title><style>{css}</style></head><body>"
-        f"{render_cover()}{render_toc(headings, pages)}{render_section_links(headings)}"
+        f"<title>{html.escape(book.title)}</title><style>{css}</style></head><body>"
+        f"{render_cover(book)}{render_toc(headings, pages)}{render_section_links(headings)}"
         f"<main>{body}</main></body></html>"
     )
     return document, headings

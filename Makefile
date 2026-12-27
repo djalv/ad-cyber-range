@@ -58,7 +58,7 @@ spec: $(VENV) ## Rebuild the specification PDF (needs the Liberation fonts)
 	$(BIN)/python -m tools.spec.build
 
 .PHONY: textbook
-textbook: $(VENV) ## Rebuild the AD-01 study text PDF (needs Chromium on PATH)
+textbook: $(VENV) ## Rebuild the study texts (needs Chromium on PATH)
 	$(BIN)/python -m tools.textbook.build
 
 .PHONY: catalog
