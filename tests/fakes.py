@@ -11,6 +11,7 @@ from adlab.engine.ports import (
     InventoryItem,
     Pin,
     ProbeReport,
+    TunnelEndpoint,
     VmFacts,
 )
 from adlab.engine.runs import RunRegistry
@@ -37,6 +38,8 @@ class FakeLab:
         self.errors = {}  # the call -> the errors its next calls raise, in order
         self.changed_vms = {}  # VM name -> what differs from its definition
         self.changed_hosts = {}  # host name -> what differs from a healthy answer
+        self.admin_path_is_open = False
+        self.student = None  # whose key the gateway lets in, and where to
         self.on_playbook = lambda _playbook: None  # what else happens while a playbook runs
         self.variables = {}
         self.said = ""
@@ -163,6 +166,24 @@ class FakeLab:
     def list_pins(self, *_run_dir):
         return (Pin("a-tool", "1.2.3", "1.2.3"),)
 
+    def open_admin_path(self):
+        self._call("open admin path")
+        self.admin_path_is_open = True
+
+    def close_admin_path(self):
+        self._call("close admin path")
+        self.admin_path_is_open = False
+
+    def authorize(self, public_key, networks):
+        assert not self.admin_path_is_open
+        self.student = (public_key, sorted(map(str, networks)))  # half-way is open too
+        self._call("authorize")
+        return TunnelEndpoint(public_key="the-gateways-key", address="192.0.2.241:51820")
+
+    def revoke(self):
+        self._call("revoke")
+        self.student = None
+
     def discard_state(self, run_dir):
         if run_dir.name != PROBES_DIR:
             self._call("discard state")
@@ -181,6 +202,14 @@ class FakeLab:
         self.on_playbook(playbook)
         self.secret_files = sorted(path.name for path in (run_dir / "secrets").iterdir())
         self._call(playbook, log)
+
+    def set_state(self, *states):
+        """Move the record through some states, or leave it as a killed process would."""
+        path = self.root / self.RUN_ID / "run.json"
+        document = json.loads(path.read_text(encoding="utf-8"))
+        document["history"] += [{**document["history"][-1], "state": state} for state in states]
+        document["state"] = states[-1]
+        path.write_text(json.dumps(document), encoding="utf-8")
 
     @property
     def state(self):

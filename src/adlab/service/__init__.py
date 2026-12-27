@@ -7,6 +7,7 @@ import-linter, see ``pyproject.toml``).
 """
 
 from adlab.engine.compiler import CompiledRun
+from adlab.service.access import export_access, revoke_access
 from adlab.service.catalog import list_families
 from adlab.service.deployments import (
     DeployedRun,
@@ -35,11 +36,13 @@ __all__ = [
     "deploy_run",
     "destroy_run",
     "environment_ready",
+    "export_access",
     "find_run_status",
     "list_families",
     "plan_run",
     "reset_run",
     "resume_run",
+    "revoke_access",
     "validate_manifests",
     "write_identities",
 ]

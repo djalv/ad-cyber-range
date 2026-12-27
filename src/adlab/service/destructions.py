@@ -8,7 +8,7 @@ from typing import TYPE_CHECKING
 
 from adlab.engine.ownership import find_leftovers
 from adlab.engine.runs import INVENTORY_FILE, SECRETS_DIR, RunRegistry
-from adlab.engine.states import RunState
+from adlab.engine.states import ACCESS_OPEN_STATES, RunState
 from adlab.errors import AdlabError, DestructionError, ProviderError, RunError
 from adlab.service.backends import build_backend
 from adlab.service.containment import destroy_own_vms, remove_probes
@@ -68,7 +68,7 @@ def destroy_run(
         if record.state is not RunState.PLANNED:  # a planned run never reached the provider
             backend = backend or build_backend()
             _enter_destroying(record, writer)
-            unseen = _remove_resources(run_id, writer, run_dir, backend, on_step)
+            unseen = _remove_resources(record, writer, run_dir, backend, on_step)
         _delete_secrets(run_dir)
         detail = f"left-over disks of {', '.join(unseen)} not checked" if unseen else ""
         writer.transition(run_id, RunState.DESTROYED, detail)
@@ -79,17 +79,25 @@ def _enter_destroying(record: RunRecord, writer: RunWriter) -> None:
     if record.state in {RunState.PROVISIONING, RunState.CONFIGURING}:
         # Its process died without a word: say so before going on.
         writer.transition(record.run_id, RunState.FAILED, "interrupted")
+    if record.state in ACCESS_OPEN_STATES:
+        writer.transition(record.run_id, RunState.FINISHED, "destroyed before it was finished")
     if record.state is not RunState.DESTROYING:
         writer.transition(record.run_id, RunState.DESTROYING)
 
 
 def _remove_resources(
-    run_id: str, writer: RunWriter, run_dir: Path, backend: Backend, on_step: StepListener | None
+    record: RunRecord,
+    writer: RunWriter,
+    run_dir: Path,
+    backend: Backend,
+    on_step: StepListener | None,
 ) -> tuple[str, ...]:
-    provisioner = backend.provisioner
+    run_id, provisioner = record.run_id, backend.provisioner
     steps = Steps(run_dir, backend.secrets, on_step)
     try:
         with steps.step(DESTRUCTION_STEP) as log:
+            if any(entry.state in ACCESS_OPEN_STATES for entry in record.history):
+                backend.gateway.revoke()
             remove_probes(run_id, run_dir, provisioner, log)
             destroy_own_vms(run_id, run_dir, provisioner, log)
             defined = provisioner.list_defined_vms(run_dir)

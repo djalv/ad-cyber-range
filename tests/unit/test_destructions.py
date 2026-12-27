@@ -271,7 +271,7 @@ def test_reset_of_a_destroyed_run_only_deploys(deployed, backend):
     deployed.calls.clear()
 
     assert service.reset_run(RUN_ID, backend).run_id == "lab-local-01-0002"
-    assert deployed.calls[0] == "create probes"
+    assert deployed.calls[:2] == ["open admin path", "create probes"]
 
 
 def test_reset_never_returns_a_hidden_seed(lab, backend):
@@ -326,3 +326,25 @@ def test_destruction_takes_the_probes_a_killed_test_left(lab, backend):
 
     assert lab.probes == ()
     assert lab.state is RunState.DESTROYED
+
+
+@pytest.mark.parametrize(
+    "states", [["READY"], ["READY", "ACTIVE"], ["READY", "ACTIVE", "FINISHED"]]
+)
+def test_student_is_shut_out_before_the_lab_goes(deployed, backend, states):
+    deployed.set_state(*states)
+
+    service.destroy_run(RUN_ID, backend)
+
+    assert deployed.calls[:2] == ["revoke", "plan destruction"]
+    assert entered(deployed)[-3:] == ["FINISHED", "DESTROYING", "DESTROYED"]
+
+
+def test_lab_stays_while_the_student_cannot_be_shut_out(deployed, backend):
+    deployed.set_state("READY", "ACTIVE")
+    deployed.errors["revoke"] = [ProviderError("RUN_ALLOWED is still open on the gateway")]
+
+    with pytest.raises(DestructionError, match="still open"):
+        service.destroy_run(RUN_ID, backend)
+
+    assert deployed.vms

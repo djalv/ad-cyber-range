@@ -26,13 +26,19 @@ from tests.fakes import FakeLab
 
 RUN_ID = FakeLab.RUN_ID
 SEGMENTS = ("10.29.10.250", "10.29.20.250", "10.29.30.250")
-BOUNDARY_CALLS = ["create probes", *(f"probe {address}" for address in SEGMENTS), "destroy probes"]
+BOUNDARY_CALLS = [
+    "open admin path",
+    "create probes",
+    *(f"probe {address}" for address in SEGMENTS),
+    "destroy probes",
+]
 GATE_CALLS = [
     "describe VMs",
     "create probes",
     f"probe {SEGMENTS[0]}",
     "destroy probes",
     "collect identity",
+    "close admin path",
 ]
 BOOT_PASSWORD = FakeLab.BOOT_PASSWORD
 PHASES = [
@@ -565,7 +571,7 @@ def test_boundary_that_opened_meanwhile_quarantines_the_run_and_powers_it_off(la
         deploy(backend)
 
     assert lab.state is RunState.QUARANTINED
-    assert lab.calls[-1] == "power off"
+    assert lab.calls[-2:] == ["power off", "close admin path"]
     assert f"adlab destroy {RUN_ID}" in str(caught.value)
     assert "--resume" not in str(caught.value)
 
@@ -637,7 +643,7 @@ def test_probes_an_interrupted_test_left_are_destroyed_first(lab, backend):
 
     service.resume_run(RUN_ID, backend)
 
-    assert lab.calls[:2] == ["destroy probes", "create probes"]
+    assert lab.calls[:3] == ["open admin path", "destroy probes", "create probes"]
 
 
 def test_probe_that_became_somebody_elses_is_never_destroyed(lab, backend):
@@ -650,10 +656,43 @@ def test_probe_that_became_somebody_elses_is_never_destroyed(lab, backend):
     with pytest.raises(DeploymentError, match="not this run's any more"):
         service.resume_run(RUN_ID, backend)
 
-    assert lab.calls == []
+    assert lab.calls == ["open admin path", "close admin path"]
 
 
 def test_probes_leave_no_key_and_no_definition_behind(lab, backend):
     deploy(backend)
 
     assert not (lab.root / RUN_ID / "probes").exists()
+
+
+# ── the admin path ──────────────────────────────────────────────────────────────────────
+
+
+@pytest.mark.parametrize("error", [ProviderError("role failed"), KeyboardInterrupt()])
+def test_admin_path_is_closed_however_the_deployment_ends(lab, backend, error):
+    lab.errors[PHASES[1]] = [error]
+
+    with pytest.raises(DeploymentError):
+        deploy(backend)
+
+    assert not lab.admin_path_is_open
+
+
+def test_run_is_not_delivered_with_the_admin_path_open(lab, backend):
+    lab.errors["close admin path"] = [ProviderError("no answer")]
+
+    with pytest.raises(DeploymentError, match="gates: no answer"):
+        deploy(backend)
+
+    assert lab.state is RunState.FAILED
+    assert not lab.admin_path_is_open  # the failure closes it too
+
+
+def test_operator_hears_that_the_admin_path_stayed_open(lab, backend):
+    lab.errors[PHASES[1]] = [ProviderError("role failed")]
+    lab.errors["close admin path"] = [ProviderError("no answer")]
+
+    with pytest.raises(
+        DeploymentError, match=r"role failed(.|\n)*ADMIN_PATH may be open: no answer"
+    ):
+        deploy(backend)

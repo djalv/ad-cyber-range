@@ -242,6 +242,7 @@ class _Deployment:
         try:
             self._writer.transition(self._run.run_id, RunState.PROVISIONING)
             with self._steps.step(CONTAINMENT_STEP) as log:
+                self._backend.gateway.open_admin_path()
                 _require_pass(self._gates.judge_boundary(log), record.mode)
             self._provision(done)
             self._writer.transition(self._run.run_id, RunState.CONFIGURING)
@@ -252,6 +253,7 @@ class _Deployment:
             record = self._writer.transition(self._run.run_id, RunState.VALIDATING)
             with self._steps.step(GATES_STEP) as log:
                 _require_pass(self._gates.judge(log), record.mode)
+                self._backend.gateway.close_admin_path()
         except (AdlabError, OSError, KeyboardInterrupt) as exc:
             raise self._fail(exc) from exc
         return record
@@ -329,6 +331,10 @@ class _Deployment:
         else:
             self._writer.transition(run_id, RunState.FAILED, detail)
             advice = f"continue with: adlab deploy --resume {run_id}"
+        try:
+            self._backend.gateway.close_admin_path()
+        except AdlabError as exc:
+            advice += f"\nADMIN_PATH may be open: {self._steps.mask.apply(str(exc))}"
         return DeploymentError(f"{detail}\nlog: {log_path}\n{advice}")
 
     def _isolate(self) -> str:
