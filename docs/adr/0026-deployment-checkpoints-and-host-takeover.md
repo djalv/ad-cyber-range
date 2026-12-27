@@ -62,7 +62,7 @@ For the first password:
 - (+) A failure costs the failed phase, not the run.
 - (+) The configuration drive gives nothing away: no drive, and a password that was replaced.
 - (+) No new privilege on Proxmox: the token already manages the VM's CD drive and power.
-- (−) Each deployment restarts every VM once more, about two minutes.
+- (−) Each deployment restarts every VM once more: 3 min 18 s for AD-01, measured on plan day 34.
 - (−) A phase must be safe to run again. ansible-lint and the idempotency rerun of
   `scripts/timed-cycle.sh` check that.
 - (−) `terraform.tfstate` still holds the first passwords, which open nothing any more, and the
