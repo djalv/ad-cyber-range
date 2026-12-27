@@ -136,16 +136,21 @@ class ProxmoxProvisioner(Terraform):
             ProviderError: If the VMs cannot be listed, or once every one was tried, if some did
                 not stop.
         """
-        failures = []
+        failures, tasks = [], {}
         for vm in self._list_own_vms(run_id):
             if vm.status == "stopped":
                 continue
             try:
-                self._api.wait_for_task(vm.node, self._api.stop_vm(vm.node, vm.vm_id))
+                tasks[vm.id] = (vm.node, self._api.stop_vm(vm.node, vm.vm_id))
             except ProviderError as exc:
                 failures.append(f"{vm.id}: {exc}")
+        for ref, (node, task) in tasks.items():
+            try:
+                self._api.wait_for_task(node, task)
+            except ProviderError as exc:
+                failures.append(f"{ref}: {exc}")
             else:
-                log.write(f"{vm.id}: powered off")
+                log.write(f"{ref}: powered off")
         if failures:
             raise ProviderError("; ".join(failures))
 

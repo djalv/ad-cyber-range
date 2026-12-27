@@ -460,6 +460,17 @@ def test_vm_that_refuses_to_stop_does_not_spare_the_others(proxmox, provisioner)
     assert proxmox.vms[1002]["status"] == "stopped"
 
 
+def test_every_vm_is_told_to_stop_before_any_is_waited_for(proxmox, provisioner):
+    """One that hangs would otherwise leave the others running until it times out."""
+    proxmox.add_vm(1001)
+    proxmox.add_vm(1002)
+
+    provisioner.power_off(RUN_ID, ListLog())
+
+    steps = [path.split("/")[0] for _method, path, _form in proxmox.requests if "status" in path]
+    assert steps == ["qemu", "qemu", "tasks", "tasks"]
+
+
 def test_vm_that_cannot_be_powered_off_is_an_error(proxmox, provisioner):
     proxmox.add_vm(1001)
     proxmox.task_result = "timeout"
