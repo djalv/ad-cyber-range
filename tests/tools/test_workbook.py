@@ -4,7 +4,7 @@ import pytest
 
 pytest.importorskip("openpyxl")
 
-from tools.planning import plan  # after the optional-dependency check
+from tools.planning import coverage, plan  # after the optional-dependency check
 from tools.planning.workbook import FIRST_DAY_ROW, build_workbook
 
 
@@ -14,7 +14,14 @@ def wb():
 
 
 def test_sheets_in_order(wb):
-    assert wb.sheetnames == ["Dashboard", "Schedule", "RAM budget", "Downloads", "How to use"]
+    assert wb.sheetnames == [
+        "Dashboard",
+        "Schedule",
+        "Spec coverage",
+        "RAM budget",
+        "Downloads",
+        "How to use",
+    ]
 
 
 def test_one_schedule_row_per_day(wb):
@@ -27,6 +34,21 @@ def test_one_schedule_row_per_day(wb):
     assert ws.cell(FIRST_DAY_ROW, 7).value == plan.DAYS[0].task
 
 
+def test_one_coverage_row_per_requirement(wb):
+    ws = wb["Spec coverage"]
+    by_ref = {row[0].value: row for row in ws.iter_rows(min_row=5) if row[0].value}
+
+    assert list(by_ref) == [requirement.ref for requirement in coverage.REQUIREMENTS]
+    assert str(plan.day_number("access")) in str(by_ref["N-02"][2].value)
+
+
+def test_a_requirement_is_delivered_on_its_last_day(wb):
+    ws = wb["Spec coverage"]
+    row = next(row for row in ws.iter_rows(min_row=5) if row[0].value == "N-02")
+
+    assert row[3].value == plan.day_number("m1-acceptance")
+
+
 def test_formula_count_is_stable(wb):
     formulas = sum(
         isinstance(cell.value, str) and cell.value.startswith("=")
@@ -35,7 +57,7 @@ def test_formula_count_is_stable(wb):
         for cell in row
     )
 
-    assert formulas == 372
+    assert formulas == 1266
 
 
 def test_formulas_are_computed_when_opened(wb):

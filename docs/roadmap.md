@@ -15,6 +15,11 @@ modules that are already tested.
 | **M5 — Catalog** | The remaining 24 families, released in batches after human pilots | ⬜ |
 | **M6 — Optimization** | Blue-green, scheduler, quotas, coordinated snapshots, metrics | ⬜ |
 
+The [daily plan](./planning/) covers all of it, day by day and in the order the work is done; its
+"Spec coverage" sheet lists every section, gate, criterion, command and family of the specification
+with the days that deliver it. Two orders of the specification are kept: the engagement mode and
+the AI reviewer come before the catalog grows, and each family's study text comes before its lab.
+
 ## M0 exit check (2026-11-29)
 
 Against the specification (chapter 10: inventory, network plan, restricted API account, state,
@@ -28,7 +33,7 @@ isolation ADR) and the row above. The work is plan days 1–16.
 | State | The controller's age-encrypted secret store and backups (`docs/guides/backups.md`) | Done for secrets; per-run Terraform state comes on day 19 (M1) |
 | Isolation ADRs and evidence | ADRs 0007, 0008, 0011, 0012, 0023; G2 and N-01 records in `docs/acceptance/` | Done |
 | Schemas | `schemas/`, `adlab validate` | Done |
-| `adlab init/doctor/plan` | The CLI | Interface only; `doctor` checks the control environment. The behavior comes on day 44 (M1) |
+| `adlab init/doctor/plan` | The CLI | Interface only; `doctor` checks the control environment. The behavior comes on day 47 (M1) |
 | Pilot lab | Gateway, tunnel and three image templates (`packer/BUILDS.md`) | The infrastructure is done; the AD-01 pilot run is day 27 (M1) |
 | Version matrix | `docs/support-matrix.md`, image templates included | Done |
 
@@ -40,8 +45,8 @@ that PC, and the station is first needed for the day 28 training session.
 | Milestone | Delivery |
 |---|---|
 | M1 (MVP) | Standalone Proxmox, OPNsense, WireGuard; install/reset/destroy approved |
-| M2 | A single multi-node cluster and multiple clusters; placement, inter-site routes. First step: a second Proxmox node for capacity ([ADR-0024](./adr/0024-second-node-capacity-cluster.md), plan days 70–74) |
-| M3 | AWS EC2 backend: private VPC, images, IAM, cost and TTL controls, two pilot scenarios |
+| M2 | A single multi-node cluster and multiple clusters; placement, inter-site routes. First step: a second Proxmox node for capacity ([ADR-0024](./adr/0024-second-node-capacity-cluster.md), plan days 87–92) |
+| M3 | AWS EC2 backend: private VPC, images, IAM, cost and TTL controls, two pilot scenarios. It waits for the capacity decision at the end of the Intermediate level, and for the approval of its budget |
 | M4 | Tailscale, then Headscale; compatibility, revocation, isolation and failure tested |
 
 ## AI integration (optional, after M1)
@@ -60,7 +65,7 @@ that PC, and the station is first needed for the day 28 training session.
 | M1-D | Post-engagement AI reviewer (ADR-0022): `adlab review`, anchored rubric, calibration, simulated debrief |
 
 Neither is required for v0.1.0, but every Fundamental training run after them uses the
-engagement format, after its study text ([`docs/learn/`](./learn/), plan days 75–81). Dates are in
+engagement format, after its study text ([`docs/learn/`](./learn/), written before its lab). Dates are in
 the daily plan (`docs/planning/`).
 
 ## Decisions to record

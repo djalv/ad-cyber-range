@@ -137,6 +137,7 @@ ignore = [
 "tools/textbook/build.py" = ["TID251"]
 # Content modules: one plan step or paragraph per line, with typographic quotes and dashes.
 "tools/planning/plan.py" = ["E501", "RUF001"]
+"tools/planning/{model,backlog,families,coverage,issues}.py" = ["E501", "RUF001"]
 "tools/spec/part*.py" = ["E501", "RUF001", "PLR0915"]
 
 [tool.ruff.lint.pydocstyle]

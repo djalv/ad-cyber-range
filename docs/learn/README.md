@@ -9,9 +9,10 @@ questions (answers in an appendix).
 |---|---|---|---|
 | *Active Directory Fundamentals: Identity, Kerberos and Service Accounts* | AD-01 Cerberus | [`AD-Fundamentals-Cerberus.pdf`](./AD-Fundamentals-Cerberus.pdf) | [`ad-01-cerberus/`](./ad-01-cerberus/) |
 
-The other Fundamental families (AD-02 to AD-08) get theirs on days 75–81 of the
-[daily plan](../planning/), each one after the family is built and before its training. The AD-01
-text is the foundation: the later ones assume it and teach what their family adds.
+Every other family gets its text in the [daily plan](../planning/), **before its lab is built**. The
+text's day starts with the family's public design (`family.yaml`, the briefing and the engagement
+contract), which the text describes and the lab then implements. The AD-01 text is the foundation:
+the later ones assume it and teach what their family adds.
 
 ## What a study text never contains
 
@@ -24,7 +25,8 @@ line with [`AGENTS.md`](../../AGENTS.md) and [`docs/evaluation.md`](../evaluatio
 - describes the path to the target artifact or any part of the instructor manifest.
 
 It describes the laboratory only through what is already public: the briefing, the engagement
-contract, `family.yaml` and the secure baseline built by the public roles. A remediation is
+contract, `family.yaml` and the secure baseline built by the public roles. A text written before
+its lab describes the design, never a run. A remediation is
 explained in general terms (Chapter 15 of the AD-01 text), not as the answer to a particular run.
 
 ## Layout of a text's sources

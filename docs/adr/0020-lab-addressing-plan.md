@@ -40,7 +40,7 @@ would cut the containers off.
 - Management stays on the home LAN. The controller LXC and the OPNsense WAN get static
   addresses outside the router's DHCP pool, recorded in `docs/network-plan.md` on plan day 6.
 - **No lab or tunnel range may overlap** the home LAN, Docker's default pools or any VPN used
-  on the student station or the controller. The preflight (plan day 44) checks the
+  on the student station or the controller. The preflight (plan day 47) checks the
   controller's routes for conflicts.
 
 ## Consequences

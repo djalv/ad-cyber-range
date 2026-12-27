@@ -63,6 +63,15 @@ def test_missing_gh_is_reported(monkeypatch):
         github.GitHub("owner/repo")
 
 
+def test_the_board_covers_the_whole_plan():
+    assert plan.START + dt.timedelta(days=len(plan.DAYS) - 1) == project.END
+    assert f"D{len(plan.DAYS)}" in project.readme()
+
+
+def test_every_phase_has_a_color():
+    assert set(project.PHASE_COLORS) >= set(plan.PHASES)
+
+
 def test_weeks_run_monday_to_sunday_after_a_short_first_week():
     weeks = project.weeks()
 
@@ -95,10 +104,136 @@ class _BoardGitHub:
             {"day": {"number": 5}, "status": {"name": "In review"}, "actual": None},
             {"day": None, "status": {"name": "Done"}, "actual": None},  # not a plan item
         ]
-        return {"node": {"items": {"nodes": items}}}
+        return {"node": {"items": {"nodes": items, "pageInfo": {"hasNextPage": False}}}}
 
 
 def test_fetch_progress_maps_board_statuses_to_the_workbook():
     progress = project.fetch_progress(_BoardGitHub())
 
     assert progress == {1: ("Done", 3.5), 4: ("In progress", None), 5: ("In progress", None)}
+
+
+class _PagedGitHub:
+    """Answers any items query with two pages."""
+
+    def __init__(self):
+        self.cursors = []
+
+    def graphql(self, _query, **variables):
+        self.cursors.append(variables.get("after"))
+        last = len(self.cursors) == 2
+        page = {"hasNextPage": not last, "endCursor": None if last else "C1"}
+        return {"node": {"items": {"nodes": [len(self.cursors)], "pageInfo": page}}}
+
+
+def test_items_are_read_page_by_page():
+    gh = _PagedGitHub()
+
+    assert project._items(gh, "query", "P1") == [1, 2]
+    assert gh.cursors == [None, "C1"]
+
+
+def _apply(moves, order):
+    order = list(order)
+    for item, after in moves:
+        order.remove(item)
+        order.insert(order.index(after) + 1 if after else 0, item)
+    return order
+
+
+@pytest.mark.parametrize(
+    ("current", "count"),
+    [("ABCDE", 0), ("ABDEC", 1), ("EABCD", 4), ("CBADE", 2)],
+)
+def test_only_items_out_of_place_are_moved(current, count):
+    moves = project._moves(list(current), list("ABCDE"))
+
+    assert _apply(moves, current) == list("ABCDE")
+    assert len(moves) == count
+
+
+def test_values_already_on_the_board_are_not_written_again():
+    day = plan.DAYS[33]
+    node = {
+        "day": {"number": 34},
+        "planned": {"date": "2027-01-05"},
+        "phase": {"name": day.phase},
+        "kind": {"name": day.kind},
+        "estimate": {"number": 99},
+        "status": {"name": "Today"},
+        "week": {"title": "Week 5"},
+    }
+
+    assert project._changed_values(34, node) == {"Estimate (h)": day.hours}
+
+
+def test_a_new_item_starts_in_the_backlog_of_its_planned_week():
+    changed = project._changed_values(34, {})
+
+    assert changed["Status"] == "Backlog"
+    assert changed["Week"] == "Week 6"
+
+
+class _WeekGitHub:
+    """A board whose Week field ends too early; the API gives new ids and forgets the values."""
+
+    def __init__(self):
+        self.titles = ["Week 1", "Week 2"]
+        self.week_of = {"I1": "Week 2", "I2": None}
+        self.generation = 0
+
+    def _iterations(self, titles):
+        return [{"id": f"{t}/{self.generation}", "title": t, "startDate": "x"} for t in titles]
+
+    def field(self):
+        return {
+            "id": "F1",
+            "name": "Week",
+            "configuration": {
+                "iterations": self._iterations(self.titles[1:]),
+                "completedIterations": self._iterations(self.titles[:1]),
+            },
+        }
+
+    def graphql(self, query, **_variables):
+        if "fields(first" in query:
+            return {"node": {"fields": {"nodes": [self.field()]}}}
+        nodes = [
+            {"id": item, "status": None, "week": {"title": week} if week else None}
+            for item, week in self.week_of.items()
+        ]
+        return {"node": {"items": {"nodes": nodes, "pageInfo": {"hasNextPage": False}}}}
+
+    def mutate_many(self, mutation, inputs, selection, chunk=10):
+        del selection, chunk
+        if mutation == "updateProjectV2Field":
+            wanted = inputs[0]["iterationConfiguration"]["iterations"]
+            self.titles = [str(w["title"]) for w in wanted]
+            self.week_of = dict.fromkeys(self.week_of)
+            self.generation += 1
+        else:
+            for change in inputs:
+                title, _, generation = str(change["value"]["iterationId"]).partition("/")
+                assert int(generation) == self.generation
+                self.week_of[str(change["itemId"])] = title
+
+
+def _week(number):
+    return {"title": f"Week {number}", "startDate": "2026-12-03", "duration": 7}
+
+
+def test_new_weeks_are_added_without_losing_the_items_weeks():
+    gh = _WeekGitHub()
+
+    project.extend_weeks(gh, "P1", gh.field(), [_week(1), _week(2), _week(3)])
+
+    assert gh.titles == ["Week 1", "Week 2", "Week 3"]
+    assert gh.week_of == {"I1": "Week 2", "I2": None}
+
+
+def test_a_week_field_that_is_long_enough_is_left_alone():
+    gh = _WeekGitHub()
+
+    project.extend_weeks(gh, "P1", gh.field(), [_week(1), _week(2)])
+
+    assert gh.generation == 0

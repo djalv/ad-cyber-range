@@ -108,7 +108,7 @@ def compile_run(
     """
     _require_consistency(manifest, family)
     if placement is not Placement.single:
-        # One Proxmox installation and one node until ADR-0024 is accepted (plan day 74).
+        # One Proxmox installation and one node until ADR-0024 is accepted (plan day 92).
         msg = f"placement '{placement.value}' is not supported yet; use 'single'"
         raise CompileError(msg)
     nodes = installation.resources.nodes
