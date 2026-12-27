@@ -1,5 +1,5 @@
 # A run's definition, read from <run dir>/run.auto.tfvars.json (examples/ has a hand-written one).
-# The engine compiles it from a scenario manifest from plan day 33 on.
+# `adlab plan SCENARIO --out DIR` compiles it from the scenario's manifest and family.yaml.
 
 variable "run_id" {
   description = "Run identifier: the run-<id> tag on every VM and the name of the run's directory."

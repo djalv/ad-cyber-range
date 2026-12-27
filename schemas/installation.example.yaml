@@ -1,0 +1,34 @@
+# The installation file `adlab plan` reads: copy it to ~/.config/adlab/installation.yaml (or point
+# ADLAB_INSTALLATION_FILE at it) and set your own values. It never holds a secret, only
+# secret:// references. `adlab init` will write it (plan day 44).
+---
+schema_version: 1
+installation_id: lab-local-01      # the first part of every run's id
+deployment:
+  provider: proxmox
+  topology: standalone
+  targets:
+    - id: pve-local
+      endpoint: https://pve01.example.test:8006
+      credentials_ref: secret://proxmox/lab
+      node: pve01
+      storage: local-lvm
+network:
+  access: local
+  vpn: {backend: wireguard}
+  firewall: {backend: opnsense, mode: managed}
+  run_pool: 10.29.0.0/16           # ADR-0020: the third octet is the segment's VLAN
+  default_policy: deny
+  internet_egress: false
+resources:
+  profile: basic
+  nodes:                           # filled in this order
+    - name: pve01
+      ram_gb: 15.5                 # what `free` sees on the 16 GB host (docs/capacity.md)
+      reserved_gb: 3.8             # Proxmox 1.8, OPNsense 1.5, controller 0.5 (ADR-0019)
+      templates:                   # release templates (packer/BUILDS.md)
+        ws2022-core: 9001
+        win11-ent: 9011
+security:
+  containment_validation: required
+  fail_closed: true

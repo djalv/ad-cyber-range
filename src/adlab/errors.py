@@ -23,6 +23,10 @@ class ManifestError(AdlabError):
     """A scenario manifest cannot be parsed as a YAML mapping."""
 
 
+class InstallationError(AdlabError):
+    """The installation file is missing or invalid."""
+
+
 class RunError(AdlabError):
     """A run cannot be found, read, written or created."""
 
@@ -33,3 +37,11 @@ class InvalidTransitionError(RunError):
 
 class RunLockedError(RunError):
     """Another operation holds the installation lock."""
+
+
+class CompileError(AdlabError):
+    """A scenario cannot be compiled into a run for this installation."""
+
+
+class CapacityError(CompileError):
+    """The installation lacks the RAM the run needs."""

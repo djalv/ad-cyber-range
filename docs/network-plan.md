@@ -44,6 +44,7 @@ PC (bridged to the home LAN), not the laptop dual boot first planned (ADR-0019 u
 | 192.168.1.50 | `pve01` (Proxmox) | `vmbr0`; FQDN `pve01.neto-lab.lan` |
 | 192.168.1.240 | `adlab-ctl` (LXC 200) | Controller; reserved in the router's DHCP |
 | 192.168.1.241 | OPNsense WAN (VM 201) | Created on day 8; reserved in the router's DHCP |
+| 10.29.x.10–199 | A run's VMs | The compiler picks each address from the scenario's seed (`adlab.engine.addressing`) |
 | 10.29.30.250 | `g2-probe` (VM 209), VLAN 30 | G2 probe; `.250` is reserved for test VMs on every lab VLAN |
 | 10.29.10.250 | `g2-peer` (VM 208), VLAN 10 | Peer for the probe's inter-VLAN tests |
 

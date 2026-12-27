@@ -89,7 +89,7 @@ def test_write_identities_adds_passwords_for_new_users(tmp_path, write_manifest,
 def test_write_identities_rejects_a_bad_manifest(tmp_path):
     bad = tmp_path / "manifest.yaml"
     bad.write_text("scenario: [not, a, manifest]\n")
-    with pytest.raises(ManifestError, match="cannot read the manifest"):
+    with pytest.raises(ManifestError, match=r"cannot read .*manifest\.yaml"):
         write_identities(bad, tmp_path)
 
 

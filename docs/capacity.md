@@ -2,7 +2,7 @@
 
 Measured RAM, CPU and time on `pve01`, newest first. The budget itself is the "RAM budget" sheet
 of the daily plan and [ADR-0019](./adr/0019-basic-profile-16gb.md); this file holds the
-measurements behind it, and the timings behind the estimates `adlab plan` reports (plan day 33).
+measurements behind it, and the timings behind the estimates `adlab plan` reports.
 Memory values in MiB unless stated; 1 GiB = 1024 MiB.
 
 ## 2026-11-30 — plan day 25: a timed full cycle of AD-01

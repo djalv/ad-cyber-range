@@ -144,6 +144,23 @@ class RunRegistry:
                 return record
         return None
 
+    def next_run_id(self, installation_id: str) -> str:
+        """Choose the id of the installation's next run.
+
+        The id never names the family: in the blind and exam modes it is all the student gets
+        (spec §8.1).
+
+        Args:
+            installation_id: Identifier of the installation.
+
+        Returns:
+            ``<installation_id>-<NNNN>``, one above the highest number used so far.
+        """
+        pattern = re.compile(rf"{re.escape(installation_id)}-(\d{{4,}})")
+        matches = (pattern.fullmatch(path.name) for path in self.root.glob("*"))
+        last = max((int(match[1]) for match in matches if match), default=0)
+        return f"{installation_id}-{last + 1:04}"
+
     @contextmanager
     def writing(self) -> Iterator[RunWriter]:
         """Hold the installation lock while changing runs.

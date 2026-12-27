@@ -1,0 +1,86 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/djalv/ad-cyber-range/schemas/family.schema.json",
+  "title": "AD Cyber Range — Family Definition",
+  "description": "A scenario family's machines, segments, Ansible phases and variants (scenarios/<family>/family.yaml). Public: it never describes the risk condition, a secret or an address.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema_version", "family", "codename", "theme", "vms", "segments", "phases", "variants"],
+  "properties": {
+    "schema_version": { "type": "integer", "const": 1 },
+    "family": {
+      "type": "string",
+      "pattern": "^AD-(0[1-9]|[12][0-9]|3[0-2])$",
+      "description": "Family id, AD-01 through AD-32."
+    },
+    "codename": { "type": "string", "minLength": 1 },
+    "theme": { "type": "string", "minLength": 1 },
+    "vms": {
+      "type": "object",
+      "description": "The run's machines by host name, in the order they get their VM IDs.",
+      "minProperties": 1,
+      "maxProperties": 16,
+      "propertyNames": {
+        "pattern": "^[a-z][a-z0-9-]{0,13}[a-z0-9]$",
+        "description": "At most 15 characters: Windows cuts a longer NetBIOS name."
+      },
+      "additionalProperties": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["role", "template", "segment", "cpu", "memory_gb", "disk_gb"],
+        "properties": {
+          "role": {
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9_]{0,30}$",
+            "description": "Purpose of the VM and its Ansible group; dc is the domain controller."
+          },
+          "template": {
+            "type": "string",
+            "enum": ["ws2022-core", "win11-ent"],
+            "description": "Image; the installation maps it to each node's release template."
+          },
+          "segment": { "$ref": "#/$defs/segment" },
+          "cpu": { "type": "integer", "minimum": 1, "maximum": 4 },
+          "memory_gb": {
+            "type": "number",
+            "minimum": 0.5,
+            "multipleOf": 0.25,
+            "description": "Dedicated RAM in GiB; there is no ballooning."
+          },
+          "disk_gb": {
+            "type": "integer",
+            "minimum": 1,
+            "description": "System disk in GiB, at least the template's."
+          }
+        }
+      }
+    },
+    "segments": {
+      "type": "array",
+      "minItems": 1,
+      "uniqueItems": true,
+      "items": { "$ref": "#/$defs/segment" }
+    },
+    "phases": {
+      "type": "array",
+      "minItems": 1,
+      "uniqueItems": true,
+      "items": { "type": "string", "pattern": "^[a-z][a-z0-9_]*$" },
+      "description": "Ansible roles that configure the family, in order."
+    },
+    "variants": {
+      "type": "array",
+      "minItems": 1,
+      "uniqueItems": true,
+      "items": { "type": "string", "pattern": "^[a-z][a-z0-9_-]*$" },
+      "description": "Variants a run may select; hardened, the default, is mandatory."
+    }
+  },
+  "$defs": {
+    "segment": {
+      "type": "string",
+      "enum": ["LAB-CLIENT", "LAB-SERVER", "LAB-IDENTITY", "LAB-DMZ", "LAB-TELEMETRY"],
+      "description": "Lab segment (ADR-0020)."
+    }
+  }
+}

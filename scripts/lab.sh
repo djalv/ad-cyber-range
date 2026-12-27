@@ -31,7 +31,7 @@ scenario="$2"
 variant="${3:-hardened}"
 
 # Each supported scenario maps to its run definition, manifest and family playbook. Add a row per
-# family as it lands; the engine replaces this table on plan day 33.
+# family as it lands; `adlab deploy` replaces this table on plan day 34.
 case "$scenario" in
 AD-01)
     def="$REPO/terraform/stacks/run/examples/ad-01.tfvars.json"

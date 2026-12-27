@@ -31,9 +31,23 @@ adlab version
 adlab doctor                  # checks dependencies and loads the catalog, changing nothing
 adlab catalog                 # lists the 32 families
 adlab catalog --level advanced
-adlab validate                # validates the scenario manifests (same as make validate)
+adlab validate                # validates every manifest.yaml and family.yaml (same as make validate)
 make test                     # tests with the coverage floor
 ```
+
+### Plan a run
+
+`adlab plan` shows the VMs, memory, disk, networks and time a scenario needs, and says what is
+missing when it does not fit. It creates nothing. Describe your nodes first:
+
+```bash
+mkdir -p ~/.config/adlab
+cp schemas/installation.example.yaml ~/.config/adlab/installation.yaml   # then set your nodes
+adlab plan AD-01 --placement single
+adlab plan AD-01 --out DIR    # also writes run.auto.tfvars.json and inventory.yml to DIR
+```
+
+`ADLAB_INSTALLATION_FILE` points at another installation file. The file holds no secret.
 
 ## 4. Run a scenario (from M1)
 
@@ -51,7 +65,9 @@ adlab destroy <run-id>        # removes only this run
 
 ## 5. Create or edit a scenario
 
-1. Copy `scenarios/_template/manifest.yaml` to `scenarios/AD-XX-<codename>/manifest.yaml`.
+1. Copy `scenarios/_template/manifest.yaml` to `scenarios/AD-XX-<codename>/manifest.yaml`, and
+   describe the VMs, roles and segments in `family.yaml` beside it
+   ([`schemas/family.schema.json`](../../schemas/family.schema.json); AD-01 is the example).
 2. Write the **public** `briefing.md` (no answer key).
 3. Write the family's Ansible roles: reusable roles stay secure by default, and the risk
    condition goes only into `ansible/roles/scenario_<family>/tasks/<variant>.yml`, with a

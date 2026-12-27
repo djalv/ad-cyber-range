@@ -21,11 +21,75 @@ VALID_MANIFEST = {
     "assessment": {"profile": "service_account_exposure", "instructor_manifest": "private"},
 }
 
+VALID_FAMILY = {
+    "schema_version": 1,
+    "family": "AD-01",
+    "codename": "Cerberus",
+    "theme": "Service accounts",
+    "vms": {
+        "dc01": {
+            "role": "dc",
+            "template": "ws2022-core",
+            "segment": "LAB-IDENTITY",
+            "cpu": 2,
+            "memory_gb": 2,
+            "disk_gb": 50,
+        },
+        "app01": {
+            "role": "app",
+            "template": "ws2022-core",
+            "segment": "LAB-SERVER",
+            "cpu": 2,
+            "memory_gb": 2.5,
+            "disk_gb": 60,
+        },
+        "ws01": {
+            "role": "workstation",
+            "template": "win11-ent",
+            "segment": "LAB-CLIENT",
+            "cpu": 2,
+            "memory_gb": 4,
+            "disk_gb": 64,
+        },
+    },
+    "segments": ["LAB-IDENTITY", "LAB-SERVER", "LAB-CLIENT"],
+    "phases": ["common", "ad_ds"],
+    "variants": ["default", "hardened"],
+}
+
+VALID_INSTALLATION = {
+    "schema_version": 1,
+    "installation_id": "lab-local-01",
+    "resources": {
+        "profile": "basic",
+        "nodes": [
+            {
+                "name": "pve01",
+                "ram_gb": 15.5,
+                "reserved_gb": 3.8,
+                "templates": {"ws2022-core": 9001, "win11-ent": 9011},
+            }
+        ],
+    },
+}
+
+
+@pytest.fixture
+def valid_installation():
+    """A fresh, mutable copy of the parts of an installation the engine reads."""
+    return copy.deepcopy(VALID_INSTALLATION)
+
 
 @pytest.fixture
 def valid_manifest():
     """A fresh, mutable copy of a valid manifest document."""
     return copy.deepcopy(VALID_MANIFEST)
+
+
+@pytest.fixture
+def valid_family():
+    """A fresh, mutable copy of a valid family definition: AD-01's three VMs."""
+    return copy.deepcopy(VALID_FAMILY)
 
 
 @pytest.fixture
