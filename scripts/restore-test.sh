@@ -50,7 +50,13 @@ while read -r name restored current; do
   case $name in
     gateway) current=$(ssh -n adlab-opn 'sha256 -q /conf/config.xml') ;;
     host:*)
-      current=$(ssh -n adlab-pve "sha256sum /${name#host:}")
+      path=${name#host:} # it comes from the copy, and ends up in a command of pve01's root
+      if [[ ! $path =~ ^etc/[A-Za-z0-9._/-]+$ || $path == *..* ]]; then
+        echo "  REFUSED    a file of the host's copy has an unexpected name"
+        failed=1
+        continue
+      fi
+      current=$(ssh -n adlab-pve "sha256sum /$path")
       current=${current%% *}
       ;;
   esac
