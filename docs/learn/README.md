@@ -8,6 +8,7 @@ questions (answers in an appendix).
 | Text | Family | PDF | Sources |
 |---|---|---|---|
 | *Active Directory Fundamentals: Identity, Kerberos and Service Accounts* | AD-01 Cerberus | [`AD-Fundamentals-Cerberus.pdf`](./AD-Fundamentals-Cerberus.pdf) | [`ad-01-cerberus/`](./ad-01-cerberus/) |
+| *Local Administration in a Domain: Local Identities, Access Tokens and Windows LAPS* | AD-03 Echo | [`AD-Local-Administration-Echo.pdf`](./AD-Local-Administration-Echo.pdf) | [`ad-03-echo/`](./ad-03-echo/) |
 
 Every other family gets its text in the [daily plan](../planning/), **before its lab is built**. The
 text's day starts with the family's public design (`family.yaml`, the briefing and the engagement

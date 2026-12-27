@@ -8,6 +8,13 @@ uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 ## [Unreleased]
 
 ### Added
+- Study text *Local Administration in a Domain* for AD-03 Echo (`docs/learn/`, plan day 41), written
+  before the lab: local accounts and groups, logon types, tokens and UAC, remote administration, why a
+  shared credential removes the boundary between hosts, Windows LAPS, separate administrative accounts,
+  the events that show it all, and a remediation that keeps the help desk working.
+- AD-03's public design: `family.yaml` (a domain controller, two member servers and a workstation, 10 GB
+  in all) and the engagement contract. Only the shared baseline can be deployed until its lab exists.
+- `make textbook` builds every study text. Each has a `book.yaml` with its cover and its PDF's name.
 - Gate G2, containment (plan day 37, ADR-0028). `adlab deploy` clones a small Linux probe on each
   segment before the run's first VM exists, and one more with the other gates. Its packets expire at the
   gateway, which answers only for what its policy lets through, so nothing is scanned and nothing
