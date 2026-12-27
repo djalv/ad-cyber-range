@@ -19,7 +19,8 @@ machine-readable result.
 
 ### What `adlab deploy` judges today
 
-G0, G1 and G3 (plan day 36) and G2 (plan day 37, [ADR-0028](./adr/0028-containment-probes-expire-at-the-gateway.md)).
+G0, G1 and G3 (plan day 36), G2 (plan day 37, [ADR-0028](./adr/0028-containment-probes-expire-at-the-gateway.md)),
+and G4 and G5 (plan day 40, [ADR-0030](./adr/0030-a-family-checks-its-own-exercise.md)).
 The rules are in `src/adlab/validation/`; the verdicts, with one line of evidence each, go to `gates.json` in the run's directory and to `adlab status`. In the blind
 and exam modes only the verdicts are shown, since the evidence names the run's machines.
 
@@ -44,13 +45,28 @@ and exam modes only the verdicts are shown, since the evidence names the run's m
 | G3 | `directory` | no dcdiag test failed, event-log tests aside |
 | G3 | `membership` | every other host belongs to the domain and its secure channel works |
 | G3 | `identities` | every user of the manifest exists |
+| G4 | *the family's own* | its applications and resources work for one of the run's people |
+| G5 | *the family's own* | the target, the distractors and the artifact are as the variant leaves them |
+| G5 | `sanitized` | the briefing and the contract hold no secret of the run, nor anything shaped like one |
+| G5 | `contract` | it is about this family, asks two to four questions, and its scope is exactly the run's machines and networks |
+
+AD-01's own checks, in `ansible/playbooks/gate_ad01.yml`:
+
+| Gate | Check | Passes when |
+|---|---|---|
+| G4 | `application` | from the workstation, the site answers a domain user by Kerberos, and refuses anyone else |
+| G4 | `share` | the same user reads the contracts register |
+| G4 | `identity` | the application's pool runs, under the account its role gave it |
+| G5 | `target` | the variant's account exists, and no other variant's does |
+| G5 | `distractors` | the managed account exists, with its SPN |
+| G5 | `artifact` | every row of the register carries the run's identifier, and reading it is audited |
 
 G2 also runs before the first VM is created, from every segment of the run. An open way there or later
 quarantines the run: its VMs are powered off and it can only be destroyed.
 
 A fact that could not be collected is `UNKNOWN`. A run blocked for any other reason becomes FAILED;
-after the cause is fixed, `adlab deploy --resume RUN_ID` judges every gate again. The run stays in
-VALIDATING, closed, until G4 and G5 exist.
+after the cause is fixed, `adlab deploy --resume RUN_ID` judges every gate again. Once every
+gate passes, the engine leaves the lab's network and the run is READY.
 
 ## Additional release gates (containment)
 

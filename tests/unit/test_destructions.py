@@ -56,7 +56,7 @@ def test_destroyed_run_owns_nothing_and_makes_room_for_the_next(deployed, backen
     closed = ["revoke", "close admin path"]
     assert deployed.calls == [*closed, "plan destruction", "destroy", "discard state"]
     assert deployed.record.resources == ()
-    assert entered(deployed)[-3:] == ["VALIDATING", "DESTROYING", "DESTROYED"]
+    assert entered(deployed)[-4:] == ["READY", "FINISHED", "DESTROYING", "DESTROYED"]
     assert RunRegistry(deployed.root).find_active() is None
 
 
@@ -251,7 +251,7 @@ def test_reset_deploys_the_same_exercise_as_a_new_run(deployed, backend):
 
     new = RunRegistry(deployed.root).get("lab-local-01-0002")
     assert run.run_id == new.run_id
-    assert new.state is RunState.VALIDATING
+    assert new.state is RunState.READY
     assert deployed.state is RunState.DESTROYED
     same = ("scenario", "revision", "seed", "mode", "placement", "variant")
     assert [getattr(new, name) for name in same] == [getattr(old, name) for name in same]
@@ -294,7 +294,7 @@ def test_run_that_cannot_be_deployed_again_is_not_destroyed(deployed, backend, t
         service.reset_run(RUN_ID, backend)
 
     assert deployed.calls == []
-    assert deployed.state is RunState.VALIDATING
+    assert deployed.state is RunState.READY
 
 
 def test_run_of_a_revision_that_is_gone_is_not_reset(deployed, backend):

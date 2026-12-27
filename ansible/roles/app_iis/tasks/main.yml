@@ -104,3 +104,31 @@
           $null = New-Website -Name $Site -Port $Port -PhysicalPath $Path -ApplicationPool $Pool
           $Ansible.Changed = $true
       }
+
+# Only the company's people get in, with the tickets they already have. The pool's own account
+# decrypts them (useAppPoolCredentials): the HTTP SPN belongs to it, not to the computer.
+- name: Integrated authentication, and no other
+  ansible.windows.win_powershell:
+    parameters:
+      Site: "{{ app_iis_site_name }}"
+    script: |
+      param([string]$Site)
+      Import-Module WebAdministration
+      $Ansible.Changed = $false
+      $settings = @(
+          @{ Method = 'anonymousAuthentication'; Name = 'enabled'; Value = $false }
+          @{ Method = 'windowsAuthentication'; Name = 'enabled'; Value = $true }
+          @{ Method = 'windowsAuthentication'; Name = 'useAppPoolCredentials'; Value = $true }
+      )
+      foreach ($setting in $settings) {
+          $property = @{
+              PSPath = 'MACHINE/WEBROOT/APPHOST'
+              Location = $Site
+              Filter = "system.webServer/security/authentication/$($setting.Method)"
+              Name = $setting.Name
+          }
+          if ((Get-WebConfigurationProperty @property).Value -ne $setting.Value) {
+              Set-WebConfigurationProperty @property -Value $setting.Value
+              $Ansible.Changed = $true
+          }
+      }

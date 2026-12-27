@@ -33,7 +33,7 @@ done
 # In a run made by `adlab deploy`, admin-passwords.yml replaced the VMs' first passwords, so it
 # comes after credentials.yml. The synthetic users' passwords come from `adlab identities`.
 extra=(-e "@$dir/secrets/credentials.yml")
-for f in admin-passwords.yml identity-passwords.yml; do
+for f in admin-passwords.yml identity-passwords.yml target-artifact.yml; do
     [ -f "$dir/secrets/$f" ] && extra+=(-e "@$dir/secrets/$f")
 done
 

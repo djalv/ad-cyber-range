@@ -9,7 +9,7 @@ from __future__ import annotations
 import json
 import secrets
 import string
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Any
 
 import yaml
 
@@ -25,6 +25,8 @@ if TYPE_CHECKING:
     from adlab.engine.ports import BootstrapCredentials
 
 CREDENTIALS_FILE = "credentials.yml"
+ARTIFACT_FILE = "target-artifact.yml"
+ARTIFACT_VARIABLE = "target_artifact_id"
 PASSWORD_LENGTH = 20
 SYMBOLS = "!#%*+-=?@^_"  # no quote, backslash, dollar, ampersand, brace or space
 HEADER = "# A run's secrets: random, never derived from the seed. Owner-only; copy it nowhere."
@@ -67,17 +69,30 @@ def load_passwords(path: Path, variable: str) -> dict[str, str]:
     Raises:
         RunError: If the file exists and cannot be read.
     """
-    if not path.exists():
-        return {}
-    try:
-        # A SafeLoader subclass: it builds only plain data, and reads !unsafe as a string.
-        document = yaml.load(path.read_text(encoding="utf-8"), Loader=_UnsafeTagLoader)  # noqa: S506
-    except (OSError, ValueError, yaml.YAMLError) as exc:
-        # The parser's message quotes the line it stopped at, which may be a password.
-        msg = f"{path}: cannot read the run's passwords"
-        raise RunError(msg) from exc
-    entries = (document or {}).get(variable) or {}
+    entries = _load(path).get(variable) or {}
     return {str(name): str(password) for name, password in entries.items()}
+
+
+def load_or_create_artifact_id(run_dir: Path) -> str:
+    """Load the identifier the run's target artifact carries, drawing it the first time.
+
+    Whoever cites it has read the artifact (ADR-0021), so nothing public gives it away.
+
+    Args:
+        run_dir: The run's directory.
+
+    Returns:
+        The identifier, in the form of a contracts register's reference.
+
+    Raises:
+        RunError: If its file exists and cannot be read.
+    """
+    path = run_dir / SECRETS_DIR / ARTIFACT_FILE
+    if known := _load(path).get(ARTIFACT_VARIABLE):
+        return str(known)
+    identifier = f"CR-{secrets.token_hex(6).upper()}"
+    _write(path, [f"{ARTIFACT_VARIABLE}: !unsafe {json.dumps(identifier)}"])
+    return identifier
 
 
 def write_credentials(run_dir: Path, credentials: BootstrapCredentials) -> None:
@@ -92,6 +107,19 @@ def write_credentials(run_dir: Path, credentials: BootstrapCredentials) -> None:
         f"adlab_dsrm_password: !unsafe {json.dumps(credentials.dsrm_password)}",
     ]
     _write(run_dir / SECRETS_DIR / CREDENTIALS_FILE, lines)
+
+
+def _load(path: Path) -> dict[str, Any]:
+    if not path.exists():
+        return {}
+    try:
+        # A SafeLoader subclass: it builds only plain data, and reads !unsafe as a string.
+        document = yaml.load(path.read_text(encoding="utf-8"), Loader=_UnsafeTagLoader)  # noqa: S506
+    except (OSError, ValueError, yaml.YAMLError) as exc:
+        # The parser's message quotes the line it stopped at, which may be a password.
+        msg = f"{path}: cannot read the run's secrets"
+        raise RunError(msg) from exc
+    return document or {}
 
 
 def _write(path: Path, lines: Iterable[str]) -> None:

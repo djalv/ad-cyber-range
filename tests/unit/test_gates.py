@@ -5,9 +5,10 @@ from dataclasses import replace
 import pytest
 
 from adlab.engine.compiler import compile_run
-from adlab.engine.ports import HostIdentity, Pin, VmFacts
+from adlab.engine.ports import CheckAnswer, HostIdentity, Pin, ScenarioAnswers, VmFacts
 from adlab.models import FamilyDefinition, Installation, ScenarioManifest
 from adlab.preflight import Verdict
+from adlab.validation.curriculum import check_documents, check_scenario
 from adlab.validation.gates import (
     MAX_CLOCK_DRIFT_SECONDS,
     Gate,
@@ -290,3 +291,115 @@ def test_user_added_by_the_exercise_is_not_a_problem(run, hosts):
     hosts["dc01"] = replace(hosts["dc01"], users=(*USERS, "svc-web"))
 
     assert find(check_identity(run, USERS, hosts), "identities").verdict is Verdict.PASS
+
+
+# ── G4 and G5 ───────────────────────────────────────────────────────────────────────────
+
+WORKS = CheckAnswer(passed=True, evidence="it works")
+
+
+def test_scenario_passes_when_its_own_checks_did():
+    results = check_scenario(ScenarioAnswers({"application": WORKS}, {"artifact": WORKS}))
+
+    assert [(result.gate, result.id) for result in results] == [
+        (Gate.G4, "application"),
+        (Gate.G5, "artifact"),
+    ]
+    assert set(verdicts(results).values()) == {Verdict.PASS}
+    assert find(results, "application").evidence == "it works"
+
+
+@pytest.mark.parametrize(
+    ("passed", "verdict"), [(False, Verdict.FAIL), (None, Verdict.UNKNOWN)], ids=["no", "unknown"]
+)
+def test_scenario_check_that_did_not_pass_blocks(passed, verdict):
+    answer = CheckAnswer(passed=passed, evidence="HTTP 500")
+
+    results = check_scenario(ScenarioAnswers({"application": answer}, {"artifact": WORKS}))
+
+    assert find(results, "application").verdict is verdict
+    assert find(results, "application").evidence == "HTTP 500"
+    assert find(results, "artifact").verdict is Verdict.PASS
+
+
+@pytest.mark.parametrize(
+    ("answers", "gate"),
+    [
+        (ScenarioAnswers({}, {"artifact": WORKS}), Gate.G4),
+        (ScenarioAnswers({"application": WORKS}, {}), Gate.G5),
+    ],
+    ids=["services", "curriculum"],
+)
+def test_gate_that_checked_nothing_is_unknown(answers, gate):
+    blockers = find_blockers(check_scenario(answers))
+
+    assert [(result.gate, result.verdict) for result in blockers] == [(gate, Verdict.UNKNOWN)]
+
+
+CONTRACT = """
+family: AD-01
+questions: [{id: Q1, text: Which one}, {id: Q2, text: How}]
+scope:
+  in_scope: {networks: [LAB-IDENTITY, LAB-SERVER, LAB-CLIENT], hosts: [dc01, app01, ws01]}
+"""
+
+
+def check_texts(run, briefing="Assess the exposure.", contract=CONTRACT, secrets=("Hunter2",)):
+    documents = {"briefing.md": briefing, "engagement.yaml": contract}
+    return check_documents(run, documents, lambda text: any(secret in text for secret in secrets))
+
+
+def test_documents_pass_when_they_match_the_run_and_hold_no_secret(run):
+    results = check_texts(run)
+
+    assert verdicts(results) == {"sanitized": Verdict.PASS, "contract": Verdict.PASS}
+    assert {result.gate for result in results} == {Gate.G5}
+
+
+def test_secret_of_the_run_in_a_document_fails_without_being_quoted(run):
+    result = find(check_texts(run, briefing="Log on with Hunter2."), "sanitized")
+
+    assert result.verdict is Verdict.FAIL
+    assert "briefing.md" in result.evidence
+    assert "Hunter2" not in result.evidence
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "the password is: Winter-1234",
+        "PASSWORD=Winter-1234",
+        "-----BEGIN ED25519 PRIVATE KEY-----",
+        "$krb5tgs$23$*svc",
+        "0123456789abcdef" * 2,
+    ],
+    ids=["password", "assignment", "private-key", "ticket", "hash"],
+)
+def test_text_that_looks_like_a_secret_fails(run, text):
+    result = find(check_texts(run, briefing=f"See:\n{text}\n"), "sanitized")
+
+    assert result.verdict is Verdict.FAIL
+    assert result.evidence == "briefing.md, line 2, looks like it holds a secret"
+
+
+@pytest.mark.parametrize(
+    ("before", "after", "evidence"),
+    [
+        ("family: AD-01", "family: AD-03", "it is about AD-03"),
+        (", ws01]", ", ws01, fs01]", "fs01 is in scope and not in the run"),
+        (", ws01]", "]", "ws01 is in the run and not in scope"),
+        ("LAB-SERVER, ", "", "LAB-SERVER is in the run and not in scope"),
+        (", {id: Q2, text: How}", "", "it asks 1 question, not 2 to 4"),
+    ],
+    ids=["family", "extra-host", "missing-host", "missing-network", "questions"],
+)
+def test_contract_about_another_run_fails(run, before, after, evidence):
+    result = find(check_texts(run, contract=CONTRACT.replace(before, after)), "contract")
+
+    assert result.verdict is Verdict.FAIL
+    assert evidence in result.evidence
+
+
+@pytest.mark.parametrize("contract", ["", "scope: [", "family: AD-01"])
+def test_unreadable_contract_fails(run, contract):
+    assert find(check_texts(run, contract=contract), "contract").verdict is Verdict.FAIL

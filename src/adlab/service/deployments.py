@@ -1,8 +1,8 @@
 """Use cases: deploy a run, resume one whose deployment stopped (ADR-0026) and reset one.
 
 A deployment goes PLANNED -> PROVISIONING (Terraform) -> CONFIGURING (one playbook per phase) ->
-VALIDATING, where it stops: the student's access opens only after the gates. Any failure leaves the
-run FAILED, and every finished phase is a checkpoint a resumed deployment starts from.
+VALIDATING (the gates) -> READY, and only then may the student's access be opened. Any failure
+leaves the run FAILED, and every finished phase is a checkpoint a resumed deployment starts from.
 """
 
 from __future__ import annotations
@@ -39,9 +39,14 @@ from adlab.service.gates import (
     describe_result,
     hide_evidence,
     load_gate_results,
+    name_gate_playbook,
 )
 from adlab.service.identities import create_identities
-from adlab.service.run_secrets import load_or_create_passwords, write_credentials
+from adlab.service.run_secrets import (
+    load_or_create_artifact_id,
+    load_or_create_passwords,
+    write_credentials,
+)
 from adlab.service.scenarios import load_installation, load_scenario
 from adlab.service.steps import Steps
 from adlab.settings import ANSIBLE_DIR, installation_path, runs_dir
@@ -126,7 +131,7 @@ def deploy_run(
         on_step: Called with the run's id and the name of each step that starts.
 
     Returns:
-        The run, in VALIDATING.
+        The run, READY for its student.
 
     Raises:
         AdlabError: If the request is refused; nothing was created.
@@ -154,7 +159,7 @@ def resume_run(
         on_step: Called with the run's id and the name of each step that starts.
 
     Returns:
-        The run, in VALIDATING.
+        The run, READY for its student.
 
     Raises:
         AdlabError: If the run cannot be resumed; nothing was changed.
@@ -194,7 +199,7 @@ def reset_run(
         on_step: Called with a run's id and the name of each step that starts.
 
     Returns:
-        The new run, in VALIDATING.
+        The new run, READY for its student.
 
     Raises:
         AdlabError: If the run could not be deployed again; nothing was destroyed.
@@ -232,7 +237,7 @@ class _Deployment:
     def execute(
         self, record: RunRecord, manifest: ScenarioManifest, phases: tuple[str, ...]
     ) -> RunRecord:
-        """Take the run from where its record says it is to VALIDATING."""
+        """Take the run from where its record says it is to READY."""
         (self._run_dir / GATES_FILE).unlink(missing_ok=True)  # they described the run as it was
         write_private(self._run_dir / TFVARS_FILE, render_tfvars(self._run))
         write_private(self._run_dir / INVENTORY_FILE, render_inventory(self._run, self._run_dir))
@@ -264,11 +269,11 @@ class _Deployment:
         for phase in phases:
             if phase not in done:
                 self._configure(phase, record.variant)
-        record = self._writer.transition(self._run.run_id, RunState.VALIDATING)
+        self._writer.transition(self._run.run_id, RunState.VALIDATING)
         with self._steps.step(GATES_STEP) as log:
-            _require_pass(self._gates.judge(log), record.mode)
+            _require_pass(self._gates.judge(record.variant, log), record.mode)
             self._backend.gateway.close_admin_path()
-        return record
+        return self._writer.transition(self._run.run_id, RunState.READY)
 
     @contextmanager
     def _closing_admin_path_on_failure(self) -> Iterator[None]:
@@ -323,7 +328,7 @@ class _Deployment:
         write_credentials(self._run_dir, credentials)
         for passwords in (credentials.passwords, admins, users):
             self._steps.mask.add(passwords.values())
-        self._steps.mask.add([credentials.dsrm_password])
+        self._steps.mask.add([credentials.dsrm_password, load_or_create_artifact_id(self._run_dir)])
 
     def _wait_for_hosts(self, log: Log) -> None:
         """Repeat the bootstrap playbook until every host answers with its own password."""
@@ -421,10 +426,10 @@ def _require_variant(family: FamilyDefinition, variant: str) -> None:
 
 
 def _require_playbooks(family: FamilyDefinition) -> None:
-    for phase in (BOOTSTRAP_PHASE, *family.phases):
-        path = ANSIBLE_DIR / "playbooks" / f"{phase}.yml"
+    for name in (BOOTSTRAP_PHASE, *family.phases, name_gate_playbook(family.family)):
+        path = ANSIBLE_DIR / "playbooks" / f"{name}.yml"
         if not path.exists():
-            msg = f"{family.family}: phase {phase!r} has no {path}"
+            msg = f"{family.family}: there is no {path}"
             raise CompileError(msg)
 
 

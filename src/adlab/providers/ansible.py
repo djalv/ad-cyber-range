@@ -18,14 +18,15 @@ import subprocess
 import threading
 import time
 from contextlib import contextmanager
+from dataclasses import dataclass
 from pathlib import Path
 from tempfile import TemporaryDirectory
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Generic, TypeVar
 
 import yaml
 from pydantic import BaseModel, TypeAdapter, ValidationError
 
-from adlab.engine.ports import HostIdentity, Pin
+from adlab.engine.ports import HostIdentity, Pin, ScenarioAnswers
 from adlab.engine.runs import INVENTORY_FILE, SECRETS_DIR
 from adlab.errors import HostsUnreachableError, ProviderError
 
@@ -34,6 +35,8 @@ if TYPE_CHECKING:
     from types import ModuleType
 
     from adlab.engine.ports import Log
+
+AnswersT = TypeVar("AnswersT")
 
 PLAYBOOK_TIMEOUT_SECONDS = 3600
 STOP_SECONDS = 15  # for ansible-playbook to stop its workers before it is killed
@@ -44,6 +47,8 @@ SECRET_VARIABLE = re.compile(r".*(TOKEN|PASSWORD|SECRET|KEY)")
 IDENTITY_PLAYBOOK = "gate_identity"
 IDENTITY_FILE = "gate-identity.json"  # written by that playbook in the run's directory
 IDENTITIES = TypeAdapter(dict[str, HostIdentity])
+SCENARIO_FILE = "gate-scenario.json"  # written by a family's own gate playbook, in the same way
+SCENARIO_ANSWERS = TypeAdapter(ScenarioAnswers)
 REQUIREMENTS_FILE = "collections/requirements.yml"
 GALAXY_TIMEOUT_SECONDS = 60
 STOP_SIGNALS = (signal.SIGINT, signal.SIGTERM, signal.SIGHUP)
@@ -137,6 +142,15 @@ class _Collection(BaseModel):
 COLLECTIONS = TypeAdapter(dict[str, dict[str, _Collection]])  # by the path they are in
 
 
+@dataclass(frozen=True)
+class _GatePlaybook(Generic[AnswersT]):
+    """A playbook that only asks: the file it writes in the run's directory, and what is in it."""
+
+    name: str
+    file: str
+    answers: TypeAdapter[AnswersT]
+
+
 class AnsibleConfigurator:
     """Applies the playbooks of one Ansible project.
 
@@ -203,16 +217,42 @@ class AnsibleConfigurator:
         Raises:
             ProviderError: If Ansible fails or leaves no usable answers.
         """
-        answers = run_dir / IDENTITY_FILE
+        playbook = _GatePlaybook(IDENTITY_PLAYBOOK, IDENTITY_FILE, IDENTITIES)
+        return self._collect(playbook, run_dir, {}, log)
+
+    def collect_answers(
+        self, playbook: str, run_dir: Path, variables: Mapping[str, str], log: Log
+    ) -> ScenarioAnswers:
+        """Run a family's own checks, which change nothing.
+
+        Args:
+            playbook: The family's gate playbook, without ``.yml``.
+            run_dir: The run's directory.
+            variables: Extra variables; never a secret.
+            log: Where Ansible's output goes.
+
+        Returns:
+            What the checks concluded.
+
+        Raises:
+            ProviderError: If Ansible fails or leaves no usable answers.
+        """
+        gate = _GatePlaybook(playbook, SCENARIO_FILE, SCENARIO_ANSWERS)
+        return self._collect(gate, run_dir, variables, log)
+
+    def _collect(
+        self, gate: _GatePlaybook[AnswersT], run_dir: Path, variables: Mapping[str, str], log: Log
+    ) -> AnswersT:
+        answers = run_dir / gate.file
         answers.unlink(missing_ok=True)  # never judge what an earlier gate collected
         try:
-            self.run_playbook(IDENTITY_PLAYBOOK, run_dir, {}, log)
-            return IDENTITIES.validate_json(answers.read_bytes())
+            self.run_playbook(gate.name, run_dir, variables, log)
+            return gate.answers.validate_json(answers.read_bytes())
         except OSError as exc:
-            msg = f"playbook {IDENTITY_PLAYBOOK} wrote no answers"
+            msg = f"playbook {gate.name} wrote no answers"
             raise ProviderError(msg) from exc
         except ValidationError as exc:
-            msg = f"playbook {IDENTITY_PLAYBOOK} wrote unusable answers"
+            msg = f"playbook {gate.name} wrote unusable answers"
             raise ProviderError(msg) from exc
         finally:
             answers.unlink(missing_ok=True)

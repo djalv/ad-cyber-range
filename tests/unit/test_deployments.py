@@ -1,6 +1,7 @@
 """Deploying a run: its phases, its checkpoints, how it fails and how it resumes."""
 
 import json
+import re
 import stat
 
 import pytest
@@ -32,12 +33,14 @@ BOUNDARY_CALLS = [
     *(f"probe {address}" for address in SEGMENTS),
     "destroy probes",
 ]
+FAMILY_CHECKS = "collect answers gate_ad01"
 GATE_CALLS = [
     "describe VMs",
     "create probes",
     f"probe {SEGMENTS[0]}",
     "destroy probes",
     "collect identity",
+    f"{FAMILY_CHECKS} hardened",
     "close admin path",
 ]
 BOOT_PASSWORD = FakeLab.BOOT_PASSWORD
@@ -51,6 +54,13 @@ PHASES = [
     "target_artifact",
     "scenario_ad01",
 ]
+
+
+def read_artifact_id(lab, run_id=RUN_ID):
+    path = lab.root / run_id / "secrets" / "target-artifact.yml"
+    return yaml.safe_load(path.read_text(encoding="utf-8").replace("!unsafe ", ""))[
+        "target_artifact_id"
+    ]
 
 
 def deploy(backend, **options):
@@ -74,12 +84,13 @@ def test_deployment_runs_every_phase_in_order_and_then_the_gates(lab, backend):
         *PHASES,
     ]
     assert lab.calls == [*configuring, *GATE_CALLS]
-    assert run.state is lab.state is RunState.VALIDATING
+    assert run.state is lab.state is RunState.READY
     assert [entry.state.value for entry in lab.record.history] == [
         "PLANNED",
         "PROVISIONING",
         "CONFIGURING",
         "VALIDATING",
+        "READY",
     ]
 
 
@@ -123,6 +134,19 @@ def test_chosen_variant_is_applied(lab, backend):
     assert lab.variables == {"adlab_variant": "default"}
 
 
+def test_target_artifact_gets_an_identifier_of_its_own(lab, backend):
+    # It proves who read the artifact (ADR-0021), so nothing public may give it away.
+    lab.said = "nothing yet"
+    lab.on_playbook = lambda _playbook: setattr(lab, "said", read_artifact_id(lab))
+
+    deploy(backend, seed=82914)
+
+    assert re.fullmatch(r"CR-[0-9A-F]{12}", read_artifact_id(lab))
+    logs = [path.read_text(encoding="utf-8") for path in (lab.root / RUN_ID / "logs").iterdir()]
+    assert any("********" in log for log in logs)
+    assert not any(read_artifact_id(lab) in log for log in logs)
+
+
 # ── what the operator chooses ───────────────────────────────────────────────────────────
 
 
@@ -157,7 +181,7 @@ def test_revision_the_repository_does_not_have_is_refused(lab, backend):
 
 
 def test_current_revision_is_accepted(backend):
-    assert deploy(backend, revision=1).state is RunState.VALIDATING
+    assert deploy(backend, revision=1).state is RunState.READY
 
 
 def test_unknown_variant_is_refused_with_the_known_ones(lab, backend):
@@ -188,7 +212,21 @@ def test_phase_without_a_playbook_is_refused_before_anything_is_created(
 ):
     monkeypatch.setattr("adlab.service.deployments.ANSIBLE_DIR", tmp_path)
 
-    with pytest.raises(CompileError, match=r"phase 'bootstrap' has no .*bootstrap\.yml"):
+    with pytest.raises(CompileError, match=r"there is no .*bootstrap\.yml"):
+        deploy(backend)
+
+    assert lab.calls == []
+
+
+def test_family_that_cannot_be_judged_is_refused_before_anything_is_created(
+    lab, backend, monkeypatch, tmp_path
+):
+    (tmp_path / "playbooks").mkdir()
+    for name in ("bootstrap", *PHASES):
+        (tmp_path / "playbooks" / f"{name}.yml").touch()
+    monkeypatch.setattr("adlab.service.deployments.ANSIBLE_DIR", tmp_path)
+
+    with pytest.raises(CompileError, match=r"there is no .*gate_ad01\.yml"):
         deploy(backend)
 
     assert lab.calls == []
@@ -218,7 +256,12 @@ def test_secrets_are_owner_only_and_ready_before_the_first_playbook(lab, backend
         deploy(backend)
 
     secrets = lab.root / RUN_ID / "secrets"
-    assert lab.secret_files == ["admin-passwords.yml", "credentials.yml", "identity-passwords.yml"]
+    assert lab.secret_files == [
+        "admin-passwords.yml",
+        "credentials.yml",
+        "identity-passwords.yml",
+        "target-artifact.yml",
+    ]
     assert stat.S_IMODE(secrets.stat().st_mode) == 0o700
     assert {stat.S_IMODE(path.stat().st_mode) for path in secrets.iterdir()} == {0o600}
 
@@ -302,7 +345,7 @@ def test_full_disk_fails_the_run_instead_of_leaving_it_half_way(lab, backend):
 def test_hosts_that_are_still_booting_are_waited_for(lab, backend):
     lab.errors["bootstrap"] = [HostsUnreachableError("no answer from ws01")] * 3
 
-    assert deploy(backend).state is RunState.VALIDATING
+    assert deploy(backend).state is RunState.READY
     assert lab.calls.count("bootstrap") == 5
 
 
@@ -340,8 +383,12 @@ def test_resumed_deployment_skips_the_phases_already_applied(failed, backend):
 
     # The hosts may have been restarted, so they are waited for again; their drive is gone.
     resumed = ["plan", "apply", "bootstrap", *PHASES[1:]]
-    assert failed.calls == [*BOUNDARY_CALLS, *resumed, *GATE_CALLS]
-    assert run.state is failed.state is RunState.VALIDATING
+    gates = [
+        f"{FAMILY_CHECKS} default" if call.startswith(FAMILY_CHECKS) else call
+        for call in GATE_CALLS
+    ]
+    assert failed.calls == [*BOUNDARY_CALLS, *resumed, *gates]
+    assert run.state is failed.state is RunState.READY
     assert failed.variables == {"adlab_variant": "default"}
 
 
@@ -366,7 +413,8 @@ def test_deployment_killed_half_way_can_be_resumed(failed, backend):
     service.resume_run(RUN_ID, backend)
 
     states = [entry.state.value for entry in failed.record.history]
-    assert states[2:] == ["CONFIGURING", "FAILED", "PROVISIONING", "CONFIGURING", "VALIDATING"]
+    assert states[2:6] == ["CONFIGURING", "FAILED", "PROVISIONING", "CONFIGURING"]
+    assert states[6:] == ["VALIDATING", "READY"]
 
 
 def test_run_that_was_only_planned_can_be_resumed(lab, backend, monkeypatch):
@@ -376,7 +424,7 @@ def test_run_that_was_only_planned_can_be_resumed(lab, backend, monkeypatch):
             deploy(backend)
     assert lab.state is RunState.PLANNED
 
-    assert service.resume_run(RUN_ID, backend).state is RunState.VALIDATING
+    assert service.resume_run(RUN_ID, backend).state is RunState.READY
 
 
 def interrupt(*_args):
@@ -410,7 +458,7 @@ def test_vm_that_failed_to_be_created_is_rebuilt(lab, backend):
     with pytest.raises(DeploymentError):
         deploy(backend)
 
-    assert service.resume_run(RUN_ID, backend).state is RunState.VALIDATING
+    assert service.resume_run(RUN_ID, backend).state is RunState.READY
 
 
 def test_run_whose_definition_changed_is_not_resumed(failed, backend, tmp_path):
@@ -437,16 +485,30 @@ def recorded(lab):
 def test_gates_are_judged_and_recorded(lab, backend):
     run = deploy(backend)
 
-    assert {result.gate.value for result in run.gates} == {"G0", "G1", "G2", "G3"}
+    assert {result.gate.value for result in run.gates} == {"G0", "G1", "G2", "G3", "G4", "G5"}
     assert {result.verdict.value for result in run.gates} == {"PASS"}
     document = recorded(lab)
     assert document["run_id"] == RUN_ID
     assert [result["id"] for result in document["results"]] == [result.id for result in run.gates]
 
 
-def test_run_stays_closed_while_a_gate_is_missing(backend):
-    # G2, G4 and G5 are not built yet: passing the others opens nothing.
-    assert deploy(backend).state is RunState.VALIDATING
+def test_problem_the_family_finds_in_its_own_scenario_keeps_the_run_closed(lab, backend):
+    lab.scenario_problem = "the register is not audited"
+
+    with pytest.raises(DeploymentError, match="G5 artifact FAIL: the register is not audited"):
+        deploy(backend)
+
+    assert lab.state is RunState.FAILED
+    assert not lab.admin_path_is_open
+
+
+def test_run_is_not_ready_until_the_controller_is_out_of_it(lab, backend):
+    lab.errors["close admin path"] = [ProviderError("refused")]
+
+    with pytest.raises(DeploymentError, match="gates: refused"):
+        deploy(backend)
+
+    assert lab.state is RunState.FAILED
 
 
 def test_failed_gate_fails_the_run_and_keeps_every_result(lab, backend):
@@ -461,7 +523,14 @@ def test_failed_gate_fails_the_run_and_keeps_every_result(lab, backend):
     assert verdicts["identities"] == "PASS"
 
 
-@pytest.mark.parametrize(("call", "gate"), [("describe VMs", "G1"), ("collect identity", "G3")])
+@pytest.mark.parametrize(
+    ("call", "gate"),
+    [
+        ("describe VMs", "G1"),
+        ("collect identity", "G3"),
+        (f"{FAMILY_CHECKS} hardened", "G4"),
+    ],
+)
 def test_facts_that_cannot_be_collected_block_like_a_failure(lab, backend, call, gate):
     lab.errors[call] = [ProviderError(f"refused {BOOT_PASSWORD}")]
 
@@ -485,17 +554,20 @@ def test_resuming_after_a_failed_gate_judges_every_gate_again(lab, backend):
     assert {result.verdict.value for result in run.gates} == {"PASS"}
 
 
-def test_configured_run_can_have_its_gates_judged_again(lab, backend):
+def test_ready_run_is_not_deployed_over(lab, backend):
     deploy(backend)
+    lab.calls.clear()
 
-    service.resume_run(RUN_ID, backend)
+    with pytest.raises(RunError, match="READY and cannot be resumed"):
+        service.resume_run(RUN_ID, backend)
 
-    states = [entry.state.value for entry in lab.record.history]
-    assert states[-4:] == ["VALIDATING", "PROVISIONING", "CONFIGURING", "VALIDATING"]
+    assert lab.calls == []
 
 
 def test_verdicts_are_forgotten_as_soon_as_the_run_changes_again(lab, backend):
-    deploy(backend)
+    lab.scenario_problem = "the register is not audited"
+    with pytest.raises(DeploymentError):
+        deploy(backend)
     lab.errors["plan"] = [ProviderError("refused")]
 
     with pytest.raises(DeploymentError):
@@ -541,7 +613,7 @@ def test_stopping_the_gates_fails_the_run_and_it_can_be_resumed(lab, backend):
     with pytest.raises(DeploymentError, match="gates: interrupted"):
         deploy(backend)
 
-    assert service.resume_run(RUN_ID, backend).state is RunState.VALIDATING
+    assert service.resume_run(RUN_ID, backend).state is RunState.READY
 
 
 # ── containment ─────────────────────────────────────────────────────────────────────────
@@ -630,7 +702,7 @@ def test_boundary_that_could_not_be_tested_blocks_and_can_be_resumed(lab, backen
 
     run = service.resume_run(RUN_ID, backend)
 
-    assert run.state is RunState.VALIDATING
+    assert run.state is RunState.READY
 
 
 def test_probes_an_interrupted_test_left_are_destroyed_first(lab, backend):

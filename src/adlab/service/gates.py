@@ -16,6 +16,12 @@ from adlab.service.files import write_private
 from adlab.service.identities import IDENTITIES_FILE
 from adlab.service.manifests import validate_manifests
 from adlab.service.scenarios import find_scenario_dir
+from adlab.validation.curriculum import (
+    BRIEFING_FILE,
+    CONTRACT_FILE,
+    check_documents,
+    check_scenario,
+)
 from adlab.validation.gates import (
     Gate,
     GateResult,
@@ -61,10 +67,11 @@ class GateKeeper:
         self._backend = backend
         self._mask = mask
 
-    def judge(self, log: Log) -> tuple[GateResult, ...]:
+    def judge(self, variant: str, log: Log) -> tuple[GateResult, ...]:
         """Judge every gate, one's failure not hiding another's, and record the verdicts.
 
         Args:
+            variant: The variant the run was configured with.
             log: Where the tools' output and the verdicts go.
 
         Returns:
@@ -75,6 +82,8 @@ class GateKeeper:
             *self._judge(Gate.G1, self._judge_infrastructure),
             *self._judge(Gate.G2, lambda: self._judge_containment(self._run.probes[:1], log)),
             *self._judge(Gate.G3, lambda: self._judge_identity(log)),
+            *self._judge(Gate.G4, lambda: self._judge_scenario(variant, log)),
+            *self._judge(Gate.G5, self._judge_documents),
         )
         self._record(results, log)
         return results
@@ -136,6 +145,33 @@ class GateKeeper:
         users = [str(user["sam"]) for user in identities["users"]]
         hosts = self._backend.configurator.collect_identity(self._run_dir, log)
         return check_identity(self._run, users, hosts)
+
+    def _judge_scenario(self, variant: str, log: Log) -> tuple[GateResult, ...]:
+        playbook = name_gate_playbook(self._run.scenario)
+        variables = {"adlab_variant": variant}
+        return check_scenario(
+            self._backend.configurator.collect_answers(playbook, self._run_dir, variables, log)
+        )
+
+    def _judge_documents(self) -> tuple[GateResult, ...]:
+        directory = find_scenario_dir(self._run.scenario)
+        documents = {
+            name: (directory / name).read_text(encoding="utf-8")
+            for name in (BRIEFING_FILE, CONTRACT_FILE)
+        }
+        return check_documents(self._run, documents, lambda text: self._mask.apply(text) != text)
+
+
+def name_gate_playbook(scenario: str) -> str:
+    """Name the playbook with a family's own checks.
+
+    Args:
+        scenario: The family's identifier, such as ``AD-01``.
+
+    Returns:
+        The playbook, without ``.yml``: ``gate_ad01``.
+    """
+    return f"gate_{scenario.lower().replace('-', '')}"
 
 
 def load_gate_results(run_dir: Path, mode: Mode) -> tuple[GateResult, ...]:

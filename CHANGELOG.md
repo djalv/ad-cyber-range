@@ -8,6 +8,10 @@ uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 ## [Unreleased]
 
 ### Added
+- Gates G4 and G5 (plan day 40, ADR-0030), and with them the state READY: `adlab deploy` now ends with a
+  run that can be opened to its student. Each family checks its own exercise with a playbook
+  (`gate_ad01.yml`); the engine checks that the briefing and the contract hold no secret and describe
+  this run. The target artifact carries an identifier drawn for the run.
 - `adlab vpn export RUN_ID --public-key KEY` and `adlab vpn revoke RUN_ID` (plan day 38, ADR-0029).
   Access opens only on a run whose gates passed, and only to its own segments. Revoking it cuts the
   open connections and checks that nothing is left. The student's private key never reaches the engine.
@@ -279,6 +283,8 @@ uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   copied per node with node-coded IDs (91xx on `pve02`), and the RAM budget is counted per node.
 
 ### Changed
+- AD-01's intranet site takes only integrated Windows authentication, with the pool's managed account
+  decrypting the Kerberos tickets; it used to answer anyone.
 - The weekly backup includes the controller's installation file (`docs/guides/backups.md`).
 - `ansible/collections/requirements.yml` pins exact versions, which gate G0 compares with the
   installed ones.

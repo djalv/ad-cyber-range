@@ -11,6 +11,7 @@ from adlab.errors import RunError
 from adlab.service.run_secrets import (
     CREDENTIALS_FILE,
     SYMBOLS,
+    load_or_create_artifact_id,
     load_or_create_passwords,
     write_credentials,
 )
@@ -87,3 +88,25 @@ def test_credentials_never_show_in_a_traceback():
 
     assert "boot-1" not in text
     assert "dsrm-1" not in text
+
+
+def test_artifact_identifier_is_drawn_once_for_each_run(tmp_path):
+    runs = [tmp_path / "one", tmp_path / "two"]
+    for run in runs:
+        run.mkdir()
+
+    first, other = (load_or_create_artifact_id(run) for run in runs)
+
+    assert first != other
+    assert load_or_create_artifact_id(runs[0]) == first
+
+
+def test_damaged_artifact_file_is_reported_without_quoting_it(tmp_path):
+    path = tmp_path / "secrets" / "target-artifact.yml"
+    path.parent.mkdir()
+    path.write_text("target_artifact_id: [CR-Hunter2", encoding="utf-8")
+
+    with pytest.raises(RunError, match=r"target-artifact\.yml") as caught:
+        load_or_create_artifact_id(tmp_path)
+
+    assert "Hunter2" not in str(caught.value)

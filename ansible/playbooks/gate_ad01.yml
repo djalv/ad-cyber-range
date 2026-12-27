@@ -1,0 +1,183 @@
+---
+# What gates G4 and G5 judge of AD-01 (src/adlab/validation/curriculum.py). It changes nothing: each
+# play answers some of the checks, and the last one writes them to gate-scenario.json in the run's
+# directory, where `adlab` reads them. A check nobody answered stays UNKNOWN and blocks the run.
+#   ansible/run-playbook.sh RUN_ID playbooks/gate_ad01.yml -e adlab_variant=<variant>
+#
+# The evidence reaches the student in the guided mode. When a check passes, it must not give away
+# what the exercise asks them to find.
+- name: Use the application and the register as one of the company's people
+  hosts: workstation
+  gather_facts: false
+  ignore_unreachable: true
+  vars_files: [../roles/target_artifact/defaults/main.yml]
+  vars:
+    gate_ad01_user: "{{ (lookup('ansible.builtin.file', adlab_run_dir ~ '/identities.json') | from_json).users[0].sam }}"
+    gate_ad01_app: "{{ groups['app'][0] }}.{{ adlab_domain }}"
+  tasks:
+    - name: Open the site with the user's own ticket, and without any
+      ansible.windows.win_powershell:
+        depth: 4 # gate, check, answer
+        parameters:
+          AppHost: "{{ gate_ad01_app }}"
+          Register: '\\{{ gate_ad01_app }}\{{ target_artifact_share }}\{{ target_artifact_file }}'
+        script: |
+          param([string]$AppHost, [string]$Register)
+          $Ansible.Changed = $false
+          function Get-Status([hashtable]$Identity) {
+              try {
+                  [int](Invoke-WebRequest "http://$AppHost/" -UseBasicParsing -TimeoutSec 30 @Identity).StatusCode
+              } catch {
+                  if ($_.Exception.Response) { [int]$_.Exception.Response.StatusCode } else { 0 }
+              }
+          }
+          $stranger = Get-Status @{}
+          $user = Get-Status @{ UseDefaultCredentials = $true }
+          $kerberos = "$(klist)" -match [regex]::Escape("HTTP/$AppHost")
+          $rows = 0
+          try { $rows = @(Import-Csv $Register -ErrorAction Stop).Count } catch { $rows = 0 }
+          @{
+              services = @{
+                  application = @{
+                      passed = $user -eq 200 -and $stranger -eq 401 -and $kerberos
+                      evidence = "HTTP $user to a domain user $(if ($kerberos) { 'by' } else { 'without' }) Kerberos, $stranger to anyone else"
+                  }
+                  share = @{
+                      passed = $rows -gt 0
+                      evidence = "a domain user reads $rows rows of the register"
+                  }
+              }
+          }
+      register: gate_ad01_read
+      failed_when: false
+      become: true
+      become_method: ansible.builtin.runas
+      become_user: "{{ adlab_domain.split('.')[0] | upper }}\\{{ gate_ad01_user }}"
+      vars:
+        ansible_become_password: "{{ adlab_identity_passwords[gate_ad01_user] }}"
+
+- name: Look at what the application server holds
+  hosts: app
+  gather_facts: false
+  ignore_unreachable: true
+  vars_files:
+    - ../roles/app_iis/defaults/main.yml
+    - ../roles/service_accounts/defaults/main.yml
+    - ../roles/target_artifact/defaults/main.yml
+  tasks:
+    - name: Read the pool's identity, the register and its auditing
+      ansible.windows.win_powershell:
+        depth: 4 # gate, check, answer
+        parameters:
+          Pool: "{{ app_iis_pool_name }}"
+          Identity: "{{ app_iis_pool_identity }}"
+          Register: "{{ target_artifact_dir }}\\{{ target_artifact_file }}"
+          Reference: "{{ target_artifact_id }}"
+        script: |
+          param([string]$Pool, [string]$Identity, [string]$Register, [string]$Reference)
+          $Ansible.Changed = $false
+          Import-Module WebAdministration
+          $account = "$((Get-ItemProperty "IIS:\AppPools\$Pool" -Name processModel.userName).Value)"
+          $state = "$((Get-WebAppPoolState -Name $Pool).Value)"
+
+          $problems = @()
+          $rows = @(Import-Csv $Register -ErrorAction SilentlyContinue)
+          if (-not $rows -or @($rows | Where-Object reference -ne $Reference)) {
+              $problems += "the register does not carry the run's identifier"
+          }
+          $rules = @((Get-Acl $Register -Audit -ErrorAction SilentlyContinue).Audit)
+          if (-not @($rules | Where-Object { "$($_.FileSystemRights)" -match 'Read' })) {
+              $problems += 'nobody audits the reading of the register'
+          }
+          if ("$(auditpol /get '/subcategory:File System' /r)" -notmatch 'Success') {
+              $problems += 'the host does not audit its files'
+          }
+          @{
+              services = @{
+                  identity = @{
+                      passed = $account -eq $Identity -and $state -eq 'Started'
+                      evidence = "the application's pool is $state$(if ($account -ne $Identity) { ', under another account than its role gave it' })"
+                  }
+              }
+              curriculum = @{
+                  artifact = @{
+                      passed = -not $problems
+                      evidence = if ($problems) { $problems -join '; ' } else { "it carries the run's identifier and is audited" }
+                  }
+              }
+          }
+      register: gate_ad01_read
+      failed_when: false
+      no_log: true # the identifier is one of the task's parameters
+
+- name: Look at the accounts of the exercise
+  hosts: dc
+  gather_facts: false
+  ignore_unreachable: true
+  vars_files: [../roles/service_accounts/defaults/main.yml]
+  vars:
+    # The account the variant's role adds (roles/scenario_ad01/README.md). An operator's private
+    # override of the variant has to keep its name.
+    gate_ad01_targets:
+      default: svc-helios-sync
+      hardened: ""
+  tasks:
+    - name: Read the managed account and the one the variant adds
+      ansible.windows.win_powershell:
+        depth: 4 # gate, check, answer
+        parameters:
+          Managed: "{{ service_accounts_app_gmsa }}"
+          AppHost: "{{ groups['app'][0] }}.{{ adlab_domain }}"
+          Target: "{{ gate_ad01_targets[adlab_variant] }}"
+          Absent: "{{ gate_ad01_targets.values() | reject('equalto', gate_ad01_targets[adlab_variant]) | select | list }}"
+        script: |
+          param([string]$Managed, [string]$AppHost, [string]$Target, [string[]]$Absent)
+          $Ansible.Changed = $false
+          $gmsa = Get-ADServiceAccount -Filter "Name -eq '$Managed'" -Properties servicePrincipalName
+          $found = @($gmsa.servicePrincipalName) -contains "HTTP/$AppHost" -and $gmsa.Enabled
+          $problems = @()
+          if ($Target -and -not (Get-ADUser -Filter "SamAccountName -eq '$Target'").Enabled) {
+              $problems += "$Target is missing or disabled"
+          }
+          foreach ($name in $Absent) {
+              if (Get-ADUser -Filter "SamAccountName -eq '$name'") {
+                  $problems += "$name belongs to another variant"
+              }
+          }
+          @{
+              curriculum = @{
+                  distractors = @{
+                      passed = [bool]$found
+                      evidence = if ($found) { 'in place' } else { "$Managed is missing, disabled or without its SPN" }
+                  }
+                  target = @{
+                      passed = -not $problems
+                      evidence = if ($problems) { $problems -join '; ' } else { 'as the variant leaves it' }
+                  }
+              }
+          }
+      register: gate_ad01_read
+      failed_when: false
+
+- name: Write the answers down
+  hosts: localhost
+  connection: local
+  gather_facts: false
+  vars:
+    gate_ad01_unknown: { passed: null, evidence: nobody answered }
+  tasks:
+    - name: Write gate-scenario.json
+      ansible.builtin.copy:
+        content: |
+          {% set answers = {
+            'services': dict.fromkeys(['application', 'share', 'identity'], gate_ad01_unknown),
+            'curriculum': dict.fromkeys(['target', 'distractors', 'artifact'], gate_ad01_unknown),
+          } %}
+          {% for host in groups['windows'] %}
+          {% for part in (hostvars[host].gate_ad01_read | default({})).output | default([]) %}
+          {% for gate in part %}{% set _ = answers[gate].update(part[gate]) %}{% endfor %}
+          {% endfor %}
+          {% endfor %}
+          {{ answers | to_json }}
+        dest: "{{ adlab_run_dir }}/gate-scenario.json"
+        mode: "0600"
