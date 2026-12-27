@@ -42,3 +42,4 @@ The format is inspired by [MADR](https://adr.github.io/madr/). To add a decision
 | [0028](./0028-containment-probes-expire-at-the-gateway.md) | Containment is tested with packets that expire at the gateway | Accepted |
 | [0029](./0029-the-engine-opens-access-through-two-tables.md) | The engine opens access by filling two firewall tables | Accepted |
 | [0030](./0030-a-family-checks-its-own-exercise.md) | A family checks its own exercise with a playbook | Accepted |
+| [0031](./0031-a-member-under-laps-is-administered-by-the-domain.md) | A member under Windows LAPS is administered by the domain | Accepted |

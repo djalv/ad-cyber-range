@@ -43,7 +43,7 @@ from adlab.service.gates import (
 )
 from adlab.service.identities import create_identities
 from adlab.service.run_secrets import (
-    load_or_create_artifact_id,
+    load_or_create_artifact_ids,
     load_or_create_passwords,
     write_credentials,
 )
@@ -325,10 +325,11 @@ class _Deployment:
         # On disk before any host gets one: a host whose password was lost could not be reached.
         admins = load_or_create_passwords(path, "adlab_admin_passwords", names)
         users = create_identities(manifest, self._run_dir)
+        artifacts = load_or_create_artifact_ids(self._run_dir, names)
         write_credentials(self._run_dir, credentials)
-        for passwords in (credentials.passwords, admins, users):
-            self._steps.mask.add(passwords.values())
-        self._steps.mask.add([credentials.dsrm_password, load_or_create_artifact_id(self._run_dir)])
+        for values in (credentials.passwords, admins, users, artifacts):
+            self._steps.mask.add(values.values())
+        self._steps.mask.add([credentials.dsrm_password])
 
     def _wait_for_hosts(self, log: Log) -> None:
         """Repeat the bootstrap playbook until every host answers with its own password."""

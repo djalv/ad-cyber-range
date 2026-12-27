@@ -1,0 +1,40 @@
+---
+# The member has just changed OU: it learns the new one, and its policies, at a refresh.
+- name: Process the computer's policies until LAPS has changed the password
+  ansible.windows.win_powershell:
+    error_action: stop
+    script: |
+      $Ansible.Changed = $false
+      $policy = 'HKLM:\Software\Microsoft\Windows\CurrentVersion\Policies\LAPS'
+      # 10020: the local account's password was changed. The log outlives this playbook, so a
+      # member that is managed already is left alone.
+      $managed = @{ LogName = 'Microsoft-Windows-LAPS/Operational'; Id = 10020 }
+      if ((Test-Path $policy) -and (Get-WinEvent -FilterHashtable $managed -MaxEvents 1 -ErrorAction SilentlyContinue)) {
+          return
+      }
+      $null = gpupdate /target:computer /force /wait:120
+      if (-not (Test-Path $policy)) { throw 'the LAPS policy has not reached this computer yet' }
+      Invoke-LapsPolicyProcessing
+      $Ansible.Changed = $true
+      if (-not (Get-WinEvent -FilterHashtable $managed -MaxEvents 1 -ErrorAction SilentlyContinue)) {
+          throw 'LAPS has not changed the password yet'
+      }
+  register: laps_member_processed
+  until: laps_member_processed is succeeded
+  retries: "{{ laps_member_retries }}"
+  delay: "{{ laps_member_delay }}"
+
+# The expiration time in the directory proves that the password was generated and stored. It is not
+# confidential; the password is not read.
+- name: The directory holds the member's password
+  ansible.windows.win_powershell:
+    error_action: stop
+    parameters:
+      Computer: "{{ inventory_hostname }}"
+    script: |
+      param([string]$Computer)
+      $Ansible.Changed = $false
+      if (-not (Get-ADComputer $Computer -Properties msLAPS-PasswordExpirationTime).'msLAPS-PasswordExpirationTime') {
+          throw 'the directory has no managed password of this computer'
+      }
+  delegate_to: "{{ groups['dc'][0] }}"

@@ -1,0 +1,4 @@
+---
+# The policies reach a member within minutes of the first refresh; poll, never sleep a fixed time.
+laps_member_retries: 20
+laps_member_delay: 15

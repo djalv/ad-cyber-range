@@ -1,0 +1,18 @@
+---
+- name: The accounts and groups that administer
+  ansible.builtin.import_tasks: accounts.yml
+
+- name: The computers, by who looks after them
+  ansible.builtin.import_tasks: computers.yml
+
+# Group Policy's and LAPS's cmdlets open connections of their own to the directory and to SYSVOL,
+# which a WinRM logon cannot do: they need one that holds the credential.
+- name: The policies
+  ansible.builtin.include_tasks:
+    file: policies.yml
+    apply:
+      become: true
+      become_method: ansible.builtin.runas
+      become_user: "{{ local_administration_netbios }}\\Administrator"
+      vars:
+        ansible_become_password: "{{ adlab_admin_passwords[groups['dc'][0]] }}"

@@ -37,8 +37,9 @@ passed.
 5. The rules about the public documents are the engine's, the same for every family: the briefing and the
    contract hold no secret of the run nor anything shaped like one, and the contract's scope is exactly
    the run's machines and networks.
-6. The target artifact's identifier is random per run, in the run's `secrets/`. The engine draws it, the
-   role stamps it and G5 looks for it.
+6. The target artifact's identifier is random, one for each host of each run, in the run's `secrets/`. The
+   engine draws them, the role stamps its host's and G5 looks for it. A family with two artifacts needs
+   two: the identifier of one server says nothing about the other.
 
 ## Consequences
 

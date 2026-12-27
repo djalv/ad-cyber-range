@@ -1,0 +1,8 @@
+---
+# Who administers the members, in the directory: accounts, groups, policies and Windows LAPS (plan day 42):
+#   ansible/run-playbook.sh RUN_ID playbooks/local_administration.yml
+- name: Arrange the local administration of the members
+  hosts: dc[0]
+  gather_facts: false
+  roles:
+    - role: local_administration

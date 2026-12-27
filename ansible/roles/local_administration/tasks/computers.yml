@@ -1,0 +1,24 @@
+---
+# A policy is linked to an OU; the join leaves the computers in a container, which takes none.
+- name: An OU for the computers
+  microsoft.ad.ou:
+    name: Computers
+    path: "{{ local_administration_company_dn }}"
+
+- name: An OU for each kind
+  microsoft.ad.ou:
+    name: "{{ local_administration_scope.name }}"
+    path: "{{ local_administration_computers_ou }}"
+  loop: "{{ local_administration_scopes }}"
+  loop_control:
+    loop_var: local_administration_scope
+    label: "{{ local_administration_scope.name }}"
+
+- name: Move each member to its OU
+  microsoft.ad.computer:
+    identity: "{{ local_administration_member.1 }}$"
+    path: "OU={{ local_administration_member.0.name }},{{ local_administration_computers_ou }}"
+  loop: "{{ local_administration_scopes | subelements('hosts') }}"
+  loop_control:
+    loop_var: local_administration_member
+    label: "{{ local_administration_member.1 }}"

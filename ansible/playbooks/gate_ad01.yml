@@ -55,6 +55,7 @@
       become_user: "{{ adlab_domain.split('.')[0] | upper }}\\{{ gate_ad01_user }}"
       vars:
         ansible_become_password: "{{ adlab_identity_passwords[gate_ad01_user] }}"
+        target_artifact_document: "{{ target_artifact_documents.app }}"
 
 - name: Look at what the application server holds
   hosts: app

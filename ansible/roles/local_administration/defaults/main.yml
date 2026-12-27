@@ -1,0 +1,40 @@
+---
+# The company, from the run's seed (`adlab identities`).
+local_administration_org: "{{ lookup('ansible.builtin.file', adlab_run_dir ~ '/identities.json') | from_json }}"
+local_administration_netbios: "{{ adlab_domain.split('.')[0] | upper }}"
+local_administration_domain_dn: "DC={{ adlab_domain.split('.') | join(',DC=') }}"
+local_administration_company_dn: "OU={{ local_administration_org.company }},{{ local_administration_domain_dn }}"
+# Where the administrative accounts and their groups live: outside the company's OU, which holds the
+# staff and nobody else (synthetic_identities counts them).
+local_administration_ou: "OU=Administration,{{ local_administration_domain_dn }}"
+local_administration_computers_ou: "OU=Computers,{{ local_administration_company_dn }}"
+
+# The people who may become technicians: IT first, then anybody, so that no seed runs out of them.
+local_administration_staff: >-
+  {{ (local_administration_org.users | selectattr('department', 'equalto', 'Information Technology') | list)
+     + (local_administration_org.users | rejectattr('department', 'equalto', 'Information Technology') | list) }}
+
+# Who administers what. Each kind of computer has its group and its technician, and no account
+# administers both kinds: what a workstation gives away opens no server.
+local_administration_scopes:
+  - name: Servers
+    group: ADM-Servers
+    technician: "{{ local_administration_staff[0] }}"
+    hosts: "{{ groups['windows'] | difference(groups['dc']) | difference(groups['workstation'] | default([])) | sort }}"
+  - name: Workstations
+    group: ADM-Workstations
+    technician: "{{ local_administration_staff[1] }}"
+    hosts: "{{ groups['workstation'] | default([]) }}"
+
+# The administrative accounts' passwords: random, one file each, deleted with the run's secrets.
+local_administration_secrets: "{{ adlab_run_dir }}/secrets/help-desk"
+
+# Windows LAPS, as its Group Policy settings (HKLM). The password is encrypted for one principal,
+# the group that administers the computer.
+local_administration_laps_key: HKLM\Software\Microsoft\Windows\CurrentVersion\Policies\LAPS
+local_administration_laps_settings:
+  BackupDirectory: 2 # Active Directory
+  PasswordAgeDays: 30
+  PasswordLength: 20
+  PasswordComplexity: 4
+  ADPasswordEncryptionEnabled: 1

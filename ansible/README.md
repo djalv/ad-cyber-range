@@ -70,7 +70,9 @@ Either way the run's directory (`~/.local/share/adlab/runs/<run_id>/`, owner-onl
   | `credentials.yml` | from the state's sensitive outputs: the first password of each VM, which `bootstrap.yml` replaces, and the DSRM password |
   | `admin-passwords.yml` | each host's Administrator password, `adlab_admin_passwords`; `adlab deploy` draws it once |
   | `identity-passwords.yml` | the synthetic users' passwords |
-  | `target-artifact.yml` | the identifier the target artifact carries; `adlab deploy` draws it |
+  | `target-artifact.yml` | the identifier each host's target artifact carries; `adlab deploy` draws them |
+  | `domain-managed.yml` | no secret: the members whose Administrator password Windows LAPS manages, which the run reaches as the domain's Administrator ([ADR-0031](../docs/adr/0031-a-member-under-laps-is-administered-by-the-domain.md)) |
+  | `help-desk/`, `scan/` | AD-03: the passwords of the technicians' administrative accounts and of the printer's |
 
   A run made by hand has no `admin-passwords.yml`: its hosts keep their first passwords, and
   `credentials.yml` defines `adlab_admin_passwords` with them.
@@ -165,7 +167,7 @@ After the baseline (the phases of `site.yml`), AD-01 has a phase, a playbook and
 |---|---|---|
 | `service_accounts` | `dc[0]` | a KDS root key and a group managed service account (gMSA) for the application: the honest, well-managed baseline |
 | `app_iis` | `app` | IIS on Server Core with a small internal site; the application pool runs as the gMSA (no password) with an HTTP SPN; only domain users get in, by integrated authentication |
-| `target_artifact` | `app` | a fictitious contracts register stamped with a per-run identifier, with object-access auditing (SACL) on |
+| `target_artifact` | `app` | a fictitious contracts register stamped with an identifier of its own, with object-access auditing (SACL) on |
 | `scenario_ad01` | `app` | AD-01's exercise variants, committed in the role: `default` (a legacy service account with a human password, the deliberate weakness) and `hardened` (the default; the gMSA baseline stands) |
 
 The reusable roles are **secure by default**: an SPN on a gMSA is normal. Only the `scenario_ad01`
@@ -178,6 +180,28 @@ condition for a course by overriding a variant from `ADLAB_PRIVATE_DIR`, as
 
 `playbooks/gate_ad01.yml` checks the result for gates G4 and G5 and changes nothing
 ([ADR-0030](../docs/adr/0030-a-family-checks-its-own-exercise.md)).
+
+## AD-03 Echo (plan day 42)
+
+After the same baseline, AD-03 has these phases:
+
+| Role | Host | Does |
+|---|---|---|
+| `local_administration` | `dc[0]` | a separate administrative account (`adm-*`) for the technician of each kind of computer, the groups `ADM-Servers` and `ADM-Workstations`, an OU for each kind, and its two policies: one puts the group in the computers' `Administrators`, the other turns Windows LAPS on |
+| `laps_member` | `windows:!dc` | makes each member process the policies, and waits until its password is one that LAPS generated and the directory holds |
+| `target_artifact` | the two servers | one register on each, for one department: `files01` has the clients' letters (`SG-OPS`), `ledger01` the firm's books (`SG-FIN`) |
+| `scenario_ad03` | `windows:!dc` | the accounts that look alike, and the variant. Only `hardened` exists; the maintainer writes `default` ([its README](./roles/scenario_ad03/README.md)) |
+
+LAPS makes the password the run drew for each member worthless, so from `local_administration` on the
+run logs on to the members as the domain's Administrator
+([ADR-0031](../docs/adr/0031-a-member-under-laps-is-administered-by-the-domain.md)).
+
+`playbooks/gate_ad03.yml` checks the result for gates G4 and G5: each department reads its document and
+another one is refused, each technician administers the computers they look after, and each member has
+the administrators its variant says and a managed password.
+
+**These roles have not run on the lab yet.** Their templates, their scripts and their second pass were
+tried against stand-ins for the Windows modules and cmdlets; day 43 is their first deployment.
 
 ## Linting
 

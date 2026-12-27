@@ -1,0 +1,14 @@
+---
+galaxy_info:
+  role_name: local_administration
+  namespace: adlab
+  author: AD Cyber Range maintainers
+  description: >-
+    The directory's side of a well-kept local administration: separate administrative accounts for
+    the help desk, the groups a policy places in each computer's Administrators, and Windows LAPS.
+  license: Apache-2.0
+  min_ansible_version: "2.17"
+  platforms:
+    - name: Windows
+      versions: [all]
+dependencies: []

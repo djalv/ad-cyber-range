@@ -1,0 +1,8 @@
+---
+# AD-03 Echo — variant `hardened`: the baseline stands, nothing to apply. Separate administrative
+# accounts, groups that a policy places on each computer and Windows LAPS already are the fix
+# (ADR-0025): the help desk keeps working and the exposure of the default variant is absent. A
+# replay of the run on this variant proves a student's recommendation.
+- name: AD-03 hardened variant — the secure baseline stands
+  ansible.builtin.debug:
+    msg: "AD-03 hardened: the local administration baseline is already in place; no risk condition applied."

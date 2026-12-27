@@ -1,0 +1,15 @@
+---
+galaxy_info:
+  role_name: scenario_ad03
+  namespace: adlab
+  author: AD Cyber Range maintainers
+  description: >-
+    Applies AD-03's exercise variant on top of a well-kept local administration, with legitimate
+    local accounts as distractors and an optional private override for a course. Per-run secrets
+    stay outside the repository.
+  license: Apache-2.0
+  min_ansible_version: "2.17"
+  platforms:
+    - name: Windows
+      versions: [all]
+dependencies: []
