@@ -59,6 +59,13 @@ def test_domain_controller_is_the_dns_server(build):
     assert run.dns_servers == (dc.address.ip,)
 
 
+def test_run_has_a_probe_per_segment_beside_its_own_vms(build):
+    run = build()
+
+    assert [probe.vlan_id for probe in run.probes] == [10, 20, 30]
+    assert {probe.vm_id for probe in run.probes}.isdisjoint(vm.vm_id for vm in run.vms)
+
+
 # ── determinism ─────────────────────────────────────────────────────────────────────────
 
 

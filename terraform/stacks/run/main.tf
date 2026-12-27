@@ -47,4 +47,6 @@ module "vm" {
   dns_servers    = var.dns_servers
   dns_domain     = var.dns_domain
   password       = random_password.bootstrap[each.key].result
+
+  ssh_public_keys = each.value.os_family == "linux" ? var.ssh_public_keys : []
 }

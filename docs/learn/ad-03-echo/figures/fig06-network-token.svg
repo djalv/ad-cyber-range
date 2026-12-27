@@ -1,0 +1,49 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 700 216" width="660" font-family="Noto Sans, sans-serif" font-size="10" fill="#1b1b1b">
+  <defs>
+    <marker id="e6a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0 0 L10 5 L0 10 z" fill="#1f3a5f"/>
+    </marker>
+  </defs>
+  <style>
+    .e6box { fill:#f2f5f9; stroke:#1f3a5f; stroke-width:1.2; }
+    .e6loc { fill:#fbf7ef; stroke:#8a5a00; stroke-width:1.2; }
+    .e6in { fill:#fff; stroke:#9aa3ad; stroke-width:1; }
+    .e6hi { fill:#fbf3f3; stroke:#9b2c2c; stroke-width:1.2; }
+    .e6ar { stroke:#1f3a5f; stroke-width:1.4; fill:none; marker-end:url(#e6a); }
+    .e6b { font-weight:700; }
+    .e6s { font-size:9px; fill:#4a4a4a; }
+  </style>
+  <text x="104" y="16" text-anchor="middle" class="e6s">Members of Administrators on srv-a</text>
+  <text x="340" y="16" text-anchor="middle" class="e6s">Verified by</text>
+  <text x="586" y="16" text-anchor="middle" class="e6s">Token of the network logon on srv-a</text>
+  <rect class="e6box" x="8" y="26" width="192" height="48" rx="4"/>
+  <text x="104" y="46" text-anchor="middle" class="e6b">A domain account</text>
+  <text x="104" y="61" text-anchor="middle" class="e6s">EXAMPLE\jbecker-adm</text>
+  <rect class="e6loc" x="8" y="90" width="192" height="48" rx="4"/>
+  <text x="104" y="110" text-anchor="middle" class="e6b">The built-in Administrator</text>
+  <text x="104" y="125" text-anchor="middle" class="e6s">SRV-A\Administrator, RID 500</text>
+  <rect class="e6loc" x="8" y="154" width="192" height="48" rx="4"/>
+  <text x="104" y="174" text-anchor="middle" class="e6b">Another local account</text>
+  <text x="104" y="189" text-anchor="middle" class="e6s">SRV-A\localadmin, RID 1001</text>
+  <rect class="e6in" x="256" y="26" width="168" height="48" rx="4"/>
+  <text x="340" y="46" text-anchor="middle">a domain controller</text>
+  <text x="340" y="61" text-anchor="middle" class="e6s">Kerberos, or NTLM</text>
+  <rect class="e6in" x="256" y="90" width="168" height="112" rx="4"/>
+  <text x="340" y="142" text-anchor="middle">srv-a itself, from its SAM</text>
+  <text x="340" y="157" text-anchor="middle" class="e6s">NTLM</text>
+  <rect class="e6hi" x="480" y="26" width="212" height="48" rx="4"/>
+  <text x="586" y="46" text-anchor="middle" class="e6b">Full token</text>
+  <text x="586" y="61" text-anchor="middle" class="e6s">can administer srv-a</text>
+  <rect class="e6hi" x="480" y="90" width="212" height="48" rx="4"/>
+  <text x="586" y="110" text-anchor="middle" class="e6b">Full token</text>
+  <text x="586" y="125" text-anchor="middle" class="e6s">exempt from UAC by default</text>
+  <rect class="e6box" x="480" y="154" width="212" height="48" rx="4"/>
+  <text x="586" y="174" text-anchor="middle" class="e6b">Filtered token</text>
+  <text x="586" y="189" text-anchor="middle" class="e6s">the UAC remote restriction</text>
+  <line class="e6ar" x1="200" y1="50" x2="252" y2="50"/>
+  <line class="e6ar" x1="200" y1="114" x2="252" y2="114"/>
+  <line class="e6ar" x1="200" y1="178" x2="252" y2="178"/>
+  <line class="e6ar" x1="424" y1="50" x2="476" y2="50"/>
+  <line class="e6ar" x1="424" y1="114" x2="476" y2="114"/>
+  <line class="e6ar" x1="424" y1="178" x2="476" y2="178"/>
+</svg>

@@ -17,6 +17,12 @@ variable "dns_servers" {
   default     = null
 }
 
+variable "ssh_public_keys" {
+  description = "SSH public keys for the Linux VMs' own account: the containment probes' (gate G2). Windows ignores them."
+  type        = list(string)
+  default     = []
+}
+
 variable "vms" {
   description = "The run's VMs, keyed by host name. See the vm module for each attribute's rules."
   type = map(object({

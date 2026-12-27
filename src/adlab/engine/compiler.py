@@ -13,6 +13,7 @@ from typing import TYPE_CHECKING
 from adlab.engine.addressing import SEGMENT_VLANS, pick_address
 from adlab.engine.capacity import MIB_PER_GIB, NodeLoad, available_mb
 from adlab.engine.naming import domain_name
+from adlab.engine.probes import build_probes
 from adlab.errors import CapacityError, CompileError
 from adlab.models import Placement
 from adlab.models.family import DOMAIN_CONTROLLER_ROLE
@@ -21,11 +22,13 @@ if TYPE_CHECKING:
     from collections.abc import Iterable
     from ipaddress import IPv4Address, IPv4Interface
 
+    from adlab.engine.probes import Probe
     from adlab.models import (
         FamilyDefinition,
         ImageTemplate,
         Installation,
         Node,
+        ProtectedHost,
         ScenarioManifest,
         Segment,
     )
@@ -71,6 +74,8 @@ class CompiledRun:
         dns_servers: The run's domain controllers, which every VM uses as name servers.
         loads: RAM the run takes from each node it uses.
         estimated_time: From nothing to a configured domain.
+        probes: The containment probes of its segments, which exist only while gate G2 runs.
+        protected: The machines outside the lab that it must never reach.
     """
 
     run_id: str
@@ -81,6 +86,8 @@ class CompiledRun:
     vms: tuple[CompiledVm, ...]
     loads: tuple[NodeLoad, ...]
     estimated_time: timedelta
+    probes: tuple[Probe, ...]
+    protected: tuple[ProtectedHost, ...]
 
 
 def compile_run(
@@ -127,6 +134,8 @@ def compile_run(
         estimated_time=_estimate_time(
             users=manifest.identity.user_count, members=len(vms) - len(controllers)
         ),
+        probes=build_probes(vms, nodes),
+        protected=installation.network.protected,
     )
 
 

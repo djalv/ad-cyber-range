@@ -59,6 +59,10 @@ class GateError(AdlabError):
     """A gate failed or could not be judged; the run stays closed."""
 
 
+class ContainmentError(GateError):
+    """The lab reaches something outside itself; the run is quarantined."""
+
+
 class DeploymentError(AdlabError):
     """A deployment stopped half-way; the run is FAILED and its access stays closed."""
 

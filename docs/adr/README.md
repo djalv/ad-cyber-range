@@ -39,3 +39,4 @@ The format is inspired by [MADR](https://adr.github.io/madr/). To add a decision
 | [0025](./0025-exercise-variants-in-the-repository.md) | Exercise variants live in the repository, with an optional private override | Accepted |
 | [0026](./0026-deployment-checkpoints-and-host-takeover.md) | A deployment checkpoints each phase, and takes its hosts over from cloud-init | Accepted |
 | [0027](./0027-destroy-by-state-prove-by-tag.md) | A run is destroyed through its state and proven gone by its tag | Accepted |
+| [0028](./0028-containment-probes-expire-at-the-gateway.md) | Containment is tested with packets that expire at the gateway | Accepted |

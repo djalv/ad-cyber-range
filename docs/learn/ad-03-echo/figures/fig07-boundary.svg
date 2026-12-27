@@ -1,0 +1,45 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 700 250" width="660" font-family="Noto Sans, sans-serif" font-size="10" fill="#1b1b1b">
+  <defs>
+    <marker id="e7a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0 0 L10 5 L0 10 z" fill="#9b2c2c"/>
+    </marker>
+  </defs>
+  <style>
+    .e7pan { fill:#fff; stroke:#c9ced6; stroke-width:1; }
+    .e7box { fill:#f2f5f9; stroke:#1f3a5f; stroke-width:1.2; }
+    .e7hit { fill:#fbf3f3; stroke:#9b2c2c; stroke-width:1.4; }
+    .e7wall { stroke:#1f3a5f; stroke-width:2.4; }
+    .e7gone { stroke:#9aa3ad; stroke-width:1.2; stroke-dasharray:4 4; }
+    .e7ar { stroke:#9b2c2c; stroke-width:1.5; fill:none; marker-end:url(#e7a); }
+    .e7b { font-weight:700; }
+    .e7s { font-size:9px; fill:#4a4a4a; }
+  </style>
+  <rect class="e7pan" x="8" y="8" width="684" height="108" rx="4"/>
+  <text x="20" y="27" class="e7b">Independent credentials</text>
+  <rect class="e7hit" x="36" y="42" width="160" height="58" rx="4"/>
+  <text x="116" y="64" text-anchor="middle" class="e7b">srv-a, compromised</text>
+  <text x="116" y="82" text-anchor="middle" class="e7s">secret A</text>
+  <line class="e7wall" x1="234" y1="38" x2="234" y2="104"/>
+  <rect class="e7box" x="270" y="42" width="160" height="58" rx="4"/>
+  <text x="350" y="64" text-anchor="middle" class="e7b">srv-b</text>
+  <text x="350" y="82" text-anchor="middle" class="e7s">secret B</text>
+  <line class="e7wall" x1="467" y1="38" x2="467" y2="104"/>
+  <rect class="e7box" x="504" y="42" width="160" height="58" rx="4"/>
+  <text x="584" y="64" text-anchor="middle" class="e7b">srv-c</text>
+  <text x="584" y="82" text-anchor="middle" class="e7s">secret C</text>
+  <rect class="e7pan" x="8" y="132" width="684" height="108" rx="4"/>
+  <text x="20" y="151" class="e7b">One shared credential</text>
+  <rect class="e7hit" x="36" y="166" width="160" height="58" rx="4"/>
+  <text x="116" y="188" text-anchor="middle" class="e7b">srv-a, compromised</text>
+  <text x="116" y="206" text-anchor="middle" class="e7s">secret A</text>
+  <line class="e7gone" x1="234" y1="162" x2="234" y2="228"/>
+  <rect class="e7hit" x="270" y="166" width="160" height="58" rx="4"/>
+  <text x="350" y="188" text-anchor="middle" class="e7b">srv-b</text>
+  <text x="350" y="206" text-anchor="middle" class="e7s">secret A</text>
+  <line class="e7gone" x1="467" y1="162" x2="467" y2="228"/>
+  <rect class="e7hit" x="504" y="166" width="160" height="58" rx="4"/>
+  <text x="584" y="188" text-anchor="middle" class="e7b">srv-c</text>
+  <text x="584" y="206" text-anchor="middle" class="e7s">secret A</text>
+  <line class="e7ar" x1="198" y1="195" x2="266" y2="195"/>
+  <line class="e7ar" x1="432" y1="195" x2="500" y2="195"/>
+</svg>

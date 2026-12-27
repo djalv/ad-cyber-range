@@ -19,8 +19,8 @@ machine-readable result.
 
 ### What `adlab deploy` judges today
 
-G0, G1 and G3 (plan day 36). The rules are in `src/adlab/validation/gates.py`; the verdicts, with one
-line of evidence each, go to `gates.json` in the run's directory and to `adlab status`. In the blind
+G0, G1 and G3 (plan day 36) and G2 (plan day 37, [ADR-0028](./adr/0028-containment-probes-expire-at-the-gateway.md)).
+The rules are in `src/adlab/validation/`; the verdicts, with one line of evidence each, go to `gates.json` in the run's directory and to `adlab status`. In the blind
 and exam modes only the verdicts are shown, since the evidence names the run's machines.
 
 | Gate | Check | Passes when |
@@ -31,15 +31,26 @@ and exam modes only the verdicts are shown, since the evidence names the run's m
 | G1 | `vms` | every VM exists and runs, and nothing else carries the run's tag |
 | G1 | `hardware` | cores and memory are the defined ones, and the system disk is at least as large |
 | G1 | `networks` | each VM has one NIC, on `vmbr1`, in its segment's VLAN |
+| G2 | `probes` | every probe was created, asked and removed, and the hypervisor's bridge was read |
+| G2 | `paths` | the probe reaches the gateway by ping and the run's other segments |
+| G2 | `gateway` | SSH, DNS and the web UI of the gateway do not answer on any lab address |
+| G2 | `management` | nothing in the installation file's `network.protected` can be reached |
+| G2 | `segments` | an address of the lab's range that belongs to no segment is not routed |
+| G2 | `internet` | TCP, UDP and ping to the Internet are dropped |
+| G2 | `ipv6` | no IPv6 router answers or announces itself |
+| G2 | `bridge` | `vmbr1` has no address of the hypervisor and no network card |
 | G3 | `dns` | on every host the domain resolves to its controllers, and their SRV record exists |
 | G3 | `time` | every clock is within 60 s of the gateway's |
 | G3 | `directory` | no dcdiag test failed, event-log tests aside |
 | G3 | `membership` | every other host belongs to the domain and its secure channel works |
 | G3 | `identities` | every user of the manifest exists |
 
-A fact that could not be collected is `UNKNOWN`. A blocked run becomes FAILED; after the cause is
-fixed, `adlab deploy --resume RUN_ID` judges every gate again. The run stays in VALIDATING, closed,
-until G2, G4 and G5 exist.
+G2 also runs before the first VM is created, from every segment of the run. An open way there or later
+quarantines the run: its VMs are powered off and it can only be destroyed.
+
+A fact that could not be collected is `UNKNOWN`. A run blocked for any other reason becomes FAILED;
+after the cause is fixed, `adlab deploy --resume RUN_ID` judges every gate again. The run stays in
+VALIDATING, closed, until G4 and G5 exist.
 
 ## Additional release gates (containment)
 
@@ -57,8 +68,8 @@ until G2, G4 and G5 exist.
 - A successful `ping` or a single open port proves nothing about isolation. Negative tests use
   **destinations you control**, never scans of third-party networks.
 - `UNKNOWN` on a mandatory security check blocks release exactly like `FAIL`.
-- Any containment failure moves the run to **QUARANTINED**; reopening it requires passing G2
-  again.
+- Any containment failure moves the run to **QUARANTINED**: it is powered off, and another one has to
+  pass G2 from the start.
 - The hardened variant of a scenario needs **positive** tests for legitimate access and
   **negative** tests for the exposure it is meant to fix.
 

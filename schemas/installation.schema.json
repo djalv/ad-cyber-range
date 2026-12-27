@@ -42,7 +42,7 @@
     "network": {
       "type": "object",
       "additionalProperties": false,
-      "required": ["access", "vpn", "firewall", "run_pool", "default_policy", "internet_egress"],
+      "required": ["access", "vpn", "firewall", "run_pool", "default_policy", "internet_egress", "protected"],
       "properties": {
         "access": { "type": "string", "enum": ["local", "remote"] },
         "vpn": {
@@ -62,7 +62,25 @@
         },
         "run_pool": { "type": "string", "description": "CIDR reserved for run addressing, e.g. 10.220.0.0/16" },
         "default_policy": { "type": "string", "enum": ["deny", "allow"], "default": "deny" },
-        "internet_egress": { "type": "boolean", "default": false }
+        "internet_egress": { "type": "boolean", "default": false },
+        "protected": {
+          "type": "array",
+          "minItems": 1,
+          "description": "Machines outside the lab that no run may ever reach: the home router, the hypervisor, the controller, the gateway's WAN, a home computer. Gate G2 tries every one.",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["name", "address", "port"],
+            "properties": {
+              "name": { "type": "string", "minLength": 1, "maxLength": 60 },
+              "address": { "type": "string", "format": "ipv4" },
+              "port": {
+                "type": "integer", "minimum": 1, "maximum": 65535,
+                "description": "A TCP port it answers on."
+              }
+            }
+          }
+        }
       }
     },
     "resources": {
@@ -78,7 +96,7 @@
           "items": {
             "type": "object",
             "additionalProperties": false,
-            "required": ["name", "ram_gb", "reserved_gb", "templates"],
+            "required": ["name", "ram_gb", "reserved_gb", "templates", "probe_template"],
             "properties": {
               "name": { "type": "string", "minLength": 1 },
               "ram_gb": {
@@ -94,6 +112,10 @@
                 "description": "VM ID of each image's release template on this node (packer/BUILDS.md).",
                 "propertyNames": { "enum": ["ws2022-core", "win11-ent"] },
                 "additionalProperties": { "type": "integer", "minimum": 9001, "maximum": 9099 }
+              },
+              "probe_template": {
+                "type": "integer", "minimum": 9001, "maximum": 9099,
+                "description": "VM ID of the Linux probe's release template, which gate G2 clones (scripts/build-probe-template.sh)."
               }
             }
           }
