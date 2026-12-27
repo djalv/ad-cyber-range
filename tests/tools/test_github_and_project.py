@@ -64,7 +64,7 @@ def test_missing_gh_is_reported(monkeypatch):
 
 
 def test_the_board_covers_the_whole_plan():
-    assert plan.START + dt.timedelta(days=len(plan.DAYS) - 1) == project.END
+    assert max(plan.DATES.values()) == project.END
     assert f"D{len(plan.DAYS)}" in project.readme()
 
 
@@ -143,7 +143,7 @@ def _apply(moves, order):
 
 @pytest.mark.parametrize(
     ("current", "count"),
-    [("ABCDE", 0), ("ABDEC", 1), ("EABCD", 4), ("CBADE", 2)],
+    [("ABCDE", 0), ("ABDEC", 1), ("EABCD", 1), ("BCDEA", 1), ("CBADE", 2)],
 )
 def test_only_items_out_of_place_are_moved(current, count):
     moves = project._moves(list(current), list("ABCDE"))
@@ -152,11 +152,42 @@ def test_only_items_out_of_place_are_moved(current, count):
     assert len(moves) == count
 
 
+class _OrderGitHub:
+    """A board whose three items are in the order of their numbers."""
+
+    repo = "owner/repo"
+
+    def __init__(self, numbers):
+        self.numbers = numbers
+        self.moves = []
+
+    def run(self, *_args):
+        return [{"id": f"I{n}", "number": n, "title": f"D{n} · Task"} for n in self.numbers]
+
+    def graphql(self, _query, **_variables):
+        nodes = [{"id": str(n), "content": {"number": n}} for n in self.numbers]
+        return {"node": {"items": {"nodes": nodes, "pageInfo": {"hasNextPage": False}}}}
+
+    def mutate_many(self, mutation, inputs, **_options):
+        if mutation == "updateProjectV2ItemPosition":
+            self.moves += [(move["itemId"], move.get("afterId")) for move in inputs]
+
+
+def test_the_board_is_in_the_order_of_the_work_not_of_the_numbers():
+    # D136 is a training that waits for its turn while D139 is written.
+    gh = _OrderGitHub([136, 139])
+
+    items = project.add_items(gh, "P1")
+
+    assert list(items) == [139, 136]
+    assert _apply(gh.moves, ["136", "139"]) == ["139", "136"]
+
+
 def test_values_already_on_the_board_are_not_written_again():
     day = plan.DAYS[33]
     node = {
         "day": {"number": 34},
-        "planned": {"date": "2027-01-05"},
+        "planned": {"date": plan.DATES[34].isoformat()},
         "phase": {"name": day.phase},
         "kind": {"name": day.kind},
         "estimate": {"number": 99},
@@ -171,7 +202,17 @@ def test_a_new_item_starts_in_the_backlog_of_its_planned_week():
     changed = project._changed_values(34, {})
 
     assert changed["Status"] == "Backlog"
-    assert changed["Week"] == "Week 6"
+    assert changed["Week"] == "Week 5"
+
+
+@pytest.mark.parametrize(
+    ("status", "replan", "expected"),
+    [("Backlog", True, "Week 5"), ("Backlog", False, None), ("Blocked", True, None)],
+)
+def test_a_replan_moves_the_week_of_what_has_not_started(status, replan, expected):
+    item = {"status": {"name": status}, "week": {"title": "Week 9"}}
+
+    assert project._changed_values(34, item, replan=replan).get("Week") == expected
 
 
 class _WeekGitHub:

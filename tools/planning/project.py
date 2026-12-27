@@ -9,6 +9,7 @@ The API cannot set a view's grouping, sorting or roadmap dates, nor the project 
 project README lists those clicks.
 """
 
+import bisect
 import datetime as dt
 import itertools
 import re
@@ -19,9 +20,8 @@ from tools.planning.issues import existing_issues, milestones
 
 TITLE = "AD Cyber Range"
 END = plan.END
-ISSUE_DAYS = [n for n, day in enumerate(plan.DAYS, start=1) if day.kind != plan.LIGHT]
 SHORT_DESCRIPTION = (
-    f"Build and training plan for the whole specification: {len(ISSUE_DAYS)} tasks from "
+    f"Build and training plan for the whole specification: {len(plan.TASKS)} tasks from "
     f"{plan.START} to {END}, in {len(milestones())} milestones."
 )
 
@@ -121,25 +121,30 @@ VIEWS = [
 README = """\
 # AD Cyber Range — build and training plan
 
-One issue per plan day, **D01 to D{last}** ({start} → {end}), generated from the same source as
+One issue per task, from {start} to {end}, generated from the same source as
 `docs/planning/AD-Cyber-Range_Daily-Plan.xlsx`. The issue says *what* to do (steps, done-when,
-dependencies, risks); this project says *when* and *where it stands*. The four holiday days
-(Dec 24–25, Dec 31–Jan 1) have no issue.
+dependencies, risks); this project says *when* and *where it stands*.
+
+**D01 to D{last} are names, not dates.** A task keeps its number when the pace changes; its Planned
+date and Week are what move. The numbers without an issue are holidays, and reviews that a faster
+pace made unnecessary.
 
 The plan covers the whole specification: the workbook's **Spec coverage** sheet lists every
 section, gate, criterion, command and family with the days that deliver it.
 
-**The days are in the order they are done.** A family is always the same: its **study text** and
+**The Plan view is in the order of the work.** A family is always the same: its **study text** and
 public design, then its **lab**, then your **blind engagement**.
 
-## Daily routine (3–4 h)
+## Daily routine (up to {tasks} tasks, {trainings} of them trainings)
 
-1. Open **This week** and move today's issue to **Today**. Only one issue is in Today at a time.
+1. Open **This week** and move the next issue to **Today**. Only one issue is in Today at a time.
 2. Create the branch named in the issue footer (`feat/dNN-…`) and tick the steps as you go.
 3. Run `make lint validate test`, then open a PR whose description says `Closes #N`.
    Move the item to **In review** while CI runs and you reread the diff.
 4. Merge. The issue closes and the item moves to **Done** by itself. Fill in **Actual (h)**.
-5. Stuck? Set **Blocked**, add the `blocked` label and leave a comment saying what you are
+   Then take the next issue.
+5. The host holds one run: test a lab before a training starts or after its report, never beside it.
+6. Stuck? Set **Blocked**, add the `blocked` label and leave a comment saying what you are
    waiting for.
 
 ## Sundays
@@ -150,21 +155,22 @@ update **Actual (h)**, and post a project status update (On track / At risk / Of
 ## Falling behind, or ahead
 
 Do not rewrite **Planned date**: it is the baseline, and only a change of the plan itself moves it.
-Move the item to another **Week** instead, so the Roadmap shows the difference honestly.
+Move the item to another **Week** instead, so the Roadmap shows the difference honestly. When a
+whole week is off, change `PACE` in `tools/planning/plan.py`: every open date follows.
 
 ## Decisions that wait for you
 
-- **Second node (days {node})**: when the laptop arrives. Without it, AD-08 uses plan B.
-- **Capacity (day {capacity})**: where the Advanced and Specialist levels run. Nothing is bought and
+- **Second node ({node})**: when the laptop arrives. Without it, AD-08 uses plan B.
+- **Capacity ({capacity})**: where the Advanced and Specialist levels run. Nothing is bought and
   no cloud account is opened before it.
-- **AWS (days {aws})**: your approval of the budget comes first.
+- **AWS ({aws})**: your approval of the budget comes first.
 
 ## Fields
 
 | Field | Meaning |
 |---|---|
 | Status | Backlog → Today → In review → Done, or Blocked |
-| Day | Plan day number (1–{last}); the issue title starts with it |
+| Day | The task's number (1–{last}); the issue title starts with it |
 | Planned date | Baseline date from the plan; never edited by hand |
 | Week | Mon–Sun iteration; week 1 is the short Thu–Sun start. Move this when you slip |
 | Phase | F0 Preparation … F21 Stable release, plus the review routine |
@@ -179,7 +185,7 @@ Move the item to another **Week** instead, so the Roadmap shows the difference h
 
 | View | Use it for |
 |---|---|
-| Plan | Everything, in day order |
+| Plan | Everything, in the order of the work |
 | Board | Kanban by Status |
 | This week | The current Week iteration only |
 | Roadmap | Timeline against milestones |
@@ -232,14 +238,18 @@ def readme() -> str:
     """
 
     def span(first: str, last: str) -> str:
-        return f"{plan.day_number(first)}–{plan.day_number(last)}"
+        start, end = plan.day_number(first), plan.day_number(last)
+        return f"D{start}–D{end}, from {plan.DATES[start]}"
 
     return README.format(
         last=len(plan.DAYS),
         start=plan.START,
         end=END,
         node=span("node-inventory", "node-capacity"),
-        capacity=plan.day_number("capacity-decision"),
+        tasks=plan.PACE.tasks,
+        trainings=plan.PACE.trainings,
+        capacity=f"D{plan.day_number('capacity-decision')}, "
+        f"{plan.DATES[plan.day_number('capacity-decision')]}",
         aws=span("aws-account", "aws-pilots"),
         milestones="\n".join(f"- **{title}**: {due}" for title, due, _ in milestones()),
     )
@@ -276,7 +286,8 @@ def phase_ranges() -> dict[str, tuple[int, int]]:
         Phase → (first day, last day).
     """
     ranges: dict[str, tuple[int, int]] = {}
-    for number, day in enumerate(plan.DAYS, start=1):
+    for number in sorted(plan.DATES):
+        day = plan.DAYS[number - 1]
         if day.kind != plan.LIGHT:
             ranges[day.phase] = (ranges.get(day.phase, (number, number))[0], number)
     routine = ranges.pop(plan.ROUTINE)
@@ -506,14 +517,24 @@ def _items(gh: GitHub, query: str, project_id: str) -> list[JSON]:
 
 
 def _moves(current: list[str], wanted: list[str]) -> list[tuple[str, str | None]]:
-    """The moves that turn one order into the other, as ``(item, the item before it)``."""
-    order, moves = list(current), []
-    for index, item in enumerate(wanted):
-        if order[index] != item:
-            order.remove(item)
-            order.insert(index, item)
-            moves.append((item, wanted[index - 1] if index else None))
-    return moves
+    """The fewest moves that turn one order into the other, as ``(item, the item before it)``."""
+    place = {item: index for index, item in enumerate(wanted)}
+    # The longest run already in order stays (longest increasing subsequence); the rest move once.
+    ends: list[str] = []
+    before: dict[str, str | None] = {}
+    for item in current:
+        length = bisect.bisect_left(ends, place[item], key=place.__getitem__)
+        before[item] = ends[length - 1] if length else None
+        ends[length : length + 1] = [item]
+    kept, item_kept = set(), ends[-1] if ends else None
+    while item_kept is not None:
+        kept.add(item_kept)
+        item_kept = before[item_kept]
+    return [
+        (item, wanted[index - 1] if index else None)
+        for index, item in enumerate(wanted)
+        if item not in kept
+    ]
 
 
 def add_items(gh: GitHub, project_id: str) -> dict[int, dict[str, JSON]]:
@@ -536,7 +557,7 @@ def add_items(gh: GitHub, project_id: str) -> dict[int, dict[str, JSON]]:
     )
     items = _items(gh, ITEMS_QUERY, project_id)
     by_issue = {item["content"].get("number"): item for item in items}
-    item_of = {d: by_issue[issues[d]["number"]] for d in sorted(issues)}
+    item_of = {d: by_issue[issues[d]["number"]] for d in plan.ORDER if d in issues}
     wanted = [str(item["id"]) for item in item_of.values()]
     others = [str(item["id"]) for item in items if str(item["id"]) not in set(wanted)]
     moves = _moves([str(item["id"]) for item in items], wanted + others)
@@ -562,10 +583,13 @@ def _week_of(date: dt.date) -> str:
     )
 
 
-def _changed_values(number: int, item: dict[str, JSON]) -> dict[str, JSON]:
-    """The plan's values an item lacks; Status and Week only when they are empty."""
+def _changed_values(number: int, item: dict[str, JSON], *, replan: bool = False) -> dict[str, JSON]:
+    """The plan's values an item lacks; Status and Week only when they are empty.
+
+    A replan also moves the Week of what is still in the Backlog.
+    """
     day = plan.DAYS[number - 1]
-    date = plan.START + dt.timedelta(days=number - 1)
+    date = plan.DATES[number]
     owned = {
         "Day": ("day", "number", number),
         "Planned date": ("planned", "date", date.isoformat()),
@@ -580,7 +604,9 @@ def _changed_values(number: int, item: dict[str, JSON]) -> dict[str, JSON]:
     }
     if not item.get("status"):
         changed["Status"] = "Backlog"
-    if not item.get("week"):
+    status = (item.get("status") or {}).get("name")
+    current = (item.get("week") or {}).get("title")
+    if not current or (replan and status == "Backlog" and current != _week_of(date)):
         changed["Week"] = _week_of(date)
     return changed
 
@@ -590,6 +616,8 @@ def set_values(
     project_id: str,
     fields: dict[str, dict[str, JSON]],
     item_of: dict[int, dict[str, JSON]],
+    *,
+    replan: bool = False,
 ) -> None:
     """Write the plan's fields where they differ; Status and Week only where they are empty.
 
@@ -598,6 +626,7 @@ def set_values(
         project_id: Project node id.
         fields: Fields by name (from ``setup_fields``).
         item_of: Plan day → item (from ``add_items``).
+        replan: Also move the Week of the items still in the Backlog.
     """
     ids = {
         name: {str(o["name"]): str(o["id"]) for o in fields[name]["options"]}
@@ -606,7 +635,7 @@ def set_values(
     ids["Week"] = {str(it["title"]): str(it["id"]) for it in _iterations(fields["Week"])}
     updates: list[dict[str, JSON]] = []
     for number, item in item_of.items():
-        for name, value in _changed_values(number, item).items():
+        for name, value in _changed_values(number, item, replan=replan).items():
             if name in ("Status", "Phase", "Kind"):
                 written: dict[str, JSON] = {"singleSelectOptionId": ids[name][str(value)]}
             elif name == "Week":
@@ -709,12 +738,13 @@ def fetch_progress(gh: GitHub) -> dict[int, tuple[str, float | None]]:
     return progress
 
 
-def sync_project(gh: GitHub, *, apply: bool) -> None:
+def sync_project(gh: GitHub, *, apply: bool, replan: bool = False) -> None:
     """Bring the project in line with the plan.
 
     Args:
         gh: GitHub client.
         apply: Change GitHub; otherwise only print the plan.
+        replan: Also move the Week of the items still in the Backlog.
     """
     if not apply:
         for phase, (low, high) in phase_ranges().items():
@@ -728,7 +758,7 @@ def sync_project(gh: GitHub, *, apply: bool) -> None:
     project_id = str(project["id"])
     fields = setup_fields(gh, project_id)
     item_of = add_items(gh, project_id)
-    set_values(gh, project_id, fields, item_of)
+    set_values(gh, project_id, fields, item_of, replan=replan)
     setup_views(gh, project_id, fields)
     describe(gh, project_id)
     print(f"done     {project['url']}")

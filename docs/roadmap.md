@@ -15,9 +15,9 @@ modules that are already tested.
 | **M5 — Catalog** | The remaining 24 families, released in batches after human pilots | ⬜ |
 | **M6 — Optimization** | Blue-green, scheduler, quotas, coordinated snapshots, metrics | ⬜ |
 
-The [daily plan](./planning/) covers all of it, day by day and in the order the work is done; its
+The [daily plan](./planning/) covers all of it, task by task and in the order of the work; its
 "Spec coverage" sheet lists every section, gate, criterion, command and family of the specification
-with the days that deliver it. Two orders of the specification are kept: the engagement mode and
+with the tasks that deliver it. Two orders of the specification are kept: the engagement mode and
 the AI reviewer come before the catalog grows, and each family's study text comes before its lab.
 
 ## M0 exit check (2026-11-29)

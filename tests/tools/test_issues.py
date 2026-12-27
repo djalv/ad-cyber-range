@@ -71,19 +71,21 @@ def test_labels_and_milestones_of_the_study_texts():
 
 
 def test_a_review_belongs_to_the_milestone_of_the_work_before_it():
-    number = plan.day_number("release-0.1.0") + 1
+    reviews = [n for n in plan.OPEN if n in plan.DATES and plan.DAYS[n - 1].kind == plan.REVIEW]
 
-    assert plan.DAYS[number - 1].kind == plan.REVIEW
-    assert issues.milestone_for(number, plan.DAYS[number - 1]) == "M1 — MVP"
+    for number in reviews:
+        before = plan.TASKS[plan.TASKS.index(number) - 1]
+        expected = issues.milestone_for(before, plan.DAYS[before - 1])
+        assert issues.milestone_for(number, plan.DAYS[number - 1]) == expected
 
 
 def test_every_day_has_a_milestone():
     titles = {title for title, _, _ in issues.milestones()}
 
     assert {
-        issues.milestone_for(n, day)
-        for n, day in enumerate(plan.DAYS, start=1)
-        if day.kind != plan.LIGHT
+        issues.milestone_for(n, plan.DAYS[n - 1])
+        for n in plan.ORDER
+        if plan.DAYS[n - 1].kind != plan.LIGHT
     } == titles
 
 
@@ -91,7 +93,7 @@ def test_a_milestone_is_due_on_its_last_day():
     due = {title: date for title, date, _ in issues.milestones()}
 
     assert due["M0 — Foundation"] == dt.date(2026, 12, 18)
-    assert due["M1 — MVP"] == plan.START + dt.timedelta(days=plan.day_number("release-0.1.0") - 1)
+    assert due["M1 — MVP"] == plan.DATES[plan.day_number("release-0.1.0")]
 
 
 @pytest.mark.parametrize(
@@ -105,6 +107,17 @@ def test_a_milestone_is_due_on_its_last_day():
 )
 def test_day_ranges(numbers, expected):
     assert issues.day_ranges(numbers) == expected
+
+
+def test_issues_of_reviews_that_are_not_held_are_ignored():
+    unused = next(n for n in range(1, len(plan.DAYS) + 1) if n not in plan.DATES)
+    gh = FakeGitHub([{"number": 200, "title": f"D{unused} · Weekly review", "body": ""}])
+
+    assert issues.existing_issues(gh) == {}
+
+
+def test_the_body_leaves_the_date_to_the_board():
+    assert "Planned date" not in issues.render_body(34, plan.DAYS[33], {})
 
 
 def test_titles_with_three_digit_days_are_recognized():
