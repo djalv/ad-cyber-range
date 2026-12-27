@@ -22,7 +22,8 @@ rebuilt by a run. Built on plan day 8; its addresses follow
 | WAN rules | Pass TCP 443 and 22 from the WAN subnet to the firewall, and UDP 51820 (WireGuard, day 10), all with `reply-to` disabled |
 | Lab rules | Default deny on the `LAB` group (VLANs 10, 20, 30), day 9: [policy.reference.md](./policy.reference.md) |
 | WireGuard | Instance `adlab` (`wg0`), 10.220.0.1/24, peers `admin-controller` and `student`, day 10: [networking/wireguard](../wireguard/README.md) |
-| Tunnel rules | On the `wireguard` group; ADMIN_PATH off by default ([`admin-path.php`](./admin-path.php)) |
+| Tunnel rules | On the `wireguard` group; both ways in are closed until the engine opens one ([ADR-0029](../../docs/adr/0029-the-engine-opens-access-through-two-tables.md)) |
+| API | User `adlab-engine`, no password, eleven URLs ([`api-access.php`](./api-access.php)) |
 | Outbound NAT | Manual, with no rules |
 | DNS and DHCP | None: Unbound and dnsmasq are off; the gateway resolves through the home router |
 | NTP | `ntpd` syncs from the OPNsense pool and serves the lab gateways |
@@ -75,8 +76,9 @@ against the console (`ssh-keygen -lf /conf/sshd/ssh_host_ed25519_key.pub`) befor
    Unbound and dnsmasq, and writes the aliases, the `LAB` interface group and the rules of the
    lab, the tunnel and WireGuard's WAN port. Its tunnel rules need the WireGuard group, so it runs
    after `wireguard.php`.
-10. **[`admin-path.php`](./admin-path.php)** `on|off|status` opens and closes ADMIN_PATH; it lives
-    in `/root` on the gateway.
+10. **[`admin-path.php`](./admin-path.php)** `on|off|status` opens and closes ADMIN_PATH by hand; it
+    lives in `/root` on the gateway.
+11. **The engine's API user** (day 38), below.
 
 Copy the scripts over and run them behind a rollback timer: `daemon -f` (without `-f` the timer
 holds the SSH session open until it fires). Back up `config.xml` to the controller afterwards.
@@ -88,3 +90,44 @@ interface group is not a valid rule interface until it is registered
 interfaces they accept, so the rules are written by a second PHP process after the aliases and
 the group are saved. `wireguard.php` splits the same way: an instance's peer list accepts only
 peers already saved. The day 8 management rules on the WAN are still legacy rules.
+
+## The engine's API user
+
+[`api-access.php`](./api-access.php) creates the user `adlab-engine`, its privilege and the small
+endpoint it uses for the student's peer ([`StudentController.php`](./StudentController.php)). It needs
+the policy of day 38, so run `policy.php` first. The key and its secret go straight into the
+controller's secret store and are never displayed. From a machine that reaches both:
+
+```sh
+scp networking/opnsense/*.php adlab-opn:/root/
+ssh adlab-opn 'php /root/policy.php'
+ssh adlab-opn 'php /root/api-access.php' | ssh adlab-ctl '
+  for name in OPNSENSE_API_KEY OPNSENSE_API_SECRET; do
+    IFS= read -r value; printf "%s\n" "$value" | adlab-secrets set "$name"
+  done'
+```
+
+On the controller, save the gateway's certificate, compare its fingerprint with the one in the web
+interface (*System › Trust › Certificates*), and add both settings to `.env`:
+
+```sh
+openssl s_client -connect 192.168.1.241:443 </dev/null 2>/dev/null |
+  openssl x509 -out /root/.config/adlab/opnsense.pem
+openssl x509 -in /root/.config/adlab/opnsense.pem -noout -fingerprint -sha256 -enddate
+```
+
+```ini
+OPNSENSE_URL=https://192.168.1.241
+OPNSENSE_CERTIFICATE=/root/.config/adlab/opnsense.pem
+```
+
+Run the script again to replace the key. To take the access away, delete the user in *System › Access
+› Users*. An upgrade of OPNsense keeps both files, which belong to no package; if a deployment cannot
+open ADMIN_PATH after one, look at the endpoint first.
+
+To let a student into a lab the engine did not deploy, fill the table by hand and empty it afterwards:
+
+```sh
+pfctl -t RUN_ALLOWED -T add 10.29.10.0/24 10.29.20.0/24 10.29.30.0/24
+pfctl -t RUN_ALLOWED -T flush && pfctl -k 10.220.0.10
+```

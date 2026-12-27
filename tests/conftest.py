@@ -128,4 +128,4 @@ def lab(tmp_path, monkeypatch, valid_installation):
 @pytest.fixture
 def backend(lab):
     """The imaginary lab as every adapter of an operation."""
-    return Backend(provisioner=lab, configurator=lab, prober=lab, secrets=("api-Hunter2",))
+    return Backend(lab, lab, lab, gateway=lab, secrets=("api-Hunter2",))

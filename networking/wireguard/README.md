@@ -18,7 +18,7 @@ plan day 10; the rules are in [the policy](../opnsense/policy.reference.md#the-t
 | Peer | Tunnel address | Key generated on | May reach |
 |---|---|---|---|
 | `admin-controller` | 10.220.0.2/32 | The controller (`adlab-ctl`) | SSH, WinRM (5985/5986) and ping on `LAB_NETS`, **only while ADMIN_PATH is open** |
-| `student` | 10.220.0.10/32 | A throwaway test client on day 10; Kali from day 12 | `RUN_SCOPE`, any protocol |
+| `student` | 10.220.0.10/32 | A throwaway test client on day 10; Kali from day 12 | `RUN_ALLOWED`, any protocol: the segments of the run that is open to them |
 
 A peer never leaves its own `/32`: WireGuard drops any packet whose source is not in the peer's
 allowed IPs, so the student cannot claim the admin address (tested on day 10).
@@ -59,9 +59,9 @@ php admin-path.php off     # closes it and kills the controller's open connectio
 php admin-path.php status
 ```
 
-The engine will do the same through the OPNsense API (plan day 38). Until then, open it
-only while configuring a run, and close it afterwards. Disabling a rule alone would not be
-enough: pf keeps the states of open connections, so `off` also kills the controller's states.
+`adlab deploy` does the same through the OPNsense API and closes it however the deployment ends. By
+hand, open it only while configuring a run, and close it afterwards. Emptying the table alone would
+not be enough: pf keeps the states of open connections, so `off` also kills the controller's.
 
 The controller is an LXC container and uses the host's kernel module. `pve01` loads `wireguard` at
 boot (`/etc/modules-load.d/wireguard.conf`); if `wg-quick` fails in the container, check

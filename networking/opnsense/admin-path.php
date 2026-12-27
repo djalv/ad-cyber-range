@@ -1,48 +1,34 @@
 <?php
-/* AD Cyber Range, plan day 10: open or close ADMIN_PATH, the controller's way into the lab.
+/* AD Cyber Range, plan days 10 and 38: open or close ADMIN_PATH, the controller's way into the lab,
+ * by hand.
  *
  *     php admin-path.php on|off|status
- * ADMIN_PATH is the pair of tunnel rules that let the controller peer reach SSH, WinRM and ping
- * on the lab. It stays off except while the engine (this script until then) configures a run.
- * policy.php creates the rules, disabled. */
-require_once('script/load_phalcon.php');
-require_once('config.inc');  // configd_run()
+ * The engine does the same through the API around every deployment (ADR-0029); this script is for
+ * working on a lab without it. ADMIN_PATH is open while the controller's tunnel address is in the
+ * pf table ADMIN_OPEN, which policy.php creates and a restart empties. */
+const TABLE = 'ADMIN_OPEN';
+const CONTROLLER = '10.220.0.2';
 
-use OPNsense\Core\Config;
+function pfctl($arguments)
+{
+    exec("/sbin/pfctl $arguments 2>&1", $lines, $rc);
+    if ($rc !== 0) {
+        fwrite(STDERR, implode("\n", $lines) . "\nis the policy applied? run policy.php first\n");
+        exit(1);
+    }
+    return $lines;
+}
 
-const PREFIX = 'adlab: ADMIN_PATH';
-
-$modes = ['on' => '1', 'off' => '0', 'status' => null];
-$wanted = $modes[$argv[1] ?? ''] ?? null;
-if (!array_key_exists($argv[1] ?? '', $modes)) {
+$command = $argv[1] ?? '';
+if (!in_array($command, ['on', 'off', 'status'], true)) {
     fwrite(STDERR, "usage: php admin-path.php on|off|status\n");
     exit(2);
 }
-$filter = new OPNsense\Firewall\Filter();
-$found = 0;
-foreach ($filter->rules->rule->iterateItems() as $rule) {
-    if (str_starts_with((string)$rule->description, PREFIX)) {
-        $found++;
-        if ($wanted !== null) {
-            $rule->enabled->setValue($wanted);
-        }
-        printf("%s: %s\n", (string)$rule->enabled === '1' ? 'on ' : 'off', $rule->description);
-    }
+if ($command === 'on') {
+    pfctl('-t ' . TABLE . ' -T add ' . CONTROLLER);
+} elseif ($command === 'off') {
+    pfctl('-t ' . TABLE . ' -T flush');
+    pfctl('-k ' . CONTROLLER);  // pf keeps an open connection alive after its rule stops matching
 }
-if ($found === 0) {
-    fwrite(STDERR, "no ADMIN_PATH rule: run policy.php first\n");
-    exit(1);
-}
-if ($wanted !== null) {
-    $filter->serializeToConfig();
-    Config::getInstance()->save();
-    echo 'configctl filter reload: ' . trim(configd_run('filter reload')) . "\n";
-}
-if ($wanted === '0') {
-    // Disabling a rule leaves its states alive: tear down the controller's open connections too.
-    foreach (preg_split('/\s+/', trim((string)shell_exec('/sbin/pfctl -t VPN_ADMIN -T show 2>/dev/null'))) as $ip) {
-        if ($ip !== '') {
-            echo "states of $ip killed: " . trim((string)shell_exec('/sbin/pfctl -k ' . escapeshellarg($ip) . ' 2>&1')) . "\n";
-        }
-    }
-}
+$open = array_map('trim', preg_grep('/^\s+\d/', pfctl('-t ' . TABLE . ' -T show')));
+echo 'ADMIN_PATH: ' . ($open === [] ? 'off' : 'on for ' . implode(', ', $open)) . "\n";

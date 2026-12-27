@@ -7,7 +7,7 @@ from typing import TYPE_CHECKING, Literal, Protocol
 
 if TYPE_CHECKING:
     from collections.abc import Collection, Mapping, Sequence
-    from ipaddress import IPv4Address
+    from ipaddress import IPv4Address, IPv4Network
     from pathlib import Path
 
     from adlab.engine.compiler import CompiledVm
@@ -150,6 +150,19 @@ class ProbeReport:
     ipv6_routers: tuple[str, ...] | None
 
 
+@dataclass(frozen=True)
+class TunnelEndpoint:
+    """Where a student's WireGuard connects to.
+
+    Attributes:
+        public_key: The gateway's key.
+        address: Its host and port.
+    """
+
+    public_key: str
+    address: str
+
+
 class Log(Protocol):
     """Where an adapter writes what its tool says; it masks the run's secrets."""
 
@@ -231,3 +244,19 @@ class Prober(Protocol):
         self, address: IPv4Address, directory: Path, packets: Sequence[Packet]
     ) -> ProbeReport:
         """Send packets that expire at the gateway from a probe, once it has booted."""
+
+
+class AccessGateway(Protocol):
+    """Opens and closes the two ways into the lab. What it closes, it checks."""
+
+    def open_admin_path(self) -> None:
+        """Let the controller reach the run's hosts to configure them."""
+
+    def close_admin_path(self) -> None:
+        """Shut the controller out again, its open connections included."""
+
+    def authorize(self, public_key: str, networks: Collection[IPv4Network]) -> TunnelEndpoint:
+        """Let the holder of a WireGuard key reach a run's networks, and nobody else."""
+
+    def revoke(self) -> None:
+        """Shut the student out, open connections included."""

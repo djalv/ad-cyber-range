@@ -53,7 +53,8 @@ def entered(lab):
 def test_destroyed_run_owns_nothing_and_makes_room_for_the_next(deployed, backend):
     service.destroy_run(RUN_ID, backend)
 
-    assert deployed.calls == ["plan destruction", "destroy", "discard state"]
+    closed = ["revoke", "close admin path"]
+    assert deployed.calls == [*closed, "plan destruction", "destroy", "discard state"]
     assert deployed.record.resources == ()
     assert entered(deployed)[-3:] == ["VALIDATING", "DESTROYING", "DESTROYED"]
     assert RunRegistry(deployed.root).find_active() is None
@@ -271,7 +272,7 @@ def test_reset_of_a_destroyed_run_only_deploys(deployed, backend):
     deployed.calls.clear()
 
     assert service.reset_run(RUN_ID, backend).run_id == "lab-local-01-0002"
-    assert deployed.calls[0] == "create probes"
+    assert deployed.calls[:2] == ["open admin path", "create probes"]
 
 
 def test_reset_never_returns_a_hidden_seed(lab, backend):
@@ -326,3 +327,35 @@ def test_destruction_takes_the_probes_a_killed_test_left(lab, backend):
 
     assert lab.probes == ()
     assert lab.state is RunState.DESTROYED
+
+
+@pytest.mark.parametrize(
+    "states", [["READY"], ["READY", "ACTIVE"], ["READY", "ACTIVE", "FINISHED"]]
+)
+def test_student_is_shut_out_before_the_lab_goes(deployed, backend, states):
+    deployed.set_state(*states)
+
+    service.destroy_run(RUN_ID, backend)
+
+    assert deployed.calls[:3] == ["revoke", "close admin path", "plan destruction"]
+    assert entered(deployed)[-3:] == ["FINISHED", "DESTROYING", "DESTROYED"]
+
+
+def test_admin_path_of_a_killed_deployment_is_closed_with_its_run(deployed, backend):
+    deployed.set_state("CONFIGURING")
+    deployed.admin_path_is_open = True
+
+    service.destroy_run(RUN_ID, backend)
+
+    assert not deployed.admin_path_is_open
+
+
+@pytest.mark.parametrize("call", ["revoke", "close admin path"])
+def test_lab_stays_while_a_way_into_it_cannot_be_closed(deployed, backend, call):
+    deployed.set_state("READY", "ACTIVE")
+    deployed.errors[call] = [ProviderError("RUN_ALLOWED is still open on the gateway")]
+
+    with pytest.raises(DestructionError, match="still open"):
+        service.destroy_run(RUN_ID, backend)
+
+    assert deployed.vms

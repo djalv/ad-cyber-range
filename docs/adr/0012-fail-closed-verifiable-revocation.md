@@ -30,9 +30,11 @@ What is built fails closed by construction:
 Tearing down existing state is built for ADMIN_PATH: closing it kills the controller's states,
 and on day 10 an open session was cut.
 
+Since plan day 38 the student's access is revoked with the same teardown, and the engine reads the
+gateway again to check it (ADR-0029).
+
 Still to come:
 
-- revoking a peer with the same teardown (G2b, N-02: plan day 38);
 - the kill switch test (G2e, day 38);
 - the emergency runbook without the CLI (day 58).
 

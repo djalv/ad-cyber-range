@@ -31,3 +31,9 @@ Basic profile allows for now:
 The endpoint is on the home LAN, so the Basic profile needs no NAT traversal; the preflight still
 checks the UDP endpoint (plan day 47). The decision itself held under test (N-01): a client that
 routed `0.0.0.0/0` into the tunnel still reached only `RUN_SCOPE`.
+
+## Update — 2026-12-27 (plan day 38)
+
+The peer `student` keeps its address and takes the key of whoever a run is opened to
+(`adlab vpn export`). Revoking it disables the peer
+([ADR-0029](./0029-the-engine-opens-access-through-two-tables.md)).

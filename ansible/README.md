@@ -50,7 +50,7 @@ ansible/run-playbook.sh lab-local-01-ad01-0001 playbooks/site.yml   # every phas
 ```
 
 Close the path afterwards (`php /root/admin-path.php off`, which also kills the controller's
-open states). The engine will do both through the OPNsense API (plan day 38).
+open states). `adlab deploy` does both itself.
 
 Either way the run's directory (`~/.local/share/adlab/runs/<run_id>/`, owner-only) holds:
 

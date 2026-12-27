@@ -22,7 +22,7 @@ deployment. Three problems had to be solved:
 - **A listener of our own at each destination** (a "canary"). It answers only for the places where
   one is installed, and it has to be alive for its silence to mean something.
 - **Reading the policy through the OPNsense API.** It shows what was configured, not what the
-  packets do. It comes on plan day 38, with the API user, and completes this test.
+  packets do, and the engine's API user has no right to it (ADR-0029).
 - **The QEMU guest agent, to drive the probes.** The Terraform token would need the right to run
   commands inside every guest (refused in ADR-0026).
 - **Packets with a time to live of one, sent from a probe on the segment (chosen).**
@@ -59,7 +59,7 @@ deployment. Three problems had to be solved:
 - (+) No new privilege: SSH through ADMIN_PATH, and a key that lives as long as the probe.
 - (−) Each deployment takes about two minutes more, and 512 MB for a moment on a host that may be
   almost full.
-- (−) It is a sample. A rule that opens one port nobody tries goes unseen until the policy itself is
-  read (plan day 38).
+- (−) It is a sample. A rule that opens one port nobody tries goes unseen: nothing compares
+  the loaded policy with `policy.php` yet.
 - (−) It depends on the gateway answering expired packets. If OPNsense ever stops doing it, the
   allowed paths fall silent and the gate blocks, which is the safe side.
