@@ -221,10 +221,24 @@ def test_log_of_the_step_that_stopped_says_why(lab, backend):
     assert log.endswith("stopped: ******** refused\n")
 
 
-def test_record_written_before_access_was_recorded_is_still_readable(ready):
+# A record from before the engine recorded the access does not say whether it is shut (ADR-0012).
+@pytest.mark.parametrize(
+    ("states", "is_open"),
+    [
+        (["CONFIGURING"], False),
+        (["READY"], True),
+        (["ACTIVE"], True),
+        (["ACTIVE", "QUARANTINED"], True),
+        (["ACTIVE", "FINISHED", "DESTROYING", "DESTROYED"], False),
+    ],
+)
+def test_record_that_does_not_mention_the_access_is_not_taken_as_closed(ready, states, is_open):
     path = ready.root / RUN_ID / "run.json"
     record = json.loads(path.read_text(encoding="utf-8"))
     del record["access_open"]
+    record["history"] = record["history"][:1]
+    record["history"] += [{**record["history"][0], "state": state} for state in states]
+    record["state"] = states[-1]
     path.write_text(json.dumps(record), encoding="utf-8")
 
-    assert not RunRegistry(ready.root).get(RUN_ID).access_open
+    assert RunRegistry(ready.root).get(RUN_ID).access_open is is_open

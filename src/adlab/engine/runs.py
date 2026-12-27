@@ -27,7 +27,7 @@ from pydantic import (
     model_validator,
 )
 
-from adlab.engine.states import RESUMABLE_STATES, RunState, can_transition
+from adlab.engine.states import RESUMABLE_STATES, RunState, access_allowed, can_transition
 from adlab.errors import InvalidTransitionError, RunError, RunLockedError
 from adlab.models import Mode, Placement
 from adlab.models.family import HARDENED_VARIANT
@@ -157,6 +157,8 @@ class RunRegistry:
         if record.run_id != run_id:
             msg = f"{path}: the record belongs to run '{record.run_id}'"
             raise RunError(msg)
+        if "access_open" not in record.model_fields_set:
+            return record.model_copy(update={"access_open": _may_be_open(record)})
         return record
 
     def find_active(self) -> RunRecord | None:
@@ -380,6 +382,12 @@ class RunWriter:
         event = RunEvent(at=self._now(), source=current.state, target=current.state, detail=detail)
         _persist(_run_dir(self._registry.root, run_id), record, event)
         return record
+
+
+def _may_be_open(record: RunRecord) -> bool:
+    # fail-closed (ADR-0012): a record from before the engine wrote the access down says nothing.
+    entered = access_allowed(record.state) or record.activated_at is not None
+    return entered and record.state is not RunState.DESTROYED
 
 
 def _run_dir(root: Path, run_id: str) -> Path:
