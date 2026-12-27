@@ -42,6 +42,26 @@ class _Task(BaseModel):
     exitstatus: str = ""
 
 
+class VmResource(BaseModel):
+    """A VM of the cluster, as the resource list shows it."""
+
+    id: str
+    tags: str | None = None
+
+
+class Volume(BaseModel):
+    """A volume of a storage; ``vmid`` is the VM its name carries, alive or not."""
+
+    volid: str
+    vmid: int | None = None
+
+
+class _Storage(BaseModel):
+    storage: str
+    node: str
+    content: str = ""
+
+
 class ProxmoxApi:
     """A Proxmox API client for one endpoint and token."""
 
@@ -74,6 +94,37 @@ class ProxmoxApi:
         """
         data = self._request("GET", f"{_vm_path(node, vm_id)}/config?current=1")
         return _parse(TypeAdapter(VmConfig), data)
+
+    def list_vms(self) -> list[VmResource]:
+        """List every VM of the cluster the token can see.
+
+        Returns:
+            The VMs, templates included.
+
+        Raises:
+            ProviderError: If the API cannot be reached or refuses.
+        """
+        data = self._request("GET", "/cluster/resources?type=vm")
+        return _parse(TypeAdapter(list[VmResource]), data)
+
+    def list_disks(self) -> list[Volume]:
+        """List every VM disk on the storages the token can see.
+
+        Returns:
+            The volumes; one whose VM is gone is there too.
+
+        Raises:
+            ProviderError: If the API cannot be reached or refuses.
+        """
+        data = self._request("GET", "/cluster/resources?type=storage")
+        storages = _parse(TypeAdapter(list[_Storage]), data)
+        disks: list[Volume] = []
+        for storage in storages:
+            if "images" not in storage.content.split(","):
+                continue
+            path = f"/nodes/{storage.node}/storage/{storage.storage}/content?content=images"
+            disks += _parse(TypeAdapter(list[Volume]), self._request("GET", path))
+        return disks
 
     def delete_vm_options(self, node: str, vm_id: int, options: Iterable[str]) -> None:
         """Delete options from a VM's configuration; a deleted cloud-init drive is destroyed.

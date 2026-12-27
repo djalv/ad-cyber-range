@@ -7,7 +7,6 @@ import pytest
 import yaml
 
 from adlab import service
-from adlab.engine.ports import BootstrapCredentials
 from adlab.engine.runs import RunRegistry
 from adlab.engine.states import RunState
 from adlab.errors import (
@@ -22,9 +21,11 @@ from adlab.errors import (
 )
 from adlab.models import Mode
 from adlab.service import DeploymentRequest
-from adlab.service.deployments import HOST_ATTEMPTS, Backend
+from adlab.service.deployments import HOST_ATTEMPTS
+from tests.fakes import FakeLab
 
-RUN_ID = "lab-local-01-0001"
+RUN_ID = FakeLab.RUN_ID
+BOOT_PASSWORD = FakeLab.BOOT_PASSWORD
 PHASES = [
     "common",
     "ad_ds",
@@ -35,78 +36,6 @@ PHASES = [
     "target_artifact",
     "scenario_ad01",
 ]
-BOOT_PASSWORD = "Boot-Hunter2"  # noqa: S105  # a made-up value
-
-
-class FakeLab:
-    """Both ports over one imaginary lab; it records what the engine asked, in order."""
-
-    def __init__(self, root):
-        self.root = root
-        self.calls = []
-        self.vms = ()
-        self.rebuilt = frozenset({"dc01", "app01", "ws01"})
-        self.errors = {}  # the call -> the errors its next calls raise, in order
-        self.variables = {}
-        self.said = ""
-
-    def _call(self, name, log=None):
-        self.calls.append(name)
-        if log is not None:
-            log.write(f"{name} {self.said}")
-        if self.errors.get(name):
-            raise self.errors[name].pop(0)
-
-    def plan(self, run_dir, log):
-        self.definition = json.loads((run_dir / "run.auto.tfvars.json").read_text())
-        self._call("plan", log)
-        return self.rebuilt
-
-    def apply(self, run_dir, log):  # noqa: ARG002  # the port's signature
-        self.vms = ("app01", "dc01")  # what a failure half-way leaves
-        self._call("apply", log)
-        self.vms = ("app01", "dc01", "ws01")
-        self.rebuilt = frozenset()
-
-    def list_vms(self, run_dir):  # noqa: ARG002
-        return self.vms
-
-    def get_credentials(self, run_dir):  # noqa: ARG002
-        return BootstrapCredentials(dict.fromkeys(self.vms, BOOT_PASSWORD), "dsrm-Hunter2")
-
-    def remove_bootstrap_media(self, run_id, vms, log):
-        assert run_id == RUN_ID
-        assert [vm.name for vm in vms] == ["dc01", "app01", "ws01"]
-        self._call("remove media", log)
-
-    def run_playbook(self, playbook, run_dir, variables, log):
-        self.variables = dict(variables)
-        self.secret_files = sorted(path.name for path in (run_dir / "secrets").iterdir())
-        self._call(playbook, log)
-
-    @property
-    def state(self):
-        return self.record.state
-
-    @property
-    def record(self):
-        return RunRegistry(self.root).get(RUN_ID)
-
-
-@pytest.fixture
-def lab(tmp_path, monkeypatch, valid_installation):
-    """An installation with an empty registry and an imaginary lab; waiting takes no time."""
-    path = tmp_path / "installation.yaml"
-    path.write_text(yaml.safe_dump(valid_installation), encoding="utf-8")
-    monkeypatch.setenv("ADLAB_INSTALLATION_FILE", str(path))
-    monkeypatch.setenv("ADLAB_RUNS_DIR", str(tmp_path / "runs"))
-    monkeypatch.setattr("adlab.service.deployments.time.sleep", lambda _seconds: None)
-    return FakeLab(tmp_path / "runs")
-
-
-@pytest.fixture
-def backend(lab):
-    return Backend(provisioner=lab, configurator=lab, secrets=("api-Hunter2",))
 
 
 def deploy(backend, **options):

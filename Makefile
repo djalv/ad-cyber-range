@@ -65,10 +65,6 @@ textbook: $(VENV) ## Rebuild the AD-01 study text PDF (needs Chromium on PATH)
 catalog: $(VENV) ## Print the scenario catalog
 	$(BIN)/adlab catalog
 
-.PHONY: lab-down
-lab-down: ## Bridge until `adlab destroy`: destroy a run (RUN=<run id>); run on the controller
-	scripts/lab.sh down "$(RUN)"
-
 .PHONY: clean
 clean: ## Remove build artifacts and caches
 	rm -rf $(VENV) build dist *.egg-info .pytest_cache .ruff_cache .mypy_cache htmlcov .coverage

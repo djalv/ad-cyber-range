@@ -8,6 +8,7 @@ from urllib.parse import parse_qs, urlsplit
 import pytest
 
 from adlab.engine.compiler import CompiledVm
+from adlab.engine.ports import InventoryItem
 from adlab.errors import ProviderError
 from adlab.models.family import ImageTemplate, Segment
 from adlab.providers.proxmox import ProxmoxProvisioner
@@ -22,6 +23,7 @@ class FakeProxmox:
 
     def __init__(self):
         self.vms = {}
+        self.disks = {}  # volume -> the VM id in its name
         self.requests = []
         self.task_result = "OK"
         self.power_cycle_works = True
@@ -43,6 +45,10 @@ class FakeProxmox:
         url = urlsplit(path)
         self.requests.append((method, url.path.removeprefix("/api2/json/nodes/pve01/"), form))
         parts = url.path.split("/")
+        if "cluster" in parts:
+            return self.list_resources(parse_qs(url.query)["type"])
+        if parts[-1] == "content":
+            return [{"volid": volume, "vmid": vm_id} for volume, vm_id in self.disks.items()]
         if "tasks" in parts:
             return {"status": "stopped", "exitstatus": self.task_result}
         vm = self.vms[int(parts[6])]
@@ -56,6 +62,15 @@ class FakeProxmox:
         running = parse_qs(url.query).get("current") == ["1"]
         hidden = set() if running else vm["pending"]
         return {k: v for k, v in vm["config"].items() if k not in hidden}
+
+    def list_resources(self, kind):
+        if kind == ["storage"]:
+            storage = {"storage": "local-lvm", "node": "pve01", "content": "rootdir,images"}
+            return [storage, {"storage": "local", "node": "pve01", "content": "iso,vztmpl"}]
+        return [
+            {"id": f"qemu/{vm_id}", "vmid": vm_id, "tags": vm["config"].get("tags")}
+            for vm_id, vm in self.vms.items()
+        ]
 
 
 class FakeConnection:
@@ -110,6 +125,7 @@ def compiled(name, vm_id):
     )
 
 
+OWN_TAGS = frozenset({"adlab", "role-dc", f"run-{RUN_ID}"})
 VMS = (compiled("dc01", 1001), compiled("app01", 1002))
 
 
@@ -242,3 +258,31 @@ def test_provisioner_knows_its_own_secrets(tmp_path, monkeypatch):
     provisioner = ProxmoxProvisioner.from_environment(tmp_path)
 
     assert set(provisioner.secrets) == {TOKEN, "0000-abcd"}
+
+
+def test_inventory_lists_every_vm_with_its_tags(proxmox, provisioner):
+    proxmox.add_vm(9001, tags=None)
+
+    assert set(provisioner.list_inventory()) == {
+        InventoryItem("qemu/1001", "qemu/1001", OWN_TAGS),
+        InventoryItem("qemu/1002", "qemu/1002", OWN_TAGS),
+        InventoryItem("qemu/9001", "qemu/9001", frozenset()),
+    }
+
+
+def test_inventory_lists_the_disks_whose_vm_is_gone(proxmox, provisioner):
+    proxmox.vms.clear()
+    proxmox.add_vm(1001)
+    proxmox.disks = {"local-lvm:vm-1001-disk-0": 1001, "local-lvm:vm-1002-disk-0": 1002}
+
+    disk = InventoryItem("local-lvm:vm-1002-disk-0", "qemu/1002", frozenset())
+    assert disk in provisioner.list_inventory()
+    assert len(provisioner.list_inventory()) == 2
+
+
+def test_storage_that_holds_no_disks_is_not_asked(proxmox, provisioner):
+    # The token may only read the storage the lab uses.
+    provisioner.list_inventory()
+
+    asked = [path for _, path, _ in proxmox.requests if path.endswith("content")]
+    assert asked == ["storage/local-lvm/content"]

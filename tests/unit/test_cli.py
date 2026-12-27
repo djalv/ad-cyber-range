@@ -12,7 +12,13 @@ from typer.testing import CliRunner
 from adlab.cli.main import EXIT_ERROR, EXIT_FAILED, app
 from adlab.engine.runs import RunRegistry
 from adlab.engine.states import RunState
-from adlab.errors import CapacityError, CatalogError, DeploymentError
+from adlab.errors import (
+    CapacityError,
+    CatalogError,
+    DeploymentError,
+    DestructionError,
+    RunError,
+)
 from adlab.models import Mode, Placement, ScenarioManifest
 from adlab.service import DeployedRun, DeploymentRequest
 from tests.helpers import flat
@@ -259,13 +265,11 @@ def test_plan_that_cannot_be_made_exits_with_error_code(args):
     "args",
     [
         ["init"],
-        ["reset", "run-1"],
         ["next"],
         ["finish", "run-1"],
         ["report", "run-1"],
         ["retest", "run-1"],
         ["review", "run-1"],
-        ["destroy", "run-1"],
         ["vpn", "export", "run-1"],
         ["vpn", "revoke", "run-1"],
         ["assistant", "setup"],
@@ -285,7 +289,7 @@ def test_stub_commands_exit_cleanly(args):
 
 @pytest.fixture
 def deployments(monkeypatch, tmp_path):
-    """Replace the two use cases behind ``adlab deploy``; return the calls they received."""
+    """Replace the use cases that change a run; return the calls they received."""
     calls = []
 
     def _describe(mode, seed):
@@ -312,8 +316,19 @@ def deployments(monkeypatch, tmp_path):
         on_step(run_id, "ad_ds")
         return _describe(Mode.guided, 82914)
 
+    def _destroy(run_id, on_step=None):
+        calls.append(("destroy", run_id))
+        on_step(run_id, "destruction")
+
+    def _reset(run_id, on_step=None):
+        calls.append(("reset", run_id))
+        on_step(run_id, "destruction")
+        return _describe(Mode.guided, 82914)
+
     monkeypatch.setattr("adlab.service.deploy_run", _deploy)
     monkeypatch.setattr("adlab.service.resume_run", _resume)
+    monkeypatch.setattr("adlab.service.destroy_run", _destroy)
+    monkeypatch.setattr("adlab.service.reset_run", _reset)
     return calls
 
 
@@ -386,28 +401,49 @@ def test_deploy_takes_a_scenario_or_a_run_but_not_both(deployments, args):
     assert deployments == []
 
 
+def test_destroy_names_the_run_it_destroyed(deployments):
+    result = runner.invoke(app, ["destroy", "lab-local-01-0001"])
+
+    assert result.exit_code == 0
+    assert deployments == [("destroy", "lab-local-01-0001")]
+    assert "lab-local-01-0001: destruction" in result.output
+    assert "nothing of it is left" in flat(result.output)
+
+
+def test_reset_shows_the_run_that_replaces_the_old_one(deployments):
+    result = runner.invoke(app, ["reset", "lab-local-01-0001"])
+
+    assert result.exit_code == 0
+    assert deployments == [("reset", "lab-local-01-0001")]
+    assert "VALIDATING" in result.output
+
+
+@pytest.mark.parametrize("args", [["deploy", "AD-01"], ["destroy", "run-1"], ["reset", "run-1"]])
 @pytest.mark.parametrize(
     ("error", "code"),
     [
         (DeploymentError("common: refused"), EXIT_FAILED),
+        (DestructionError("left behind"), EXIT_FAILED),
         (CapacityError("2 GB missing"), EXIT_FAILED),
         (CatalogError("no scenario"), EXIT_ERROR),
+        (RunError("no run"), EXIT_ERROR),
     ],
 )
-def test_deploy_tells_a_failed_run_from_a_refused_request(monkeypatch, error, code):
+def test_failed_operation_is_told_from_a_refused_request(monkeypatch, args, error, code):
     def _raise(*_args, **_kwargs):
         raise error
 
-    monkeypatch.setattr("adlab.service.deploy_run", _raise)
+    monkeypatch.setattr(f"adlab.service.{args[0]}_run", _raise)
 
-    result = runner.invoke(app, ["deploy", "AD-01"])
+    result = runner.invoke(app, args)
 
     assert result.exit_code == code
     assert str(error) in result.output
 
 
+@pytest.mark.parametrize("args", [["deploy", "AD-01"], ["destroy", "run-1"], ["reset", "run-1"]])
 @pytest.mark.parametrize("number", [signal.SIGTERM, signal.SIGHUP])
-def test_deploy_treats_a_closed_session_like_ctrl_c(monkeypatch, number):
+def test_closed_session_stops_an_operation_like_ctrl_c(monkeypatch, args, number):
     # The engine then stops Terraform or Ansible and marks the run FAILED.
     seen = []
 
@@ -419,10 +455,10 @@ def test_deploy_treats_a_closed_session_like_ctrl_c(monkeypatch, number):
             seen.append(number)
         raise DeploymentError("interrupted")
 
-    monkeypatch.setattr("adlab.service.deploy_run", _killed)
+    monkeypatch.setattr(f"adlab.service.{args[0]}_run", _killed)
     before = signal.getsignal(number)
 
-    runner.invoke(app, ["deploy", "AD-01"])
+    runner.invoke(app, args)
 
     assert seen == [number]
     assert signal.getsignal(number) is before

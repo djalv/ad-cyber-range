@@ -32,7 +32,13 @@ TRANSITIONS: dict[RunState, set[RunState]] = {
     RunState.PLANNED: {RunState.PROVISIONING, RunState.DESTROYED},
     RunState.PROVISIONING: {RunState.CONFIGURING, RunState.FAILED},
     RunState.CONFIGURING: {RunState.VALIDATING, RunState.FAILED},
-    RunState.VALIDATING: {RunState.READY, RunState.QUARANTINED, RunState.FAILED},
+    # Access was never open before READY, so there is no window to finish first.
+    RunState.VALIDATING: {
+        RunState.READY,
+        RunState.DESTROYING,
+        RunState.QUARANTINED,
+        RunState.FAILED,
+    },
     RunState.READY: {RunState.ACTIVE, RunState.FINISHED, RunState.QUARANTINED},
     RunState.ACTIVE: {RunState.FINISHED, RunState.QUARANTINED},
     RunState.FINISHED: {RunState.DESTROYING},

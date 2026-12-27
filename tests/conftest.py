@@ -5,6 +5,9 @@ import copy
 import pytest
 import yaml
 
+from adlab.service.backends import Backend
+from tests.fakes import FakeLab
+
 VALID_MANIFEST = {
     "schema_version": 1,
     "scenario": "AD-01",
@@ -102,3 +105,20 @@ def write_manifest(tmp_path):
         return path
 
     return _write
+
+
+@pytest.fixture
+def lab(tmp_path, monkeypatch, valid_installation):
+    """An installation with an empty registry and an imaginary lab; waiting takes no time."""
+    path = tmp_path / "installation.yaml"
+    path.write_text(yaml.safe_dump(valid_installation), encoding="utf-8")
+    monkeypatch.setenv("ADLAB_INSTALLATION_FILE", str(path))
+    monkeypatch.setenv("ADLAB_RUNS_DIR", str(tmp_path / "runs"))
+    monkeypatch.setattr("adlab.service.deployments.time.sleep", lambda _seconds: None)
+    return FakeLab(tmp_path / "runs")
+
+
+@pytest.fixture
+def backend(lab):
+    """The imaginary lab as both adapters of an operation."""
+    return Backend(provisioner=lab, configurator=lab, secrets=("api-Hunter2",))

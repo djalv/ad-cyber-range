@@ -1,0 +1,102 @@
+"""Use case: destroy a run and prove that nothing of it is left (gate G6, ADR-0027)."""
+
+from __future__ import annotations
+
+import shutil
+from typing import TYPE_CHECKING
+
+from adlab.engine.ownership import find_foreign, find_leftovers
+from adlab.engine.runs import INVENTORY_FILE, SECRETS_DIR, RunRegistry
+from adlab.engine.states import RunState
+from adlab.errors import AdlabError, DestructionError, ProviderError, RunError
+from adlab.service.backends import build_backend
+from adlab.service.steps import Steps
+from adlab.settings import runs_dir
+
+if TYPE_CHECKING:
+    from pathlib import Path
+
+    from adlab.engine.runs import RunRecord, RunWriter
+    from adlab.service.backends import Backend
+    from adlab.service.steps import StepListener
+
+DESTRUCTION_STEP = "destruction"
+SCENARIO_SECRETS = "*-secrets.yml"  # what a scenario's role draws for the run
+
+
+def destroy_run(
+    run_id: str, backend: Backend | None = None, on_step: StepListener | None = None
+) -> None:
+    """Destroy a run's VMs, check that nothing of it is left, and delete its secrets.
+
+    The record, the events and the logs stay. A destruction that stopped can be run again.
+
+    Args:
+        run_id: The run to destroy.
+        backend: The adapters; the installation's own if ``None``.
+        on_step: Called with the run's id and the step's name when it starts.
+
+    Raises:
+        AdlabError: If the run cannot be destroyed; nothing was changed.
+        DestructionError: If something is left or the destruction stopped; the run is FAILED.
+    """
+    registry = RunRegistry(runs_dir())
+    with registry.writing() as writer:
+        record = registry.get(run_id)
+        run_dir = registry.root / run_id
+        if record.state is RunState.DESTROYED:
+            msg = f"run '{run_id}' is already destroyed"
+            raise RunError(msg)
+        if record.state is not RunState.PLANNED:  # a planned run never reached the provider
+            backend = backend or build_backend()
+            _enter_destroying(record, writer)
+            _remove_resources(run_id, writer, run_dir, backend, on_step)
+        _delete_secrets(run_dir)
+        writer.transition(run_id, RunState.DESTROYED)
+
+
+def _enter_destroying(record: RunRecord, writer: RunWriter) -> None:
+    if record.state in {RunState.PROVISIONING, RunState.CONFIGURING}:
+        # Its process died without a word: say so before going on.
+        writer.transition(record.run_id, RunState.FAILED, "interrupted")
+    if record.state is not RunState.DESTROYING:
+        writer.transition(record.run_id, RunState.DESTROYING)
+
+
+def _remove_resources(
+    run_id: str, writer: RunWriter, run_dir: Path, backend: Backend, on_step: StepListener | None
+) -> None:
+    provisioner = backend.provisioner
+    steps = Steps(run_dir, backend.secrets, on_step)
+    try:
+        with steps.step(DESTRUCTION_STEP) as log:
+            provisioner.plan_destruction(run_dir, log)
+            held = provisioner.list_vms(run_dir)
+            foreign = find_foreign(held, provisioner.list_inventory(), run_id)
+            if foreign:
+                msg = f"{', '.join(foreign)} in its state: not this run's any more, nothing touched"
+                raise ProviderError(msg)
+            provisioner.apply(run_dir, log)
+            defined = provisioner.list_defined_vms(run_dir)
+            leftovers = find_leftovers(defined, provisioner.list_inventory(), run_id)
+            writer.record_resources(run_id, leftovers)
+            if leftovers:
+                msg = f"left behind: {', '.join(leftovers)}; check and remove them by hand"
+                raise ProviderError(msg)
+        provisioner.discard_state(run_dir)
+    except (AdlabError, OSError, KeyboardInterrupt) as exc:
+        detail = steps.describe_failure(exc)
+        writer.transition(run_id, RunState.FAILED, detail)
+        msg = f"{detail}\nlog: {steps.log_path}\nthen run again: adlab destroy {run_id}"
+        raise DestructionError(msg) from exc
+
+
+def _delete_secrets(run_dir: Path) -> None:
+    try:
+        if (run_dir / SECRETS_DIR).exists():
+            shutil.rmtree(run_dir / SECRETS_DIR)
+        for path in (run_dir / INVENTORY_FILE, *run_dir.glob(SCENARIO_SECRETS)):
+            path.unlink(missing_ok=True)
+    except OSError as exc:
+        msg = f"cannot delete the run's secrets in {run_dir}: {exc}"
+        raise RunError(msg) from exc

@@ -5,6 +5,8 @@ from __future__ import annotations
 import os
 from typing import TYPE_CHECKING
 
+from adlab.engine.ownership import build_run_tag
+from adlab.engine.ports import InventoryItem
 from adlab.errors import ProviderError
 from adlab.providers.proxmox_api import ProxmoxApi
 from adlab.providers.terraform import Terraform
@@ -51,6 +53,22 @@ class ProxmoxProvisioner(Terraform):
         # The token is user@realm!name=secret; an error may quote it whole or only its secret.
         return cls(stack, ProxmoxApi(endpoint, token), (token, token.rpartition("=")[2]))
 
+    def list_inventory(self) -> tuple[InventoryItem, ...]:
+        """List every VM the token can see, and every disk whose VM is gone.
+
+        Returns:
+            The items; a VM's disks are not listed, because they go with it.
+
+        Raises:
+            ProviderError: If the API cannot be reached or refuses.
+        """
+        vms = {vm.id: _parse_tags(vm.tags) for vm in self._api.list_vms()}
+        disks = ((disk.volid, f"qemu/{disk.vmid}") for disk in self._api.list_disks())
+        return (
+            *(InventoryItem(ref, ref, tags) for ref, tags in vms.items()),
+            *(InventoryItem(ref, vm, frozenset()) for ref, vm in disks if vm not in vms),
+        )
+
     def remove_bootstrap_media(self, run_id: str, vms: Sequence[CompiledVm], log: Log) -> None:
         """Take the cloud-init drive and password out of the VMs, and restart the changed ones.
 
@@ -81,11 +99,15 @@ class ProxmoxProvisioner(Terraform):
     def _get_own_config(self, run_id: str, vm: CompiledVm) -> VmConfig:
         config = self._api.get_vm_config(vm.node, vm.vm_id)
         # Ownership is the run's tag, never the VM's id or name (ADR-0012).
-        tag = f"run-{run_id}"
-        if tag not in str(config.get("tags", "")).split(";"):
+        tag = build_run_tag(run_id)
+        if tag not in _parse_tags(str(config.get("tags", ""))):
             msg = f"VM {vm.vm_id} does not carry the tag {tag}; it is not this run's"
             raise ProviderError(msg)
         return config
+
+
+def _parse_tags(tags: str | None) -> frozenset[str]:
+    return frozenset((tags or "").replace(";", " ").split())
 
 
 def _get_variable(name: str) -> str:
