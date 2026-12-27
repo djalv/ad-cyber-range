@@ -26,7 +26,7 @@ errors go to the standard error, so the two never mix.
 | `adlab doctor` | `ready`, `checks[]`: `name`, `verdict`, `detail`, `mandatory`, `fix` |
 | `adlab init --config FILE` | `path`, `changed`, `previous` (where the replaced file is), `errors[]` |
 | `adlab validate` | `valid`, `files[]`: `path`, `errors[]` |
-| `adlab plan` | `run_id`, `scenario`, `revision`, `domain`, `minutes`, `memory[]` for each node, `vms[]` |
+| `adlab plan` | `run_id`, `scenario`, `revision`, `domain`, `minutes`, `memory[]` for each node, `room`: `fits` (`null` when nobody can tell) and `note`, `vms[]` |
 | `adlab status` | `null` with no active run; otherwise `run_id`, `mode`, `scenario`, `state`, `access`, `failure`, `resumable`, `history[]`, `gates[]` |
 | `adlab logs RUN` | `run_id`, `logs[]`: `phase`, `updated_at` |
 | `adlab logs RUN PHASE` | `run_id`, `phase`, `text` |
@@ -68,7 +68,7 @@ sees what a deployment would see.
 | `proxmox api` | the API answers the engine's token at the declared address, and its certificate is trusted and valid for three more weeks |
 | `proxmox rights` | the token has what the engine needs, and nothing else |
 | `memory of NODE` | the node has the memory the file declares, and what a run may take is free |
-| `storage of NODE` | the storage takes VM disks and has 20% free |
+| `storage of NODE` | the storage takes VM disks and has 20% free, or what the installation file asks for |
 | `templates of NODE` | each declared ID is a release (`rNNN`) of the right image, on that node |
 | `gateway api` | the gateway answers the engine's API user; it also says which ways into the lab are open |
 | `tunnel` | the gateway answered the controller's WireGuard in the last three minutes, so its UDP endpoint is reachable |
@@ -76,6 +76,18 @@ sees what a deployment would see.
 
 `FAIL` means wrong, and `UNKNOWN` that nobody could tell. Both make the platform not ready: missing
 information is never taken as a yes. `WARN` deserves a look and blocks nothing.
+
+## When a run does not fit
+
+`deploy`, `reset` and `next` measure each node first, and create or destroy nothing if the run has no room:
+
+```text
+failed: pve01: not enough memory now: the run needs 8704 MiB and the node can give 7409, 1295 MiB short
+```
+
+Stop what else uses the node, or choose a smaller family. `adlab plan` answers the same question at any time
+("Room now"). What each family takes is in [capacity](../capacity.md), and the rule in
+[ADR-0033](../adr/0033-a-run-is-admitted-against-what-is-free-now.md).
 
 ## Switch to the next exercise
 

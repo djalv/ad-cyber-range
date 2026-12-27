@@ -10,9 +10,11 @@ from adlab.engine.ports import (
     HostIdentity,
     Inventory,
     InventoryItem,
+    NodeMemory,
     Pin,
     ProbeReport,
     ScenarioAnswers,
+    StorageSpace,
     TunnelEndpoint,
     VmFacts,
 )
@@ -41,6 +43,8 @@ class FakeLab:
         self.changed_vms = {}  # VM name -> what differs from its definition
         self.changed_hosts = {}  # host name -> what differs from a healthy answer
         self.scenario_problem = ""  # what its family's own checks find wrong
+        self.used_by_others = (0, 0)  # MiB of memory and GiB of disk that are not the run's
+        self.storage_works = True
         self.admin_path_is_open = False
         self.student = None  # whose key the gateway lets in, and where to
         self.on_playbook = lambda _playbook: None  # what else happens while a playbook runs
@@ -123,6 +127,18 @@ class FakeLab:
             )
             for name, vm in self.definition["vms"].items()
         )
+
+    def get_memory(self, node):
+        """Answer like pve01 on 2026-12-27: a run's VMs hold all their memory."""
+        assert node == "pve01"
+        if self.errors.get("measure memory"):
+            raise self.errors["measure memory"].pop(0)
+        return NodeMemory(15914, 12046 - self.used_by_others[0] - (8704 if self.vms else 0))
+
+    def get_storage(self, node, storage):
+        assert (node, storage) == ("pve01", "local-lvm")
+        free = 70.1 - self.used_by_others[1] - (13.2 if self.vms else 0)
+        return StorageSpace(130.3, free, accepts_disks=self.storage_works)
 
     def get_lab_bridge(self, node):
         assert node == "pve01"

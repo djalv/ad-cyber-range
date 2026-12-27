@@ -92,8 +92,8 @@ Do not grant `Datastore.Allocate` on `local-lvm` instead: it also deletes the ga
 ## Reading a node's memory
 
 **Not granted yet.** Proxmox shows a node's free memory only to an account with `Sys.Audit` on it. Without
-it `adlab doctor` says `UNKNOWN`, and a run can only be planned against the memory the installation file
-declares, whatever else is running on the host.
+it `adlab doctor` says `UNKNOWN` and `adlab deploy` refuses every run: nobody can tell whether the host has
+room for it ([ADR-0033](../adr/0033-a-run-is-admitted-against-what-is-free-now.md)).
 
 `Sys.Audit` changes nothing, but it reads more than the memory: the node's status, services, packages,
 disks and network, and the system report, which quotes the host's network and firewall files and the

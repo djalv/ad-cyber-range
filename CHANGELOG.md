@@ -8,6 +8,10 @@ uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 ## [Unreleased]
 
 ### Added
+- A run is admitted against the memory and storage each node has free **now** (plan day 48, ADR-0033), and
+  the refusal names the node, the resource and the amount. What a run holds is in its record until it is
+  destroyed. `resources.storage_policy` sets how much each disk may grow and what must stay free.
+  **`adlab deploy` now needs the `Sys.Audit` grant** of `docs/guides/proxmox-automation-account.md`.
 - `adlab doctor` checks the platform, not only the software (plan day 47): the Proxmox API and its
   certificate, the token's rights, each node's memory, storage and templates, the gateway's API, the
   controller's tunnel and its routes. It changes nothing. What nobody can tell is `UNKNOWN`, which makes the

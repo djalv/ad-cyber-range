@@ -346,7 +346,17 @@ class AccessGateway(Protocol):
         """Shut the student out, open connections included."""
 
 
-class ProviderSurvey(Protocol):
+class CapacitySurvey(Protocol):
+    """Measures what a node has and what is left of it, without changing it."""
+
+    def get_memory(self, node: str) -> NodeMemory:
+        """Measure a node's memory."""
+
+    def get_storage(self, node: str, storage: str) -> StorageSpace | None:
+        """Measure a storage; ``None`` if the node has none by that name."""
+
+
+class ProviderSurvey(CapacitySurvey, Protocol):
     """Describes the provider without changing it (``adlab doctor``)."""
 
     def get_api(self) -> ApiFacts:
@@ -354,12 +364,6 @@ class ProviderSurvey(Protocol):
 
     def list_rights(self) -> Mapping[str, frozenset[str]]:
         """List what the credentials may do, by the path of what they may do it on."""
-
-    def get_memory(self, node: str) -> NodeMemory:
-        """Measure a node's memory."""
-
-    def get_storage(self, node: str, storage: str) -> StorageSpace | None:
-        """Measure a storage; ``None`` if the node has none by that name."""
 
     def list_templates(self) -> Mapping[int, TemplateFacts]:
         """List the templates that exist, by VM ID."""

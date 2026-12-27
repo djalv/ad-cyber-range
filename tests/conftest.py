@@ -109,6 +109,7 @@ def _no_real_installation(tmp_path, monkeypatch):
     """Keep every test away from the installation and the runs of the machine it runs on."""
     monkeypatch.setenv("ADLAB_INSTALLATION_FILE", str(tmp_path / "no-installation.yaml"))
     monkeypatch.setenv("ADLAB_RUNS_DIR", str(tmp_path / "no-runs"))
+    monkeypatch.delenv("PROXMOX_VE_ENDPOINT", raising=False)
 
 
 @pytest.fixture
@@ -155,4 +156,4 @@ def lab(tmp_path, monkeypatch, valid_installation):
 @pytest.fixture
 def backend(lab):
     """The imaginary lab as every adapter of an operation."""
-    return Backend(lab, lab, lab, gateway=lab, secrets=("api-Hunter2",))
+    return Backend(lab, lab, lab, gateway=lab, survey=lab, secrets=("api-Hunter2",))

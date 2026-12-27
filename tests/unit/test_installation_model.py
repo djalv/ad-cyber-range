@@ -140,3 +140,17 @@ def test_machine_to_protect_is_outside_the_lab(valid_installation):
 
     with pytest.raises(ValidationError, match="protected"):
         Installation.model_validate(valid_installation)
+
+
+def test_storage_policy_has_measured_defaults(valid_installation):
+    policy = Installation.model_validate(valid_installation).resources.storage_policy
+
+    assert (policy.growth_gb, policy.min_free_percent) == (9, 20)
+
+
+@pytest.mark.parametrize("policy", [{"growth_gb": 0}, {"min_free_percent": 5}, {"typo": 1}])
+def test_storage_policy_that_protects_nothing_is_rejected(valid_installation, policy):
+    valid_installation["resources"]["storage_policy"] = policy
+
+    with pytest.raises(ValidationError, match="storage_policy"):
+        Installation.model_validate(valid_installation)

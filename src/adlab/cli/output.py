@@ -75,11 +75,12 @@ def describe_family(family: Family, fit: Fit) -> dict[str, object]:
     return {**family.model_dump(), "fits": fit.fits, "note": fit.note}
 
 
-def describe_plan(run: CompiledRun) -> dict[str, object]:
+def describe_plan(run: CompiledRun, room: Fit) -> dict[str, object]:
     """Build the JSON object of a planned run.
 
     Args:
         run: The compiled run.
+        room: Whether the nodes have room for it now.
 
     Returns:
         What the run needs; never its seed.
@@ -91,6 +92,7 @@ def describe_plan(run: CompiledRun) -> dict[str, object]:
         "domain": run.dns_domain,
         "minutes": round(run.estimated_time / timedelta(minutes=1)),
         "memory": run.loads,
+        "room": room,
         "vms": [
             {
                 "name": vm.name,
@@ -197,11 +199,12 @@ def print_validation(results: Sequence[ManifestResult]) -> None:
     console.print(f"\n{valid}/{len(results)} scenario files valid")
 
 
-def print_plan(run: CompiledRun) -> None:
+def print_plan(run: CompiledRun, room: Fit) -> None:
     """Print a planned run and what it needs.
 
     Args:
         run: The compiled run.
+        room: Whether the nodes have room for it now.
     """
     networks = {vm.segment.value: vm.vlan_id for vm in run.vms}
     images = {vm.template.value: vm.template_vm_id for vm in run.vms}
@@ -231,6 +234,8 @@ def print_plan(run: CompiledRun) -> None:
         console.print(f"RAM:      {needed:g} of {available:.1f} GB available on {load.node}")
     console.print(f"Disk:     {sum(vm.disk_gb for vm in run.vms)} GB")
     console.print(f"Time:     about {round(run.estimated_time / timedelta(minutes=1))} min")
+    answer = {True: "yes", False: "[red]no:[/] ", None: "unknown: "}[room.fits]
+    console.print(f"Room now: {answer}{escape(room.note)}")
 
 
 def print_status(run: RunStatus) -> None:

@@ -47,7 +47,6 @@ POOL_RIGHTS = frozenset(
 STORAGE_RIGHTS = frozenset({"Datastore.AllocateSpace", "Datastore.Audit"})
 BRIDGE_RIGHTS = frozenset({"SDN.Use"})
 MEMORY_TOLERANCE_GB = 0.1  # the installation file rounds what the node's system sees
-MIN_FREE_STORAGE = 0.20  # a thin pool that fills up damages every VM on it (ADR-0019)
 PROBE_IMAGE = "probe-debian"
 TUNNEL_INTERFACE = "wg-adlab"
 TUNNEL_NETWORK = IPv4Network("10.220.0.0/24")  # docs/network-plan.md
@@ -135,12 +134,13 @@ def check_memory(node: Node, memory: NodeMemory) -> Finding:
     return Finding(Verdict.PASS, f"{available:.1f} of {total:.1f} GiB available")
 
 
-def check_storage(target: Target, space: StorageSpace | None) -> Finding:
+def check_storage(target: Target, space: StorageSpace | None, min_free_percent: int) -> Finding:
     """Judge the storage of the templates and of the runs' disks.
 
     Args:
         target: The target the installation file declares.
         space: What the storage has; ``None`` if there is none.
+        min_free_percent: What a run must leave free.
 
     Returns:
         The verdict.
@@ -148,8 +148,9 @@ def check_storage(target: Target, space: StorageSpace | None) -> Finding:
     if space is None or not space.accepts_disks:
         return Finding(Verdict.FAIL, f"{target.storage} is not an active storage for VM disks")
     share = space.free_gb / space.total_gb
-    if share < MIN_FREE_STORAGE:
-        return Finding(Verdict.WARN, f"{target.storage} has {share:.0%} free; keep 20% at least")
+    if share * 100 < min_free_percent:
+        detail = f"{target.storage} has {share:.0%} free; keep {min_free_percent}% at least"
+        return Finding(Verdict.WARN, detail)
     detail = f"{target.storage} has {space.free_gb:.1f} of {space.total_gb:.1f} GiB free"
     return Finding(Verdict.PASS, detail)
 

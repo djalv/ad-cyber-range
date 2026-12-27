@@ -161,21 +161,27 @@ def test_memory_that_something_else_uses_warns(node):
 
 
 def test_storage_with_room_passes(target):
-    finding = check_storage(target, StorageSpace(130.3, 70.1, accepts_disks=True))
+    finding = check_storage(target, StorageSpace(130.3, 70.1, accepts_disks=True), 20)
 
     assert finding == (Verdict.PASS, "local-lvm has 70.1 of 130.3 GiB free")
 
 
 def test_storage_almost_full_warns(target):
-    finding = check_storage(target, StorageSpace(130, 25, accepts_disks=True))
+    finding = check_storage(target, StorageSpace(130, 25, accepts_disks=True), 20)
 
     assert finding.verdict is Verdict.WARN
-    assert "19% free" in finding.detail
+    assert finding.detail == "local-lvm has 19% free; keep 20% at least"
+
+
+def test_storage_obeys_the_installations_own_limit(target):
+    space = StorageSpace(130, 45, accepts_disks=True)
+
+    assert check_storage(target, space, 40).verdict is Verdict.WARN
 
 
 @pytest.mark.parametrize("space", [None, StorageSpace(130, 70, accepts_disks=False)])
 def test_storage_that_holds_no_disks_fails(target, space):
-    assert check_storage(target, space).verdict is Verdict.FAIL
+    assert check_storage(target, space, 20).verdict is Verdict.FAIL
 
 
 def test_release_templates_pass_by_id_and_revision(node):

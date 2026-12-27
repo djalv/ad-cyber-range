@@ -27,6 +27,7 @@ from pydantic import (
     model_validator,
 )
 
+from adlab.engine.capacity import Reservation
 from adlab.engine.states import RESUMABLE_STATES, RunState, access_allowed, can_transition
 from adlab.errors import InvalidTransitionError, RunError, RunLockedError
 from adlab.models import Mode, Placement
@@ -70,6 +71,7 @@ class RunRecord(BaseModel):
         resources: Provider references of what the run owns, e.g. ``qemu/1001``.
         completed_phases: Configuration phases already applied, which a resumed deployment skips.
         access_open: Whether the student may be able to get in, as the engine last left the gateway.
+        reservations: What the run holds on each node until it is DESTROYED.
     """
 
     # Validation errors reach the operator's screen; quoting the record would show the seed.
@@ -88,6 +90,7 @@ class RunRecord(BaseModel):
     resources: tuple[str, ...] = ()
     completed_phases: tuple[str, ...] = ()
     access_open: bool = False
+    reservations: tuple[Reservation, ...] = ()
 
     @model_validator(mode="after")
     def _state_ends_history(self) -> RunRecord:
@@ -255,7 +258,11 @@ class RunWriter:
         self._now = now
 
     def create(
-        self, run_id: str, manifest: ScenarioManifest, variant: str = HARDENED_VARIANT
+        self,
+        run_id: str,
+        manifest: ScenarioManifest,
+        variant: str = HARDENED_VARIANT,
+        reservations: tuple[Reservation, ...] = (),
     ) -> RunRecord:
         """Register a new run in PLANNED.
 
@@ -263,6 +270,7 @@ class RunWriter:
             run_id: Identifier of the new run.
             manifest: The scenario manifest the run comes from, with the run's own seed and mode.
             variant: The exercise variant; the safe one unless another is chosen (ADR-0025).
+            reservations: What was set aside for it on each node.
 
         Returns:
             The persisted record.
@@ -288,8 +296,13 @@ class RunWriter:
             variant=variant,
             state=entry.state,
             history=(entry,),
+            reservations=reservations,
         )
-        event = RunEvent(at=entry.at, source=None, target=entry.state, detail="")
+        held = [
+            f"reserved {held.memory_mb} MiB and {held.disk_gb:g} GiB on {held.before.node}"
+            for held in reservations
+        ]
+        event = RunEvent(at=entry.at, source=None, target=entry.state, detail="; ".join(held))
         _persist(run_dir, record, event)
         return record
 

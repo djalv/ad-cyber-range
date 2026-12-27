@@ -28,6 +28,9 @@ network:
     - {name: student tunnel, address: 10.220.0.10, port: 22}
 resources:
   profile: basic
+  storage_policy:                  # a thin storage that fills up damages every VM on it (ADR-0033)
+    growth_gb: 9                   # set aside for each VM's disk; 64 sets aside whole disks
+    min_free_percent: 20           # what a run must leave free
   nodes:                           # filled in this order
     - name: pve01
       ram_gb: 15.5                 # what `free` sees on the 16 GB host (docs/capacity.md)

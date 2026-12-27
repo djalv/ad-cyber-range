@@ -26,6 +26,7 @@ from adlab.errors import (
     RunError,
 )
 from adlab.preflight import Verdict
+from adlab.service.admission import Room
 from adlab.service.backends import build_backend
 from adlab.service.destructions import destroy_run
 from adlab.service.files import write_private
@@ -124,7 +125,8 @@ def deploy_run(
     with registry.writing() as writer:
         run_id = registry.next_run_id(installation.installation_id)
         run = compile_run(run_id, manifest, family, installation, manifest.topology.placement)
-        record = writer.create(run_id, manifest, request.variant)
+        room = Room(installation, backend.survey, registry.find_active())
+        record = writer.create(run_id, manifest, request.variant, room.reserve(run))
         deployment = _Deployment(run, writer, registry.root / run_id, backend, on_step)
         return _describe(deployment.execute(record, manifest, family.phases), registry.root)
 
@@ -159,6 +161,7 @@ def resume_run(
         run = compile_run(run_id, manifest, family, installation, record.placement)
         _require_same_definition(run, registry.root / run_id)
         backend = backend or build_backend()
+        Room(installation, backend.survey, record).reserve(run)
         if record.state in {RunState.PROVISIONING, RunState.CONFIGURING}:
             # Its process died without a word: say so before starting over.
             record = writer.transition(run_id, RunState.FAILED, "interrupted")
@@ -190,8 +193,9 @@ def reset_run(
     record = RunRegistry(runs_dir()).get(run_id)
     request = repeat_request(record)
     manifest, family, installation = load_request(request)
-    compile_run(run_id, manifest, family, installation, record.placement)  # does it still fit?
+    run = compile_run(run_id, manifest, family, installation, record.placement)
     backend = backend or build_backend()
+    Room(installation, backend.survey, record).reserve(run)  # does it still fit?
     if record.state is not RunState.DESTROYED:
         destroy_run(run_id, backend, on_step)
     return deploy_run(request, backend, on_step)

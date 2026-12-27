@@ -89,12 +89,27 @@ class Deployment(BaseModel):
     targets: tuple[Target]
 
 
+class StoragePolicy(BaseModel):
+    """How runs share a thin storage, which damages every VM on it when it fills up (ADR-0033).
+
+    Attributes:
+        growth_gb: What to set aside for each VM's disk, in GiB: a linked clone starts empty.
+        min_free_percent: What a run must leave free.
+    """
+
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    growth_gb: int = Field(default=9, ge=1)
+    min_free_percent: int = Field(default=20, ge=10, le=90)
+
+
 class Resources(BaseModel):
     """The nodes scenarios may use, in the order they are filled."""
 
     model_config = ConfigDict(extra="ignore", frozen=True)
 
     nodes: tuple[Node, ...] = Field(min_length=1)
+    storage_policy: StoragePolicy = StoragePolicy()
 
 
 class ProtectedHost(BaseModel):

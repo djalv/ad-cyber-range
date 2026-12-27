@@ -268,6 +268,7 @@ def test_secrets_are_owner_only_and_ready_before_the_first_playbook(lab, backend
 
 def test_two_runs_of_one_seed_never_share_a_password(tmp_path, monkeypatch, lab, backend):
     deploy(backend, seed=1)
+    lab.vms = ()  # another host's
     monkeypatch.setenv("ADLAB_RUNS_DIR", str(tmp_path / "other"))
     deploy(backend, seed=1)
 
