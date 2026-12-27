@@ -8,14 +8,13 @@ what the tables can open, and forget them when it restarts: closed is the state 
 from __future__ import annotations
 
 import os
-import re
 import ssl
 from base64 import b64encode
 from http.client import HTTPException, HTTPSConnection
 from typing import TYPE_CHECKING, TypeVar
 from urllib.parse import urlencode, urlsplit
 
-from pydantic import BaseModel, Field, ValidationError
+from pydantic import BaseModel, ValidationError
 
 from adlab.engine.ports import TunnelEndpoint
 from adlab.errors import ProviderError
@@ -29,7 +28,6 @@ URL_VARIABLE = "OPNSENSE_URL"
 CERTIFICATE_VARIABLE = "OPNSENSE_CERTIFICATE"
 KEY_VARIABLE = "OPNSENSE_API_KEY"
 SECRET_VARIABLE = "OPNSENSE_API_SECRET"  # noqa: S105  # a variable's name, not a secret
-PEER_VARIABLE = "OPNSENSE_STUDENT_PEER"
 REQUEST_TIMEOUT_SECONDS = 30
 HTTP_ERROR = 300  # without credentials OPNsense redirects to its login page
 
@@ -38,37 +36,24 @@ ADMIN_TABLE = "ADMIN_OPEN"
 STUDENT_TABLE = "RUN_ALLOWED"
 ADMIN_ADDRESS = "10.220.0.2"
 STUDENT_ADDRESS = "10.220.0.10"
-INSTANCE = "adlab"
 WIREGUARD_PORT = 51820
-PEER_ID = re.compile(r"[0-9a-f-]{36}")  # it becomes part of a URL
 
 
 class _Row(BaseModel):
-    """A row of any of the lists read here; each has some of the fields."""
+    """A table's entry, or an open connection; only the entry's address matters here."""
 
     ip: str = ""
-    name: str = ""
-    type: str = ""
-    public_key: str = Field(default="", alias="public-key")
 
 
 class _Rows(BaseModel):
     rows: list[_Row]
 
 
-class _Option(BaseModel):
-    selected: int = 0
+class _Tunnel(BaseModel):
+    """What WireGuard is using now; no student's key when nobody may use their address."""
 
-
-class _Peer(BaseModel):
-    """A WireGuard peer; ``servers`` offers every instance and marks the ones it belongs to."""
-
-    pubkey: str
-    servers: dict[str, _Option]
-
-
-class _PeerAnswer(BaseModel):
-    client: _Peer
+    gateway_key: str
+    student_key: str
 
 
 class _Result(BaseModel):
@@ -85,16 +70,11 @@ class OpnsenseGateway:
     """The API client of one gateway."""
 
     def __init__(
-        self,
-        url: str,
-        credentials: tuple[str, str],
-        student_peer: str,
-        connect: Callable[[], HTTPConnection],
+        self, url: str, key: str, secret: str, connect: Callable[[], HTTPConnection]
     ) -> None:
         self._host = urlsplit(url).hostname or ""
-        self._student_peer = student_peer
         self._connect = connect
-        token = b64encode(":".join(credentials).encode()).decode()
+        token = b64encode(f"{key}:{secret}".encode()).decode()
         self._headers = {
             "Authorization": f"Basic {token}",
             "Content-Type": "application/x-www-form-urlencoded",
@@ -111,11 +91,7 @@ class OpnsenseGateway:
             ProviderError: If a setting is missing or unusable.
         """
         url, certificate = _get_variable(URL_VARIABLE), _get_variable(CERTIFICATE_VARIABLE)
-        credentials = _get_variable(KEY_VARIABLE), _get_variable(SECRET_VARIABLE)
-        student_peer = _get_variable(PEER_VARIABLE)
-        if not PEER_ID.fullmatch(student_peer):
-            msg = f"{PEER_VARIABLE} must be the identifier api-access.php printed"
-            raise ProviderError(msg)
+        key, secret = _get_variable(KEY_VARIABLE), _get_variable(SECRET_VARIABLE)
         address = urlsplit(url)
         if address.scheme != "https" or not address.hostname:
             msg = f"{URL_VARIABLE} must be an https:// URL"
@@ -131,8 +107,8 @@ class OpnsenseGateway:
         context.check_hostname = False
         return cls(
             url,
-            credentials,
-            student_peer,
+            key,
+            secret,
             lambda: HTTPSConnection(host, port, timeout=REQUEST_TIMEOUT_SECONDS, context=context),
         )
 
@@ -167,12 +143,13 @@ class OpnsenseGateway:
         """
         self._shut(STUDENT_TABLE, STUDENT_ADDRESS)
         # The key first: the previous student must not get in while it is replaced.
-        self._change_student(enabled=True, public_key=public_key)
-        if public_key not in self._list_peer_keys():
+        self._change("adlab/student/authorize", {"public_key": public_key})
+        tunnel = self._show_tunnel()
+        if tunnel.student_key != public_key:
             msg = "the gateway did not take the student's key"
             raise ProviderError(msg)
         self._fill(STUDENT_TABLE, map(str, networks))
-        return TunnelEndpoint(self._find_own_key(), f"{self._host}:{WIREGUARD_PORT}")
+        return TunnelEndpoint(tunnel.gateway_key, f"{self._host}:{WIREGUARD_PORT}")
 
     def revoke(self) -> None:
         """Shut the student out: the firewall first, then the tunnel, then what was open.
@@ -181,8 +158,8 @@ class OpnsenseGateway:
             ProviderError: If the gateway cannot be reached, refuses, or a way is still open.
         """
         self._shut(STUDENT_TABLE, STUDENT_ADDRESS)
-        public_key = self._change_student(enabled=False)
-        if public_key in self._list_peer_keys():
+        self._change("adlab/student/revoke")
+        if self._show_tunnel().student_key:
             msg = "the student's tunnel is still up"
             raise ProviderError(msg)
 
@@ -212,36 +189,8 @@ class OpnsenseGateway:
         rows = self._request("GET", f"firewall/alias_util/list/{table}", _Rows).rows
         return {row.ip for row in rows}
 
-    # The student's WireGuard peer.
-
-    def _change_student(self, *, enabled: bool, public_key: str = "") -> str:
-        """Change the student's peer and apply it; return the key it has now."""
-        path = f"wireguard/client/get_client/{self._student_peer}"
-        peer = self._request("GET", path, _PeerAnswer).client
-        servers = [name for name, option in peer.servers.items() if option.selected]
-        form = {
-            "client[enabled]": "1" if enabled else "0",
-            "client[pubkey]": public_key or peer.pubkey,
-            # A request without its instances takes the peer out of them.
-            "client[servers]": ",".join(servers),
-        }
-        self._change(f"wireguard/client/set_client/{self._student_peer}", form)
-        self._change("wireguard/service/reconfigure")
-        return public_key or peer.pubkey
-
-    def _list_peer_keys(self) -> set[str]:
-        return {row.public_key for row in self._show_tunnel() if row.type == "peer"}
-
-    def _find_own_key(self) -> str:
-        own = (row for row in self._show_tunnel() if row.type == "interface")
-        key = next((row.public_key for row in own if row.name == INSTANCE), "")
-        if not key:
-            msg = f"the gateway has no running WireGuard instance named {INSTANCE}"
-            raise ProviderError(msg)
-        return key
-
-    def _show_tunnel(self) -> list[_Row]:
-        return self._request("GET", "wireguard/service/show", _Rows).rows
+    def _show_tunnel(self) -> _Tunnel:
+        return self._request("GET", "adlab/student/status", _Tunnel)
 
     # The API.
 

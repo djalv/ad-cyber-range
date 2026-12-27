@@ -57,3 +57,8 @@ it.
 - (−) Specification §13.4 ("Automating OPNsense with Ansible") is superseded by this ADR.
 - Gates: after any rerun of the scripts or an OPNsense upgrade, G2 runs again
   ([ADR-0011](./0011-mandatory-isolation-validation.md)).
+
+## Update — 2026-12-27 (plan day 38)
+
+What the engine owns is now two tables in pf's memory and the student's key, not an alias and the
+enabled flag of two rules ([ADR-0029](./0029-the-engine-opens-access-through-two-tables.md)).

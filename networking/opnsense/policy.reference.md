@@ -34,7 +34,8 @@ rules need). Evidence: [G2, day 9](../../docs/acceptance/2026-11-28-g2-day09-def
 | `VPN_NET` | network | 10.220.0.0/24: the WireGuard tunnel |
 | `VPN_ADMIN` | host | 10.220.0.2: the controller's peer, `admin-controller` |
 | `VPN_STUDENTS` | host | 10.220.0.10: the student peer |
-| `RUN_SCOPE` | network | 10.29.10.0/24, 10.29.20.0/24, 10.29.30.0/24: what students may reach in the current run |
+| `ADMIN_OPEN` | external | Empty, or 10.220.0.2 while the engine configures a run: ADMIN_PATH |
+| `RUN_ALLOWED` | external | Empty, or the segments of the run that is open to its student |
 | `ADMIN_PORTS` | port | 22, 5985, 5986: SSH and WinRM |
 
 `MGMT_NETS` names the hosts although the home LAN contains them, so the alias stays right if
@@ -82,17 +83,19 @@ peer's allowed IPs, so `VPN_ADMIN` is always the controller.
 |---|---|---|---|---|---|
 | 1 | block | IPv6, any | any → any | yes | The tunnel is IPv4-only |
 | 2 | block | any | any → the firewall itself | yes | No web UI, SSH or DNS from a peer (G2d) |
-| 3 | pass, **off by default** | TCP `ADMIN_PORTS` | `VPN_ADMIN` → `LAB_NETS` | | **ADMIN_PATH**: SSH and WinRM for configuring a run |
-| 4 | pass, **off by default** | ICMP echo | `VPN_ADMIN` → `LAB_NETS` | | ADMIN_PATH: ping |
-| 5 | pass | any | `VPN_STUDENTS` → `RUN_SCOPE` | | The student works on the run's segments |
-| 6 | block | any | any → `VPN_NET` | yes | No peer reaches another |
-| 7 | block | any | any → `MGMT_NETS` | yes | No peer reaches management through the tunnel |
-| 8 | block | any | any → any | yes | Everything else: other segments, the Internet |
+| 3 | pass | TCP `ADMIN_PORTS` | `ADMIN_OPEN` → `LAB_NETS` | | **ADMIN_PATH**: SSH and WinRM for configuring a run |
+| 4 | pass | ICMP echo | `ADMIN_OPEN` → `LAB_NETS` | | ADMIN_PATH: ping |
+| 5 | block | any | `VPN_STUDENTS` → anything but `LAB_NETS` | yes | The ceiling: no content of `RUN_ALLOWED` leads out of the lab |
+| 6 | pass | any | `VPN_STUDENTS` → `RUN_ALLOWED` | | The student works on the run's segments |
+| 7 | block | any | any → `VPN_NET` | yes | No peer reaches another |
+| 8 | block | any | any → `MGMT_NETS` | yes | No peer reaches management through the tunnel |
+| 9 | block | any | any → any | yes | Everything else: other segments, the Internet |
 
-ADMIN_PATH (rules 3 and 4) opens with [`admin-path.php`](./admin-path.php) `on` and closes with
-`off`, which also kills the controller's open connections: pf keeps the states of a disabled rule.
-Running `policy.php` again leaves ADMIN_PATH off. The engine will toggle it through the API
-(plan day 38).
+The engine fills and empties `ADMIN_OPEN` and `RUN_ALLOWED` through the API
+([ADR-0029](../../docs/adr/0029-the-engine-opens-access-through-two-tables.md)). They live in pf's
+memory only: a restart of the gateway, and running `policy.php` again, close both ways. pf keeps an
+open connection alive after its rule stops matching, so whoever closes a way also cuts its
+connections. [`admin-path.php`](./admin-path.php) `on|off|status` does it by hand for ADMIN_PATH.
 
 On the WAN: pass UDP 51820 from the WAN subnet to the WAN address, `reply-to` disabled, like the
 management rules (the peers share the WAN subnet).
@@ -121,7 +124,7 @@ On the gateway (`ssh adlab-opn "sh -s"`):
 
 ```sh
 pfctl -sr | grep ' on LAB '          # the eight rules, in order
-pfctl -sr | grep ' on wireguard '    # six rules, eight while ADMIN_PATH is on
+pfctl -sr | grep ' on wireguard '    # the nine rules, in order
 pfctl -sn | grep -c '^nat '          # 0: no outbound NAT
 ifconfig -g LAB                      # vtnet1_vlan10, vtnet1_vlan20, vtnet1_vlan30
 sockstat -4l | grep -E ':53 |:67 '   # nothing

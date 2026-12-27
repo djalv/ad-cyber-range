@@ -30,8 +30,7 @@ class FakeGateway:
 
     def __init__(self):
         self.tables = {"ADMIN_OPEN": set(), "RUN_ALLOWED": set()}
-        self.saved = {"enabled": "1", "pubkey": OLD_KEY, "servers": "server-1"}
-        self.running = dict(self.saved)  # what WireGuard uses until it is reconfigured
+        self.student_key = OLD_KEY  # the key WireGuard accepts for the student's address
         self.states = []  # the address of the peer behind each open connection
         self.stubborn = set()  # calls that say yes and do nothing
         self.status = 200
@@ -57,26 +56,16 @@ class FakeGateway:
         self.tables[name].clear()
         return {"status": "done"}
 
-    def client_get_client(self, uuid):
-        assert uuid == "peer-1"
-        servers = {"server-1": {"value": "adlab", "selected": 1}, "server-2": {"selected": 0}}
-        return {"client": {**self.saved, "name": "student", "servers": servers}}
-
-    def client_set_client(self, uuid, form):
-        assert uuid == "peer-1"
-        # Without its server in the request, OPNsense takes the peer out of the instance.
-        self.saved = {**self.saved, "servers": "", **{k[7:-1]: v for k, v in form.items()}}
-        return {"result": "saved"}
-
-    def service_reconfigure(self, form):  # noqa: ARG002
-        self.running = dict(self.saved)
+    def student_authorize(self, form):
+        self.student_key = form["public_key"]
         return {"result": "ok"}
 
-    def service_show(self):
-        rows = [{"type": "interface", "name": "adlab", "public-key": GATEWAY_KEY}]
-        if self.running["enabled"] == "1" and self.running["servers"]:
-            rows.append({"type": "peer", "public-key": self.running["pubkey"]})
-        return {"rows": rows}
+    def student_revoke(self, form):  # noqa: ARG002
+        self.student_key = ""
+        return {"result": "ok"}
+
+    def student_status(self):
+        return {"gateway_key": GATEWAY_KEY, "student_key": self.student_key}
 
     def firewall_query_states(self, form):
         rows = [{"src_addr": address} for address in self.states if address == form["searchPhrase"]]
@@ -121,7 +110,7 @@ def fake():
 
 @pytest.fixture
 def gateway(fake):
-    return OpnsenseGateway(URL, (KEY, SECRET), "peer-1", lambda: FakeConnection(fake))
+    return OpnsenseGateway(URL, KEY, SECRET, lambda: FakeConnection(fake))
 
 
 @pytest.fixture
@@ -204,7 +193,7 @@ def test_authorized_student_gets_the_runs_networks_with_their_own_key(fake, gate
     endpoint = gateway.authorize(STUDENT_KEY, RUN_NETWORKS)
 
     assert fake.tables["RUN_ALLOWED"] == OPEN
-    assert fake.running == {"enabled": "1", "pubkey": STUDENT_KEY, "servers": "server-1"}
+    assert fake.student_key == STUDENT_KEY
     assert endpoint == TunnelEndpoint(public_key=GATEWAY_KEY, address="gateway.example.test:51820")
 
 
@@ -222,7 +211,7 @@ def test_nothing_opens_before_the_new_key_is_in_use(fake, gateway):
 
     calls = [path.removeprefix("/api/") for _method, path in fake.requests]
     opened = calls.index("firewall/alias_util/add/RUN_ALLOWED")
-    assert calls.index("wireguard/service/reconfigure") < opened
+    assert calls.index("adlab/student/authorize") < opened
 
 
 def test_revoked_student_is_out_even_with_an_open_connection(fake, gateway):
@@ -232,12 +221,11 @@ def test_revoked_student_is_out_even_with_an_open_connection(fake, gateway):
     gateway.revoke()
 
     assert fake.tables["RUN_ALLOWED"] == set()
-    assert fake.running["enabled"] == "0"
-    assert fake.running["servers"] == "server-1"
+    assert fake.student_key == ""
     assert fake.states == ["10.220.0.2"]
 
 
-@pytest.mark.parametrize("call", ["flush", "kill_states", "reconfigure"])
+@pytest.mark.parametrize("call", ["flush", "kill_states", "revoke"])
 def test_revocation_that_did_not_work_is_an_error(fake, gateway, call):
     gateway.authorize(STUDENT_KEY, RUN_NETWORKS)
     fake.states = ["10.220.0.10"]
@@ -250,7 +238,7 @@ def test_revocation_that_did_not_work_is_an_error(fake, gateway, call):
 def test_student_is_out_even_if_the_tunnel_cannot_be_changed(fake, gateway, monkeypatch):
     gateway.authorize(STUDENT_KEY, RUN_NETWORKS)
     fake.states = ["10.220.0.10"]
-    monkeypatch.setattr(fake, "client_set_client", lambda *_args, **_form: {"result": "failed"})
+    monkeypatch.setattr(fake, "student_revoke", lambda **_form: {"result": "failed"})
 
     with pytest.raises(ProviderError, match="did not accept"):
         gateway.revoke()
@@ -265,6 +253,22 @@ def test_connections_of_the_previous_student_end_with_their_access(fake, gateway
     gateway.authorize(STUDENT_KEY, RUN_NETWORKS)
 
     assert fake.states == []
+
+
+def test_tunnel_that_cannot_be_read_is_not_taken_for_closed(fake, gateway, monkeypatch):
+    monkeypatch.setattr(fake, "student_status", lambda: {"result": "failed"})
+
+    with pytest.raises(ProviderError, match="unexpected answer to adlab/student/status"):
+        gateway.revoke()
+
+
+def test_key_the_gateway_did_not_take_opens_nothing(fake, gateway):
+    fake.stubborn.add("authorize")
+
+    with pytest.raises(ProviderError, match="did not take the student's key"):
+        gateway.authorize(STUDENT_KEY, RUN_NETWORKS)
+
+    assert fake.tables["RUN_ALLOWED"] == set()
 
 
 # ── the API ─────────────────────────────────────────────────────────────────────────────
@@ -291,7 +295,7 @@ def test_unreachable_gateway_is_an_error():
         raise OSError(msg)
 
     with pytest.raises(ProviderError, match="cannot reach the gateway"):
-        OpnsenseGateway(URL, (KEY, SECRET), "peer-1", fail).open_admin_path()
+        OpnsenseGateway(URL, KEY, SECRET, fail).open_admin_path()
 
 
 def test_unexpected_answer_is_an_error(fake, gateway, monkeypatch):
@@ -304,7 +308,6 @@ def test_unexpected_answer_is_an_error(fake, gateway, monkeypatch):
 SETTINGS = {
     "OPNSENSE_URL": URL,
     "OPNSENSE_CERTIFICATE": "/absent.pem",
-    "OPNSENSE_STUDENT_PEER": "0f3c1c1e-7a55-4a0a-9d59-3c1f6a1f7a10",
     "OPNSENSE_API_KEY": KEY,
     "OPNSENSE_API_SECRET": SECRET,
 }
@@ -329,7 +332,6 @@ def test_missing_settings_are_named(settings, missing):
     ("name", "value", "reason"),
     [
         ("OPNSENSE_URL", "http://gateway.example.test", "https"),
-        ("OPNSENSE_STUDENT_PEER", "../../server/get", "OPNSENSE_STUDENT_PEER"),
         ("OPNSENSE_CERTIFICATE", "/absent.pem", "certificate"),
     ],
 )

@@ -8,6 +8,11 @@ uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 ## [Unreleased]
 
 ### Added
+- `adlab vpn export RUN_ID --public-key KEY` and `adlab vpn revoke RUN_ID` (plan day 38, ADR-0029).
+  Access opens only on a run whose gates passed, and only to its own segments. Revoking it cuts the
+  open connections and checks that nothing is left. The student's private key never reaches the engine.
+- `adlab deploy` opens and closes ADMIN_PATH itself, through the OPNsense API. **The gateway needs the
+  new policy and the engine's API user**: see `networking/opnsense/README.md`.
 - Gate G2, containment (plan day 37, ADR-0028). `adlab deploy` clones a small Linux probe on each
   segment before the run's first VM exists, and one more with the other gates. Its packets expire at the
   gateway, which answers only for what its policy lets through, so nothing is scanned and nothing

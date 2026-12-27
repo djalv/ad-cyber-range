@@ -85,7 +85,7 @@ the precondition of gate G2d. Check it with `ip -br a` (no address on `vmbr1`) a
   gateway's ping and NTP; no NAT, no DNS or DHCP on the gateway
   ([policy](../networking/opnsense/policy.reference.md),
   [G2 evidence](./acceptance/2026-11-28-g2-day09-default-deny.md)).
-- **Tunnel**: since day 10, the student reaches `RUN_SCOPE` and the controller reaches SSH, WinRM
+- **Tunnel**: since day 10, the student reaches the run that is open to them and the controller reaches SSH, WinRM
   and ping on the lab only while ADMIN_PATH is open; no peer reaches the gateway, another peer,
   management or the Internet ([N-01 evidence](./acceptance/2026-11-28-n01-day10-wireguard.md)).
 
