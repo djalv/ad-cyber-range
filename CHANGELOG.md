@@ -8,6 +8,8 @@ uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 ## [Unreleased]
 
 ### Added
+- `scripts/restore-test.sh` (plan day 46) proves that the newest backup of the store can be restored: it
+  decrypts every copy in memory and compares the newest ones with the live files.
 - Study text *Local Administration in a Domain* for AD-03 Echo (`docs/learn/`, plan day 41), written
   before the lab: local accounts and groups, logon types, tokens and UAC, remote administration, why a
   shared credential removes the boundary between hosts, Windows LAPS, separate administrative accounts,
