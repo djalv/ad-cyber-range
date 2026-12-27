@@ -6,11 +6,13 @@ from dataclasses import dataclass, field
 from typing import TYPE_CHECKING, Literal, Protocol
 
 if TYPE_CHECKING:
-    from collections.abc import Collection, Mapping, Sequence
+    from collections.abc import Collection, Iterable, Mapping, Sequence
+    from datetime import datetime
     from ipaddress import IPv4Address, IPv4Network
     from pathlib import Path
 
     from adlab.engine.compiler import CompiledVm
+    from adlab.engine.installer import Change, Item
 
 
 @dataclass(frozen=True)
@@ -190,6 +192,128 @@ class TunnelEndpoint:
     address: str
 
 
+@dataclass(frozen=True)
+class ApiFacts:
+    """The provider's API, as the engine's credentials reach it.
+
+    Attributes:
+        endpoint: Its address, as ``https://HOST:PORT``.
+        certificate_end: When the certificate it showed expires.
+    """
+
+    endpoint: str
+    version: str
+    certificate_end: datetime
+
+
+@dataclass(frozen=True)
+class NodeMemory:
+    """A node's memory; ``available_mb`` is what it can still give without swapping."""
+
+    total_mb: int
+    available_mb: int
+
+
+@dataclass(frozen=True)
+class StorageSpace:
+    """A storage's size and what is left of it.
+
+    Attributes:
+        accepts_disks: Whether it is active and holds VM disks.
+    """
+
+    total_gb: float
+    free_gb: float
+    accepts_disks: bool
+
+
+@dataclass(frozen=True)
+class TemplateFacts:
+    """A template the provider can clone."""
+
+    name: str
+    node: str
+
+
+@dataclass(frozen=True)
+class HostStorage:
+    """A storage of a node.
+
+    Attributes:
+        kind: Its type, e.g. ``lvmthin``.
+    """
+
+    name: str
+    kind: str
+    space: StorageSpace
+
+
+@dataclass(frozen=True)
+class HostBridge:
+    """A virtual switch of a node, whatever it is for.
+
+    Attributes:
+        addresses: The node's own addresses on it, those in its VLANs included.
+        ports: The physical network cards plugged into it.
+    """
+
+    name: str
+    is_vlan_aware: bool
+    addresses: tuple[str, ...]
+    ports: tuple[str, ...]
+
+
+@dataclass(frozen=True)
+class HostNode:
+    """A node of a provider nobody has configured yet.
+
+    Attributes:
+        cores: Its logical CPUs; ``None`` if the credentials may not read them.
+        memory: ``None`` if the credentials may not read it.
+    """
+
+    name: str
+    is_online: bool
+    cores: int | None = None
+    memory: NodeMemory | None = None
+    storages: tuple[HostStorage, ...] = ()
+    bridges: tuple[HostBridge, ...] = ()
+
+
+@dataclass(frozen=True)
+class HostFacts:
+    """What the credentials can see of a provider.
+
+    Attributes:
+        endpoint: The API's address, as ``https://HOST:PORT``.
+        clock_offset_seconds: The provider's clock less the controller's.
+        templates: The templates it can clone, by VM ID.
+    """
+
+    endpoint: str
+    version: str
+    clock_offset_seconds: float
+    nodes: tuple[HostNode, ...]
+    pools: frozenset[str]
+    templates: Mapping[int, TemplateFacts]
+
+
+@dataclass(frozen=True)
+class Route:
+    """Where the controller sends the packets for a network."""
+
+    network: IPv4Network
+    interface: str
+
+
+@dataclass(frozen=True)
+class Uplink:
+    """The controller's way out: its own address and the router's."""
+
+    address: IPv4Address
+    router: IPv4Address
+
+
 class Log(Protocol):
     """Where an adapter writes what its tool says; it masks the run's secrets."""
 
@@ -292,3 +416,85 @@ class AccessGateway(Protocol):
 
     def revoke(self) -> None:
         """Shut the student out, open connections included."""
+
+
+class CapacitySurvey(Protocol):
+    """Measures what a node has and what is left of it, without changing it."""
+
+    def get_memory(self, node: str) -> NodeMemory:
+        """Measure a node's memory."""
+
+    def get_storage(self, node: str, storage: str) -> StorageSpace | None:
+        """Measure a storage; ``None`` if the node has none by that name."""
+
+
+class ProviderSurvey(CapacitySurvey, Protocol):
+    """Describes the provider without changing it (``adlab doctor``)."""
+
+    def get_api(self) -> ApiFacts:
+        """Describe the API the engine's credentials belong to."""
+
+    def list_rights(self) -> Mapping[str, frozenset[str]]:
+        """List what the credentials may do, by the path of what they may do it on."""
+
+    def list_templates(self) -> Mapping[int, TemplateFacts]:
+        """List the templates that exist, by VM ID."""
+
+
+class GatewaySurvey(Protocol):
+    """Asks the gateway what it lets through."""
+
+    def list_open_ways(self) -> tuple[str, ...]:
+        """Name the ways into the lab that are open now."""
+
+
+class HostDiscovery(Protocol):
+    """Describes a provider nobody has configured yet, without changing it."""
+
+    def describe_host(self) -> HostFacts:
+        """Describe its nodes and what is on them."""
+
+
+class HostAdministrator(Protocol):
+    """Makes what an installation needs on a provider, with an administrator's credentials."""
+
+    def list_items(self, users: Collection[str]) -> tuple[Item, ...]:
+        """Describe what exists; of the tokens, only those of ``users``."""
+
+    def apply(self, change: Change) -> str | None:
+        """Make one change of an approved plan; return a token's new secret, if it has one."""
+
+
+class SecretStore(Protocol):
+    """Keeps the credentials the tools read from the environment."""
+
+    def list_names(self) -> frozenset[str]:
+        """List what it holds, by name."""
+
+    def save(self, name: str, value: str) -> None:
+        """Store a secret, in place of the one by that name."""
+
+
+class ControllerSurvey(Protocol):
+    """Describes the controller: its network and its tools."""
+
+    def list_routes(self) -> tuple[Route, ...]:
+        """List its routes."""
+
+    def get_handshake_age(self) -> float | None:
+        """Tell how many seconds ago the gateway last answered its tunnel; ``None`` if never."""
+
+    def get_uplink(self) -> Uplink:
+        """Describe its way out."""
+
+    def get_gateway_address(self) -> IPv4Address:
+        """Tell where its tunnel ends."""
+
+    def resolve(self, host_name: str) -> IPv4Address:
+        """Look a name up."""
+
+    def list_resolvers(self) -> tuple[str, ...]:
+        """List the DNS servers it asks."""
+
+    def list_tools(self, names: Iterable[str]) -> Mapping[str, str | None]:
+        """Tell each tool's version: empty if it does not say, ``None`` if it is not installed."""

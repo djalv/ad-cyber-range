@@ -1,0 +1,155 @@
+# The command line, for people and for scripts
+
+## Exit codes
+
+| Code | Meaning | Examples |
+|---|---|---|
+| `0` | It did what you asked, or has nothing bad to report | a run is READY; `adlab status` with no active run |
+| `1` | It ran and found a problem | a gate failed; a deployment stopped half-way; an invalid manifest or installation file; `adlab doctor` finds the platform not ready |
+| `2` | It could not run, or refused to | an unknown run or option; `adlab next` while a session is open |
+
+After a `1` from `deploy`, `reset`, `next` or `destroy`, something may have been created: look at
+`adlab status`. After a `2` from one of them, nothing was changed.
+
+`adlab status` reports a failed run and exits with `0`, because the report itself went well. A script
+reads the run's `state`.
+
+## JSON
+
+Every command that only reads takes `--json`, and so does `adlab init --config`. The object goes to the standard output, and messages about
+errors go to the standard error, so the two never mix.
+
+| Command | Object |
+|---|---|
+| `adlab version` | `version` |
+| `adlab catalog` | `families[]`: the catalog's entry, `fits` (`true`, `false`, or `null` when nobody can tell) and `note` |
+| `adlab doctor` | `ready`, `checks[]`: `name`, `verdict`, `detail`, `mandatory`, `fix` |
+| `adlab init --config FILE` | `path`, `changed`, `previous` (where the replaced file is), `errors[]` |
+| `adlab install --plan` | `plan_id`, `installation_id`, `endpoint`, `changes[]`: `action`, `wanted`, `found`; `blockers[]`, `notes[]`, `checks[]` |
+| `adlab validate` | `valid`, `files[]`: `path`, `errors[]` |
+| `adlab plan` | `run_id`, `scenario`, `revision`, `domain`, `minutes`, `memory[]` for each node, `room`: `fits` (`null` when nobody can tell) and `note`, `vms[]` |
+| `adlab status` | `null` with no active run; otherwise `run_id`, `mode`, `scenario`, `state`, `access`, `failure`, `resumable`, `history[]`, `gates[]` |
+| `adlab logs RUN` | `run_id`, `logs[]`: `phase`, `updated_at` |
+| `adlab logs RUN PHASE` | `run_id`, `phase`, `text` |
+
+A key may be added in any version. Removing or renaming one is noted in the changelog. Times are in UTC.
+
+```bash
+adlab status --json | jq -r .state
+adlab status --json | jq -r '.gates[] | select(.verdict != "PASS") | "\(.gate) \(.id)"'
+adlab catalog --json | jq -r '.families[] | select(.fits) | .id'
+```
+
+## Describe the installation
+
+`~/.config/adlab/installation.yaml` (or `ADLAB_INSTALLATION_FILE`) names the hosts, the templates and the
+machines no run may reach. It holds no secret, so it can be versioned:
+
+```bash
+adlab init                             # asks, shows the file, and writes it if you say yes
+adlab init --config installation.yaml  # validates a file and installs it as it is, comments included
+```
+
+- With the environment loaded, `adlab init` first looks at the host and at this machine, says what it found in
+  five steps, and offers it as the default answers. It only reads. What it did not find, or may not read, has
+  no default: you have to say it. Nothing can be discovered without credentials, and then it only asks.
+- It cannot know your personal machines. Add each one that no run may ever reach.
+- The same file again changes nothing. A different one needs `--replace`, which keeps the old file beside
+  the new one, and is refused while a run is active.
+- A file is checked against `schemas/installation.schema.json`, then against what this version can do. A
+  choice that the schema names but nothing implements yet, such as `provider: aws`, is refused.
+- Errors name the place and the rule, never the value: it could be a password pasted by mistake.
+
+## Check the platform
+
+`adlab doctor` changes nothing and can run at any time. On the controller, load the environment first
+([getting started](./getting-started.md#deploy-a-run)): it asks with the engine's own credentials, so it
+sees what a deployment would see.
+
+| Check | Passes when |
+|---|---|
+| `python module: …`, `catalog` | the software is complete |
+| `installation` | the installation file is valid |
+| `proxmox api` | the API answers the engine's token at the declared address, and its certificate is trusted and valid for three more weeks |
+| `proxmox rights` | the token has what the engine needs, and nothing else |
+| `memory of NODE` | the node has the memory the file declares, and what a run may take is free |
+| `storage of NODE` | the storage takes VM disks and has 20% free, or what the installation file asks for |
+| `templates of NODE` | each declared ID is a release (`rNNN`) of the right image, on that node |
+| `tools` | Terraform, Ansible, age, WireGuard and SSH are installed, in the versions of the [support matrix](../support-matrix.md); another version is a warning |
+| `gateway api` | the gateway answers the engine's API user; it also says which ways into the lab are open |
+| `tunnel` | the gateway answered the controller's WireGuard in the last three minutes, so its UDP endpoint is reachable |
+| `routes` | the lab's networks go only into the tunnel, and no other route overlaps the lab or the VPN |
+
+`FAIL` means wrong, and `UNKNOWN` that nobody could tell. Both make the platform not ready: missing
+information is never taken as a yes. `WARN` deserves a look and blocks nothing.
+
+## Prepare the host
+
+`adlab install` makes what the platform needs on Proxmox: the pool, the roles, the two automation users with
+their tokens and permissions, and the storage of the image builds
+([what and why](./proxmox-automation-account.md)). Write the installation file first (`adlab init`), and run it
+on the controller:
+
+```bash
+adlab install --plan               # shows the plan and its id, changes nothing
+adlab install                      # shows it, asks, and applies it
+adlab install --approve PLAN_ID    # applies that plan, and refuses if the host changed since
+adlab install --user me@pam!setup  # with an administrator's API token, if the account has a second factor
+```
+
+It asks for the password of `root@pam`, uses it once and does not keep it. In a pipeline, where there is no
+terminal, it reads the password from the standard input. It is never an option of the command, which any
+process could read.
+
+| In the plan | Meaning |
+|---|---|
+| `create` | it does not exist |
+| `change` | it exists with other settings, which the next line shows |
+| `adopt` | it is right, and gets this installation's mark in its comment |
+| `by hand` | the installer cannot do it safely; the line says what to run |
+| `note:` | something it found and will not touch |
+| `blocked:` | why nothing can be applied yet |
+
+An installation that stopped half-way goes on with the same command. A finished one answers `nothing to
+change`. It exits with `1` if something is blocked or still has to be done by hand.
+
+## When a run does not fit
+
+`deploy`, `reset` and `next` measure each node first, and create or destroy nothing if the run has no room:
+
+```text
+failed: pve01: not enough memory now: the run needs 8704 MiB and the node can give 7409, 1295 MiB short
+```
+
+Stop what else uses the node, or choose a smaller family. `adlab plan` answers the same question at any time
+("Room now"). What each family takes is in [capacity](../capacity.md), and the rule in
+[ADR-0033](../adr/0033-a-run-is-admitted-against-what-is-free-now.md).
+
+## Switch to the next exercise
+
+```bash
+adlab next --mode guided                      # the first untrained family of the catalog
+adlab next --mode blind --variant default     # one drawn among the untrained, without its name
+adlab next --mode blind --destroy <run-id>    # also when the active run is not FINISHED
+```
+
+It never destroys a run that is not FINISHED unless you name it, and it chooses the next family, and
+checks that it fits, before destroying anything
+([ADR-0032](../adr/0032-next-draws-from-the-untrained-families.md)).
+
+## When a deployment stops
+
+1. `adlab status` names the step that stopped, says why, and gives the commands that can follow.
+2. `adlab logs <run-id>` lists the logs, the last one written at the end. `adlab logs <run-id> <phase>`
+   shows one. Passwords were masked when it was written.
+3. Then choose:
+
+| What you see | Do |
+|---|---|
+| `FAILED`, and the cause is outside the run: a host that did not answer, a full disk, a playbook you have fixed | `adlab deploy --resume <run-id>`: it goes on from the last finished phase and judges every gate again |
+| `FAILED`, and the run itself is wrong: a VM changed by hand, another variant or revision wanted | `adlab destroy <run-id>`, or `adlab reset <run-id>` to deploy the same exercise again |
+| `FAILED` while it was being destroyed | `adlab destroy <run-id>` again |
+| `QUARANTINED` | close the way out of the lab that the gate found, then `adlab destroy <run-id>`: a quarantined run is never resumed |
+
+In the blind and exam modes, `adlab status` says only which step stopped, by its number. The logs name
+the family's phases and machines, so `adlab logs` asks for `--reveal`.

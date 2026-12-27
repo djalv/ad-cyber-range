@@ -112,6 +112,17 @@ class OpnsenseGateway:
             lambda: HTTPSConnection(host, port, timeout=REQUEST_TIMEOUT_SECONDS, context=context),
         )
 
+    def list_open_ways(self) -> tuple[str, ...]:
+        """Name the tables that let something into the lab now.
+
+        Returns:
+            The tables that are not empty.
+
+        Raises:
+            ProviderError: If the gateway cannot be reached or refuses.
+        """
+        return tuple(name for name in (ADMIN_TABLE, STUDENT_TABLE) if self._list_table(name))
+
     def open_admin_path(self) -> None:
         """Let the controller reach SSH, WinRM and ping in the lab.
 

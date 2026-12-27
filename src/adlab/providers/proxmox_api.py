@@ -7,10 +7,13 @@ certificates are always verified.
 
 from __future__ import annotations
 
+import ssl
 import time
+from datetime import UTC, datetime
+from email.utils import parsedate_to_datetime
 from http.client import HTTPException, HTTPSConnection
-from typing import TYPE_CHECKING, TypeVar
-from urllib.parse import urlencode, urlsplit
+from typing import TYPE_CHECKING, TypeVar, cast
+from urllib.parse import quote, urlencode, urlsplit
 
 from pydantic import BaseModel, Field, TypeAdapter, ValidationError
 
@@ -61,8 +64,10 @@ class VmResource(BaseModel):
 
     id: str
     node: str
+    name: str = ""
     status: str = ""
     tags: str | None = None
+    template: bool = False
 
     @property
     def vm_id(self) -> int:
@@ -89,6 +94,43 @@ class NetworkInterface(BaseModel):
     bridge_ports: str | None = None
 
 
+class NodeMemoryStatus(BaseModel):
+    """A node's memory, in bytes; ``available`` counts what the system can take back."""
+
+    total: int
+    available: int
+
+
+class NodeStorage(BaseModel):
+    """A storage as one node sees it, in bytes."""
+
+    storage: str
+    content: str = ""
+    active: bool = False
+    enabled: bool = False
+    total: int = 0
+    avail: int = 0
+
+    @property
+    def holds_disks(self) -> bool:
+        """Whether it takes the disks of VMs."""
+        return "images" in self.content.split(",")
+
+
+class _Version(BaseModel):
+    version: str
+
+
+class _NodeStatus(BaseModel):
+    memory: NodeMemoryStatus
+
+
+class _Ticket(BaseModel):
+    ticket: str
+    csrf_token: str = Field(default="", alias="CSRFPreventionToken")
+    needs_second_factor: bool = Field(default=False, alias="NeedTFA")
+
+
 class _Storage(BaseModel):
     storage: str
     node: str
@@ -96,7 +138,11 @@ class _Storage(BaseModel):
 
 
 class ProxmoxApi:
-    """A Proxmox API client for one endpoint and token."""
+    """A Proxmox API client for one endpoint and token.
+
+    Attributes:
+        endpoint: The API's address, as ``https://HOST:PORT``.
+    """
 
     def __init__(
         self, endpoint: str, token: str, connect: Callable[[], HTTPConnection] | None = None
@@ -107,10 +153,181 @@ class ProxmoxApi:
             raise ProviderError(msg)
         host, port = url.hostname, url.port
         self._host = host
+        self.endpoint = f"https://{host}:{port}" if port else f"https://{host}"
         self._headers = {"Authorization": f"PVEAPIToken={token}"}
         self._connect = connect or (
             lambda: HTTPSConnection(host, port, timeout=REQUEST_TIMEOUT_SECONDS)
         )
+
+    @classmethod
+    def sign_in(
+        cls,
+        endpoint: str,
+        user: str,
+        secret: str,
+        connect: Callable[[], HTTPConnection] | None = None,
+    ) -> ProxmoxApi:
+        """Open the API with an administrator's credentials, for the installer.
+
+        Args:
+            endpoint: The API's address.
+            user: An account such as ``root@pam``, or an API token as ``USER@REALM!TOKEN``.
+            secret: Its password, or the token's secret. A password is exchanged for a ticket that
+                Proxmox forgets after two hours, and is not kept.
+            connect: Opens a connection; over HTTPS if omitted.
+
+        Returns:
+            The client.
+
+        Raises:
+            ProviderError: If the API cannot be reached or does not accept them.
+        """
+        api = cls(endpoint, f"{user}={secret}", connect)
+        if "!" in user:
+            return api
+        api._headers = {}
+        form = {"username": user, "password": secret}
+        data = api._request("POST", "/access/ticket", form)
+        ticket = _parse(TypeAdapter(_Ticket), data)
+        if ticket.needs_second_factor:
+            msg = f"{user} has a second factor: give an API token of an administrator instead"
+            raise ProviderError(msg)
+        api._headers = {
+            "Cookie": f"PVEAuthCookie={quote(ticket.ticket, safe='')}",
+            "CSRFPreventionToken": ticket.csrf_token,
+        }
+        return api
+
+    def read(self, path: str) -> object:
+        """Read a resource, whatever it is: discovery has no use for the other methods.
+
+        Args:
+            path: The resource, e.g. ``/nodes``.
+
+        Returns:
+            Its data.
+
+        Raises:
+            ProviderError: If the API cannot be reached or refuses.
+        """
+        return self._request("GET", path)
+
+    def write(self, method: str, path: str, form: dict[str, str]) -> object:
+        """Change a resource, whatever it is: only the installer has a use for it.
+
+        Args:
+            method: ``POST`` to create, ``PUT`` to change.
+            path: The resource.
+            form: Its new settings.
+
+        Returns:
+            What the API answers.
+
+        Raises:
+            ProviderError: If the API cannot be reached or refuses.
+        """
+        return self._request(method, path, form)
+
+    def get_time(self) -> datetime:
+        """Read the host's clock, which every answer carries.
+
+        Returns:
+            The time, to the second.
+
+        Raises:
+            ProviderError: If the API cannot be reached.
+        """
+        try:
+            connection = self._connect()
+            try:
+                connection.request("GET", "/api2/json/version", None, self._headers)
+                response = connection.getresponse()
+                date = response.getheader("Date") or ""
+                response.read()
+            finally:
+                connection.close()
+            return parsedate_to_datetime(date)
+        except (OSError, HTTPException) as exc:
+            msg = f"cannot reach the Proxmox API at {self._host}: {exc}"
+            raise ProviderError(msg) from exc
+        except ValueError as exc:
+            raise ProviderError(UNEXPECTED_ANSWER) from exc
+
+    def get_version(self) -> str:
+        """Read the version of Proxmox VE.
+
+        Returns:
+            The version, e.g. ``9.3.1``.
+
+        Raises:
+            ProviderError: If the API cannot be reached or refuses.
+        """
+        return _parse(TypeAdapter(_Version), self._request("GET", "/version")).version
+
+    def get_certificate_end(self) -> datetime:
+        """Read when the API's certificate expires.
+
+        Returns:
+            The time, in UTC.
+
+        Raises:
+            ProviderError: If the API cannot be reached, or its certificate is not trusted.
+        """
+        connection = self._connect()
+        try:
+            connection.connect()
+            certificate = cast("ssl.SSLSocket", connection.sock).getpeercert() or {}
+        except (OSError, HTTPException) as exc:
+            msg = f"cannot reach the Proxmox API at {self._host}: {exc}"
+            raise ProviderError(msg) from exc
+        finally:
+            connection.close()
+        end = ssl.cert_time_to_seconds(str(certificate["notAfter"]))
+        return datetime.fromtimestamp(end, UTC)
+
+    def list_rights(self) -> dict[str, frozenset[str]]:
+        """List the token's privileges.
+
+        Returns:
+            The privileges, by path; a path without any is left out by Proxmox.
+
+        Raises:
+            ProviderError: If the API cannot be reached or refuses.
+        """
+        data = self._request("GET", "/access/permissions")
+        # Each value only says whether the privilege also covers what is below the path.
+        rights = _parse(TypeAdapter(dict[str, dict[str, int]]), data)
+        return {path: frozenset(held) for path, held in rights.items()}
+
+    def get_node_memory(self, node: str) -> NodeMemoryStatus:
+        """Read a node's memory.
+
+        Args:
+            node: The node's name.
+
+        Returns:
+            The memory.
+
+        Raises:
+            ProviderError: If the API cannot be reached, or the token lacks Sys.Audit on the node.
+        """
+        data = self._request("GET", f"/nodes/{node}/status")
+        return _parse(TypeAdapter(_NodeStatus), data).memory
+
+    def list_storages(self, node: str) -> list[NodeStorage]:
+        """List a node's storages.
+
+        Args:
+            node: The node's name.
+
+        Returns:
+            The storages the token can see.
+
+        Raises:
+            ProviderError: If the API cannot be reached or refuses.
+        """
+        data = self._request("GET", f"/nodes/{node}/storage")
+        return _parse(TypeAdapter(list[NodeStorage]), data)
 
     def get_vm_config(self, node: str, vm_id: int) -> VmConfig:
         """Read the configuration a VM is running with.

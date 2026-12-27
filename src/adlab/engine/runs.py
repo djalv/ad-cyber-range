@@ -18,15 +18,23 @@ from contextlib import contextmanager
 from datetime import UTC, datetime
 from typing import TYPE_CHECKING, Literal
 
-from pydantic import AwareDatetime, BaseModel, ConfigDict, Field, model_validator
+from pydantic import (
+    AwareDatetime,
+    BaseModel,
+    ConfigDict,
+    Field,
+    ValidationError,
+    model_validator,
+)
 
-from adlab.engine.states import RESUMABLE_STATES, RunState, can_transition
+from adlab.engine.capacity import Reservation
+from adlab.engine.states import RESUMABLE_STATES, RunState, access_allowed, can_transition
 from adlab.errors import InvalidTransitionError, RunError, RunLockedError
 from adlab.models import Mode, Placement
 from adlab.models.family import HARDENED_VARIANT
 
 if TYPE_CHECKING:
-    from collections.abc import Callable, Iterator
+    from collections.abc import Callable, Iterator, Mapping
     from pathlib import Path
 
     from adlab.models import ScenarioManifest
@@ -62,6 +70,8 @@ class RunRecord(BaseModel):
     Attributes:
         resources: Provider references of what the run owns, e.g. ``qemu/1001``.
         completed_phases: Configuration phases already applied, which a resumed deployment skips.
+        access_open: Whether the student may be able to get in, as the engine last left the gateway.
+        reservations: What the run holds on each node until it is DESTROYED.
     """
 
     # Validation errors reach the operator's screen; quoting the record would show the seed.
@@ -79,6 +89,8 @@ class RunRecord(BaseModel):
     history: tuple[PhaseEntry, ...] = Field(min_length=1)
     resources: tuple[str, ...] = ()
     completed_phases: tuple[str, ...] = ()
+    access_open: bool = False
+    reservations: tuple[Reservation, ...] = ()
 
     @model_validator(mode="after")
     def _state_ends_history(self) -> RunRecord:
@@ -96,15 +108,20 @@ class RunRecord(BaseModel):
             entered.pop()  # what matters is the state the failure interrupted
         return bool(entered) and entered[-1] in RESUMABLE_STATES
 
+    @property
+    def activated_at(self) -> datetime | None:
+        """When the student first got in, which starts the engagement; ``None`` if never."""
+        return next((entry.at for entry in self.history if entry.state is RunState.ACTIVE), None)
+
 
 class RunEvent(BaseModel):
     """One line of ``events.jsonl``."""
 
-    model_config = ConfigDict(frozen=True)
+    model_config = ConfigDict(frozen=True, populate_by_name=True)
 
     at: AwareDatetime
-    source: RunState | None = Field(serialization_alias="from")
-    target: RunState = Field(serialization_alias="to")
+    source: RunState | None = Field(alias="from")
+    target: RunState = Field(alias="to")
     detail: str
 
 
@@ -143,6 +160,8 @@ class RunRegistry:
         if record.run_id != run_id:
             msg = f"{path}: the record belongs to run '{record.run_id}'"
             raise RunError(msg)
+        if "access_open" not in record.model_fields_set:
+            return record.model_copy(update={"access_open": _may_be_open(record)})
         return record
 
     def find_active(self) -> RunRecord | None:
@@ -156,11 +175,39 @@ class RunRegistry:
         Raises:
             RunError: If a record is unusable: it could be the active run.
         """
-        for path in sorted(self.root.glob(f"*/{RECORD_FILE}")):
-            record = self.get(path.parent.name)
-            if record.state is not RunState.DESTROYED:
-                return record
-        return None
+        return next((run for run in self.list_runs() if run.state is not RunState.DESTROYED), None)
+
+    def list_runs(self) -> tuple[RunRecord, ...]:
+        """Read every run's record, the destroyed ones included.
+
+        Returns:
+            The records, in the order of their ids.
+
+        Raises:
+            RunError: If a record is unusable.
+        """
+        paths = sorted(self.root.glob(f"*/{RECORD_FILE}"))
+        return tuple(self.get(path.parent.name) for path in paths)
+
+    def explain_stop(self, record: RunRecord) -> str:
+        """Say why a run is FAILED or QUARANTINED, from its event log.
+
+        Args:
+            record: The run.
+
+        Returns:
+            The step and the reason; empty if the run did not stop, or if the log does not say.
+        """
+        if record.state not in {RunState.FAILED, RunState.QUARANTINED}:
+            return ""
+        path = _run_dir(self.root, record.run_id) / EVENTS_FILE
+        try:
+            lines = path.read_bytes().splitlines()
+            events = [RunEvent.model_validate_json(line) for line in lines]
+        except (OSError, ValidationError):
+            return ""  # the record is the authority; the log only adds to it
+        stopped_at = record.history[-1].at
+        return next((event.detail for event in events if event.at == stopped_at), "")
 
     def next_run_id(self, installation_id: str) -> str:
         """Choose the id of the installation's next run.
@@ -211,7 +258,11 @@ class RunWriter:
         self._now = now
 
     def create(
-        self, run_id: str, manifest: ScenarioManifest, variant: str = HARDENED_VARIANT
+        self,
+        run_id: str,
+        manifest: ScenarioManifest,
+        variant: str = HARDENED_VARIANT,
+        reservations: tuple[Reservation, ...] = (),
     ) -> RunRecord:
         """Register a new run in PLANNED.
 
@@ -219,6 +270,7 @@ class RunWriter:
             run_id: Identifier of the new run.
             manifest: The scenario manifest the run comes from, with the run's own seed and mode.
             variant: The exercise variant; the safe one unless another is chosen (ADR-0025).
+            reservations: What was set aside for it on each node.
 
         Returns:
             The persisted record.
@@ -244,8 +296,13 @@ class RunWriter:
             variant=variant,
             state=entry.state,
             history=(entry,),
+            reservations=reservations,
         )
-        event = RunEvent(at=entry.at, source=None, target=entry.state, detail="")
+        held = [
+            f"reserved {held.memory_mb} MiB and {held.disk_gb:g} GiB on {held.before.node}"
+            for held in reservations
+        ]
+        event = RunEvent(at=entry.at, source=None, target=entry.state, detail="; ".join(held))
         _persist(run_dir, record, event)
         return record
 
@@ -313,12 +370,37 @@ class RunWriter:
         completed = (*current.completed_phases, phase)
         return self._annotate(run_id, {"completed_phases": completed}, f"phase {phase} completed")
 
-    def _annotate(self, run_id: str, update: dict[str, tuple[str, ...]], detail: str) -> RunRecord:
+    def record_access(self, run_id: str, *, is_open: bool) -> RunRecord:
+        """Record whether the student may be able to get in.
+
+        Args:
+            run_id: The run's identifier.
+            is_open: False only once the gateway has confirmed it.
+
+        Returns:
+            The persisted record.
+
+        Raises:
+            RunError: If the run is unknown, its record is unusable or the write fails.
+        """
+        current = self._registry.get(run_id)
+        if current.access_open is is_open:
+            return current
+        detail = f"access {'open' if is_open else 'closed'}"
+        return self._annotate(run_id, {"access_open": is_open}, detail)
+
+    def _annotate(self, run_id: str, update: Mapping[str, object], detail: str) -> RunRecord:
         current = self._registry.get(run_id)
         record = current.model_copy(update=update)
         event = RunEvent(at=self._now(), source=current.state, target=current.state, detail=detail)
         _persist(_run_dir(self._registry.root, run_id), record, event)
         return record
+
+
+def _may_be_open(record: RunRecord) -> bool:
+    # fail-closed (ADR-0012): a record from before the engine wrote the access down says nothing.
+    entered = access_allowed(record.state) or record.activated_at is not None
+    return entered and record.state is not RunState.DESTROYED
 
 
 def _run_dir(root: Path, run_id: str) -> Path:

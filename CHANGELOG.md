@@ -14,6 +14,35 @@ uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   is the maintainer's to write.
 - The run reaches a member under Windows LAPS as the domain's Administrator (ADR-0031), so it can still
   be resumed and judged.
+- A new OPNsense gateway comes up from the official image with no default credential and nothing typed by
+  hand (plan day 51): `scripts/opnsense-image.sh` verifies the image, `networking/opnsense/build_media.py`
+  makes a CD with new credentials, `first_boot.py` has it imported, and `terraform/stacks/gateway` holds the VM.
+- `adlab install` prepares a Proxmox host from an approved plan (plan day 50, ADR-0034): pool, roles, users,
+  tokens, permissions and build storage. `--plan` only shows it, `--approve PLAN_ID` is refused if the host
+  changed since. It never deletes, adopts what was made by hand, and a second run changes nothing.
+- `scripts/lab-bridge.sh` creates the lab's bridge on the host behind a rollback timer.
+- `scripts/adlab-secrets.sh`, the controller's secret store, is now in the repository.
+- `adlab init` looks at the Proxmox host and at the controller before it asks, and offers what it found as the
+  default answers (plan day 49): version, nodes, CPU, memory, storages, bridges, pools, the newest release of
+  each image, address conflicts, DNS, clocks and tools. It only reads, and what it did not find has no default.
+- `adlab doctor` checks the controller's tools and their versions.
+- A run is admitted against the memory and storage each node has free **now** (plan day 48, ADR-0033), and
+  the refusal names the node, the resource and the amount. What a run holds is in its record until it is
+  destroyed. `resources.storage_policy` sets how much each disk may grow and what must stay free.
+  **`adlab deploy` now needs the `Sys.Audit` grant** of `docs/guides/proxmox-automation-account.md`.
+- `adlab doctor` checks the platform, not only the software (plan day 47): the Proxmox API and its
+  certificate, the token's rights, each node's memory, storage and templates, the gateway's API, the
+  controller's tunnel and its routes. It changes nothing. What nobody can tell is `UNKNOWN`, which makes the
+  platform not ready.
+- `adlab init` writes the installation file from questions, or from a file with `--config`. It validates
+  it, never quotes a value in an error, keeps the file it replaces and refuses while a run is active.
+- `adlab next` (plan day 45, ADR-0032): destroys the finished run and deploys a family nobody has trained
+  here, drawn at random in the modes that hide it. It never destroys an unfinished run it was not given.
+- `adlab logs RUN [PHASE]`, and an `adlab status` that shows the student's access, the time left, why a
+  run stopped and the commands that can follow.
+- `adlab catalog` tells which families fit this installation.
+- `--json` on every command that only reads. Exit codes, keys and the way out of a failure are in the new
+  guide `docs/guides/command-line.md`.
 - Gates G4 and G5 (plan day 40, ADR-0030), and with them the state READY: `adlab deploy` now ends with a
   run that can be opened to its student. Each family checks its own exercise with a playbook
   (`gate_ad01.yml`); the engine checks that the briefing and the contract hold no secret and describe
@@ -23,6 +52,8 @@ uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   open connections and checks that nothing is left. The student's private key never reaches the engine.
 - `adlab deploy` opens and closes ADMIN_PATH itself, through the OPNsense API. **The gateway needs the
   new policy and the engine's API user**: see `networking/opnsense/README.md`.
+- `scripts/restore-test.sh` (plan day 46) proves that the newest backup of the store can be restored: it
+  decrypts every copy in memory and compares the newest ones with the live files.
 - Study text *Local Administration in a Domain* for AD-03 Echo (`docs/learn/`, plan day 41), written
   before the lab: local accounts and groups, logon types, tokens and UAC, remote administration, why a
   shared credential removes the boundary between hosts, Windows LAPS, separate administrative accounts,
@@ -287,6 +318,14 @@ uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   copied per node with node-coded IDs (91xx on `pve02`), and the RAM budget is counted per node.
 
 ### Changed
+- **The whole installation file is checked, and a choice this version does not support is refused**:
+  another provider, topology, VPN, firewall, run network or storage, remote access, Internet egress. They
+  were accepted and ignored.
+- `adlab doctor` exits with 1 on a machine without an installation file.
+- A family that was piloted and released is `validated` in the catalog, no longer `stable`; it can also be
+  `awaiting regression` or `retired`, as the specification names them.
+- `adlab` writes its error messages to the standard error, and a failure names the command that shows its
+  log instead of a path.
 - AD-01's intranet site takes only integrated Windows authentication, with the pool's managed account
   decrypting the Kerberos tickets; it used to answer anyone.
 - The weekly backup includes the controller's installation file (`docs/guides/backups.md`).
@@ -348,6 +387,8 @@ uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   follow.
 
 ### Fixed
+- A deployment that failed in the blind or exam mode named the phase and the machines, which gives the
+  family away. Now only the log does.
 - The gateway let the lab send packets to the parts of 10.29.0.0/16 that no segment uses, and those
   left through the WAN towards the home router. `LAB_NETS` now lists the real segments only. Run
   `policy.php` again on the gateway to apply it.

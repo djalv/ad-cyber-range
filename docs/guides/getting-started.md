@@ -28,12 +28,15 @@ pip install -e ".[dev]"
 
 ```bash
 adlab version
-adlab doctor                  # checks dependencies and loads the catalog, changing nothing
-adlab catalog                 # lists the 32 families
+adlab doctor                  # checks the software and the platform, changing nothing
+adlab catalog                 # lists the 32 families, and which fit this installation
 adlab catalog --level advanced
 adlab validate                # validates every manifest.yaml and family.yaml (same as make validate)
 make test                     # tests with the coverage floor
 ```
+
+Without an installation file `adlab doctor` checks only the software, says so and exits with 1. That is
+the expected result on a machine that only develops.
 
 ### Plan a run
 
@@ -41,13 +44,13 @@ make test                     # tests with the coverage floor
 missing when it does not fit. It creates nothing. Describe your nodes first:
 
 ```bash
-mkdir -p ~/.config/adlab
-cp schemas/installation.example.yaml ~/.config/adlab/installation.yaml   # then set your own values
+adlab init                    # looks at the host, asks what it cannot know, then writes the file
 adlab plan AD-01 --placement single
 adlab plan AD-01 --out DIR    # also writes run.auto.tfvars.json and inventory.yml to DIR
 ```
 
-`ADLAB_INSTALLATION_FILE` points at another installation file. The file holds no secret. Fill in
+The file is `~/.config/adlab/installation.yaml`, or `ADLAB_INSTALLATION_FILE`. It holds no secret, and
+`adlab init --config FILE` installs one you wrote or versioned. Fill in
 `network.protected` with care: it lists the machines that no run may ever reach, and gate G2 tries
 exactly those.
 
@@ -68,8 +71,9 @@ adlab destroy <run-id>                    # delete its VMs, check that none is l
 
 It starts by trying the lab's boundary from every segment, before any VM exists, and ends in
 READY after gates G0 to G5 pass (`adlab status` shows the verdicts). A boundary with a way out
-quarantines the run: close it, destroy the run and deploy again. What each phase said is in
-`~/.local/share/adlab/runs/<run-id>/logs/`. `adlab destroy` works from any state and needs no admin
+quarantines the run: close it, destroy the run and deploy again. `adlab logs <run-id>` shows what each
+phase said, and [the command line](./command-line.md#when-a-deployment-stops) explains what to do after
+a failure. `adlab destroy` works from any state and needs no admin
 path; what it reports and does not delete is explained in
 [left-over VMs and disks](./proxmox-automation-account.md#left-over-vms-and-disks).
 

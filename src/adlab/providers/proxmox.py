@@ -196,6 +196,18 @@ class ProxmoxProvisioner(Terraform):
         return config
 
 
+def build_api() -> ProxmoxApi:
+    """Build the API's client from the variables the Terraform provider reads.
+
+    Returns:
+        The client.
+
+    Raises:
+        ProviderError: If a variable is missing or the endpoint is not HTTPS.
+    """
+    return ProxmoxApi(_get_variable(ENDPOINT_VARIABLE), _get_variable(TOKEN_VARIABLE))
+
+
 def _describe_vm(vm: VmResource, config: VmConfig) -> VmFacts:
     nics = sorted(name for name in config if NIC.fullmatch(name))
     return VmFacts(

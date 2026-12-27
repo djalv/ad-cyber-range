@@ -7,42 +7,102 @@ import-linter, see ``pyproject.toml``).
 """
 
 from adlab.engine.compiler import CompiledRun
+from adlab.engine.installer import Change
+from adlab.preflight import Check
 from adlab.service.access import export_access, revoke_access
-from adlab.service.catalog import list_families
-from adlab.service.deployments import (
-    DeployedRun,
-    DeploymentRequest,
-    deploy_run,
-    reset_run,
-    resume_run,
+from adlab.service.admission import Fit, check_room
+from adlab.service.catalog import check_fit, list_families
+from adlab.service.configuration import (
+    STUDENT_TUNNEL,
+    InstallationAnswers,
+    InstallationResult,
+    ProtectedMachine,
+    draft_configuration,
+    install_configuration,
+    require_replaceable,
+    save_configuration,
 )
+from adlab.service.deployments import DeployedRun, deploy_run, reset_run, resume_run
 from adlab.service.destructions import DestroyedRun, destroy_run
 from adlab.service.environment import check_environment, environment_ready
 from adlab.service.identities import IdentitiesResult, write_identities
+from adlab.service.installer import (
+    InstallationPlan,
+    InstallerTools,
+    apply_installation,
+    open_installer,
+    plan_installation,
+)
 from adlab.service.manifests import validate_manifests
 from adlab.service.plans import plan_run
-from adlab.service.runs import RunStatus, find_run_status
+from adlab.service.requests import DeploymentRequest
+from adlab.service.run_logs import RunLog, list_run_logs, read_run_log
+from adlab.service.runs import RunStatus, StudentAccess, find_run_status
+from adlab.service.switches import next_run
+from adlab.service.wizard import (
+    Proposal,
+    Step,
+    choose_access,
+    choose_network,
+    choose_node,
+    choose_provider,
+    choose_resources,
+    propose_installation,
+)
 from adlab.validation.gates import GateResult
+from adlab.validation.manifest_check import ManifestResult
 
 __all__ = [
+    "STUDENT_TUNNEL",
+    "Change",
+    "Check",
     "CompiledRun",
     "DeployedRun",
     "DeploymentRequest",
     "DestroyedRun",
+    "Fit",
     "GateResult",
     "IdentitiesResult",
+    "InstallationAnswers",
+    "InstallationPlan",
+    "InstallationResult",
+    "InstallerTools",
+    "ManifestResult",
+    "Proposal",
+    "ProtectedMachine",
+    "RunLog",
     "RunStatus",
+    "Step",
+    "StudentAccess",
+    "apply_installation",
     "check_environment",
+    "check_fit",
+    "check_room",
+    "choose_access",
+    "choose_network",
+    "choose_node",
+    "choose_provider",
+    "choose_resources",
     "deploy_run",
     "destroy_run",
+    "draft_configuration",
     "environment_ready",
     "export_access",
     "find_run_status",
+    "install_configuration",
     "list_families",
+    "list_run_logs",
+    "next_run",
+    "open_installer",
+    "plan_installation",
     "plan_run",
+    "propose_installation",
+    "read_run_log",
+    "require_replaceable",
     "reset_run",
     "resume_run",
     "revoke_access",
+    "save_configuration",
     "validate_manifests",
     "write_identities",
 ]

@@ -43,3 +43,6 @@ The format is inspired by [MADR](https://adr.github.io/madr/). To add a decision
 | [0029](./0029-the-engine-opens-access-through-two-tables.md) | The engine opens access by filling two firewall tables | Accepted |
 | [0030](./0030-a-family-checks-its-own-exercise.md) | A family checks its own exercise with a playbook | Accepted |
 | [0031](./0031-a-member-under-laps-is-administered-by-the-domain.md) | A member under Windows LAPS is administered by the domain | Accepted |
+| [0032](./0032-next-draws-from-the-untrained-families.md) | `adlab next` draws from the untrained families | Accepted |
+| [0033](./0033-a-run-is-admitted-against-what-is-free-now.md) | A run is admitted against what is free now | Accepted |
+| [0034](./0034-the-installer-applies-an-approved-plan.md) | The installer applies only a plan somebody approved | Accepted |

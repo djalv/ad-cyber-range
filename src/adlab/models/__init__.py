@@ -4,6 +4,7 @@ This is the lowest layer: it imports nothing else from ``adlab`` except the shar
 """
 
 from adlab.models.catalog import Catalog, Family, FamilyStatus
+from adlab.models.engagement import Engagement
 from adlab.models.family import (
     HARDENED_VARIANT,
     FamilyDefinition,
@@ -32,6 +33,7 @@ __all__ = [
     "Assessment",
     "Catalog",
     "Egress",
+    "Engagement",
     "Family",
     "FamilyDefinition",
     "FamilyStatus",

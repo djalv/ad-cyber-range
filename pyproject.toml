@@ -126,6 +126,8 @@ ignore = [
 "src/adlab/networking/**" = ["TID251"]
 "src/adlab/discovery/**" = ["TID251"]
 "src/adlab/telemetry/**" = ["TID251"]
+# Programs that build the permanent gateway, run by hand: they start tools and report on stdout.
+"networking/**" = ["T201", "TID251"]
 # Tests: plain asserts, literal expectations and descriptive names instead of docstrings.
 "tests/**" = ["S101", "PLR2004", "D", "ANN", "SLF001", "TID251"]
 # Generators (tools/README.md): command-line programs that report progress on stdout, and the

@@ -64,3 +64,93 @@ def test_error_never_quotes_the_document(valid_installation):
 
     assert "a-pasted-token" not in str(caught.value)
     assert json.dumps("ram_gb").strip('"') in str(caught.value)
+
+
+# What this version cannot do must not look accepted (spec §13.6).
+@pytest.mark.parametrize(
+    ("section", "choice", "value"),
+    [
+        ("deployment", "provider", "aws"),
+        ("deployment", "topology", "cluster"),
+        ("network", "access", "remote"),
+        ("network", "vpn", {"backend": "tailscale"}),
+        ("network", "firewall", {"backend": "opnsense", "mode": "existing"}),
+        ("network", "run_pool", "10.30.0.0/16"),
+        ("network", "default_policy", "allow"),
+        ("network", "internet_egress", True),
+        ("security", "containment_validation", "skip"),
+        ("security", "fail_closed", False),
+    ],
+)
+def test_choice_this_version_does_not_support_is_rejected(
+    valid_installation, section, choice, value
+):
+    valid_installation[section][choice] = value
+
+    with pytest.raises(ValidationError, match=choice):
+        Installation.model_validate(valid_installation)
+
+
+@pytest.mark.parametrize(
+    "endpoint",
+    [
+        "http://pve01.example.test:8006",
+        "https://root:a-password@pve01.example.test:8006",
+        "https://pve01.example.test:8006/?token=a-secret",
+        "https://:8006",
+        "https://pve01.example.test:a-password",
+        "pve01.example.test",
+    ],
+)
+def test_endpoint_is_an_https_address_and_nothing_else(valid_installation, endpoint):
+    valid_installation["deployment"]["targets"][0]["endpoint"] = endpoint
+
+    with pytest.raises(ValidationError, match="endpoint") as caught:
+        Installation.model_validate(valid_installation)
+
+    assert "secret" not in str(caught.value)
+    assert "a-password" not in str(caught.value)
+
+
+@pytest.mark.parametrize(
+    "change",
+    [
+        {"credentials_ref": "a-pasted-token"},
+        {"storage": "another-pool"},
+        {"node": "pve02"},
+        {"id": "Not An Id"},
+    ],
+)
+def test_target_the_engine_cannot_use_is_rejected(valid_installation, change):
+    valid_installation["deployment"]["targets"][0].update(change)
+
+    with pytest.raises(ValidationError, match=r"targets|node"):
+        Installation.model_validate(valid_installation)
+
+
+def test_two_targets_are_rejected(valid_installation):
+    valid_installation["deployment"]["targets"] *= 2
+
+    with pytest.raises(ValidationError, match="targets"):
+        Installation.model_validate(valid_installation)
+
+
+def test_machine_to_protect_is_outside_the_lab(valid_installation):
+    valid_installation["network"]["protected"][0]["address"] = "10.29.10.7"
+
+    with pytest.raises(ValidationError, match="protected"):
+        Installation.model_validate(valid_installation)
+
+
+def test_storage_policy_has_measured_defaults(valid_installation):
+    policy = Installation.model_validate(valid_installation).resources.storage_policy
+
+    assert (policy.growth_gb, policy.min_free_percent) == (9, 20)
+
+
+@pytest.mark.parametrize("policy", [{"growth_gb": 0}, {"min_free_percent": 5}, {"typo": 1}])
+def test_storage_policy_that_protects_nothing_is_rejected(valid_installation, policy):
+    valid_installation["resources"]["storage_policy"] = policy
+
+    with pytest.raises(ValidationError, match="storage_policy"):
+        Installation.model_validate(valid_installation)

@@ -16,6 +16,23 @@ if TYPE_CHECKING:
 ModelT = TypeVar("ModelT", bound=BaseModel)
 
 
+def read_file(path: Path, error: type[AdlabError]) -> str:
+    """Read a text file.
+
+    Args:
+        path: The file.
+        error: The error to raise when it cannot be read.
+
+    Returns:
+        Its content.
+    """
+    try:
+        return path.read_text(encoding="utf-8")
+    except (OSError, UnicodeDecodeError) as exc:
+        msg = f"cannot read {path}: {exc}"
+        raise error(msg) from exc
+
+
 def load_document(path: Path, model: type[ModelT], error: type[AdlabError]) -> ModelT:
     """Read a YAML file into its model.
 

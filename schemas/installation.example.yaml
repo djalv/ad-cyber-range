@@ -1,6 +1,6 @@
-# The installation file `adlab plan` reads: copy it to ~/.config/adlab/installation.yaml (or point
-# ADLAB_INSTALLATION_FILE at it) and set your own values. It never holds a secret, only
-# secret:// references. `adlab init` will write it (plan day 47).
+# The installation file, which `adlab init` writes from your answers. To write it by hand, copy this
+# one, set your own values and install it with `adlab init --config FILE`. It never holds a secret,
+# only secret:// references.
 ---
 schema_version: 1
 installation_id: lab-local-01      # the first part of every run's id
@@ -28,6 +28,9 @@ network:
     - {name: student tunnel, address: 10.220.0.10, port: 22}
 resources:
   profile: basic
+  storage_policy:                  # a thin storage that fills up damages every VM on it (ADR-0033)
+    growth_gb: 9                   # set aside for each VM's disk; 64 sets aside whole disks
+    min_free_percent: 20           # what a run must leave free
   nodes:                           # filled in this order
     - name: pve01
       ram_gb: 15.5                 # what `free` sees on the 16 GB host (docs/capacity.md)

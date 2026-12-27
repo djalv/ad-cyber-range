@@ -313,6 +313,15 @@ SETTINGS = {
 }
 
 
+def test_open_ways_are_named(fake, gateway):
+    assert gateway.list_open_ways() == ()
+
+    fake.tables["RUN_ALLOWED"].add("10.29.10.0/24")
+
+    assert gateway.list_open_ways() == ("RUN_ALLOWED",)
+    assert {method for method, _path in fake.requests} == {"GET"}
+
+
 @pytest.fixture
 def settings(monkeypatch):
     for name, value in SETTINGS.items():

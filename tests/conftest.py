@@ -63,6 +63,19 @@ VALID_FAMILY = {
 VALID_INSTALLATION = {
     "schema_version": 1,
     "installation_id": "lab-local-01",
+    "deployment": {
+        "provider": "proxmox",
+        "topology": "standalone",
+        "targets": [
+            {
+                "id": "pve-local",
+                "endpoint": "https://pve01.example.test:8006",
+                "credentials_ref": "secret://proxmox/lab",
+                "node": "pve01",
+                "storage": "local-lvm",
+            }
+        ],
+    },
     "resources": {
         "profile": "basic",
         "nodes": [
@@ -76,17 +89,32 @@ VALID_INSTALLATION = {
         ],
     },
     "network": {
+        "access": "local",
+        "vpn": {"backend": "wireguard"},
+        "firewall": {"backend": "opnsense", "mode": "managed"},
+        "run_pool": "10.29.0.0/16",
+        "default_policy": "deny",
+        "internet_egress": False,
         "protected": [
             {"name": "hypervisor", "address": "192.168.1.50", "port": 8006},
             {"name": "controller", "address": "192.168.1.240", "port": 22},
         ],
     },
+    "security": {"containment_validation": "required", "fail_closed": True},
 }
+
+
+@pytest.fixture(autouse=True)
+def _no_real_installation(tmp_path, monkeypatch):
+    """Keep every test away from the installation and the runs of the machine it runs on."""
+    monkeypatch.setenv("ADLAB_INSTALLATION_FILE", str(tmp_path / "no-installation.yaml"))
+    monkeypatch.setenv("ADLAB_RUNS_DIR", str(tmp_path / "no-runs"))
+    monkeypatch.delenv("PROXMOX_VE_ENDPOINT", raising=False)
 
 
 @pytest.fixture
 def valid_installation():
-    """A fresh, mutable copy of the parts of an installation the engine reads."""
+    """A fresh, mutable copy of a valid installation."""
     return copy.deepcopy(VALID_INSTALLATION)
 
 
@@ -128,4 +156,4 @@ def lab(tmp_path, monkeypatch, valid_installation):
 @pytest.fixture
 def backend(lab):
     """The imaginary lab as every adapter of an operation."""
-    return Backend(lab, lab, lab, gateway=lab, secrets=("api-Hunter2",))
+    return Backend(lab, lab, lab, gateway=lab, survey=lab, secrets=("api-Hunter2",))

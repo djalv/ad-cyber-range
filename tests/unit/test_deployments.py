@@ -161,7 +161,7 @@ def test_given_seed_decides_the_run(lab, backend):
 
 def test_seed_is_random_unless_given(lab, backend, monkeypatch):
     drawn = iter([7, 8])
-    monkeypatch.setattr("adlab.service.deployments.secrets.randbelow", lambda _limit: next(drawn))
+    monkeypatch.setattr("adlab.service.requests.secrets.randbelow", lambda _limit: next(drawn))
 
     assert deploy(backend).seed == 7
     assert lab.record.seed == 7
@@ -212,7 +212,7 @@ def test_run_that_does_not_fit_is_never_registered(lab, backend, tmp_path, valid
 def test_phase_without_a_playbook_is_refused_before_anything_is_created(
     lab, backend, monkeypatch, tmp_path
 ):
-    monkeypatch.setattr("adlab.service.deployments.ANSIBLE_DIR", tmp_path)
+    monkeypatch.setattr("adlab.service.requests.ANSIBLE_DIR", tmp_path)
 
     with pytest.raises(CompileError, match=r"there is no .*bootstrap\.yml"):
         deploy(backend)
@@ -226,7 +226,7 @@ def test_family_that_cannot_be_judged_is_refused_before_anything_is_created(
     (tmp_path / "playbooks").mkdir()
     for name in ("bootstrap", *PHASES):
         (tmp_path / "playbooks" / f"{name}.yml").touch()
-    monkeypatch.setattr("adlab.service.deployments.ANSIBLE_DIR", tmp_path)
+    monkeypatch.setattr("adlab.service.requests.ANSIBLE_DIR", tmp_path)
 
     with pytest.raises(CompileError, match=r"there is no .*gate_ad01\.yml"):
         deploy(backend)
@@ -270,6 +270,7 @@ def test_secrets_are_owner_only_and_ready_before_the_first_playbook(lab, backend
 
 def test_two_runs_of_one_seed_never_share_a_password(tmp_path, monkeypatch, lab, backend):
     deploy(backend, seed=1)
+    lab.vms = ()  # another host's
     monkeypatch.setenv("ADLAB_RUNS_DIR", str(tmp_path / "other"))
     deploy(backend, seed=1)
 
@@ -309,7 +310,7 @@ def test_failed_apply_records_what_was_created(lab, backend):
     assert lab.record.resources == ("qemu/1001", "qemu/1002")
     message = str(caught.value)
     assert "provisioning: terraform apply failed: no space" in message
-    assert str(lab.root / RUN_ID / "logs" / "provisioning.log") in message
+    assert f"adlab logs {RUN_ID} provisioning\n" in message
     assert f"adlab deploy --resume {RUN_ID}" in message
 
 

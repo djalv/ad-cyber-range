@@ -1,21 +1,23 @@
-"""The parts of ``installation.yaml`` the engine reads (``schemas/installation.schema.json``).
+"""``installation.yaml``: what the platform runs on (``schemas/installation.schema.json``).
 
-The JSON Schema is the whole contract. The other sections (security, credential references) get
-their models with the adapters that use them.
+The JSON Schema is the public contract, which already names what is planned. The model is what this
+version can do: a choice it does not support is refused, never accepted and then ignored.
 """
 
 from __future__ import annotations
 
-from ipaddress import IPv4Address  # pydantic needs it at run time
-from typing import Annotated
+import re
+from ipaddress import IPv4Address, IPv4Network  # pydantic needs the address at run time
+from typing import Annotated, Literal
 
-from pydantic import AfterValidator, BaseModel, ConfigDict, Field
+from pydantic import AfterValidator, BaseModel, ConfigDict, Field, model_validator
 
 from adlab.models.family import ImageTemplate
 
 FIRST_TEMPLATE_ID = 9001
 LAST_TEMPLATE_ID = 9099
 TEMPLATE_ID_BLOCK = 10
+RUN_POOL = "10.29.0.0/16"  # ADR-0020: the third octet is the segment's VLAN
 
 
 def _release_template(vm_id: int) -> int:
@@ -50,12 +52,64 @@ class Node(BaseModel):
     probe_template: ReleaseTemplate
 
 
+def _proxmox_endpoint(value: str) -> str:
+    endpoint = value.rstrip("/")
+    if not re.fullmatch(r"https://[A-Za-z0-9.-]+(:\d{1,5})?", endpoint):
+        # Not quoted: a password or a token may have been pasted with it.
+        msg = "must be https://HOST:PORT and nothing else"
+        raise ValueError(msg)
+    return endpoint.lower()
+
+
+class Target(BaseModel):
+    """The Proxmox host, or cluster, that runs the lab.
+
+    Attributes:
+        credentials_ref: Where its API token is kept; never the token.
+        node: The node the installer talks about; it is one of ``resources.nodes``.
+        storage: Where the templates and the disks of the runs live.
+    """
+
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    id: str = Field(pattern=r"^[a-z0-9][a-z0-9-]*$")
+    endpoint: Annotated[str, AfterValidator(_proxmox_endpoint)]
+    credentials_ref: str = Field(pattern=r"^secret://[a-z0-9/_-]+$")
+    node: str
+    storage: Literal["local-lvm"]
+
+
+class Deployment(BaseModel):
+    """Where the lab is built."""
+
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    provider: Literal["proxmox"]
+    topology: Literal["standalone"]
+    targets: tuple[Target]
+
+
+class StoragePolicy(BaseModel):
+    """How runs share a thin storage, which damages every VM on it when it fills up (ADR-0033).
+
+    Attributes:
+        growth_gb: What to set aside for each VM's disk, in GiB: a linked clone starts empty.
+        min_free_percent: What a run must leave free.
+    """
+
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    growth_gb: int = Field(default=9, ge=1)
+    min_free_percent: int = Field(default=20, ge=10, le=90)
+
+
 class Resources(BaseModel):
     """The nodes scenarios may use, in the order they are filled."""
 
     model_config = ConfigDict(extra="ignore", frozen=True)
 
     nodes: tuple[Node, ...] = Field(min_length=1)
+    storage_policy: StoragePolicy = StoragePolicy()
 
 
 class ProtectedHost(BaseModel):
@@ -72,12 +126,55 @@ class ProtectedHost(BaseModel):
     port: int = Field(ge=1, le=65535)
 
 
+def _outside_the_lab(hosts: tuple[ProtectedHost, ...]) -> tuple[ProtectedHost, ...]:
+    pool = IPv4Network(RUN_POOL)
+    for host in hosts:
+        if host.address in pool:
+            msg = f"{host.address} is inside the lab ({pool}), where runs are allowed to go"
+            raise ValueError(msg)
+    return hosts
+
+
+class Vpn(BaseModel):
+    """How a student gets in."""
+
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    backend: Literal["wireguard"]
+
+
+class Firewall(BaseModel):
+    """What contains the lab."""
+
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    backend: Literal["opnsense"]
+    mode: Literal["managed"]
+
+
 class Network(BaseModel):
-    """What surrounds the lab."""
+    """The lab's networks and what surrounds them."""
 
-    model_config = ConfigDict(extra="ignore", frozen=True)
+    model_config = ConfigDict(extra="forbid", frozen=True)
 
-    protected: tuple[ProtectedHost, ...] = Field(min_length=1)
+    access: Literal["local"]
+    vpn: Vpn
+    firewall: Firewall
+    run_pool: Literal["10.29.0.0/16"]
+    default_policy: Literal["deny"]
+    internet_egress: Literal[False]
+    protected: Annotated[tuple[ProtectedHost, ...], AfterValidator(_outside_the_lab)] = Field(
+        min_length=1
+    )
+
+
+class Security(BaseModel):
+    """What no installation may switch off."""
+
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    containment_validation: Literal["required"]
+    fail_closed: Literal[True]
 
 
 class Installation(BaseModel):
@@ -87,5 +184,14 @@ class Installation(BaseModel):
     model_config = ConfigDict(extra="ignore", frozen=True, hide_input_in_errors=True)
 
     installation_id: str = Field(pattern=r"^[a-z0-9][a-z0-9-]{1,61}[a-z0-9]$")
+    deployment: Deployment
     resources: Resources
     network: Network
+    security: Security
+
+    @model_validator(mode="after")
+    def _target_is_one_of_the_nodes(self) -> Installation:
+        if self.deployment.targets[0].node not in {node.name for node in self.resources.nodes}:
+            msg = "the node of deployment.targets must be one of resources.nodes"
+            raise ValueError(msg)
+        return self

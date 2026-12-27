@@ -7,7 +7,6 @@ leaves the run FAILED, and every finished phase is a checkpoint a resumed deploy
 
 from __future__ import annotations
 
-import secrets
 import time
 from contextlib import contextmanager
 from dataclasses import dataclass
@@ -19,7 +18,6 @@ from adlab.engine.runs import INVENTORY_FILE, LOGS_DIR, SECRETS_DIR, TFVARS_FILE
 from adlab.engine.states import RunState
 from adlab.errors import (
     AdlabError,
-    CompileError,
     ContainmentError,
     DeploymentError,
     GateError,
@@ -27,8 +25,8 @@ from adlab.errors import (
     ProviderError,
     RunError,
 )
-from adlab.models import HARDENED_VARIANT
 from adlab.preflight import Verdict
+from adlab.service.admission import Room
 from adlab.service.backends import build_backend
 from adlab.service.destructions import destroy_run
 from adlab.service.files import write_private
@@ -39,9 +37,15 @@ from adlab.service.gates import (
     describe_result,
     hide_evidence,
     load_gate_results,
-    name_gate_playbook,
 )
 from adlab.service.identities import create_identities
+from adlab.service.requests import (
+    BOOTSTRAP_PHASE,
+    apply_choices,
+    load_request,
+    repeat_request,
+    require_playbooks,
+)
 from adlab.service.run_secrets import (
     load_or_create_artifact_ids,
     load_or_create_passwords,
@@ -49,7 +53,7 @@ from adlab.service.run_secrets import (
 )
 from adlab.service.scenarios import load_installation, load_scenario
 from adlab.service.steps import Steps
-from adlab.settings import ANSIBLE_DIR, installation_path, runs_dir
+from adlab.settings import installation_path, runs_dir
 from adlab.validation.gates import Gate, find_blockers
 
 if TYPE_CHECKING:
@@ -59,8 +63,9 @@ if TYPE_CHECKING:
     from adlab.engine.compiler import CompiledRun
     from adlab.engine.ports import Log
     from adlab.engine.runs import RunRecord, RunWriter
-    from adlab.models import FamilyDefinition, Installation, Mode, Placement, ScenarioManifest
+    from adlab.models import Mode, ScenarioManifest
     from adlab.service.backends import Backend
+    from adlab.service.requests import DeploymentRequest
     from adlab.service.steps import StepListener
     from adlab.validation.gates import GateResult
 
@@ -68,34 +73,11 @@ CONTAINMENT_STEP = "containment"
 PROVISIONING_STEP = "provisioning"
 GATES_STEP = "gates"
 QUARANTINE_STEP = "quarantine"
-BOOTSTRAP_PHASE = "bootstrap"  # before a family's own phases, in every run
 ADMIN_PASSWORDS_FILE = "admin-passwords.yml"
-RANDOM_SEEDS = 1_000_000_000
 
 # A Windows clone answers about two minutes after it starts, Windows 11 after one more restart.
 HOST_ATTEMPTS = 45
 HOST_RETRY_SECONDS = 20
-
-
-@dataclass(frozen=True)
-class DeploymentRequest:
-    """What the operator chooses about a run (R02); ``None`` leaves it to the scenario.
-
-    Attributes:
-        scenario: The family's identifier, e.g. ``AD-01``.
-        revision: The revision it must be at.
-        seed: Seed of the run's names and people; random if ``None``.
-        mode: Disclosure level.
-        placement: How the VMs are spread over the nodes.
-        variant: The exercise variant; the safe one unless another is chosen (ADR-0025).
-    """
-
-    scenario: str
-    revision: int | None = None
-    seed: int | None = None
-    mode: Mode | None = None
-    placement: Placement | None = None
-    variant: str = HARDENED_VARIANT
 
 
 @dataclass(frozen=True)
@@ -137,13 +119,14 @@ def deploy_run(
         AdlabError: If the request is refused; nothing was created.
         DeploymentError: If the deployment stopped half-way; the run is FAILED.
     """
-    manifest, family, installation = _load_request(request)
+    manifest, family, installation = load_request(request)
     backend = backend or build_backend()
     registry = RunRegistry(runs_dir())
     with registry.writing() as writer:
         run_id = registry.next_run_id(installation.installation_id)
         run = compile_run(run_id, manifest, family, installation, manifest.topology.placement)
-        record = writer.create(run_id, manifest, request.variant)
+        room = Room(installation, backend.survey, registry.find_active())
+        record = writer.create(run_id, manifest, request.variant, room.reserve(run))
         deployment = _Deployment(run, writer, registry.root / run_id, backend, on_step)
         return _describe(deployment.execute(record, manifest, family.phases), registry.root)
 
@@ -172,12 +155,13 @@ def resume_run(
             msg = f"run '{run_id}' is {record.state.value} and cannot be resumed"
             raise RunError(msg)
         manifest, family = load_scenario(record.scenario)
-        manifest = _apply_choices(manifest, _build_request(record))
-        _require_playbooks(family)
+        manifest = apply_choices(manifest, repeat_request(record))
+        require_playbooks(family)
         installation = load_installation(installation_path())
         run = compile_run(run_id, manifest, family, installation, record.placement)
         _require_same_definition(run, registry.root / run_id)
         backend = backend or build_backend()
+        Room(installation, backend.survey, record).reserve(run)
         if record.state in {RunState.PROVISIONING, RunState.CONFIGURING}:
             # Its process died without a word: say so before starting over.
             record = writer.transition(run_id, RunState.FAILED, "interrupted")
@@ -207,10 +191,11 @@ def reset_run(
         DeploymentError: If the deployment stopped half-way; the new run is FAILED.
     """
     record = RunRegistry(runs_dir()).get(run_id)
-    request = _build_request(record)
-    manifest, family, installation = _load_request(request)
-    compile_run(run_id, manifest, family, installation, record.placement)  # does it still fit?
+    request = repeat_request(record)
+    manifest, family, installation = load_request(request)
+    run = compile_run(run_id, manifest, family, installation, record.placement)
     backend = backend or build_backend()
+    Room(installation, backend.survey, record).reserve(run)  # does it still fit?
     if record.state is not RunState.DESTROYED:
         destroy_run(run_id, backend, on_step)
     return deploy_run(request, backend, on_step)
@@ -246,6 +231,7 @@ class _Deployment:
             # A phase's name gives the theme away as much as the family's (spec §8.1).
             numbered = enumerate(phases, start=1)
             self._steps.labels = {name: f"phase {n} of {len(phases)}" for n, name in numbered}
+            self._steps.hides_reasons = True
         with self._closing_admin_path_on_failure():
             try:
                 return self._advance(record, manifest, phases, done)
@@ -353,7 +339,6 @@ class _Deployment:
     def _fail(self, cause: BaseException) -> DeploymentError:
         # fail-closed (ADR-0012): access stays shut until the run is resumed or destroyed.
         detail = self._steps.describe_failure(cause)
-        log_path = self._steps.log_path
         run_id = self._run.run_id
         if isinstance(cause, ContainmentError):
             self._writer.transition(run_id, RunState.QUARANTINED, detail)
@@ -361,7 +346,7 @@ class _Deployment:
         else:
             self._writer.transition(run_id, RunState.FAILED, detail)
             advice = f"continue with: adlab deploy --resume {run_id}"
-        return DeploymentError(f"{detail}\nlog: {log_path}\n{advice}")
+        return DeploymentError(f"{detail}\nread why: {self._steps.log_command}\n{advice}")
 
     def _isolate(self) -> str:
         """Power the run off: it can only be destroyed now, and something outside is exposed."""
@@ -381,57 +366,6 @@ def _require_pass(results: tuple[GateResult, ...], mode: Mode) -> None:
     message = "; ".join(map(describe_result, hide_evidence(blockers, mode)))
     leaks = any(result.gate is Gate.G2 and result.verdict is Verdict.FAIL for result in blockers)
     raise ContainmentError(message) if leaks else GateError(message)
-
-
-def _load_request(
-    request: DeploymentRequest,
-) -> tuple[ScenarioManifest, FamilyDefinition, Installation]:
-    """Load what a new run is made from, refusing a request that cannot be deployed."""
-    manifest, family = load_scenario(request.scenario)
-    manifest = _apply_choices(manifest, request)
-    _require_variant(family, request.variant)
-    _require_playbooks(family)
-    return manifest, family, load_installation(installation_path())
-
-
-def _build_request(record: RunRecord) -> DeploymentRequest:
-    return DeploymentRequest(
-        scenario=record.scenario,
-        revision=record.revision,
-        seed=record.seed,
-        mode=record.mode,
-        placement=record.placement,
-        variant=record.variant,
-    )
-
-
-def _apply_choices(manifest: ScenarioManifest, request: DeploymentRequest) -> ScenarioManifest:
-    if request.revision not in {None, manifest.revision}:
-        msg = f"{manifest.scenario} is at revision {manifest.revision}, not {request.revision}"
-        raise CompileError(msg)
-    placement = request.placement or manifest.topology.placement
-    return manifest.model_copy(
-        update={
-            "seed": secrets.randbelow(RANDOM_SEEDS) if request.seed is None else request.seed,
-            "mode": request.mode or manifest.mode,
-            "topology": manifest.topology.model_copy(update={"placement": placement}),
-        }
-    )
-
-
-def _require_variant(family: FamilyDefinition, variant: str) -> None:
-    if variant not in family.variants:
-        known = ", ".join(family.variants)
-        msg = f"{family.family} has no variant {variant!r}; it has {known}"
-        raise CompileError(msg)
-
-
-def _require_playbooks(family: FamilyDefinition) -> None:
-    for name in (BOOTSTRAP_PHASE, *family.phases, name_gate_playbook(family.family)):
-        path = ANSIBLE_DIR / "playbooks" / f"{name}.yml"
-        if not path.exists():
-            msg = f"{family.family}: there is no {path}"
-            raise CompileError(msg)
 
 
 def _require_same_definition(run: CompiledRun, run_dir: Path) -> None:

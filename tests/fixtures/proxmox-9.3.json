@@ -1,0 +1,31 @@
+{
+  "/version": {"release": "9.3", "version": "9.3.1"},
+  "/nodes": [{"node": "pve01", "id": "node/pve01", "type": "node", "status": "online"}],
+  "/nodes/pve01/status": {
+    "cpuinfo": {"cpus": 4, "cores": 4, "sockets": 1},
+    "memory": {"available": 12624896000, "free": 11572686848, "total": 16687165440, "used": 4062269440}
+  },
+  "/nodes/pve01/storage": [
+    {
+      "storage": "local-lvm", "type": "lvmthin", "content": "images,rootdir",
+      "active": 1, "enabled": 1, "shared": 0,
+      "total": 139871649792, "used": 64592727873, "avail": 75278921919
+    }
+  ],
+  "/nodes/pve01/network": [
+    {"iface": "nic0", "type": "eth", "method": "manual", "method6": "manual"},
+    {"iface": "enx020000000001", "type": "eth", "method": "manual", "method6": "manual", "active": 1},
+    {
+      "iface": "vmbr1", "type": "bridge", "method": "manual", "method6": "manual", "active": 1,
+      "bridge_ports": "", "bridge_vids": "2-4094", "bridge_vlan_aware": 1
+    }
+  ],
+  "/pools": [{"poolid": "adlab"}],
+  "/cluster/resources?type=vm": [
+    {"id": "qemu/9000", "vmid": 9000, "node": "pve01", "name": "tpl-ws2022-core-base", "status": "stopped", "template": 1, "type": "qemu", "pool": "adlab"},
+    {"id": "qemu/9001", "vmid": 9001, "node": "pve01", "name": "tpl-ws2022-core-r001", "status": "stopped", "template": 1, "type": "qemu", "pool": "adlab", "tags": " "},
+    {"id": "qemu/9010", "vmid": 9010, "node": "pve01", "name": "tpl-win11-ent-base", "status": "stopped", "template": 1, "type": "qemu", "pool": "adlab"},
+    {"id": "qemu/9011", "vmid": 9011, "node": "pve01", "name": "tpl-win11-ent-r001", "status": "stopped", "template": 1, "type": "qemu", "pool": "adlab", "tags": " "},
+    {"id": "qemu/9021", "vmid": 9021, "node": "pve01", "name": "tpl-probe-debian-r001", "status": "stopped", "template": 1, "type": "qemu", "pool": "adlab"}
+  ]
+}
