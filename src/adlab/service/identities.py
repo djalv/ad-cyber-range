@@ -9,7 +9,6 @@ match.
 from __future__ import annotations
 
 import json
-import os
 import secrets
 import string
 from dataclasses import dataclass
@@ -20,7 +19,8 @@ import yaml
 from adlab.engine.identities import generate
 from adlab.engine.naming import domain_name
 from adlab.errors import ManifestError
-from adlab.models.scenario import ScenarioManifest
+from adlab.models import ScenarioManifest
+from adlab.service.files import load_document, write_private
 
 if TYPE_CHECKING:
     from pathlib import Path
@@ -55,11 +55,11 @@ def write_identities(manifest_path: Path, out_dir: Path) -> IdentitiesResult:
     Raises:
         ManifestError: If the manifest cannot be read or is invalid.
     """
-    manifest = _load_manifest(manifest_path)
+    manifest = load_document(manifest_path, ScenarioManifest, ManifestError)
     domain = domain_name(manifest.seed)
     identities = generate(manifest.seed, manifest.identity.user_count, domain)
     identities_path = out_dir / IDENTITIES_FILE
-    _write_private(identities_path, json.dumps(identities, indent=2) + "\n")
+    write_private(identities_path, json.dumps(identities, indent=2) + "\n")
 
     passwords_path = out_dir / PASSWORDS_FILE
     passwords = _read_passwords(passwords_path)
@@ -68,17 +68,8 @@ def write_identities(manifest_path: Path, out_dir: Path) -> IdentitiesResult:
     for sam in missing:
         passwords[sam] = _new_password()
     if missing or not passwords_path.exists():
-        _write_private(passwords_path, _passwords_yaml(passwords))
+        write_private(passwords_path, _passwords_yaml(passwords))
     return IdentitiesResult(domain, len(users), identities_path, passwords_path, len(missing))
-
-
-def _load_manifest(path: Path) -> ScenarioManifest:
-    try:
-        document = yaml.safe_load(path.read_text(encoding="utf-8"))
-        return ScenarioManifest.model_validate(document)
-    except (OSError, yaml.YAMLError, ValueError) as exc:
-        msg = f"{path}: cannot read the manifest: {exc}"
-        raise ManifestError(msg) from exc
 
 
 def _read_passwords(path: Path) -> dict[str, str]:
@@ -123,10 +114,3 @@ def _passwords_yaml(passwords: dict[str, str]) -> str:
         *(f"  {sam}: !unsafe {json.dumps(passwords[sam])}" for sam in sorted(passwords)),
     ]
     return "\n".join(lines) + "\n"
-
-
-def _write_private(path: Path, text: str) -> None:
-    fd = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
-    with os.fdopen(fd, "w", encoding="utf-8") as handle:
-        handle.write(text)
-    path.chmod(0o600)

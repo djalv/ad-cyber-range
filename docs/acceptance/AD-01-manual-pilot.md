@@ -10,7 +10,7 @@ and Ansible. It holds no secret.
 | Gates | G2 (containment), G3 (identity), G4 (services), G6 (lifecycle) |
 | Result | **PASS** (the G2 student-VPN leg was completed on 2026-12-24 with the Kali station — see below) |
 | Scenario | AD-01 Cerberus, variant `default`, run `lab-local-01-ad01-0001` |
-| Domain / seed | `polaris.test` (manifest seed 82914). Per-run random seeds arrive with the engine's compiler (plan day 33); the bridge uses the committed run definition |
+| Domain / seed | `polaris.test` (manifest seed 82914). Per-run random seeds arrive with `adlab deploy` (plan day 34); the bridge uses the committed run definition |
 | Code under test | branch `feat/d27-manual-ad-01-pilot-image` (`scripts/lab.sh`), roles at `main` incl. `scenario_ad01/tasks/default.yml`; OPNsense policy from ADR-0023 |
 | Driven from | the controller (`make lab-up/lab-down`); gate probes from the run's own VMs via the Proxmox guest agent (so they need no ADMIN_PATH); ADMIN_PATH toggled from the laptop |
 
@@ -105,4 +105,4 @@ published.
 - The pilot ran the `default` (exercise) variant, so the deliberate condition was applied on a
   fully contained lab and then destroyed.
 - The G2 student-VPN leg (Kali, D12) was completed on 2026-12-24 (see above). Remaining
-  follow-up: per-run random seeds with the engine (D33).
+  follow-up: per-run random seeds with `adlab deploy` (D34).

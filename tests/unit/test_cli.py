@@ -1,6 +1,9 @@
 """Command-line interface: rendering, exit codes and the stub contract."""
 
+import re
+
 import pytest
+import yaml
 from typer.testing import CliRunner
 
 from adlab.cli.main import EXIT_ERROR, EXIT_FAILED, app
@@ -154,11 +157,104 @@ def test_status_of_an_unknown_run_exits_with_error_code(tmp_path, monkeypatch):
     assert "no run 'absent-run'" in flat(result.output)
 
 
+@pytest.fixture
+def installation(tmp_path, monkeypatch, valid_installation):
+    """Point adlab at an installation file and an empty runs directory; rewrite it on demand."""
+    path = tmp_path / "installation.yaml"
+    monkeypatch.setenv("ADLAB_INSTALLATION_FILE", str(path))
+    monkeypatch.setenv("ADLAB_RUNS_DIR", str(tmp_path / "runs"))
+
+    def _write():
+        path.write_text(yaml.safe_dump(valid_installation), encoding="utf-8")
+
+    _write()
+    return _write
+
+
+@pytest.mark.usefixtures("installation")
+def test_plan_shows_the_run_and_what_it_needs():
+    result = runner.invoke(app, ["plan", "AD-01", "--placement", "single"])
+
+    assert result.exit_code == 0
+    text = flat(result.output)
+    for expected in (
+        "lab-local-01-0001",
+        "AD-01, revision 1",
+        "polaris.test",
+        "LAB-IDENTITY (VLAN 30)",
+        "ws2022-core (9001)",
+        "8.5 of 10.1 GB available on pve01",
+        "174 GB",
+        "about 27 min",
+    ):
+        assert expected in text
+
+
+@pytest.mark.usefixtures("installation")
+def test_plan_fits_each_vm_on_one_line():
+    result = runner.invoke(app, ["plan", "AD-01"])
+
+    rows = [line for line in result.output.splitlines() if "LAB-" in line and "VLAN" not in line]
+    cells = [[cell.strip() for cell in re.split("[│┃]", row)[1:-1]] for row in rows]
+    assert [(c[0], c[1], c[2], *c[4:]) for c in cells] == [
+        ("dc01", "dc", "LAB-IDENTITY", "2", "2 GB", "50 GB"),
+        ("app01", "app", "LAB-SERVER", "2", "2.5 GB", "60 GB"),
+        ("ws01", "workstation", "LAB-CLIENT", "2", "4 GB", "64 GB"),
+    ]
+    assert [c[3].rsplit(".", 1)[0] for c in cells] == ["10.29.30", "10.29.20", "10.29.10"]
+
+
+@pytest.mark.usefixtures("installation")
+def test_plan_never_shows_the_seed():
+    result = runner.invoke(app, ["plan", "AD-01"])
+
+    assert "82914" not in result.output
+
+
+@pytest.mark.usefixtures("installation")
+def test_plan_writes_the_run_files(tmp_path):
+    out = tmp_path / "out"
+    out.mkdir()
+
+    result = runner.invoke(app, ["plan", "AD-01", "--out", str(out)])
+
+    assert result.exit_code == 0
+    assert sorted(path.name for path in out.iterdir()) == ["inventory.yml", "run.auto.tfvars.json"]
+
+
+@pytest.mark.usefixtures("installation")
+def test_plan_into_a_missing_directory_exits_with_error_code(tmp_path):
+    result = runner.invoke(app, ["plan", "AD-01", "--out", str(tmp_path / "absent")])
+
+    assert result.exit_code == EXIT_ERROR
+    assert "is not a directory" in flat(result.output)
+
+
+def test_plan_that_does_not_fit_exits_one_and_says_what_is_missing(
+    installation, valid_installation
+):
+    valid_installation["resources"]["nodes"][0]["ram_gb"] = 12
+    installation()
+
+    result = runner.invoke(app, ["plan", "AD-01"])
+
+    assert result.exit_code == EXIT_FAILED
+    assert "MiB short" in flat(result.output)
+
+
+@pytest.mark.usefixtures("installation")
+@pytest.mark.parametrize("args", [["AD-99"], ["AD-02"], ["AD-01", "--placement", "distributed"]])
+def test_plan_that_cannot_be_made_exits_with_error_code(args):
+    result = runner.invoke(app, ["plan", *args])
+
+    assert result.exit_code == EXIT_ERROR
+    assert "error:" in result.output
+
+
 @pytest.mark.parametrize(
     "args",
     [
         ["init"],
-        ["plan", "AD-01"],
         ["deploy", "AD-01", "--mode", "blind", "--seed", "7"],
         ["reset", "run-1"],
         ["next"],

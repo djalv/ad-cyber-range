@@ -23,6 +23,10 @@ class ManifestError(AdlabError):
     """A scenario manifest cannot be parsed as a YAML mapping."""
 
 
+class InstallationError(AdlabError):
+    """The installation file is missing or invalid."""
+
+
 class RunError(AdlabError):
     """A run cannot be found, read, written or created."""
 

@@ -47,3 +47,11 @@ def test_host_name_windows_would_change_is_rejected(valid_family, name):
 
     with pytest.raises(ValidationError, match="vms"):
         FamilyDefinition.model_validate(valid_family)
+
+
+@pytest.mark.parametrize("group", ["all", "ungrouped", "windows", "linux"])
+def test_role_cannot_be_a_group_the_inventory_already_has(valid_family, group):
+    valid_family["vms"]["app01"]["role"] = group
+
+    with pytest.raises(ValidationError, match="inventory group"):
+        FamilyDefinition.model_validate(valid_family)

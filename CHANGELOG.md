@@ -8,6 +8,14 @@ uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 ## [Unreleased]
 
 ### Added
+- Scenario compiler and `adlab plan` (plan day 33): a manifest, its `family.yaml` and the
+  installation file become one deterministic run, with its VMs, addresses, networks, templates, RAM
+  per node, disk and estimated time. A run that does not fit says how much RAM is missing (exit
+  1). `--out DIR` writes `run.auto.tfvars.json` and `inventory.yml`, and never replaces a run's.
+- `schemas/family.schema.json`: `adlab validate`, CI and pre-commit now check every `family.yaml`.
+- `schemas/installation.example.yaml`, and `resources.nodes` in the installation schema: each
+  node's RAM, reserved RAM and templates. `adlab plan` reads it from
+  `~/.config/adlab/installation.yaml` or `ADLAB_INSTALLATION_FILE`.
 - Run registry (`src/adlab/engine/runs.py`, plan day 31): each run's record (`run.json`: state,
   phase history, owner-only, replaced atomically) and event log (`events.jsonl`) live in the
   directory `run.sh` already uses. An installation-wide lock refuses a second operation, and a

@@ -113,9 +113,10 @@ What works in the repository **today**:
 ```bash
 make setup          # virtualenv, the CLI in editable mode and pre-commit hooks
 make lint           # strict ruff, mypy --strict, architecture contracts, yamllint, ansible-lint
-make validate       # validate every scenario manifest (adlab validate)
+make validate       # validate every manifest and family definition (adlab validate)
 make test           # tests with a 90% coverage floor
 adlab catalog       # print the catalog from scenarios/catalog.yaml
+adlab plan AD-01    # what a run needs; set up ~/.config/adlab/installation.yaml first
 ```
 
 Once milestone M1 lands, a lab run will look like this:

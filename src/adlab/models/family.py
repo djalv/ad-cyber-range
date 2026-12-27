@@ -9,12 +9,21 @@ from __future__ import annotations
 from enum import Enum
 from typing import Annotated
 
-from pydantic import BaseModel, ConfigDict, Field, StringConstraints, model_validator
+from pydantic import (
+    BaseModel,
+    ConfigDict,
+    Field,
+    StringConstraints,
+    field_validator,
+    model_validator,
+)
 
 from adlab.models.scenario import MAX_VM_BUDGET, SCENARIO_ID_PATTERN
 
 DOMAIN_CONTROLLER_ROLE = "dc"
 HARDENED_VARIANT = "hardened"
+# The inventory makes a group per role, beside Ansible's own and the ones per OS family.
+RESERVED_GROUPS = frozenset({"all", "ungrouped", "windows", "linux"})
 MAX_CPU = 4  # the reference host has four threads (ADR-0019)
 MIN_MEMORY_GB = 0.5
 MEMORY_STEP_GB = 0.25  # the Terraform vm module takes RAM in steps of 256 MiB
@@ -51,6 +60,14 @@ class FamilyVm(BaseModel):
     cpu: int = Field(ge=1, le=MAX_CPU)
     memory_gb: float = Field(ge=MIN_MEMORY_GB, multiple_of=MEMORY_STEP_GB)
     disk_gb: int = Field(ge=1)
+
+    @field_validator("role")
+    @classmethod
+    def _role_is_a_new_group(cls, role: str) -> str:
+        if role in RESERVED_GROUPS:
+            msg = f"{role} is an inventory group already"
+            raise ValueError(msg)
+        return role
 
 
 class FamilyDefinition(BaseModel):

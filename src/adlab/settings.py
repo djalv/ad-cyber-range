@@ -1,4 +1,4 @@
-"""Locations of the repository data the platform reads and of the runs it records.
+"""Locations of the repository data, the installation file and the recorded runs.
 
 The catalog, the JSON Schemas and the scenario manifests live in the repository, so these
 paths resolve against the source checkout (``pip install -e .``). Shipping them as package data
@@ -28,3 +28,13 @@ def runs_dir() -> Path:
     """
     configured = os.environ.get("ADLAB_RUNS_DIR")
     return Path(configured) if configured else Path.home() / ".local/share/adlab/runs"
+
+
+def installation_path() -> Path:
+    """The file that describes this installation, outside the repository.
+
+    Returns:
+        ``ADLAB_INSTALLATION_FILE`` if set, else ``~/.config/adlab/installation.yaml``.
+    """
+    configured = os.environ.get("ADLAB_INSTALLATION_FILE")
+    return Path(configured) if configured else Path.home() / ".config/adlab/installation.yaml"

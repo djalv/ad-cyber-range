@@ -51,8 +51,9 @@ A run is a JSON definition: `run_id`, `dns_domain`, optional `dns_servers`, and 
 by host name whose entries are the `vm` module's inputs (`role`, `vm_id`, `template_vm_id`,
 `os_family`, `vlan_id`, `ipv4_address`, `memory_mb`, `disk_gb`, optional `cores` and `node_name`).
 [`examples/ad-01.tfvars.json`](stacks/run/examples/ad-01.tfvars.json) is AD-01 written by hand: a
-domain controller, an application server and a workstation, 8.5 GiB. The engine compiles
-definitions from scenario manifests from plan day 33.
+domain controller, an application server and a workstation, 8.5 GiB. `adlab plan
+AD-01 --out DIR` compiles the same definition from the scenario's manifest, its `family.yaml` and
+your installation file; only the addresses differ, because they come from the seed.
 
 The stack adds one thing to the module: a **bootstrap password per VM** (`random_password`), the
 account cloud-init sets (the local Administrator on Windows). Each VM gets its own, so one dumped

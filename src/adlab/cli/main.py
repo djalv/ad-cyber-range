@@ -2,15 +2,15 @@
 
 The command surface mirrors the specification (§4.1, §13.8, §15). This module only parses
 input, calls :mod:`adlab.service` and renders the result; it holds no business rules.
-``version``, ``catalog``, ``doctor``, ``validate`` and ``status`` do real work; the other
-lifecycle commands are interface stubs that exit cleanly until their milestone lands.
+``version``, ``catalog``, ``doctor``, ``validate``, ``plan`` and ``status`` do real work; the
+other lifecycle commands are interface stubs that exit cleanly until their milestone lands.
 """
 
 from __future__ import annotations
 
-from datetime import UTC
+from datetime import UTC, timedelta
 from pathlib import Path
-from typing import NoReturn
+from typing import TYPE_CHECKING, NoReturn
 
 import typer
 from rich.console import Console
@@ -18,13 +18,17 @@ from rich.markup import escape
 from rich.table import Table
 
 from adlab import __version__, service
-from adlab.errors import AdlabError
+from adlab.errors import AdlabError, CapacityError
 from adlab.models import Mode, Placement, TrainingLevel
 
-EXIT_FAILED = 1  # the command ran and found problems (invalid manifest, environment not ready)
+if TYPE_CHECKING:
+    from adlab.service import CompiledRun
+
+EXIT_FAILED = 1  # the command ran and found problems (invalid manifest, not enough RAM)
 EXIT_ERROR = 2  # the command could not run (unreadable catalog or schema)
 
 STATUS_STYLE = {"stable": "green", "experimental": "yellow", "planned": "dim"}
+MIB_PER_GIB = 1024
 VERDICT_STYLE = {"PASS": "green", "WARN": "yellow", "FAIL": "red", "UNKNOWN": "red"}
 
 app = typer.Typer(
@@ -124,6 +128,29 @@ def validate(
 
 
 @app.command()
+def plan(
+    scenario: str = typer.Argument(..., help="Scenario id, e.g. AD-01."),
+    placement: Placement = typer.Option(Placement.single, help="Where the VMs are placed."),
+    out: Path | None = typer.Option(
+        None, "--out", help="Existing directory to write the Terraform and Ansible files to."
+    ),
+) -> None:
+    """Show the VMs, memory, storage and networks of a run without creating it."""
+    if out is not None:
+        _require_directory(out)
+    try:
+        run = service.plan_run(scenario, placement, out)
+    except CapacityError as exc:
+        console.print(f"[red]does not fit:[/] {escape(str(exc))}")
+        raise typer.Exit(code=EXIT_FAILED) from exc
+    except AdlabError as exc:
+        _abort(exc)
+    _print_plan(run)
+    if out is not None:
+        console.print(f"\nTerraform variables and Ansible inventory in {_display_path(out)}")
+
+
+@app.command()
 def status(
     run_id: str | None = typer.Argument(None, help="Run id; current run if omitted."),
 ) -> None:
@@ -155,9 +182,7 @@ def identities(
     out: Path = typer.Option(..., "--out", help="The run's directory, which must exist."),
 ) -> None:
     """Write a run's synthetic identities (from the seed) and any missing user passwords."""
-    if not out.is_dir():
-        console.print(f"[red]error:[/] {escape(str(out))} is not a directory")
-        raise typer.Exit(code=EXIT_ERROR)
+    _require_directory(out)
     try:
         result = service.write_identities(manifest, out)
     except AdlabError as exc:
@@ -176,15 +201,6 @@ def identities(
 def init() -> None:
     """Interactive environment configuration."""
     _not_implemented("M0/M1")
-
-
-@app.command()
-def plan(
-    scenario: str = typer.Argument(..., help="Scenario id, e.g. AD-01."),
-    placement: Placement = typer.Option(Placement.single, help="Where the VMs are placed."),
-) -> None:
-    """Produce a traceable plan (VMs, memory, storage, networks) without applying it."""
-    _not_implemented("M1")
 
 
 @app.command()
@@ -279,6 +295,43 @@ def _not_implemented(milestone: str) -> None:
         "See docs/roadmap.md. The interface is stable; the behavior is not wired."
     )
     raise typer.Exit(code=0)
+
+
+def _print_plan(run: CompiledRun) -> None:
+    networks = {vm.segment.value: vm.vlan_id for vm in run.vms}
+    images = {vm.template.value: vm.template_vm_id for vm in run.vms}
+    console.print(f"Run:      {run.run_id} [dim](the next free id; nothing is created)[/]")
+    console.print(f"Scenario: {run.scenario}, revision {run.revision}")
+    console.print(f"Domain:   {run.dns_domain}")
+    console.print(
+        f"Networks: {', '.join(f'{name} (VLAN {vlan})' for name, vlan in networks.items())}"
+    )
+    console.print(f"Images:   {', '.join(f'{name} ({vm_id})' for name, vm_id in images.items())}")
+    table = Table()
+    for column in ("VM", "Role", "Segment", "Address", "vCPU", "RAM", "Disk"):
+        table.add_column(column, justify="right" if column in {"vCPU", "RAM", "Disk"} else "left")
+    for vm in run.vms:
+        table.add_row(
+            vm.name,
+            vm.role,
+            vm.segment.value,
+            str(vm.address.ip),
+            str(vm.cores),
+            f"{vm.memory_mb / MIB_PER_GIB:g} GB",
+            f"{vm.disk_gb} GB",
+        )
+    console.print(table)
+    for load in run.loads:
+        needed, available = load.needed_mb / MIB_PER_GIB, load.available_mb / MIB_PER_GIB
+        console.print(f"RAM:      {needed:g} of {available:.1f} GB available on {load.node}")
+    console.print(f"Disk:     {sum(vm.disk_gb for vm in run.vms)} GB")
+    console.print(f"Time:     about {round(run.estimated_time / timedelta(minutes=1))} min")
+
+
+def _require_directory(path: Path) -> None:
+    if not path.is_dir():
+        console.print(f"[red]error:[/] {escape(str(path))} is not a directory")
+        raise typer.Exit(code=EXIT_ERROR)
 
 
 def _abort(error: AdlabError) -> NoReturn:
