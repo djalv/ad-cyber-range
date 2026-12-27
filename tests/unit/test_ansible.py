@@ -3,6 +3,7 @@
 import json
 import os
 import signal
+import subprocess
 import sys
 import threading
 from pathlib import Path
@@ -47,7 +48,7 @@ def token(document):
 
 
 for event in json.loads((fake / "events.json").read_text()):
-    event.update(uuid=str(uuid.uuid4()), pid=os.getpid())
+    event = {{"pid": os.getpid(), "uuid": str(uuid.uuid4()), **event}}
     text = event.pop("stdout")
     (events / (event["uuid"] + "-partial.json")).write_text(json.dumps(event))
     print(token({{"uuid": event["uuid"]}}) + text + token({{}}), flush=True)
@@ -267,6 +268,30 @@ def test_playbook_that_never_ends_is_stopped_with_its_workers(
         run(configurator, run_dir)
 
     assert not is_running((directory / "worker").read_text(encoding="utf-8"))
+
+
+@pytest.fixture
+def bystander():
+    """The pid of a process that this one did not start itself: a child of its child."""
+    command = ["sh", "-c", "sleep 30 & echo $!; wait"]
+    with subprocess.Popen(command, stdout=subprocess.PIPE, text=True) as parent:  # noqa: S603
+        pid = int(parent.stdout.readline())
+        yield pid
+        if is_running(pid):
+            os.kill(pid, signal.SIGKILL)
+
+
+@pytest.mark.usefixtures("interrupt")
+def test_forged_event_cannot_make_the_engine_signal_another_process(
+    fake, configurator, run_dir, bystander
+):
+    # Events travel in Ansible's output, which also quotes what the lab's hosts say.
+    (fake([{**stats(), "pid": bystander}]) / "hang").touch()
+
+    with pytest.raises(KeyboardInterrupt):
+        run(configurator, run_dir)
+
+    assert is_running(bystander)
 
 
 @pytest.mark.usefixtures("interrupt")

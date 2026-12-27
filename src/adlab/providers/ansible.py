@@ -16,7 +16,8 @@ import shutil
 import signal
 import threading
 import time
-from contextlib import contextmanager, suppress
+from contextlib import contextmanager
+from pathlib import Path
 from tempfile import TemporaryDirectory
 from typing import TYPE_CHECKING
 
@@ -27,7 +28,6 @@ from adlab.errors import HostsUnreachableError, ProviderError
 
 if TYPE_CHECKING:
     from collections.abc import Iterator, Mapping
-    from pathlib import Path
     from types import ModuleType
 
     from adlab.engine.ports import Log
@@ -73,7 +73,7 @@ class _Recorder:
             event = _Event.model_validate(document)
         except ValidationError:
             return False
-        self.pid = event.pid or self.pid
+        self.pid = self.pid or event.pid  # the first event comes before any host says anything
         if event.stdout:
             self._log.write(event.stdout)
         data = event.event_data
@@ -105,12 +105,11 @@ class _Stopper:
         self.timed_out = self.timed_out or time.monotonic() > self._deadline
         if not self.timed_out and not self._interrupted.is_set():
             return False
-        if self._recorder.pid is None:
-            return True  # nothing has run yet, so there are no workers
         if self._asked_at is None:
+            if self._recorder.pid is None or not _is_own_child(self._recorder.pid):
+                return True  # nothing has run yet, so there are no workers
             self._asked_at = time.monotonic()
-            with suppress(ProcessLookupError):
-                os.kill(self._recorder.pid, signal.SIGTERM)
+            os.kill(self._recorder.pid, signal.SIGTERM)
         return time.monotonic() - self._asked_at > STOP_SECONDS
 
 
@@ -177,6 +176,16 @@ def _load_runner() -> ModuleType:
     except ImportError as exc:
         msg = "ansible-runner is not installed: pip install 'adlab[runner]'"
         raise ProviderError(msg) from exc
+
+
+def _is_own_child(pid: int) -> bool:
+    # The number comes from Ansible's output, which also quotes the lab's hosts. A child of this
+    # process keeps its number until it is waited for, so it cannot be another program's by now.
+    try:
+        status = Path(f"/proc/{pid}/status").read_text(encoding="utf-8")
+    except OSError:
+        return False
+    return f"\nPPid:\t{os.getpid()}\n" in status
 
 
 def _build_options(run_dir: Path, variables: Mapping[str, str]) -> list[str]:
