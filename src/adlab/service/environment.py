@@ -13,6 +13,7 @@ from adlab.networking.controller import Controller
 from adlab.networking.opnsense import OpnsenseGateway
 from adlab.preflight import Check, Verdict, release_blocked
 from adlab.preflight.platform import (
+    TESTED_TOOLS,
     check_api,
     check_gateway,
     check_memory,
@@ -20,10 +21,12 @@ from adlab.preflight.platform import (
     check_routes,
     check_storage,
     check_templates,
+    check_tools,
     check_tunnel,
 )
 from adlab.providers.proxmox import build_api
 from adlab.providers.proxmox_survey import ProxmoxSurvey
+from adlab.service.checks import ACCOUNT_GUIDE, IMAGES_GUIDE, TOOLS_GUIDE, TUNNEL_GUIDE, ask
 from adlab.service.scenarios import load_installation
 from adlab.settings import CATALOG_PATH, installation_path
 
@@ -34,14 +37,11 @@ if TYPE_CHECKING:
     from adlab.engine.ports import ControllerSurvey, GatewaySurvey, ProviderSurvey
     from adlab.models import Installation
     from adlab.models.installation import Node
-    from adlab.preflight.platform import Finding
 
 # Runtime dependencies the CLI cannot work without (``pyproject.toml`` dependencies).
 REQUIRED_MODULES = ("typer", "rich", "pydantic", "yaml", "jinja2", "jsonschema")
 
-ACCOUNT_GUIDE = "see docs/guides/proxmox-automation-account.md"
 GATEWAY_GUIDE = "see networking/opnsense/README.md"
-TUNNEL_GUIDE = "see networking/wireguard/README.md"
 
 
 @dataclass(frozen=True)
@@ -131,8 +131,8 @@ def _check_provider(installation: Installation, platform: Platform) -> list[Chec
         # Nothing else is asked: every question would wait for the same time-out.
         return [Check("proxmox api", Verdict.UNKNOWN, str(exc), fix=fix)]
     return [
-        _ask("proxmox api", fix, lambda: check_api(target, api, datetime.now(UTC))),
-        _ask("proxmox rights", ACCOUNT_GUIDE, lambda: check_rights(target, survey.list_rights())),
+        ask("proxmox api", fix, lambda: check_api(target, api, datetime.now(UTC))),
+        ask("proxmox rights", ACCOUNT_GUIDE, lambda: check_rights(target, survey.list_rights())),
         *(
             check
             for node in installation.resources.nodes
@@ -146,19 +146,19 @@ def _check_node(node: Node, installation: Installation, survey: ProviderSurvey) 
     target = installation.deployment.targets[0]
     min_free = installation.resources.storage_policy.min_free_percent
     return [
-        _ask(
+        ask(
             f"memory of {name}",
             f"{ACCOUNT_GUIDE}, Reading a node's memory",
             lambda: check_memory(node, survey.get_memory(name)),
         ),
-        _ask(
+        ask(
             f"storage of {name}",
             "see docs/capacity.md",
             lambda: check_storage(target, survey.get_storage(name, target.storage), min_free),
         ),
-        _ask(
+        ask(
             f"templates of {name}",
-            "see packer/BUILDS.md",
+            IMAGES_GUIDE,
             lambda: check_templates(node, survey.list_templates()),
         ),
     ]
@@ -167,19 +167,12 @@ def _check_node(node: Node, installation: Installation, survey: ProviderSurvey) 
 def _check_network(platform: Platform) -> list[Check]:
     controller = platform.controller
     return [
-        _ask(
+        ask("tools", TOOLS_GUIDE, lambda: check_tools(controller.list_tools(TESTED_TOOLS))),
+        ask(
             "gateway api",
             f"{GATEWAY_GUIDE}, The engine's API user",
             lambda: check_gateway(platform.gateway().list_open_ways()),
         ),
-        _ask("tunnel", TUNNEL_GUIDE, lambda: check_tunnel(controller.get_handshake_age())),
-        _ask("routes", TUNNEL_GUIDE, lambda: check_routes(controller.list_routes())),
+        ask("tunnel", TUNNEL_GUIDE, lambda: check_tunnel(controller.get_handshake_age())),
+        ask("routes", TUNNEL_GUIDE, lambda: check_routes(controller.list_routes())),
     ]
-
-
-def _ask(name: str, fix: str, question: Callable[[], Finding]) -> Check:
-    try:
-        verdict, detail = question()
-    except ProviderError as exc:
-        verdict, detail = Verdict.UNKNOWN, str(exc)
-    return Check(name, verdict, detail, fix="" if verdict is Verdict.PASS else fix)

@@ -49,6 +49,10 @@ adlab init                             # asks, shows the file, and writes it if 
 adlab init --config installation.yaml  # validates a file and installs it as it is, comments included
 ```
 
+- With the environment loaded, `adlab init` first looks at the host and at this machine, says what it found in
+  five steps, and offers it as the default answers. It only reads. What it did not find, or may not read, has
+  no default: you have to say it. Nothing can be discovered without credentials, and then it only asks.
+- It cannot know your personal machines. Add each one that no run may ever reach.
 - The same file again changes nothing. A different one needs `--replace`, which keeps the old file beside
   the new one, and is refused while a run is active.
 - A file is checked against `schemas/installation.schema.json`, then against what this version can do. A
@@ -70,6 +74,7 @@ sees what a deployment would see.
 | `memory of NODE` | the node has the memory the file declares, and what a run may take is free |
 | `storage of NODE` | the storage takes VM disks and has 20% free, or what the installation file asks for |
 | `templates of NODE` | each declared ID is a release (`rNNN`) of the right image, on that node |
+| `tools` | Terraform, Ansible, age, WireGuard and SSH are installed, in the versions of the [support matrix](../support-matrix.md); another version is a warning |
 | `gateway api` | the gateway answers the engine's API user; it also says which ways into the lab are open |
 | `tunnel` | the gateway answered the controller's WireGuard in the last three minutes, so its UDP endpoint is reachable |
 | `routes` | the lab's networks go only into the tunnel, and no other route overlaps the lab or the VPN |

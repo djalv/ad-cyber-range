@@ -8,6 +8,10 @@ uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 ## [Unreleased]
 
 ### Added
+- `adlab init` looks at the Proxmox host and at the controller before it asks, and offers what it found as the
+  default answers (plan day 49): version, nodes, CPU, memory, storages, bridges, pools, the newest release of
+  each image, address conflicts, DNS, clocks and tools. It only reads, and what it did not find has no default.
+- `adlab doctor` checks the controller's tools and their versions.
 - A run is admitted against the memory and storage each node has free **now** (plan day 48, ADR-0033), and
   the refusal names the node, the resource and the amount. What a run holds is in its record until it is
   destroyed. `resources.storage_policy` sets how much each disk may grow and what must stay free.

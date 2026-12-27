@@ -44,7 +44,7 @@ the expected result on a machine that only develops.
 missing when it does not fit. It creates nothing. Describe your nodes first:
 
 ```bash
-adlab init                    # asks for your nodes and the machines to protect, then writes the file
+adlab init                    # looks at the host, asks what it cannot know, then writes the file
 adlab plan AD-01 --placement single
 adlab plan AD-01 --out DIR    # also writes run.auto.tfvars.json and inventory.yml to DIR
 ```

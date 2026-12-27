@@ -3,11 +3,11 @@
 import json
 import os
 from datetime import UTC, datetime
-from ipaddress import IPv4Network
+from ipaddress import IPv4Address, IPv4Network
 
 import pytest
 
-from adlab.engine.ports import ApiFacts, NodeMemory, Route, StorageSpace, TemplateFacts
+from adlab.engine.ports import ApiFacts, NodeMemory, Route, StorageSpace, TemplateFacts, Uplink
 from adlab.errors import ProviderError
 from adlab.networking.controller import Controller
 from adlab.providers.proxmox_api import ProxmoxApi
@@ -205,3 +205,69 @@ def test_missing_tool_is_an_error(monkeypatch, tmp_path):
 
     with pytest.raises(ProviderError, match="cannot run ip"):
         Controller().list_routes()
+
+
+def test_uplink_is_the_way_out_of_the_controller(tools):
+    route = {"dst": "192.0.2.1", "gateway": "192.168.1.1", "dev": "eth0", "prefsrc": "192.168.1.9"}
+    (tools / "ip.out").write_text(json.dumps([route]))
+
+    assert Controller().get_uplink() == Uplink(
+        address=IPv4Address("192.168.1.9"), router=IPv4Address("192.168.1.1")
+    )
+
+
+def test_controller_without_a_way_out_is_an_error(tools):
+    (tools / "ip.out").write_text(json.dumps([{"dst": "192.0.2.1", "dev": "lo"}]))
+
+    with pytest.raises(ProviderError, match="no default route"):
+        Controller().get_uplink()
+
+
+def test_gateway_is_the_peer_of_the_tunnel(tools):
+    (tools / "wg.out").write_text("a-public-key\t192.168.1.241:51820\n")
+
+    assert Controller().get_gateway_address() == IPv4Address("192.168.1.241")
+
+
+@pytest.mark.parametrize("output", ["", "a-public-key\t(none)\n"])
+def test_tunnel_without_a_peer_address_is_an_error(tools, output):
+    (tools / "wg.out").write_text(output)
+
+    with pytest.raises(ProviderError, match="no address for the gateway"):
+        Controller().get_gateway_address()
+
+
+def test_name_is_resolved():
+    assert Controller().resolve("localhost") == IPv4Address("127.0.0.1")
+
+
+def test_name_that_does_not_resolve_is_an_error():
+    with pytest.raises(ProviderError, match=r"cannot resolve nowhere\.invalid"):
+        Controller().resolve("nowhere.invalid")
+
+
+def test_resolvers_are_read_from_the_system(tmp_path):
+    path = tmp_path / "resolv.conf"
+    path.write_text("# a comment\nsearch example.test\nnameserver 192.0.2.1\nnameserver fe80::1\n")
+
+    assert Controller(resolv_conf=path).list_resolvers() == ("192.0.2.1", "fe80::1")
+    with pytest.raises(ProviderError, match="cannot read"):
+        Controller(resolv_conf=tmp_path / "absent").list_resolvers()
+
+
+def test_tools_are_listed_with_their_versions(tools):
+    outputs = {
+        "terraform": "Terraform v1.9.5\non linux_amd64",
+        "ansible-playbook": "ansible-playbook [core 2.22.0]\n  python version = 3.13.5",
+        "age": "(devel)",
+    }
+    for name, output in outputs.items():
+        (tools / name).write_text(FAKE_TOOL.format(name=name))
+        (tools / name).chmod(0o755)
+        (tools / f"{name}.out").write_text(output)
+
+    found = Controller().list_tools(["terraform", "ansible-playbook", "age", "no-such-tool"])
+
+    expected = {"terraform": "1.9.5", "ansible-playbook": "2.22.0", "age": "", "no-such-tool": None}
+    assert found == expected
+    assert "terraform version" in (tools / "calls").read_text()
