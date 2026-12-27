@@ -32,6 +32,22 @@ systemctl stop adlab-rollback.timer   # only after every test passed
 If the change locks you out, the timer undoes it three minutes later. Keep physical console
 access available regardless.
 
+## The lab bridge
+
+`adlab install` prepares the rest of the host through the API, but not the lab's bridge: the API cannot say
+`ipv6-addrgen off`, nor arm a rollback ([ADR-0034](../adr/0034-the-installer-applies-an-approved-plan.md)).
+Copy the script to the Proxmox host and run it there as root:
+
+```bash
+bash lab-bridge.sh           # shows what it would add
+bash lab-bridge.sh --apply   # adds vmbr1, with the 3-minute rollback armed first
+bash lab-bridge.sh --keep    # from a NEW session: keeps it
+```
+
+It adds `vmbr1` to `/etc/network/interfaces` and brings up that interface alone: the management bridge is not
+reloaded. If the bridge has an address, or would get one, the script says so and the rollback takes it away.
+It refuses to start if `vmbr1` exists, or if the host has network changes that nobody applied yet.
+
 ## SSH: keys only
 
 `/etc/ssh/sshd_config.d/10-adlab-hardening.conf` (the main file includes this directory before its

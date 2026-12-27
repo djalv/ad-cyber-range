@@ -1,0 +1,49 @@
+{
+  "/pools": [
+    {"poolid": "adlab", "comment": "AD Cyber Range: every lab VM and template (ADR-0019)"}
+  ],
+  "/access/roles": [
+    {"roleid": "PVESDNUser", "privs": "SDN.Audit,SDN.Use", "special": 1},
+    {"roleid": "PVEDatastoreUser", "privs": "Datastore.AllocateSpace,Datastore.Audit", "special": 1},
+    {"roleid": "PVEDatastoreAdmin", "privs": "Datastore.Allocate,Datastore.AllocateSpace,Datastore.AllocateTemplate,Datastore.Audit", "special": 1},
+    {"roleid": "AdlabPacker", "privs": "Pool.Audit,VM.Allocate,VM.Audit,VM.Clone,VM.Config.CDROM,VM.Config.CPU,VM.Config.Cloudinit,VM.Config.Disk,VM.Config.HWType,VM.Config.Memory,VM.Config.Network,VM.Config.Options,VM.Console,VM.GuestAgent.Audit,VM.PowerMgmt", "special": 0},
+    {"roleid": "AdlabTerraform", "privs": "Pool.Audit,VM.Allocate,VM.Audit,VM.Clone,VM.Config.CDROM,VM.Config.CPU,VM.Config.Cloudinit,VM.Config.Disk,VM.Config.HWType,VM.Config.Memory,VM.Config.Network,VM.Config.Options,VM.GuestAgent.Audit,VM.PowerMgmt", "special": 0},
+    {"roleid": "AdlabIsoUser", "privs": "Datastore.AllocateTemplate,Datastore.Audit", "special": 0}
+  ],
+  "/access/users": [
+    {"userid": "adlab@pve", "comment": "Terraform automation (tokens only, no password)", "enable": 1, "expire": 0},
+    {"userid": "packer@pve", "comment": "Packer template builds (tokens only, no password)", "enable": 1, "expire": 0},
+    {"userid": "root@pam", "enable": 1, "expire": 0}
+  ],
+  "/access/users/adlab@pve/token": [
+    {"comment": "Terraform, plan day 7", "expire": 1814410799, "privsep": 1, "tokenid": "terraform"}
+  ],
+  "/access/users/packer@pve/token": [
+    {"comment": "Packer templates, plan day 7", "expire": 1814410799, "privsep": 1, "tokenid": "packer"}
+  ],
+  "/access/acl": [
+    {"path": "/pool/adlab", "propagate": 1, "roleid": "AdlabTerraform", "type": "user", "ugid": "adlab@pve"},
+    {"path": "/pool/adlab", "propagate": 1, "roleid": "AdlabTerraform", "type": "token", "ugid": "adlab@pve!terraform"},
+    {"path": "/pool/adlab", "propagate": 1, "roleid": "AdlabPacker", "type": "user", "ugid": "packer@pve"},
+    {"path": "/pool/adlab", "propagate": 1, "roleid": "AdlabPacker", "type": "token", "ugid": "packer@pve!packer"},
+    {"path": "/sdn/zones/localnetwork/vmbr0", "propagate": 1, "roleid": "PVESDNUser", "type": "user", "ugid": "packer@pve"},
+    {"path": "/sdn/zones/localnetwork/vmbr0", "propagate": 1, "roleid": "PVESDNUser", "type": "token", "ugid": "packer@pve!packer"},
+    {"path": "/sdn/zones/localnetwork/vmbr1", "propagate": 1, "roleid": "PVESDNUser", "type": "user", "ugid": "adlab@pve"},
+    {"path": "/sdn/zones/localnetwork/vmbr1", "propagate": 1, "roleid": "PVESDNUser", "type": "token", "ugid": "adlab@pve!terraform"},
+    {"path": "/sdn/zones/localnetwork/vmbr1", "propagate": 1, "roleid": "PVESDNUser", "type": "user", "ugid": "packer@pve"},
+    {"path": "/sdn/zones/localnetwork/vmbr1", "propagate": 1, "roleid": "PVESDNUser", "type": "token", "ugid": "packer@pve!packer"},
+    {"path": "/storage/adlab-build", "propagate": 1, "roleid": "PVEDatastoreAdmin", "type": "user", "ugid": "packer@pve"},
+    {"path": "/storage/adlab-build", "propagate": 1, "roleid": "PVEDatastoreAdmin", "type": "token", "ugid": "packer@pve!packer"},
+    {"path": "/storage/local", "propagate": 1, "roleid": "AdlabIsoUser", "type": "user", "ugid": "packer@pve"},
+    {"path": "/storage/local", "propagate": 1, "roleid": "AdlabIsoUser", "type": "token", "ugid": "packer@pve!packer"},
+    {"path": "/storage/local-lvm", "propagate": 1, "roleid": "PVEDatastoreUser", "type": "user", "ugid": "adlab@pve"},
+    {"path": "/storage/local-lvm", "propagate": 1, "roleid": "PVEDatastoreUser", "type": "token", "ugid": "adlab@pve!terraform"},
+    {"path": "/storage/local-lvm", "propagate": 1, "roleid": "PVEDatastoreUser", "type": "user", "ugid": "packer@pve"},
+    {"path": "/storage/local-lvm", "propagate": 1, "roleid": "PVEDatastoreUser", "type": "token", "ugid": "packer@pve!packer"}
+  ],
+  "/storage": [
+    {"storage": "local", "type": "dir", "path": "/var/lib/vz", "content": "vztmpl,backup,import,iso"},
+    {"storage": "local-lvm", "type": "lvmthin", "content": "images,rootdir"},
+    {"storage": "adlab-build", "type": "dir", "path": "/var/lib/adlab-build", "content": "iso,snippets"}
+  ]
+}

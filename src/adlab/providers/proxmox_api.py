@@ -13,7 +13,7 @@ from datetime import UTC, datetime
 from email.utils import parsedate_to_datetime
 from http.client import HTTPException, HTTPSConnection
 from typing import TYPE_CHECKING, TypeVar, cast
-from urllib.parse import urlencode, urlsplit
+from urllib.parse import quote, urlencode, urlsplit
 
 from pydantic import BaseModel, Field, TypeAdapter, ValidationError
 
@@ -125,6 +125,12 @@ class _NodeStatus(BaseModel):
     memory: NodeMemoryStatus
 
 
+class _Ticket(BaseModel):
+    ticket: str
+    csrf_token: str = Field(default="", alias="CSRFPreventionToken")
+    needs_second_factor: bool = Field(default=False, alias="NeedTFA")
+
+
 class _Storage(BaseModel):
     storage: str
     node: str
@@ -153,6 +159,45 @@ class ProxmoxApi:
             lambda: HTTPSConnection(host, port, timeout=REQUEST_TIMEOUT_SECONDS)
         )
 
+    @classmethod
+    def sign_in(
+        cls,
+        endpoint: str,
+        user: str,
+        secret: str,
+        connect: Callable[[], HTTPConnection] | None = None,
+    ) -> ProxmoxApi:
+        """Open the API with an administrator's credentials, for the installer.
+
+        Args:
+            endpoint: The API's address.
+            user: An account such as ``root@pam``, or an API token as ``USER@REALM!TOKEN``.
+            secret: Its password, or the token's secret. A password is exchanged for a ticket that
+                Proxmox forgets after two hours, and is not kept.
+            connect: Opens a connection; over HTTPS if omitted.
+
+        Returns:
+            The client.
+
+        Raises:
+            ProviderError: If the API cannot be reached or does not accept them.
+        """
+        api = cls(endpoint, f"{user}={secret}", connect)
+        if "!" in user:
+            return api
+        api._headers = {}
+        form = {"username": user, "password": secret}
+        data = api._request("POST", "/access/ticket", form)
+        ticket = _parse(TypeAdapter(_Ticket), data)
+        if ticket.needs_second_factor:
+            msg = f"{user} has a second factor: give an API token of an administrator instead"
+            raise ProviderError(msg)
+        api._headers = {
+            "Cookie": f"PVEAuthCookie={quote(ticket.ticket, safe='')}",
+            "CSRFPreventionToken": ticket.csrf_token,
+        }
+        return api
+
     def read(self, path: str) -> object:
         """Read a resource, whatever it is: discovery has no use for the other methods.
 
@@ -166,6 +211,22 @@ class ProxmoxApi:
             ProviderError: If the API cannot be reached or refuses.
         """
         return self._request("GET", path)
+
+    def write(self, method: str, path: str, form: dict[str, str]) -> object:
+        """Change a resource, whatever it is: only the installer has a use for it.
+
+        Args:
+            method: ``POST`` to create, ``PUT`` to change.
+            path: The resource.
+            form: Its new settings.
+
+        Returns:
+            What the API answers.
+
+        Raises:
+            ProviderError: If the API cannot be reached or refuses.
+        """
+        return self._request(method, path, form)
 
     def get_time(self) -> datetime:
         """Read the host's clock, which every answer carries.

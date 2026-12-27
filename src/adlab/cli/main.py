@@ -28,6 +28,7 @@ from adlab.cli.output import (
     print_deployed,
     print_discovery,
     print_installation,
+    print_installation_plan,
     print_json,
     print_logs,
     print_plan,
@@ -109,6 +110,13 @@ def doctor(as_json: bool = JSON_OPTION) -> None:
         raise typer.Exit(code=EXIT_FAILED)
 
 
+def _ask_secret(user: str) -> str:
+    # On stderr, so that --json can be read by a program.
+    what = "Secret" if "!" in user else "Password"
+    secret: str = typer.prompt(f"{what} of {user} (it is not kept)", hide_input=True, err=True)
+    return secret
+
+
 def _discover() -> service.Proposal | None:
     try:
         proposal = service.propose_installation()
@@ -149,6 +157,43 @@ def init(
     else:
         print_installation(result)
     if result.errors:
+        raise typer.Exit(code=EXIT_FAILED)
+
+
+@app.command()
+def install(
+    plan_only: bool = typer.Option(False, "--plan", help="Show the plan and change nothing."),
+    approve: str | None = typer.Option(
+        None, "--approve", metavar="PLAN_ID", help="Apply this plan, if it is still the plan."
+    ),
+    user: str = typer.Option(
+        "root@pam", help="A Proxmox administrator, or one of its API tokens as USER@REALM!TOKEN."
+    ),
+    as_json: bool = JSON_OPTION,
+) -> None:
+    """Prepare the Proxmox host: accounts, permissions, pool and storage, from an approved plan."""
+    if plan_only and approve:
+        errors.print("[red]error:[/] --plan changes nothing, and --approve does")
+        raise typer.Exit(code=EXIT_ERROR)
+    if as_json and not plan_only:
+        errors.print("[red]error:[/] --json needs --plan")
+        raise typer.Exit(code=EXIT_ERROR)
+    try:
+        tools = service.open_installer(user, _ask_secret(user))
+        plan = service.plan_installation(tools)
+        if as_json:
+            print_json(plan)
+        else:
+            print_installation_plan(plan)
+        if not plan_only and (approve or plan.is_applicable):
+            if not approve:
+                typer.confirm("Make these changes?", abort=True)
+            plan = service.apply_installation(approve or plan.plan_id, tools)
+            console.print("\n[green]installed[/]; what is left:")
+            print_installation_plan(plan)
+    except AdlabError as exc:
+        _abort(exc)
+    if plan.blockers or (plan.changes and not plan_only):
         raise typer.Exit(code=EXIT_FAILED)
 
 

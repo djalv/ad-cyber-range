@@ -4,6 +4,10 @@ Terraform and Packer reach Proxmox through two **API tokens with the least privi
 needs**, never through `root@pam` (ADR-0012). Both live only on the controller (`adlab-ctl`, see
 the [network plan](../network-plan.md)). Set up on plan day 7.
 
+`adlab install` makes everything on this page, or completes it
+([how to run it](./command-line.md#prepare-the-host)). It keeps to the lists below, which are also in
+`src/adlab/engine/installer.py`: change both together.
+
 ## Accounts and roles
 
 | User | Token | Used by | Role on `/pool/adlab` |
@@ -18,6 +22,8 @@ Both users have **no password**: only their tokens can sign in.
 | `AdlabTerraform` | `VM.Allocate`, `VM.Audit`, `VM.Clone`, `VM.Config.CDROM`, `VM.Config.CPU`, `VM.Config.Cloudinit`, `VM.Config.Disk`, `VM.Config.HWType`, `VM.Config.Memory`, `VM.Config.Network`, `VM.Config.Options`, `VM.PowerMgmt`, `VM.GuestAgent.Audit`, `Pool.Audit` |
 | `AdlabPacker` | the same, plus `VM.Console` (Packer types the Windows boot command over VNC) |
 | `AdlabIsoUser` | `Datastore.Audit`, `Datastore.AllocateTemplate` |
+| `AdlabNodeAudit` | `Sys.Audit`, to read the node's memory (below) |
+| `AdlabDiskAudit` | `VM.Config.Disk`, to see left-over disks (below) |
 
 ## ACLs
 
@@ -31,10 +37,12 @@ intersection of both.
 | `/storage/local` | — | `AdlabIsoUser` | Read the ISOs |
 | `/storage/adlab-build` | — | `PVEDatastoreAdmin` | Upload the generated answer-file CD and delete it after the build (day 13) |
 | `/sdn/zones/localnetwork/vmbr1` | `PVESDNUser` | `PVESDNUser` | Attach NICs to the lab bridge |
+| `/nodes/pve01` | `AdlabNodeAudit` | — | [Read the node's memory](#reading-a-nodes-memory) |
+| `/vms/1001` to `/vms/1005` | `AdlabDiskAudit` | — | [See left-over disks](#left-over-vms-and-disks) |
 | `/sdn/zones/localnetwork/vmbr0` | — | `PVESDNUser` | Image builds run on the management network (day 13) |
 
-**Deliberately not granted:** anything on `/` or `/nodes`, every `Sys.*` privilege (`Sys.Console`
-is a root shell on the node, `Sys.Modify` changes its network), `Permissions.Modify`,
+**Deliberately not granted:** anything on `/`, every `Sys.*` privilege but `Sys.Audit` on the one node
+(`Sys.Console` is a root shell on it, `Sys.Modify` changes its network), `Permissions.Modify`,
 `User.Modify`, `Realm.*`, `Pool.Allocate`, `SDN.Allocate`, the `vmbr0` bridge to Terraform,
 `Datastore.Allocate` on `local` (it would delete any ISO or backup there), snapshots, backups and
 migration.
@@ -42,7 +50,7 @@ migration.
 Day 13 added two grants for Packer:
 
 - **The `vmbr0` bridge**, because image builds run on the management network.
-- **The storage `adlab-build`** (a directory, `/var/lib/adlab-build`, ISO content only). Packer
+- **The storage `adlab-build`** (a directory, `/var/lib/adlab-build`, for ISOs and snippets only). Packer
   uploads the answer-file CD there, and that CD holds the build password, so Packer must be able
   to delete it. Deleting a volume needs `Datastore.Allocate`, and `adlab-build` is the only
   storage where it has that right. A directory storage's path cannot be changed after creation,
@@ -74,7 +82,7 @@ qm config 1001 | grep ^tags       # must show run-<run id>
 qm stop 1001 && qm destroy 1001 --purge --destroy-unreferenced-disks 1
 ```
 
-**Not granted yet: seeing left-over disks.** The token's rights come from the pool, and a disk whose
+**On `pve01`, not granted yet: seeing left-over disks.** It is in the plan of `adlab install`. The token's rights come from the pool, and a disk whose
 VM is gone is in no pool, so Proxmox leaves it out of the list. `adlab destroy` then says "not
 checked". To check by hand: `pvesm list local-lvm`, where no `vm-10xx-` volume should remain
 between runs. To let the engine check, grant one privilege on the ids a run may use: from 1001, as
@@ -91,7 +99,7 @@ Do not grant `Datastore.Allocate` on `local-lvm` instead: it also deletes the ga
 
 ## Reading a node's memory
 
-**Not granted yet.** Proxmox shows a node's free memory only to an account with `Sys.Audit` on it. Without
+**On `pve01`, not granted yet:** it is in the plan of `adlab install`. Proxmox shows a node's free memory only to an account with `Sys.Audit` on it. Without
 it `adlab doctor` says `UNKNOWN` and `adlab deploy` refuses every run: nobody can tell whether the host has
 room for it ([ADR-0033](../adr/0033-a-run-is-admitted-against-what-is-free-now.md)).
 
@@ -129,8 +137,9 @@ pool called adlab", not that there is none.
 
 ## Tokens
 
-- Privilege separation on (`privsep=1`), expiry **2027-06-30**. Rotate before then: create a new
-  token, store it, re-run the tests below, delete the old one.
+- Privilege separation on (`privsep=1`), expiry **2027-06-30** on `pve01`; `adlab install` gives 180 days.
+  Once a token has expired, or its secret is not in the store, `adlab install` gives it a new secret. To
+  rotate one earlier, create it again by hand, store it and re-run the tests below.
 - A token's secret is shown once, at creation. It was piped from `pveum user token add` straight
   into the secret store, without passing through a terminal, a file or the shell history.
 
@@ -143,6 +152,15 @@ On the controller, `/root/.config/adlab/` (mode 700):
 - `secrets.env.age`: `NAME=value` lines encrypted to that identity: `PROXMOX_VE_API_TOKEN`
   (Terraform, `user!token=secret`) and `PROXMOX_TOKEN` (Packer). This file is what the weekly
   backup copies ([backups](./backups.md)).
+
+The command is [`scripts/adlab-secrets.sh`](../../scripts/adlab-secrets.sh), installed as
+`/usr/local/bin/adlab-secrets`. The identity has to exist first:
+
+```bash
+install -m 700 scripts/adlab-secrets.sh /usr/local/bin/adlab-secrets
+install -d -m 700 /root/.config/adlab
+(umask 077 && age-keygen -o /root/.config/adlab/age-identity.txt)   # refuses to replace one
+```
 
 ```bash
 adlab-secrets list                          # names only
