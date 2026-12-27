@@ -1,8 +1,10 @@
 ---
+# Exact versions: gate G0 compares them with what is installed (plan day 36). Raise one here and
+# in requirements-git.yml together.
 collections:
   - name: microsoft.ad
-    version: ">=1.6.0,<2.0.0"
+    version: 1.12.1
   - name: ansible.windows
-    version: ">=2.3.0,<3.0.0"
+    version: 2.8.0
   - name: community.general
-    version: ">=9.0.0,<11.0.0"
+    version: 10.7.9

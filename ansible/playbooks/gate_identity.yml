@@ -1,0 +1,76 @@
+---
+# What gate G3 judges (src/adlab/validation/gates.py). Read-only on the hosts: it writes their
+# answers to gate-identity.json in the run's directory, and `adlab` reads that.
+#   ansible/run-playbook.sh RUN_ID playbooks/gate_identity.yml
+- name: Ask every host about its domain
+  hosts: windows
+  gather_facts: false
+  ignore_unreachable: true # a host that does not answer is left out, and the gate says so
+  vars:
+    gate_identity_gateway: "{{ (ansible_host.split('.')[:3] + ['1']) | join('.') }}"
+    gate_identity_company: "{{ (lookup('ansible.builtin.file', adlab_run_dir ~ '/identities.json') | from_json).company }}"
+  tasks:
+    - name: Read membership, DNS, the clock and, on a domain controller, the directory
+      ansible.windows.win_powershell:
+        parameters:
+          Domain: "{{ adlab_domain }}"
+          Gateway: "{{ gate_identity_gateway }}"
+          Company: "{{ gate_identity_company }}"
+        script: |
+          param([string]$Domain, [string]$Gateway, [string]$Company)
+          $Ansible.Changed = $false
+          # What cannot be read stays null: the gate then reports UNKNOWN, never a pass.
+          function Resolve-Record([string]$Name, [string]$Type, [string]$Property) {
+              @(Resolve-DnsName $Name -Type $Type -DnsOnly -ErrorAction SilentlyContinue |
+                  Where-Object Type -eq $Type | ForEach-Object { "$($_.$Property)" })
+          }
+          $computer = Get-CimInstance Win32_ComputerSystem
+          $isController = $computer.DomainRole -ge 4
+          $offset = $null
+          $clock = "$(w32tm /stripchart "/computer:$Gateway" /samples:1 /dataonly)"
+          if ($clock -match '([+-]\d+\.\d+)s') { $offset = [double]$Matches[1] }
+          $trust = $null
+          if ($computer.PartOfDomain -and -not $isController) {
+              try { $trust = [bool](Test-ComputerSecureChannel) } catch { $trust = $null }
+          }
+          $failed = $null
+          $users = $null
+          if ($isController) {
+              $report = dcdiag | Out-String
+              if ($report -match 'passed test') {
+                  $failed = @([regex]::Matches($report, 'failed test (\w+)') |
+                      ForEach-Object { $_.Groups[1].Value } | Sort-Object -Unique)
+              }
+              try {
+                  $base = "OU=$Company,$((Get-ADDomain).DistinguishedName)"
+                  $users = @(Get-ADUser -Filter * -SearchBase $base | ForEach-Object SamAccountName)
+              } catch { $users = $null }
+          }
+          [ordered]@{
+              domain = "$($computer.Domain)"
+              domain_addresses = @(Resolve-Record $Domain 'A' 'IPAddress')
+              domain_controllers = @(Resolve-Record "_ldap._tcp.dc._msdcs.$Domain" 'SRV' 'NameTarget')
+              clock_offset_seconds = $offset
+              secure_channel = $trust
+              failed_dcdiag = $failed
+              users = $users
+          }
+      register: gate_identity_read
+      failed_when: false
+
+- name: Write the answers down
+  hosts: localhost
+  connection: local
+  gather_facts: false
+  tasks:
+    - name: Write gate-identity.json
+      ansible.builtin.copy:
+        content: |
+          {% set answers = {} %}
+          {% for host in groups['windows'] %}
+          {% set output = (hostvars[host].gate_identity_read | default({})).output | default([]) %}
+          {% if output %}{% set _ = answers.update({host: output[0]}) %}{% endif %}
+          {% endfor %}
+          {{ answers | to_json }}
+        dest: "{{ adlab_run_dir }}/gate-identity.json"
+        mode: "0600"

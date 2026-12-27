@@ -30,17 +30,32 @@ def load_scenario(scenario: str) -> tuple[ScenarioManifest, FamilyDefinition]:
         CompileError: If its topology is not built yet.
         ManifestError: If one of its files is invalid.
     """
+    directory = find_scenario_dir(scenario)
+    definition = directory / "family.yaml"
+    if not definition.exists():
+        msg = f"{scenario} has no family.yaml yet: its topology is not built"
+        raise CompileError(msg)
+    manifest = load_document(directory / "manifest.yaml", ScenarioManifest, ManifestError)
+    return manifest, load_document(definition, FamilyDefinition, ManifestError)
+
+
+def find_scenario_dir(scenario: str) -> Path:
+    """Find the directory with a scenario's files.
+
+    Args:
+        scenario: The family's identifier, e.g. ``AD-01``.
+
+    Returns:
+        The directory; a planned family may not have one yet.
+
+    Raises:
+        CatalogError: If the scenario is not in the catalog.
+    """
     entry = find_family(load_catalog(CATALOG_PATH), scenario)
     if entry is None:
         msg = f"no scenario {scenario!r} in the catalog; `adlab catalog` lists them"
         raise CatalogError(msg)
-    directory = SCENARIOS_DIR / f"{entry.id}-{entry.codename.lower()}"
-    definition = directory / "family.yaml"
-    if not definition.exists():
-        msg = f"{entry.id} has no family.yaml yet: its topology is not built"
-        raise CompileError(msg)
-    manifest = load_document(directory / "manifest.yaml", ScenarioManifest, ManifestError)
-    return manifest, load_document(definition, FamilyDefinition, ManifestError)
+    return SCENARIOS_DIR / f"{entry.id}-{entry.codename.lower()}"
 
 
 def load_installation(path: Path) -> Installation:

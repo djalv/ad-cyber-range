@@ -8,6 +8,11 @@ uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 ## [Unreleased]
 
 ### Added
+- Gates G0, G1 and G3 (plan day 36). `adlab deploy` judges them once the run is configured: the
+  scenario's files, the pinned versions and the capacity; the VMs, their hardware and their networks;
+  DNS, clocks, dcdiag, membership and the run's users. `adlab status` shows each verdict and its
+  evidence, recorded in `gates.json`. A gate that fails, or whose facts cannot be collected, fails
+  the run, and `adlab deploy --resume` judges them all again.
 - `adlab destroy` and `adlab reset` (plan day 35, ADR-0027). `destroy` deletes what is in the run's
   Terraform state, after checking that each VM still carries the run's tag, then looks for anything
   left. A leftover is reported, never deleted, and keeps the run FAILED. The run's secrets go with
@@ -254,6 +259,8 @@ uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   copied per node with node-coded IDs (91xx on `pve02`), and the RAM budget is counted per node.
 
 ### Changed
+- `ansible/collections/requirements.yml` pins exact versions, which gate G0 compares with the
+  installed ones.
 - Each configuration phase is one playbook named after it: `identities.yml` is now
   `synthetic_identities.yml`, `domain_members.yml` is `domain_member.yml`, and AD-01's roles have
   their own playbooks in place of `ad-01.yml`. AD-01 joins its members to the domain before it

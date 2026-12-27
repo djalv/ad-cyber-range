@@ -7,6 +7,7 @@ import stat
 
 import pytest
 
+from adlab.engine.ports import Pin
 from adlab.errors import ProviderError
 from adlab.providers.terraform import Terraform
 
@@ -304,3 +305,43 @@ def test_command_that_never_ends_is_stopped(fake, terraform, run_dir, monkeypatc
         terraform.apply(run_dir, ListLog())
 
     assert (fake / "state").exists()
+
+
+LOCK_FILE = """
+provider "registry.terraform.io/bpg/proxmox" {
+  version     = "0.124.0"
+  constraints = "0.124.0"
+}
+
+provider "registry.terraform.io/hashicorp/random" {
+  version = "3.9.1"
+}
+"""
+
+
+@pytest.fixture
+def lock_file(terraform):
+    terraform.stack.mkdir()
+    (terraform.stack / ".terraform.lock.hcl").write_text(LOCK_FILE, encoding="utf-8")
+
+
+@pytest.mark.usefixtures("lock_file")
+def test_pins_compare_the_lock_file_with_the_runs_providers(terraform, run_dir):
+    providers = run_dir / ".terraform/providers/registry.terraform.io"
+    (providers / "bpg/proxmox/0.124.0/linux_amd64").mkdir(parents=True)
+    (providers / "hashicorp/random/3.8.0/linux_amd64").mkdir(parents=True)
+
+    assert terraform.list_pins(run_dir) == (
+        Pin("bpg/proxmox", "0.124.0", "0.124.0"),
+        Pin("hashicorp/random", "3.9.1", "3.8.0"),
+    )
+
+
+@pytest.mark.usefixtures("lock_file")
+def test_provider_that_the_run_never_got_is_not_installed(terraform, run_dir):
+    assert [pin.installed for pin in terraform.list_pins(run_dir)] == [None, None]
+
+
+def test_missing_lock_file_is_reported(terraform, run_dir):
+    with pytest.raises(ProviderError, match="lock"):
+        terraform.list_pins(run_dir)

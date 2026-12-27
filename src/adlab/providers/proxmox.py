@@ -3,10 +3,11 @@
 from __future__ import annotations
 
 import os
+import re
 from typing import TYPE_CHECKING
 
 from adlab.engine.ownership import build_run_tag
-from adlab.engine.ports import Inventory, InventoryItem
+from adlab.engine.ports import Inventory, InventoryItem, VmFacts
 from adlab.errors import ProviderError
 from adlab.providers.proxmox_api import ProxmoxApi
 from adlab.providers.terraform import Terraform
@@ -17,10 +18,14 @@ if TYPE_CHECKING:
 
     from adlab.engine.compiler import CompiledVm
     from adlab.engine.ports import Log
-    from adlab.providers.proxmox_api import VmConfig
+    from adlab.providers.proxmox_api import VmConfig, VmResource
 
 ENDPOINT_VARIABLE = "PROXMOX_VE_ENDPOINT"  # both are the Terraform provider's own names
 TOKEN_VARIABLE = "PROXMOX_VE_API_TOKEN"  # noqa: S105  # a variable's name, not a token
+SYSTEM_DISK = "scsi0"
+NIC = re.compile(r"net\d+")
+SIZE = re.compile(r"(?P<number>\d+)(?P<unit>[KMGT])")
+GIB_PER_UNIT = {"K": 1 / 1024**2, "M": 1 / 1024, "G": 1, "T": 1024}
 CLOUD_INIT_PASSWORD = "cipassword"  # noqa: S105  # an option's name, not a password
 
 
@@ -81,6 +86,25 @@ class ProxmoxProvisioner(Terraform):
         unseen = (ref for ref in gone if not self._api.can_see_disks(_parse_vm_id(ref)))
         return Inventory(items, tuple(unseen))
 
+    def list_tagged_vms(self, run_id: str) -> tuple[VmFacts, ...]:
+        """Describe every VM that carries a run's tag.
+
+        Args:
+            run_id: The run's identifier.
+
+        Returns:
+            The VMs, with the hardware they are running with.
+
+        Raises:
+            ProviderError: If the API cannot be reached or refuses.
+        """
+        tag = build_run_tag(run_id)
+        vms = (vm for vm in self._api.list_vms() if tag in _parse_tags(vm.tags))
+        return tuple(
+            _describe_vm(vm, self._api.get_vm_config(vm.node, vm.vm_id))
+            for vm in sorted(vms, key=lambda vm: vm.vm_id)
+        )
+
     def remove_bootstrap_media(self, run_id: str, vms: Sequence[CompiledVm], log: Log) -> None:
         """Take the cloud-init drive and password out of the VMs, and restart the changed ones.
 
@@ -116,6 +140,35 @@ class ProxmoxProvisioner(Terraform):
             msg = f"VM {vm.vm_id} does not carry the tag {tag}; it is not this run's"
             raise ProviderError(msg)
         return config
+
+
+def _describe_vm(vm: VmResource, config: VmConfig) -> VmFacts:
+    nics = sorted(name for name in config if NIC.fullmatch(name))
+    return VmFacts(
+        ref=vm.id,
+        running=vm.status == "running",
+        cores=int(config.get("cores", 1)) * int(config.get("sockets", 1)),
+        memory_mb=int(config.get("memory", 0)),
+        disk_gb=_parse_disk_size(str(config.get(SYSTEM_DISK, ""))),
+        networks=tuple(_describe_nic(str(config[name])) for name in nics),
+    )
+
+
+def _describe_nic(value: str) -> str:
+    options = _parse_options(value)
+    bridge = options.get("bridge", "no bridge")
+    return f"{bridge}/{options['tag']}" if "tag" in options else bridge
+
+
+def _parse_disk_size(value: str) -> float | None:
+    match = SIZE.fullmatch(_parse_options(value).get("size", ""))
+    return int(match["number"]) * GIB_PER_UNIT[match["unit"]] if match else None
+
+
+def _parse_options(value: str) -> dict[str, str]:
+    """Read ``a=1,b=2``; a part without ``=``, such as a disk's volume, is left out."""
+    pairs = (part.partition("=") for part in value.split(","))
+    return {name: text for name, separator, text in pairs if separator}
 
 
 def _parse_vm_id(ref: str) -> int:

@@ -14,6 +14,7 @@ import re
 import shlex
 import shutil
 import signal
+import subprocess
 import threading
 import time
 from contextlib import contextmanager
@@ -21,8 +22,10 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 from typing import TYPE_CHECKING
 
-from pydantic import BaseModel, ValidationError
+import yaml
+from pydantic import BaseModel, TypeAdapter, ValidationError
 
+from adlab.engine.ports import HostIdentity, Pin
 from adlab.engine.runs import INVENTORY_FILE, SECRETS_DIR
 from adlab.errors import HostsUnreachableError, ProviderError
 
@@ -38,6 +41,11 @@ POLL_SECONDS = 1  # how often ansible-runner asks whether to stop while a task s
 # The provisioner's credentials come first: a later file replaces a variable they share.
 FIRST_SECRETS_FILE = "credentials.yml"
 SECRET_VARIABLE = re.compile(r".*(TOKEN|PASSWORD|SECRET|KEY)")
+IDENTITY_PLAYBOOK = "gate_identity"
+IDENTITY_FILE = "gate-identity.json"  # written by that playbook in the run's directory
+IDENTITIES = TypeAdapter(dict[str, HostIdentity])
+REQUIREMENTS_FILE = "collections/requirements.yml"
+GALAXY_TIMEOUT_SECONDS = 60
 STOP_SIGNALS = (signal.SIGINT, signal.SIGTERM, signal.SIGHUP)
 
 
@@ -113,6 +121,22 @@ class _Stopper:
         return time.monotonic() - self._asked_at > STOP_SECONDS
 
 
+class _Requirement(BaseModel):
+    name: str
+    version: str = "any version"
+
+
+class _Requirements(BaseModel):
+    collections: list[_Requirement]
+
+
+class _Collection(BaseModel):
+    version: str
+
+
+COLLECTIONS = TypeAdapter(dict[str, dict[str, _Collection]])  # by the path they are in
+
+
 class AnsibleConfigurator:
     """Applies the playbooks of one Ansible project.
 
@@ -165,6 +189,64 @@ class AnsibleConfigurator:
             raise ProviderError(msg)
         if result.status != "successful":
             raise _build_error(playbook, recorder)
+
+    def collect_identity(self, run_dir: Path, log: Log) -> Mapping[str, HostIdentity]:
+        """Ask every host of a run about its domain, changing nothing.
+
+        Args:
+            run_dir: The run's directory.
+            log: Where Ansible's output goes.
+
+        Returns:
+            The answers, by host; one that did not answer is absent.
+
+        Raises:
+            ProviderError: If Ansible fails or leaves no usable answers.
+        """
+        answers = run_dir / IDENTITY_FILE
+        answers.unlink(missing_ok=True)  # never judge what an earlier gate collected
+        try:
+            self.run_playbook(IDENTITY_PLAYBOOK, run_dir, {}, log)
+            return IDENTITIES.validate_json(answers.read_bytes())
+        except OSError as exc:
+            msg = f"playbook {IDENTITY_PLAYBOOK} wrote no answers"
+            raise ProviderError(msg) from exc
+        except ValidationError as exc:
+            msg = f"playbook {IDENTITY_PLAYBOOK} wrote unusable answers"
+            raise ProviderError(msg) from exc
+        finally:
+            answers.unlink(missing_ok=True)
+
+    def list_pins(self) -> tuple[Pin, ...]:
+        """Compare the collections the project requires with the ones Ansible loads.
+
+        Returns:
+            One pin per required collection.
+
+        Raises:
+            ProviderError: If either list cannot be read.
+        """
+        path = self.project_dir / REQUIREMENTS_FILE
+        try:
+            required = _Requirements.model_validate(yaml.safe_load(path.read_bytes())).collections
+            result = subprocess.run(
+                ["ansible-galaxy", "collection", "list", "--format", "json"],  # noqa: S607  # from PATH, like ansible-playbook
+                cwd=self.project_dir,  # ansible.cfg lives there
+                capture_output=True,
+                check=True,
+                timeout=GALAXY_TIMEOUT_SECONDS,
+            )
+            listed = COLLECTIONS.validate_json(result.stdout)
+        except (OSError, ValueError, yaml.YAMLError, subprocess.SubprocessError) as exc:
+            msg = f"cannot compare the installed collections with {path}"
+            raise ProviderError(msg) from exc
+        installed: dict[str, _Collection] = {}
+        for found in listed.values():  # in the order Ansible searches
+            installed = {**found, **installed}
+        return tuple(
+            Pin(r.name, r.version, installed[r.name].version if r.name in installed else None)
+            for r in required
+        )
 
 
 def _load_runner() -> ModuleType:

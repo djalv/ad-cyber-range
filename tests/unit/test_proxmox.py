@@ -8,7 +8,7 @@ from urllib.parse import parse_qs, urlsplit
 import pytest
 
 from adlab.engine.compiler import CompiledVm
-from adlab.engine.ports import InventoryItem
+from adlab.engine.ports import InventoryItem, VmFacts
 from adlab.errors import ProviderError
 from adlab.models.family import ImageTemplate, Segment
 from adlab.providers.proxmox import ProxmoxProvisioner
@@ -92,7 +92,12 @@ class FakeProxmox:
             storage = {"storage": "local-lvm", "node": "pve01", "content": "rootdir,images"}
             return [storage, {"storage": "local", "node": "pve01", "content": "iso,vztmpl"}]
         return [
-            {"id": f"qemu/{vm_id}", "vmid": vm_id, "tags": vm["config"].get("tags")}
+            {
+                "id": f"qemu/{vm_id}",
+                "node": "pve01",
+                "status": vm.get("status", "running"),
+                "tags": vm["config"].get("tags"),
+            }
             for vm_id, vm in self.vms.items()
         ]
 
@@ -341,3 +346,42 @@ def test_storage_that_holds_no_disks_is_not_asked(proxmox, provisioner):
 
     asked = [path for _, path, _ in proxmox.requests if path.endswith("content")]
     assert asked == ["storage/local-lvm/content"]
+
+
+def test_tagged_vms_are_described_as_the_api_shows_them(proxmox, provisioner):
+    proxmox.vms.clear()
+    hardware = {"cores": 2, "sockets": 1, "memory": "2560", "scsi0": "local-lvm:disk-1,size=60G"}
+    proxmox.add_vm(1002, **hardware, net0="virtio=BC:24:11:00:00:01,bridge=vmbr1,firewall=0,tag=20")
+    proxmox.add_vm(1003, tags="adlab;run-lab-local-01-0009")
+
+    assert provisioner.list_tagged_vms(RUN_ID) == (
+        VmFacts("qemu/1002", True, 2, 2560, 60, ("vmbr1/20",)),
+    )
+
+
+def test_every_nic_of_a_tagged_vm_is_described(proxmox, provisioner):
+    proxmox.vms.clear()
+    proxmox.add_vm(
+        1001, net0="virtio=BC:24:11:00:00:01,bridge=vmbr1,tag=30", net1="e1000,bridge=vmbr0"
+    )
+
+    assert provisioner.list_tagged_vms(RUN_ID)[0].networks == ("vmbr1/30", "vmbr0")
+
+
+@pytest.mark.parametrize(
+    ("option", "disk_gb"),
+    [("local-lvm:d,size=60G", 60), ("local-lvm:d,size=4M", 4 / 1024), ("none", None), (None, None)],
+)
+def test_system_disk_is_measured_in_gigabytes(proxmox, provisioner, option, disk_gb):
+    proxmox.vms.clear()
+    proxmox.add_vm(1001, scsi0=option)
+
+    assert provisioner.list_tagged_vms(RUN_ID)[0].disk_gb == disk_gb
+
+
+def test_stopped_vm_is_described_as_stopped(proxmox, provisioner):
+    proxmox.vms.clear()
+    proxmox.add_vm(1001)
+    proxmox.vms[1001]["status"] = "stopped"
+
+    assert not provisioner.list_tagged_vms(RUN_ID)[0].running

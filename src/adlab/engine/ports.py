@@ -53,6 +53,60 @@ class Inventory:
     unseen_disks: tuple[str, ...] = ()
 
 
+@dataclass(frozen=True)
+class Pin:
+    """A tool's version: the one the repository asks for and the one in use.
+
+    Attributes:
+        installed: ``None`` if it is not installed.
+    """
+
+    name: str
+    required: str
+    installed: str | None
+
+
+@dataclass(frozen=True)
+class VmFacts:
+    """A VM as the provider describes it.
+
+    Attributes:
+        ref: Provider reference, e.g. ``qemu/1001``.
+        disk_gb: Its system disk; ``None`` if it has none.
+        networks: Where each NIC is wired, as ``bridge/VLAN``, or the bridge alone without a VLAN.
+    """
+
+    ref: str
+    running: bool
+    cores: int
+    memory_mb: int
+    disk_gb: float | None
+    networks: tuple[str, ...]
+
+
+@dataclass(frozen=True)
+class HostIdentity:
+    """What a host answers about its domain; ``None`` where it could not or need not say.
+
+    Attributes:
+        domain: The domain it belongs to; its workgroup if none.
+        domain_addresses: What the domain's name resolves to on the host.
+        domain_controllers: The controllers in the domain's DNS records, seen from the host.
+        clock_offset_seconds: Its clock against the gateway's.
+        secure_channel: Whether a member's trust with the domain works.
+        failed_dcdiag: The dcdiag tests that failed on a domain controller.
+        users: Account names under the company's OU, from a domain controller.
+    """
+
+    domain: str
+    domain_addresses: tuple[str, ...] = ()
+    domain_controllers: tuple[str, ...] = ()
+    clock_offset_seconds: float | None = None
+    secure_channel: bool | None = None
+    failed_dcdiag: tuple[str, ...] | None = None
+    users: tuple[str, ...] | None = None
+
+
 class Log(Protocol):
     """Where an adapter writes what its tool says; it masks the run's secrets."""
 
@@ -84,6 +138,12 @@ class Provisioner(Protocol):
     def take_inventory(self, vms: Collection[str]) -> Inventory:
         """List what exists: every VM, whatever took the ids of ``vms``, and VM-less disks."""
 
+    def list_tagged_vms(self, run_id: str) -> tuple[VmFacts, ...]:
+        """Describe every VM that carries a run's tag."""
+
+    def list_pins(self, run_dir: Path) -> tuple[Pin, ...]:
+        """List the versions the run's infrastructure was built with."""
+
     def discard_state(self, run_dir: Path) -> None:
         """Delete what the provisioner keeps of a destroyed run; it may hold its passwords."""
 
@@ -104,3 +164,9 @@ class Configurator(Protocol):
 
         Raises ``HostsUnreachableError`` when the only problem is that a host did not answer.
         """
+
+    def collect_identity(self, run_dir: Path, log: Log) -> Mapping[str, HostIdentity]:
+        """Ask every host about its domain; one that does not answer is absent."""
+
+    def list_pins(self) -> tuple[Pin, ...]:
+        """List the versions of what the playbooks are built from."""

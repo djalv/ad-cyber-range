@@ -10,6 +10,7 @@ from pathlib import Path
 
 import pytest
 
+from adlab.engine.ports import Pin
 from adlab.errors import HostsUnreachableError, ProviderError
 from adlab.providers.ansible import AnsibleConfigurator
 
@@ -47,6 +48,9 @@ def token(document):
     return "\\x1b[K" + data + "\\x1b[%dD" % len(data) + "\\x1b[K"
 
 
+if (fake / "answers.json").exists():
+    inventory = Path(sys.argv[sys.argv.index("-i") + 1])
+    (inventory.parent / "gate-identity.json").write_text((fake / "answers.json").read_text())
 for event in json.loads((fake / "events.json").read_text()):
     event = {{"pid": os.getpid(), "uuid": str(uuid.uuid4()), **event}}
     text = event.pop("stdout")
@@ -322,3 +326,87 @@ def test_missing_runner_extra_says_how_to_install_it(configurator, run_dir, monk
 
     with pytest.raises(ProviderError, match=r"adlab\[runner\]"):
         run(configurator, run_dir)
+
+
+# ── gates ───────────────────────────────────────────────────────────────────────────────
+
+HOST_ANSWER = {
+    "domain": "polaris.test",
+    "domain_addresses": ["10.29.30.10"],
+    "domain_controllers": ["dc01.polaris.test"],
+    "clock_offset_seconds": 0.01,
+    "secure_channel": None,
+    "failed_dcdiag": [],
+    "users": ["ana.silva"],
+}
+
+
+def test_identity_is_what_the_playbook_wrote_down(fake, configurator, run_dir):
+    (fake() / "answers.json").write_text(json.dumps({"dc01": HOST_ANSWER}), encoding="utf-8")
+
+    hosts = configurator.collect_identity(run_dir, ListLog())
+
+    assert hosts["dc01"].domain == "polaris.test"
+    assert hosts["dc01"].failed_dcdiag == ()
+    assert hosts["dc01"].users == ("ana.silva",)
+    assert not (run_dir / "gate-identity.json").exists()
+
+
+@pytest.mark.usefixtures("fake")
+def test_answers_of_an_earlier_gate_are_never_read_again(configurator, run_dir):
+    stale = run_dir / "gate-identity.json"
+    stale.write_text(json.dumps({"dc01": HOST_ANSWER}), encoding="utf-8")
+
+    with pytest.raises(ProviderError, match="no answers"):
+        configurator.collect_identity(run_dir, ListLog())
+
+
+@pytest.mark.parametrize("answers", ["Hunter2", '{"dc01": {"domain": ["Hunter2"]}}'])
+def test_unusable_answers_are_reported_without_quoting_them(fake, configurator, run_dir, answers):
+    (fake() / "answers.json").write_text(answers, encoding="utf-8")
+
+    with pytest.raises(ProviderError, match="answers") as caught:
+        configurator.collect_identity(run_dir, ListLog())
+
+    assert "Hunter2" not in str(caught.value)
+
+
+@pytest.fixture
+def galaxy(fake, configurator):
+    """Install a stand-in ansible-galaxy; return a function that sets what it lists."""
+    program = fake() / "ansible-galaxy"
+    program.write_text('#!/bin/sh\ncat "$FAKE/collections.json"\n', encoding="utf-8")
+    program.chmod(0o755)
+    (configurator.project_dir / "collections").mkdir()
+    requirements = configurator.project_dir / "collections/requirements.yml"
+    requirements.write_text(
+        "collections:\n  - {name: microsoft.ad, version: 1.12.1}\n"
+        "  - {name: ansible.windows, version: 2.8.0}\n",
+        encoding="utf-8",
+    )
+
+    def _list(*paths):
+        listed = {
+            f"/path/{n}": {name: {"version": version} for name, version in found.items()}
+            for n, found in enumerate(paths)
+        }
+        (fake() / "collections.json").write_text(json.dumps(listed), encoding="utf-8")
+
+    return _list
+
+
+def test_pins_compare_the_requirements_with_the_installed_collections(galaxy, configurator):
+    galaxy({"microsoft.ad": "1.12.1"}, {"microsoft.ad": "1.9.0", "community.general": "10.7.9"})
+
+    assert configurator.list_pins() == (
+        Pin("microsoft.ad", "1.12.1", "1.12.1"),  # the first path is the one Ansible loads
+        Pin("ansible.windows", "2.8.0", None),
+    )
+
+
+@pytest.mark.usefixtures("galaxy")
+def test_collections_that_cannot_be_listed_are_an_error(fake, configurator):
+    (fake() / "collections.json").write_text("Hunter2", encoding="utf-8")
+
+    with pytest.raises(ProviderError, match="collections"):
+        configurator.list_pins()

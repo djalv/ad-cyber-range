@@ -18,7 +18,7 @@ from typing import IO, TYPE_CHECKING
 
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
 
-from adlab.engine.ports import BootstrapCredentials
+from adlab.engine.ports import BootstrapCredentials, Pin
 from adlab.engine.runs import TFVARS_FILE
 from adlab.errors import ProviderError
 
@@ -30,6 +30,12 @@ if TYPE_CHECKING:
 STATE_FILE = "terraform.tfstate"
 PLAN_FILE = "plan.tfplan"
 DATA_DIR = ".terraform"
+LOCK_FILE = ".terraform.lock.hcl"
+REGISTRY = "registry.terraform.io"
+LOCKED_PROVIDER = re.compile(
+    rf'^provider "{re.escape(REGISTRY)}/(?P<name>[^"]+)" {{\s+version\s+= "(?P<version>[^"]+)"',
+    re.M,
+)
 TIMEOUT_SECONDS = 1800.0  # three linked clones take seconds; a slow disk may take minutes
 VM_TYPE = "proxmox_virtual_environment_vm"
 VM_ADDRESS = re.compile(rf'module\.vm\["(?P<name>[^"]+)"\]\.{VM_TYPE}\.this')
@@ -204,6 +210,29 @@ class Terraform:
             raise ProviderError(msg) from exc
         return tuple(sorted(f"qemu/{vm.vm_id}" for vm in definition.vms.values()))
 
+    def list_pins(self, run_dir: Path) -> tuple[Pin, ...]:
+        """Compare the providers in the lock file with the ones a run was created with.
+
+        Args:
+            run_dir: The run's directory.
+
+        Returns:
+            One pin per provider.
+
+        Raises:
+            ProviderError: If the lock file is missing.
+        """
+        try:
+            lock = (self.stack / LOCK_FILE).read_text(encoding="utf-8")
+        except OSError as exc:
+            msg = f"cannot read Terraform's lock file, {self.stack / LOCK_FILE}"
+            raise ProviderError(msg) from exc
+        installed = run_dir / DATA_DIR / "providers" / REGISTRY
+        return tuple(
+            Pin(match["name"], match["version"], _find_version(installed / match["name"]))
+            for match in LOCKED_PROVIDER.finditer(lock)
+        )
+
     def discard_state(self, run_dir: Path) -> None:
         """Delete a destroyed run's state, its backup, the saved plan and the provider data.
 
@@ -295,6 +324,12 @@ class Terraform:
             msg = "terraform is not on PATH; deploy from the controller"
             raise ProviderError(msg)
         return [executable, f"-chdir={self.stack}", *arguments]
+
+
+def _find_version(directory: Path) -> str | None:
+    # terraform init leaves one directory per version it installed, and a run is initialized once.
+    versions = sorted(path.name for path in directory.glob("*"))
+    return versions[-1] if versions else None
 
 
 def _environment(run_dir: Path) -> dict[str, str]:

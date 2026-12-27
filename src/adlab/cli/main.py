@@ -28,7 +28,7 @@ from adlab.models import HARDENED_VARIANT, Mode, Placement, TrainingLevel
 if TYPE_CHECKING:
     from collections.abc import Iterator
 
-    from adlab.service import CompiledRun, DeployedRun
+    from adlab.service import CompiledRun, DeployedRun, GateResult
 
 EXIT_FAILED = 1  # the command ran and found problems (invalid manifest, not enough RAM)
 EXIT_ERROR = 2  # the command could not run (unreadable catalog or schema)
@@ -178,7 +178,10 @@ def status(
     for entry in run.history:
         table.add_row(entry.state.value, f"{entry.at.astimezone(UTC):%Y-%m-%d %H:%M:%S}")
     console.print(table)
-    console.print("Gates: no result recorded [dim](automated gates arrive on plan day 36)[/]")
+    if run.gates:
+        _print_gates(run.gates)
+    else:
+        console.print("Gates: no result recorded")
 
 
 @app.command()
@@ -390,10 +393,23 @@ def _print_deployed(run: DeployedRun) -> None:
         console.print(f"Seed:   {run.seed}")
     console.print(f"State:  [bold]{run.state.value}[/]")
     console.print(f"Logs:   {_display_path(run.logs_dir)}")
+    _print_gates(run.gates)
     console.print(
-        "The student's access stays closed: check the gates by hand "
-        "[dim](automated gates arrive on plan day 36)[/]"
+        "The student's access stays closed: G2, G4 and G5 are still checked by hand "
+        "[dim](plan days 37 and 40)[/]"
     )
+
+
+def _print_gates(results: tuple[GateResult, ...]) -> None:
+    table = Table(title="Gates")
+    for column in ("Gate", "Check", "Verdict", "Evidence"):
+        table.add_column(column)
+    for result in results:
+        verdict = result.verdict.value
+        style = VERDICT_STYLE[verdict]
+        evidence = escape(result.evidence)
+        table.add_row(result.gate.value, result.id, f"[{style}]{verdict}[/]", evidence)
+    console.print(table)
 
 
 @contextmanager

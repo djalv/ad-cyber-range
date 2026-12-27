@@ -20,7 +20,9 @@ from adlab.errors import (
     RunError,
 )
 from adlab.models import Mode, Placement, ScenarioManifest
+from adlab.preflight import Verdict
 from adlab.service import DeployedRun, DeploymentRequest, DestroyedRun
+from adlab.validation.gates import Gate, GateResult
 from tests.helpers import flat
 
 runner = CliRunner()
@@ -119,6 +121,35 @@ def test_status_shows_the_run_and_its_phases(deploy_run, args):
     assert "AD-01" in result.output
     assert "PLANNED" in result.output
     assert "PROVISIONING" in result.output
+
+
+GATES = """{
+  "schema_version": 1, "run_id": "run-0001", "judged_at": "2026-12-27T03:00:00Z",
+  "results": [
+    {"gate": "G1", "id": "vms", "verdict": "PASS", "evidence": "3 VMs, all running"},
+    {"gate": "G3", "id": "dns", "verdict": "UNKNOWN", "evidence": "ws01 did not [answer]"}
+  ]
+}"""
+
+
+def test_status_shows_each_gates_result(deploy_run, tmp_path):
+    deploy_run()
+    (tmp_path / "run-0001/gates.json").write_text(GATES, encoding="utf-8")
+
+    output = flat(runner.invoke(app, ["status"]).output)
+
+    assert "G1 │ vms │ PASS │ 3 VMs, all running" in output
+    assert "G3 │ dns │ UNKNOWN │ ws01 did not [answer]" in output
+
+
+def test_status_shows_only_the_verdicts_when_the_mode_hides_the_family(deploy_run, tmp_path):
+    deploy_run("blind")
+    (tmp_path / "run-0001/gates.json").write_text(GATES, encoding="utf-8")
+
+    output = flat(runner.invoke(app, ["status"]).output)
+
+    assert "UNKNOWN" in output
+    assert "ws01" not in output
 
 
 def test_status_says_that_no_gate_has_a_result(deploy_run):
@@ -301,6 +332,7 @@ def deployments(monkeypatch, tmp_path):
             seed=None if hidden else seed,
             state=RunState.VALIDATING,
             logs_dir=tmp_path / "logs",
+            gates=(GateResult(gate=Gate.G1, id="vms", verdict=Verdict.PASS, evidence="3 VMs"),),
         )
 
     def _deploy(request, on_step=None):
@@ -366,6 +398,7 @@ def test_deploy_shows_its_progress_and_where_it_stopped():
     assert "lab-local-01-0001" in output
     assert output.index("provisioning") < output.index("common") < output.index("VALIDATING")
     assert "Seed: 82914" in output
+    assert "G1 │ vms │ PASS │ 3 VMs" in output
     assert "access stays closed" in output
 
 

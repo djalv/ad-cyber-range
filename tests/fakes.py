@@ -1,8 +1,16 @@
 """An imaginary lab behind the engine's ports, shared by the tests of its operations."""
 
 import json
+from dataclasses import replace
 
-from adlab.engine.ports import BootstrapCredentials, Inventory, InventoryItem
+from adlab.engine.ports import (
+    BootstrapCredentials,
+    HostIdentity,
+    Inventory,
+    InventoryItem,
+    Pin,
+    VmFacts,
+)
 from adlab.engine.runs import RunRegistry
 
 
@@ -21,6 +29,8 @@ class FakeLab:
         self.owner = None  # the run its VMs are tagged with
         self.rebuilt = frozenset({"dc01", "app01", "ws01"})
         self.errors = {}  # the call -> the errors its next calls raise, in order
+        self.changed_vms = {}  # VM name -> what differs from its definition
+        self.changed_hosts = {}  # host name -> what differs from a healthy answer
         self.variables = {}
         self.said = ""
         self._destroying = False
@@ -64,6 +74,43 @@ class FakeLab:
         tags = frozenset({"adlab", f"run-{self.owner}"})
         items = (*(InventoryItem(vm, vm, tags) for vm in self.vms), *self.others)
         return Inventory(items, self.unseen_disks)
+
+    def list_tagged_vms(self, run_id):
+        self._call("describe VMs")
+        assert run_id == self.owner
+        return tuple(
+            replace(
+                VmFacts(
+                    ref=f"qemu/{vm['vm_id']}",
+                    running=True,
+                    cores=vm["cores"],
+                    memory_mb=vm["memory_mb"],
+                    disk_gb=vm["disk_gb"],
+                    networks=(f"vmbr1/{vm['vlan_id']}",),
+                ),
+                **self.changed_vms.get(name, {}),
+            )
+            for name, vm in self.definition["vms"].items()
+        )
+
+    def collect_identity(self, run_dir, log):
+        self._call("collect identity", log)
+        users = json.loads((run_dir / "identities.json").read_text(encoding="utf-8"))["users"]
+        domain = self.definition["dns_domain"]
+        member = HostIdentity(
+            domain=domain,
+            domain_addresses=tuple(self.definition["dns_servers"]),
+            domain_controllers=(f"dc01.{domain}",),
+            clock_offset_seconds=0.0,
+            secure_channel=True,
+            failed_dcdiag=(),
+            users=tuple(user["sam"] for user in users),
+        )
+        names = self.definition["vms"]
+        return {name: replace(member, **self.changed_hosts.get(name, {})) for name in names}
+
+    def list_pins(self, *_run_dir):
+        return (Pin("a-tool", "1.2.3", "1.2.3"),)
 
     def discard_state(self, run_dir):  # noqa: ARG002
         self._call("discard state")

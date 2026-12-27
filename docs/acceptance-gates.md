@@ -17,6 +17,30 @@ machine-readable result.
 | **G5 — Curriculum** | The family's invariants hold; the briefing is sanitized and the rubric defined |
 | **G6 — Lifecycle** | Reset and destroy proven; no leftovers; reservations released |
 
+### What `adlab deploy` judges today
+
+G0, G1 and G3 (plan day 36). The rules are in `src/adlab/validation/gates.py`; the verdicts, with one
+line of evidence each, go to `gates.json` in the run's directory and to `adlab status`. In the blind
+and exam modes only the verdicts are shown, since the evidence names the run's machines.
+
+| Gate | Check | Passes when |
+|---|---|---|
+| G0 | `schema` | the scenario's files satisfy their schemas and models |
+| G0 | `versions` | the Terraform providers and Ansible collections in use are the pinned ones |
+| G0 | `capacity` | the run's RAM fits each node |
+| G1 | `vms` | every VM exists and runs, and nothing else carries the run's tag |
+| G1 | `hardware` | cores and memory are the defined ones, and the system disk is at least as large |
+| G1 | `networks` | each VM has one NIC, on `vmbr1`, in its segment's VLAN |
+| G3 | `dns` | on every host the domain resolves to its controllers, and their SRV record exists |
+| G3 | `time` | every clock is within 60 s of the gateway's |
+| G3 | `directory` | no dcdiag test failed, event-log tests aside |
+| G3 | `membership` | every other host belongs to the domain and its secure channel works |
+| G3 | `identities` | every user of the manifest exists |
+
+A fact that could not be collected is `UNKNOWN`. A blocked run becomes FAILED; after the cause is
+fixed, `adlab deploy --resume RUN_ID` judges every gate again. The run stays in VALIDATING, closed,
+until G2, G4 and G5 exist.
+
 ## Additional release gates (containment)
 
 | Gate | Required outcome |

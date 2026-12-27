@@ -20,6 +20,7 @@ from adlab.errors import (
     AdlabError,
     CompileError,
     DeploymentError,
+    GateError,
     HostsUnreachableError,
     ProviderError,
     RunError,
@@ -28,12 +29,20 @@ from adlab.models import HARDENED_VARIANT
 from adlab.service.backends import build_backend
 from adlab.service.destructions import destroy_run
 from adlab.service.files import write_private
+from adlab.service.gates import (
+    GATES_FILE,
+    HIDDEN_FAMILY_MODES,
+    GateKeeper,
+    describe_result,
+    hide_evidence,
+    load_gate_results,
+)
 from adlab.service.identities import create_identities
 from adlab.service.run_secrets import load_or_create_passwords, write_credentials
-from adlab.service.runs import HIDDEN_FAMILY_MODES
 from adlab.service.scenarios import load_installation, load_scenario
 from adlab.service.steps import Steps
 from adlab.settings import ANSIBLE_DIR, installation_path, runs_dir
+from adlab.validation.gates import find_blockers
 
 if TYPE_CHECKING:
     from pathlib import Path
@@ -44,8 +53,10 @@ if TYPE_CHECKING:
     from adlab.models import FamilyDefinition, Installation, Mode, Placement, ScenarioManifest
     from adlab.service.backends import Backend
     from adlab.service.steps import StepListener
+    from adlab.validation.gates import GateResult
 
 PROVISIONING_STEP = "provisioning"
+GATES_STEP = "gates"
 BOOTSTRAP_PHASE = "bootstrap"  # before a family's own phases, in every run
 ADMIN_PASSWORDS_FILE = "admin-passwords.yml"
 RANDOM_SEEDS = 1_000_000_000
@@ -84,6 +95,7 @@ class DeployedRun:
         scenario: The family's identifier; ``None`` when the mode hides it.
         seed: The seed that repeats the run; ``None`` when the mode hides it.
         logs_dir: Directory with one log per phase.
+        gates: The verdicts, without their evidence when the mode hides the scenario.
     """
 
     run_id: str
@@ -92,6 +104,7 @@ class DeployedRun:
     seed: int | None
     state: RunState
     logs_dir: Path
+    gates: tuple[GateResult, ...]
 
 
 def deploy_run(
@@ -213,6 +226,7 @@ class _Deployment:
         self, record: RunRecord, manifest: ScenarioManifest, phases: tuple[str, ...]
     ) -> RunRecord:
         """Take the run from where its record says it is to VALIDATING."""
+        (self._run_dir / GATES_FILE).unlink(missing_ok=True)  # they described the run as it was
         write_private(self._run_dir / TFVARS_FILE, render_tfvars(self._run))
         write_private(self._run_dir / INVENTORY_FILE, render_inventory(self._run, self._run_dir))
         done = frozenset(record.completed_phases)
@@ -227,9 +241,11 @@ class _Deployment:
             for phase in phases:
                 if phase not in done:
                     self._configure(phase, record.variant)
+            record = self._writer.transition(self._run.run_id, RunState.VALIDATING)
+            self._judge_gates(record.mode)
         except (AdlabError, OSError, KeyboardInterrupt) as exc:
             raise self._fail(exc) from exc
-        return self._writer.transition(self._run.run_id, RunState.VALIDATING)
+        return record
 
     def _provision(self, done: frozenset[str]) -> None:
         self._writer.transition(self._run.run_id, RunState.PROVISIONING)
@@ -293,6 +309,13 @@ class _Deployment:
             variables = {"adlab_variant": variant}
             self._backend.configurator.run_playbook(phase, self._run_dir, variables, log)
         self._writer.complete_phase(self._run.run_id, phase)
+
+    def _judge_gates(self, mode: Mode) -> None:
+        with self._steps.step(GATES_STEP) as log:
+            keeper = GateKeeper(self._run, self._run_dir, self._backend, self._steps.mask)
+            blockers = find_blockers(keeper.judge(log))
+        if blockers:
+            raise GateError("; ".join(map(describe_result, hide_evidence(blockers, mode))))
 
     def _fail(self, cause: BaseException) -> DeploymentError:
         # fail-closed (ADR-0012): a FAILED run's access stays shut until it is resumed or destroyed.
@@ -374,4 +397,5 @@ def _describe(record: RunRecord, root: Path) -> DeployedRun:
         seed=None if hidden else record.seed,
         state=record.state,
         logs_dir=root / record.run_id / LOGS_DIR,
+        gates=load_gate_results(root / record.run_id, record.mode),
     )
