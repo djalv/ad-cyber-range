@@ -109,6 +109,33 @@ class HostIdentity:
 
 
 @dataclass(frozen=True)
+class CheckAnswer:
+    """What one of a family's own checks concluded.
+
+    Attributes:
+        passed: ``None`` if the check could not tell.
+        evidence: One line that says why. The student may read it: it never holds a secret, nor
+            what the exercise asks them to find.
+    """
+
+    passed: bool | None
+    evidence: str
+
+
+@dataclass(frozen=True)
+class ScenarioAnswers:
+    """What a family's own checks concluded, by check.
+
+    Attributes:
+        services: The applications and resources an authorized user works with (gate G4).
+        curriculum: What the exercise needs to be there (gate G5).
+    """
+
+    services: dict[str, CheckAnswer]
+    curriculum: dict[str, CheckAnswer]
+
+
+@dataclass(frozen=True)
 class Bridge:
     """The lab's virtual switch on a node.
 
@@ -229,6 +256,11 @@ class Configurator(Protocol):
 
     def collect_identity(self, run_dir: Path, log: Log) -> Mapping[str, HostIdentity]:
         """Ask every host about its domain; one that does not answer is absent."""
+
+    def collect_answers(
+        self, playbook: str, run_dir: Path, variables: Mapping[str, str], log: Log
+    ) -> ScenarioAnswers:
+        """Run a family's own checks and return what they concluded."""
 
     def list_pins(self) -> tuple[Pin, ...]:
         """List the versions of what the playbooks are built from."""

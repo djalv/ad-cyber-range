@@ -6,6 +6,7 @@ import pytest
 import yaml
 
 from adlab.engine.naming import COMPANY_WORDS
+from adlab.service.gates import name_gate_playbook
 from adlab.settings import REPO_ROOT, SCENARIOS_DIR
 
 PLAYBOOKS = REPO_ROOT / "ansible" / "playbooks"
@@ -29,6 +30,17 @@ def test_every_phase_has_a_playbook_that_applies_its_role(family):
     for phase in phases_of(family):
         plays = yaml.safe_load((PLAYBOOKS / f"{phase}.yml").read_text(encoding="utf-8"))
         assert [role["role"] for play in plays for role in play["roles"]] == [phase]
+
+
+@each_family
+def test_family_has_its_own_gate_playbook_and_it_applies_no_role(family):
+    scenario = yaml.safe_load(family.read_text(encoding="utf-8"))["family"]
+    path = PLAYBOOKS / f"{name_gate_playbook(scenario)}.yml"
+
+    plays = yaml.safe_load(path.read_text(encoding="utf-8"))
+
+    assert [play["name"] for play in plays if "roles" in play] == []
+    assert "gate-scenario.json" in str(plays[-1])
 
 
 @each_family

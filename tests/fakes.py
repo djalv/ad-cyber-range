@@ -6,11 +6,13 @@ from dataclasses import replace
 from adlab.engine.ports import (
     BootstrapCredentials,
     Bridge,
+    CheckAnswer,
     HostIdentity,
     Inventory,
     InventoryItem,
     Pin,
     ProbeReport,
+    ScenarioAnswers,
     TunnelEndpoint,
     VmFacts,
 )
@@ -38,6 +40,7 @@ class FakeLab:
         self.errors = {}  # the call -> the errors its next calls raise, in order
         self.changed_vms = {}  # VM name -> what differs from its definition
         self.changed_hosts = {}  # host name -> what differs from a healthy answer
+        self.scenario_problem = ""  # what its family's own checks find wrong
         self.admin_path_is_open = False
         self.student = None  # whose key the gateway lets in, and where to
         self.on_playbook = lambda _playbook: None  # what else happens while a playbook runs
@@ -162,6 +165,12 @@ class FakeLab:
         )
         names = self.definition["vms"]
         return {name: replace(member, **self.changed_hosts.get(name, {})) for name in names}
+
+    def collect_answers(self, playbook, run_dir, variables, log):  # noqa: ARG002
+        self._call(f"collect answers {playbook} {variables['adlab_variant']}", log)
+        works = CheckAnswer(passed=True, evidence="it works")
+        artifact = CheckAnswer(passed=not self.scenario_problem, evidence=self.scenario_problem)
+        return ScenarioAnswers({"application": works}, {"artifact": artifact})
 
     def list_pins(self, *_run_dir):
         return (Pin("a-tool", "1.2.3", "1.2.3"),)

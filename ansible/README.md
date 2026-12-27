@@ -70,6 +70,7 @@ Either way the run's directory (`~/.local/share/adlab/runs/<run_id>/`, owner-onl
   | `credentials.yml` | from the state's sensitive outputs: the first password of each VM, which `bootstrap.yml` replaces, and the DSRM password |
   | `admin-passwords.yml` | each host's Administrator password, `adlab_admin_passwords`; `adlab deploy` draws it once |
   | `identity-passwords.yml` | the synthetic users' passwords |
+  | `target-artifact.yml` | the identifier the target artifact carries; `adlab deploy` draws it |
 
   A run made by hand has no `admin-passwords.yml`: its hosts keep their first passwords, and
   `credentials.yml` defines `adlab_admin_passwords` with them.
@@ -163,7 +164,7 @@ After the baseline (the phases of `site.yml`), AD-01 has a phase, a playbook and
 | Role | Host | Does |
 |---|---|---|
 | `service_accounts` | `dc[0]` | a KDS root key and a group managed service account (gMSA) for the application: the honest, well-managed baseline |
-| `app_iis` | `app` | IIS on Server Core with a small internal site; the application pool runs as the gMSA (no password) with an HTTP SPN |
+| `app_iis` | `app` | IIS on Server Core with a small internal site; the application pool runs as the gMSA (no password) with an HTTP SPN; only domain users get in, by integrated authentication |
 | `target_artifact` | `app` | a fictitious contracts register stamped with a per-run identifier, with object-access auditing (SACL) on |
 | `scenario_ad01` | `app` | AD-01's exercise variants, committed in the role: `default` (a legacy service account with a human password, the deliberate weakness) and `hardened` (the default; the gMSA baseline stands) |
 
@@ -174,6 +175,9 @@ the safe lab. The condition is public (ADR-0025); the legacy account's password 
 variant draws it per run and records it in the run's directory. An operator may still hide a
 condition for a course by overriding a variant from `ADLAB_PRIVATE_DIR`, as
 `ansible/roles/scenario_ad01/README.md` describes.
+
+`playbooks/gate_ad01.yml` checks the result for gates G4 and G5 and changes nothing
+([ADR-0030](../docs/adr/0030-a-family-checks-its-own-exercise.md)).
 
 ## Linting
 

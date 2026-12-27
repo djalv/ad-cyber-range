@@ -408,8 +408,8 @@ def _print_deployed(run: DeployedRun) -> None:
     console.print(f"Logs:   {_display_path(run.logs_dir)}")
     _print_gates(run.gates)
     console.print(
-        "The student's access stays closed: G2, G4 and G5 are still checked by hand "
-        "[dim](plan days 37 and 40)[/]"
+        f"Open it to its student with: adlab vpn export {run.run_id} --public-key KEY",
+        soft_wrap=True,
     )
 
 

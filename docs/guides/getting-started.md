@@ -67,9 +67,8 @@ adlab destroy <run-id>                    # delete its VMs, check that none is l
 ```
 
 It starts by trying the lab's boundary from every segment, before any VM exists, and ends in
-VALIDATING after judging gates G0 to G3 (`adlab status` shows the verdicts). A boundary with a way
-out quarantines the run: close it, destroy the run and deploy again. G4 and G5 are still checked by
-hand; close the admin path before you open the student's access. What each phase said is in
+READY after gates G0 to G5 pass (`adlab status` shows the verdicts). A boundary with a way out
+quarantines the run: close it, destroy the run and deploy again. What each phase said is in
 `~/.local/share/adlab/runs/<run-id>/logs/`. `adlab destroy` works from any state and needs no admin
 path; what it reports and does not delete is explained in
 [left-over VMs and disks](./proxmox-automation-account.md#left-over-vms-and-disks).
@@ -93,12 +92,14 @@ adlab destroy <run-id>        # removes only this run
 1. Copy `scenarios/_template/manifest.yaml` to `scenarios/AD-XX-<codename>/manifest.yaml`, and
    describe the VMs, roles and segments in `family.yaml` beside it
    ([`schemas/family.schema.json`](../../schemas/family.schema.json); AD-01 is the example).
-2. Write the **public** `briefing.md` (no answer key).
+2. Write the **public** `briefing.md` and `engagement.yaml` (no answer key).
 3. Write the family's Ansible roles: reusable roles stay secure by default, and the risk
    condition goes only into `ansible/roles/scenario_<family>/tasks/<variant>.yml`, with a
    `hardened` no-op and a `README.md` stating the condition (AGENTS.md, ADR-0025).
-4. Register the family in `scenarios/catalog.yaml` and `docs/catalog.md`.
-5. Run `make lint validate test` and open a PR (see [CONTRIBUTING](../../CONTRIBUTING.md)).
+4. Write `ansible/playbooks/gate_ad<NN>.yml`, the family's own checks for gates G4 and G5
+   ([ADR-0030](../adr/0030-a-family-checks-its-own-exercise.md); AD-01 is the example).
+5. Register the family in `scenarios/catalog.yaml` and `docs/catalog.md`.
+6. Run `make lint validate test` and open a PR (see [CONTRIBUTING](../../CONTRIBUTING.md)).
 
 ## Troubleshooting
 

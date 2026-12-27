@@ -329,7 +329,7 @@ def deployments(monkeypatch, tmp_path):
             mode=mode,
             scenario=None if hidden else "AD-01",
             seed=None if hidden else seed,
-            state=RunState.VALIDATING,
+            state=RunState.READY,
             logs_dir=tmp_path / "logs",
             gates=(GateResult(gate=Gate.G1, id="vms", verdict=Verdict.PASS, evidence="3 VMs"),),
         )
@@ -391,14 +391,14 @@ def test_deploy_passes_every_choice_on(deployments):
 
 
 @pytest.mark.usefixtures("deployments")
-def test_deploy_shows_its_progress_and_where_it_stopped():
+def test_deploy_shows_its_progress_and_what_comes_next():
     output = flat(runner.invoke(app, ["deploy", "AD-01"]).output)
 
     assert "lab-local-01-0001" in output
-    assert output.index("provisioning") < output.index("common") < output.index("VALIDATING")
+    assert output.index("provisioning") < output.index("common") < output.index("READY")
     assert "Seed: 82914" in output
     assert "G1 │ vms │ PASS │ 3 VMs" in output
-    assert "access stays closed" in output
+    assert "adlab vpn export lab-local-01-0001" in output
 
 
 @pytest.mark.usefixtures("deployments")
@@ -458,7 +458,7 @@ def test_reset_shows_the_run_that_replaces_the_old_one(deployments):
 
     assert result.exit_code == 0
     assert deployments == [("reset", "lab-local-01-0001")]
-    assert "VALIDATING" in result.output
+    assert "READY" in result.output
 
 
 @pytest.mark.parametrize("args", [["deploy", "AD-01"], ["destroy", "run-1"], ["reset", "run-1"]])

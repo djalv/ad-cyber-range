@@ -50,7 +50,9 @@ def token(document):
 
 if (fake / "answers.json").exists():
     inventory = Path(sys.argv[sys.argv.index("-i") + 1])
-    (inventory.parent / "gate-identity.json").write_text((fake / "answers.json").read_text())
+    asked = "gate-identity.json" if "playbooks/gate_identity.yml" in sys.argv else None
+    name = asked or "gate-scenario.json"
+    (inventory.parent / name).write_text((fake / "answers.json").read_text())
 for event in json.loads((fake / "events.json").read_text()):
     event = {{"pid": os.getpid(), "uuid": str(uuid.uuid4()), **event}}
     text = event.pop("stdout")
@@ -367,6 +369,32 @@ def test_unusable_answers_are_reported_without_quoting_them(fake, configurator, 
 
     with pytest.raises(ProviderError, match="answers") as caught:
         configurator.collect_identity(run_dir, ListLog())
+
+    assert "Hunter2" not in str(caught.value)
+
+
+ANSWER = {"passed": True, "evidence": "HTTP 200"}
+
+
+def test_scenario_answers_are_what_its_playbook_wrote_down(fake, configurator, run_dir):
+    document = {"services": {"application": ANSWER}, "curriculum": {"artifact": ANSWER}}
+    (fake() / "answers.json").write_text(json.dumps(document), encoding="utf-8")
+
+    answers = configurator.collect_answers("gate_ad01", run_dir, {"adlab_variant": "x"}, ListLog())
+
+    assert answers.services["application"].passed is True
+    assert answers.curriculum["artifact"].evidence == "HTTP 200"
+    assert not (run_dir / "gate-scenario.json").exists()
+
+
+@pytest.mark.parametrize("answers", ["Hunter2", '{"services": {}}', '{"services": ["Hunter2"]}'])
+def test_unusable_scenario_answers_are_reported_without_quoting_them(
+    fake, configurator, run_dir, answers
+):
+    (fake() / "answers.json").write_text(answers, encoding="utf-8")
+
+    with pytest.raises(ProviderError, match="answers") as caught:
+        configurator.collect_answers("gate_ad01", run_dir, {}, ListLog())
 
     assert "Hunter2" not in str(caught.value)
 
