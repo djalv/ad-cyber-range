@@ -38,7 +38,7 @@ evidence and the report rather than on guessing the topic.
    containment rules block out-of-scope routes regardless of the timer.
 6. When the window closes (or you finish), write the technical report and self-assess against
    the 100-point rubric in `docs/evaluation.md`.
-7. The operator brings the run down (`make lab-down RUN=<run id>`). Turn every platform friction you hit into
+7. The operator brings the run down (`adlab destroy <run id>`). Turn every platform friction you hit into
    a GitHub issue — how hard it felt is data.
 
 ## The artifacts

@@ -57,3 +57,7 @@ class HostsUnreachableError(ProviderError):
 
 class DeploymentError(AdlabError):
     """A deployment stopped half-way; the run is FAILED and its access stays closed."""
+
+
+class DestructionError(AdlabError):
+    """A run could not be destroyed completely; it is FAILED and still counts as active."""

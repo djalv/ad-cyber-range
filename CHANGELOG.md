@@ -8,6 +8,10 @@ uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 ## [Unreleased]
 
 ### Added
+- `adlab destroy` and `adlab reset` (plan day 35, ADR-0027). `destroy` deletes what is in the run's
+  Terraform state, after checking that each VM still carries the run's tag, then looks for anything
+  left. A leftover is reported, never deleted, and keeps the run FAILED. The run's secrets go with
+  it; its record and logs stay. `reset` deploys the same scenario, seed and variant as a new run.
 - `adlab deploy` (plan day 34, ADR-0026): it provisions a run with Terraform and configures it with
   one playbook per phase, up to VALIDATING. It takes `--revision`, `--mode`, `--seed` (random unless
   given; never shown in the blind and exam modes), `--placement` and `--variant`. Each phase has its
@@ -324,8 +328,8 @@ uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   NUL-terminated paths with `--no-renames`, with regression tests.
 
 ### Removed
-- `make lab-up` and the family table of `scripts/lab.sh`, replaced by `adlab deploy`.
-  `make lab-down RUN=<run id>` stays until `adlab destroy`.
+- `scripts/lab.sh`, `make lab-up` and `make lab-down`, replaced by `adlab deploy` and
+  `adlab destroy`.
 - `python -m adlab.validation.manifest_check`, replaced by `adlab validate`.
 - `terraform/versions.tf`, which declared providers no module uses.
 

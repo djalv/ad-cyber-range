@@ -2,9 +2,9 @@
 
 The command surface mirrors the specification (§4.1, §13.8, §15). This module only parses
 input, calls :mod:`adlab.service` and renders the result; it holds no business rules.
-``version``, ``catalog``, ``doctor``, ``validate``, ``plan``, ``deploy`` and ``status`` do real
-work; the other lifecycle commands are interface stubs that exit cleanly until their milestone
-lands.
+``version``, ``catalog``, ``doctor``, ``validate``, ``plan``, ``deploy``, ``status``, ``reset`` and
+``destroy`` do real work; the other lifecycle commands are interface stubs that exit cleanly until
+their milestone lands.
 """
 
 from __future__ import annotations
@@ -22,7 +22,7 @@ from rich.markup import escape
 from rich.table import Table
 
 from adlab import __version__, service
-from adlab.errors import AdlabError, CapacityError, DeploymentError
+from adlab.errors import AdlabError, CapacityError, DeploymentError, DestructionError
 from adlab.models import HARDENED_VARIANT, Mode, Placement, TrainingLevel
 
 if TYPE_CHECKING:
@@ -215,15 +215,32 @@ def deploy(  # noqa: PLR0913, PLR0917  # the options the specification gives the
             variant=variant or HARDENED_VARIANT,
         )
         action = partial(service.deploy_run, request)
-    try:
-        with _interrupted_by_signals():
-            run = action(on_step=_print_step)
-    except (CapacityError, DeploymentError) as exc:
-        console.print(f"[red]not deployed:[/] {escape(str(exc))}")
-        raise typer.Exit(code=EXIT_FAILED) from exc
-    except AdlabError as exc:
-        _abort(exc)
+    with _changing_a_run():
+        run = action(on_step=_print_step)
     _print_deployed(run)
+
+
+@app.command()
+def reset(run_id: str = typer.Argument(..., help="Run id.")) -> None:
+    """Destroy a run and deploy the same exercise again, as a new run with new passwords."""
+    with _changing_a_run():
+        run = service.reset_run(run_id, on_step=_print_step)
+    _print_deployed(run)
+
+
+@app.command()
+def destroy(run_id: str = typer.Argument(..., help="Run id.")) -> None:
+    """Destroy only the selected run, and check that nothing of it is left (never the gateway)."""
+    with _changing_a_run():
+        run = service.destroy_run(run_id, on_step=_print_step)
+    if not run.unseen_disks:
+        console.print(f"{run_id}: [bold]DESTROYED[/], nothing of it is left")
+        return
+    console.print(
+        f"{run_id}: [bold]DESTROYED[/], no VM of it is left\n"
+        f"[yellow]not checked:[/] the API token may not list left-over disks of "
+        f"{', '.join(run.unseen_disks)} (docs/guides/proxmox-automation-account.md)"
+    )
 
 
 # The engine runs this step itself. The command stays for a run configured by hand.
@@ -254,12 +271,6 @@ def init() -> None:
     _not_implemented("M0/M1")
 
 
-@app.command()
-def reset(run_id: str = typer.Argument(..., help="Run id.")) -> None:
-    """Recreate the instance from approved images, reapplying the logical configuration."""
-    _not_implemented("M1")
-
-
 @app.command(name="next")
 def next_scenario(mode: Mode = typer.Option(Mode.blind, help="Disclosure level.")) -> None:
     """Advance to the next validated scenario (never destroys an active session implicitly)."""
@@ -288,12 +299,6 @@ def retest(run_id: str = typer.Argument(..., help="Run id.")) -> None:
 def review(run_id: str = typer.Argument(..., help="Run id.")) -> None:
     """Advisory AI review of a finished run's report; lab facts take precedence (ADR-0022)."""
     _not_implemented("M1-D")
-
-
-@app.command()
-def destroy(run_id: str = typer.Argument(..., help="Run id.")) -> None:
-    """Revoke access and destroy only the selected run (never the external firewall)."""
-    _not_implemented("M1")
 
 
 @vpn_app.command("export")
@@ -392,8 +397,21 @@ def _print_deployed(run: DeployedRun) -> None:
 
 
 @contextmanager
+def _changing_a_run() -> Iterator[None]:
+    """Tell by its exit code an operation that failed half-way from one that was refused."""
+    try:
+        with _interrupted_by_signals():
+            yield
+    except (CapacityError, DeploymentError, DestructionError) as exc:
+        console.print(f"[red]failed:[/] {escape(str(exc))}")
+        raise typer.Exit(code=EXIT_FAILED) from exc
+    except AdlabError as exc:
+        _abort(exc)
+
+
+@contextmanager
 def _interrupted_by_signals() -> Iterator[None]:
-    """Make a closed terminal or a ``kill`` stop a deployment the way Ctrl-C does."""
+    """Make a closed terminal or a ``kill`` stop an operation the way Ctrl-C does."""
 
     def _interrupt(*_args: object) -> NoReturn:
         raise KeyboardInterrupt

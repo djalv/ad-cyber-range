@@ -21,14 +21,28 @@ if TYPE_CHECKING:
     from http.client import HTTPConnection
 
 HTTP_ERROR = 400
+HTTP_BAD_REQUEST = 400
 REQUEST_TIMEOUT_SECONDS = 30
 SHUTDOWN_TIMEOUT_SECONDS = 180  # Windows may still be finishing its first boot
 TASK_TIMEOUT_SECONDS = 300
 TASK_POLL_SECONDS = 1
+DISK_PRIVILEGE = "VM.Config.Disk"
 UNEXPECTED_ANSWER = "the Proxmox API gave an unexpected answer"
 
 VmConfig = dict[str, str | int | float]
 T = TypeVar("T")
+
+
+class RefusedError(ProviderError):
+    """The API answered with an HTTP error.
+
+    Attributes:
+        status: The HTTP status.
+    """
+
+    def __init__(self, message: str, status: int) -> None:
+        super().__init__(message)
+        self.status = status
 
 
 class _Envelope(BaseModel):
@@ -40,6 +54,26 @@ class _Envelope(BaseModel):
 class _Task(BaseModel):
     status: str
     exitstatus: str = ""
+
+
+class VmResource(BaseModel):
+    """A VM of the cluster, as the resource list shows it."""
+
+    id: str
+    tags: str | None = None
+
+
+class Volume(BaseModel):
+    """A volume of a storage; ``vmid`` is the VM its name carries, alive or not."""
+
+    volid: str
+    vmid: int | None = None
+
+
+class _Storage(BaseModel):
+    storage: str
+    node: str
+    content: str = ""
 
 
 class ProxmoxApi:
@@ -74,6 +108,74 @@ class ProxmoxApi:
         """
         data = self._request("GET", f"{_vm_path(node, vm_id)}/config?current=1")
         return _parse(TypeAdapter(VmConfig), data)
+
+    def list_vms(self) -> list[VmResource]:
+        """List every VM of the cluster the token can see.
+
+        Returns:
+            The VMs, templates included.
+
+        Raises:
+            ProviderError: If the API cannot be reached or refuses.
+        """
+        data = self._request("GET", "/cluster/resources?type=vm")
+        return _parse(TypeAdapter(list[VmResource]), data)
+
+    def list_disks(self) -> list[Volume]:
+        """List the VM disks the token may see.
+
+        Returns:
+            The volumes; one whose VM is gone is there only if :meth:`can_see_disks` says so.
+
+        Raises:
+            ProviderError: If the API cannot be reached or refuses.
+        """
+        data = self._request("GET", "/cluster/resources?type=storage")
+        storages = _parse(TypeAdapter(list[_Storage]), data)
+        disks: list[Volume] = []
+        for storage in storages:
+            if "images" not in storage.content.split(","):
+                continue
+            path = f"/nodes/{storage.node}/storage/{storage.storage}/content?content=images"
+            disks += _parse(TypeAdapter(list[Volume]), self._request("GET", path))
+        return disks
+
+    def is_vm_id_free(self, vm_id: int) -> bool:
+        """Tell whether no guest has an id, one the token has no rights on included.
+
+        Args:
+            vm_id: The identifier.
+
+        Returns:
+            Whether it is free.
+
+        Raises:
+            ProviderError: If the API cannot be reached or refuses for another reason.
+        """
+        try:
+            self._request("GET", f"/cluster/nextid?vmid={vm_id}")
+        except RefusedError as exc:
+            if exc.status == HTTP_BAD_REQUEST:  # "guest ID ... is already in use"
+                return False
+            raise
+        return True
+
+    def can_see_disks(self, vm_id: int) -> bool:
+        """Tell whether :meth:`list_disks` would list the disks of a VM id.
+
+        Args:
+            vm_id: The identifier; no VM needs to have it.
+
+        Returns:
+            Whether the token holds the privilege; without it, Proxmox leaves them out silently.
+
+        Raises:
+            ProviderError: If the API cannot be reached or refuses.
+        """
+        path = f"/vms/{vm_id}"
+        data = self._request("GET", f"/access/permissions?path={path}")
+        rights = _parse(TypeAdapter(dict[str, dict[str, int]]), data)
+        return DISK_PRIVILEGE in rights.get(path, {})
 
     def delete_vm_options(self, node: str, vm_id: int, options: Iterable[str]) -> None:
         """Delete options from a VM's configuration; a deleted cloud-init drive is destroyed.
@@ -147,7 +249,7 @@ class ProxmoxApi:
             raise ProviderError(msg) from exc
         if status >= HTTP_ERROR:
             msg = f"Proxmox refused {method} {path.partition('?')[0]}: {status} {reason}"
-            raise ProviderError(msg)
+            raise RefusedError(msg, status)
         try:
             return _Envelope.model_validate_json(content).data
         except ValidationError as exc:

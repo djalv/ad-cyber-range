@@ -146,7 +146,7 @@ def test_unsupported_placement_is_rejected(build, placement):
 
 
 def test_estimate_of_the_measured_run_is_the_measurement(build):
-    assert build().estimated_time == timedelta(minutes=27)
+    assert build().estimated_time == timedelta(minutes=31)
 
 
 def test_estimate_grows_with_users_and_members(build, valid_manifest, valid_family):
@@ -154,4 +154,4 @@ def test_estimate_grows_with_users_and_members(build, valid_manifest, valid_fami
     valid_manifest["topology"]["vm_budget"] = 4
     valid_family["vms"]["app02"] = {**valid_family["vms"]["app01"], "memory_gb": 1}
 
-    assert build().estimated_time == timedelta(minutes=27 + 3 + 1)
+    assert build().estimated_time == timedelta(minutes=31 + 3 + 1)

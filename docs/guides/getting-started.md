@@ -60,12 +60,15 @@ pip install -e ".[runner]"    # once: ansible-runner
 set -a; . ./.env; set +a; eval "$(adlab-secrets env)"
 adlab deploy AD-01                        # the hardened variant; add --variant default for the exercise
 adlab deploy --resume <run-id>            # after a failure: continue from the last finished phase
-make lab-down RUN=<run-id>                # until `adlab destroy` exists
+adlab reset <run-id>                      # destroy it and deploy the same exercise as a new run
+adlab destroy <run-id>                    # delete its VMs, check that none is left, delete its secrets
 ```
 
 It stops in VALIDATING, before the gates, which are still checked by hand; close the admin path
 before you open the student's access. What each phase said is in
-`~/.local/share/adlab/runs/<run-id>/logs/`.
+`~/.local/share/adlab/runs/<run-id>/logs/`. `adlab destroy` works from any state and needs no admin
+path; what it reports and does not delete is explained in
+[left-over VMs and disks](./proxmox-automation-account.md#left-over-vms-and-disks).
 
 ## 4. Run a scenario (from M1)
 

@@ -102,8 +102,8 @@ adlab status                       # current phase and the result of each gate
 adlab vpn export  <run-id>         # issue authorized access configuration
 adlab finish  <run-id>             # end the engagement window and revoke access
 adlab report  <run-id>             # verify the report against lab facts
-adlab reset   <run-id>             # rebuild the instance from approved images
-adlab destroy <run-id>             # revoke access and destroy only this run
+adlab reset   <run-id>             # deploy the same exercise again, as a new run
+adlab destroy <run-id>             # destroy only this run and check that nothing is left
 ```
 
 ## Quick start

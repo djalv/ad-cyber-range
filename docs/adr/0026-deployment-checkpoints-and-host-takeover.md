@@ -9,7 +9,7 @@
 `adlab deploy` (plan day 34) chains Terraform and one Ansible playbook per phase. Two questions
 had no answer yet.
 
-**What happens after a failure.** AD-01 takes about 27 minutes, and most failures are a host that
+**What happens after a failure.** AD-01 takes about half an hour, and most failures are a host that
 rebooted too slowly or a mistake in one role. The lifecycle (spec §4) sends any failure to FAILED,
 from which a run could only be destroyed: every attempt would start from nothing.
 

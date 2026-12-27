@@ -1,4 +1,4 @@
-"""What a deployment needs from the infrastructure; the service injects the adapters."""
+"""What a run's operations need from the infrastructure; the service injects the adapters."""
 
 from __future__ import annotations
 
@@ -6,7 +6,7 @@ from dataclasses import dataclass, field
 from typing import TYPE_CHECKING, Protocol
 
 if TYPE_CHECKING:
-    from collections.abc import Mapping, Sequence
+    from collections.abc import Collection, Mapping, Sequence
     from pathlib import Path
 
     from adlab.engine.compiler import CompiledVm
@@ -25,6 +25,34 @@ class BootstrapCredentials:
     dsrm_password: str = field(repr=False)
 
 
+@dataclass(frozen=True)
+class InventoryItem:
+    """One thing that exists at the provider.
+
+    Attributes:
+        ref: Provider reference, e.g. ``qemu/1001`` or ``local-lvm:vm-1001-disk-0``.
+        owner: Reference of the VM it belongs to; its own for a VM.
+        tags: Its tags; a disk has none.
+    """
+
+    ref: str
+    owner: str
+    tags: frozenset[str]
+
+
+@dataclass(frozen=True)
+class Inventory:
+    """What exists at the provider, and what the engine is not allowed to see there.
+
+    Attributes:
+        unseen_disks: References of the VMs that are gone and whose left-over disks, if there are
+            any, the provider would not list.
+    """
+
+    items: tuple[InventoryItem, ...]
+    unseen_disks: tuple[str, ...] = ()
+
+
 class Log(Protocol):
     """Where an adapter writes what its tool says; it masks the run's secrets."""
 
@@ -33,16 +61,31 @@ class Log(Protocol):
 
 
 class Provisioner(Protocol):
-    """Creates a run's VMs from the definition in the run's directory."""
+    """Creates and destroys a run's VMs, from the definition in the run's directory.
+
+    A VM is named by its provider reference, e.g. ``qemu/1001``.
+    """
 
     def plan(self, run_dir: Path, log: Log) -> frozenset[str]:
         """Plan the run and return the names of the VMs that would be created or destroyed."""
 
+    def plan_destruction(self, run_dir: Path, log: Log) -> None:
+        """Plan the removal of everything in the run's state."""
+
     def apply(self, run_dir: Path, log: Log) -> None:
-        """Apply the plan :meth:`plan` saved."""
+        """Apply the plan saved last."""
 
     def list_vms(self, run_dir: Path) -> tuple[str, ...]:
-        """List the names of the VMs the run holds, half-created ones included."""
+        """List the VMs in the run's state, half-created ones included."""
+
+    def list_defined_vms(self, run_dir: Path) -> tuple[str, ...]:
+        """List the VMs in the run's definition, created or not."""
+
+    def take_inventory(self, vms: Collection[str]) -> Inventory:
+        """List what exists: every VM, whatever took the ids of ``vms``, and VM-less disks."""
+
+    def discard_state(self, run_dir: Path) -> None:
+        """Delete what the provisioner keeps of a destroyed run; it may hold its passwords."""
 
     def get_credentials(self, run_dir: Path) -> BootstrapCredentials:
         """Read the passwords the VMs were created with."""

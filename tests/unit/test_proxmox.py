@@ -8,6 +8,7 @@ from urllib.parse import parse_qs, urlsplit
 import pytest
 
 from adlab.engine.compiler import CompiledVm
+from adlab.engine.ports import InventoryItem
 from adlab.errors import ProviderError
 from adlab.models.family import ImageTemplate, Segment
 from adlab.providers.proxmox import ProxmoxProvisioner
@@ -22,10 +23,14 @@ class FakeProxmox:
 
     def __init__(self):
         self.vms = {}
+        self.hidden_vms = set()  # they exist, but the token has no rights on them
+        self.disks = {}  # volume -> the VM id in its name
+        self.disk_rights = set()  # ids whose disks the token may see without a VM in the pool
         self.requests = []
         self.task_result = "OK"
         self.power_cycle_works = True
         self.status = 200
+        self.refused = None  # the status of the current answer only
         self.body = None  # raw bytes to answer with, instead of the data
 
     def add_vm(self, vm_id, **config):
@@ -43,6 +48,15 @@ class FakeProxmox:
         url = urlsplit(path)
         self.requests.append((method, url.path.removeprefix("/api2/json/nodes/pve01/"), form))
         parts = url.path.split("/")
+        lists = {
+            "resources": self.list_resources,
+            "nextid": self.check_id,
+            "permissions": self.list_rights,
+            "content": self.list_volumes,
+        }
+        if parts[-1] in lists:
+            query = parse_qs(url.query)
+            return lists[parts[-1]](*(query[name][0] for name in query))
         if "tasks" in parts:
             return {"status": "stopped", "exitstatus": self.task_result}
         vm = self.vms[int(parts[6])]
@@ -57,6 +71,31 @@ class FakeProxmox:
         hidden = set() if running else vm["pending"]
         return {k: v for k, v in vm["config"].items() if k not in hidden}
 
+    def sees_disks(self, vm_id):
+        return vm_id in self.vms or vm_id in self.disk_rights
+
+    def check_id(self, vm_id):
+        if int(vm_id) in {*self.vms, *self.hidden_vms}:
+            self.refused = 400
+        return vm_id
+
+    def list_rights(self, path):
+        vm_id = int(path.removeprefix("/vms/"))
+        return {path: {"VM.Config.Disk": 1} if self.sees_disks(vm_id) else {}}
+
+    def list_volumes(self, _content):
+        seen = {volume: vm_id for volume, vm_id in self.disks.items() if self.sees_disks(vm_id)}
+        return [{"volid": volume, "vmid": vm_id} for volume, vm_id in seen.items()]
+
+    def list_resources(self, kind):
+        if kind == "storage":
+            storage = {"storage": "local-lvm", "node": "pve01", "content": "rootdir,images"}
+            return [storage, {"storage": "local", "node": "pve01", "content": "iso,vztmpl"}]
+        return [
+            {"id": f"qemu/{vm_id}", "vmid": vm_id, "tags": vm["config"].get("tags")}
+            for vm_id, vm in self.vms.items()
+        ]
+
 
 class FakeConnection:
     """An ``http.client`` connection to :class:`FakeProxmox`."""
@@ -67,10 +106,11 @@ class FakeConnection:
 
     @property
     def status(self):
-        return self._proxmox.status
+        return self._proxmox.refused or self._proxmox.status
 
     def request(self, method, path, body, headers):
         self._proxmox.headers = headers
+        self._proxmox.refused = None
         form = {key: values[0] for key, values in parse_qs(body or "").items()}
         self._answer = self._proxmox.answer(method, path, form)
 
@@ -110,6 +150,8 @@ def compiled(name, vm_id):
     )
 
 
+DEFINED = ("qemu/1001", "qemu/1002")
+OWN_TAGS = frozenset({"adlab", "role-dc", f"run-{RUN_ID}"})
 VMS = (compiled("dc01", 1001), compiled("app01", 1002))
 
 
@@ -242,3 +284,60 @@ def test_provisioner_knows_its_own_secrets(tmp_path, monkeypatch):
     provisioner = ProxmoxProvisioner.from_environment(tmp_path)
 
     assert set(provisioner.secrets) == {TOKEN, "0000-abcd"}
+
+
+def test_inventory_lists_every_vm_with_its_tags(proxmox, provisioner):
+    proxmox.add_vm(9001, tags=None)
+
+    assert set(provisioner.take_inventory(DEFINED).items) == {
+        InventoryItem("qemu/1001", "qemu/1001", OWN_TAGS),
+        InventoryItem("qemu/1002", "qemu/1002", OWN_TAGS),
+        InventoryItem("qemu/9001", "qemu/9001", frozenset()),
+    }
+
+
+def test_inventory_lists_the_disks_whose_vm_is_gone(proxmox, provisioner):
+    del proxmox.vms[1002]
+    proxmox.disk_rights = {1002}
+    proxmox.disks = {"local-lvm:vm-1001-disk-0": 1001, "local-lvm:vm-1002-disk-0": 1002}
+
+    inventory = provisioner.take_inventory(DEFINED)
+
+    disks = [item for item in inventory.items if item.ref != item.owner]
+    assert disks == [InventoryItem("local-lvm:vm-1002-disk-0", "qemu/1002", frozenset())]
+    assert inventory.unseen_disks == ()
+
+
+def test_inventory_says_which_disks_the_token_may_not_see(proxmox, provisioner):
+    # The token's rights come from the pool, and a VM that is gone is in no pool: Proxmox then
+    # leaves its disks out of the list, without an error.
+    del proxmox.vms[1002]
+    proxmox.disks = {"local-lvm:vm-1002-disk-0": 1002}
+
+    inventory = provisioner.take_inventory(DEFINED)
+
+    assert [item.ref for item in inventory.items] == ["qemu/1001"]
+    assert inventory.unseen_disks == ("qemu/1002",)
+
+
+def test_inventory_lists_a_vm_that_the_token_may_not_see(proxmox, provisioner):
+    del proxmox.vms[1002]
+    proxmox.hidden_vms = {1002}  # outside the pool, as a clone killed half-way may be
+
+    item = InventoryItem("qemu/1002", "qemu/1002", frozenset())
+    assert item in provisioner.take_inventory(DEFINED).items
+
+
+def test_inventory_that_cannot_be_taken_is_an_error(proxmox, provisioner):
+    proxmox.status = 500
+
+    with pytest.raises(ProviderError, match="refused"):
+        provisioner.take_inventory(DEFINED)
+
+
+def test_storage_that_holds_no_disks_is_not_asked(proxmox, provisioner):
+    # The token may only read the storage the lab uses.
+    provisioner.take_inventory(DEFINED)
+
+    asked = [path for _, path, _ in proxmox.requests if path.endswith("content")]
+    assert asked == ["storage/local-lvm/content"]

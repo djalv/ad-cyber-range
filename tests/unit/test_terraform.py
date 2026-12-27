@@ -171,10 +171,69 @@ def test_applied_plan_is_never_kept(fake, terraform, run_dir, code):
 
 def test_vms_in_the_state_are_listed_half_created_ones_included(fake, terraform, run_dir):
     (run_dir / "terraform.tfstate").write_text("{}", encoding="utf-8")
-    addresses = ['random_password.bootstrap["dc01"]', VM.format("dc01"), VM.format("app01")]
-    (fake / "state.out").write_text("\n".join(addresses), encoding="utf-8")
+    password = {"type": "random_password", "values": {"result": "Hunter2"}}
+    vms = [
+        {"resources": [{"type": "proxmox_virtual_environment_vm", "values": {"vm_id": number}}]}
+        for number in (1002, 1001)
+    ]
+    state = {"values": {"root_module": {"resources": [password], "child_modules": vms}}}
+    (fake / "show.out").write_text(json.dumps(state), encoding="utf-8")
 
-    assert terraform.list_vms(run_dir) == ("app01", "dc01")
+    assert terraform.list_vms(run_dir) == ("qemu/1001", "qemu/1002")
+
+
+def test_state_of_a_destroyed_run_holds_no_vm(fake, terraform, run_dir):
+    (run_dir / "terraform.tfstate").write_text("{}", encoding="utf-8")
+    (fake / "show.out").write_text('{"format_version": "1.0"}', encoding="utf-8")
+
+    assert terraform.list_vms(run_dir) == ()
+
+
+def test_unusable_state_is_reported_without_quoting_it(fake, terraform, run_dir):
+    (run_dir / "terraform.tfstate").write_text("{}", encoding="utf-8")
+    (fake / "show.out").write_text('{"values": "Hunter2"}', encoding="utf-8")
+
+    with pytest.raises(ProviderError, match="cannot read the run's state") as caught:
+        terraform.list_vms(run_dir)
+
+    assert "Hunter2" not in str(caught.value)
+
+
+def test_defined_vms_come_from_the_runs_definition(terraform, run_dir):
+    definition = {"vms": {"dc01": {"vm_id": 1001}, "app01": {"vm_id": 1002}}}
+    (run_dir / "run.auto.tfvars.json").write_text(json.dumps(definition), encoding="utf-8")
+
+    assert terraform.list_defined_vms(run_dir) == ("qemu/1001", "qemu/1002")
+
+
+def test_missing_definition_is_reported(terraform, run_dir):
+    (run_dir / "run.auto.tfvars.json").unlink(missing_ok=True)
+
+    with pytest.raises(ProviderError, match="definition"):
+        terraform.list_defined_vms(run_dir)
+
+
+def test_destruction_is_planned_and_saved_like_any_change(fake, terraform, run_dir):
+    terraform.plan_destruction(run_dir, ListLog())
+
+    init, plan = (fake / "calls").read_text(encoding="utf-8").splitlines()
+    assert " init " in init
+    assert {"-destroy", f"-out={run_dir}/plan.tfplan"} <= {*plan.split()}
+
+
+@pytest.mark.usefixtures("fake")
+def test_nothing_of_a_discarded_state_is_left(terraform, run_dir):
+    for name in ("terraform.tfstate", "terraform.tfstate.backup", "plan.tfplan"):
+        (run_dir / name).write_text("Hunter2", encoding="utf-8")
+    (run_dir / ".terraform").mkdir()
+    (run_dir / "run.json").write_text("{}", encoding="utf-8")
+
+    terraform.discard_state(run_dir)
+
+    assert "run.json" in {path.name for path in run_dir.iterdir()}
+    assert not [
+        path for path in run_dir.iterdir() if "terraform" in path.name or "plan" in path.name
+    ]
 
 
 @pytest.mark.usefixtures("fake")

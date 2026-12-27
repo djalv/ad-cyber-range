@@ -8,7 +8,14 @@ import-linter, see ``pyproject.toml``).
 
 from adlab.engine.compiler import CompiledRun
 from adlab.service.catalog import list_families
-from adlab.service.deployments import DeployedRun, DeploymentRequest, deploy_run, resume_run
+from adlab.service.deployments import (
+    DeployedRun,
+    DeploymentRequest,
+    deploy_run,
+    reset_run,
+    resume_run,
+)
+from adlab.service.destructions import DestroyedRun, destroy_run
 from adlab.service.environment import check_environment, environment_ready
 from adlab.service.identities import IdentitiesResult, write_identities
 from adlab.service.manifests import validate_manifests
@@ -19,14 +26,17 @@ __all__ = [
     "CompiledRun",
     "DeployedRun",
     "DeploymentRequest",
+    "DestroyedRun",
     "IdentitiesResult",
     "RunStatus",
     "check_environment",
     "deploy_run",
+    "destroy_run",
     "environment_ready",
     "find_run_status",
     "list_families",
     "plan_run",
+    "reset_run",
     "resume_run",
     "validate_manifests",
     "write_identities",
