@@ -37,12 +37,14 @@ class Check:
         verdict: Outcome of the check.
         detail: Sanitized explanation; never contains secrets.
         mandatory: Whether a blocking verdict prevents release.
+        fix: Where to start when something is wrong.
     """
 
     name: str
     verdict: Verdict
     detail: str
     mandatory: bool = True
+    fix: str = ""
 
     @property
     def blocks_release(self) -> bool:

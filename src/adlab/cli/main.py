@@ -26,12 +26,14 @@ from adlab.cli.output import (
     print_catalog,
     print_checks,
     print_deployed,
+    print_installation,
     print_json,
     print_logs,
     print_plan,
     print_status,
     print_validation,
 )
+from adlab.cli.questions import ask_installation
 from adlab.errors import AdlabError, CapacityError, DeploymentError, DestructionError
 from adlab.models import HARDENED_VARIANT, Mode, Placement, TrainingLevel
 
@@ -97,6 +99,39 @@ def doctor(as_json: bool = JSON_OPTION) -> None:
     else:
         print_checks(checks)
     if not ready:
+        raise typer.Exit(code=EXIT_FAILED)
+
+
+@app.command()
+def init(
+    config: Path | None = typer.Option(
+        None, "--config", metavar="FILE", help="Install this file; asks the questions if omitted."
+    ),
+    replace: bool = typer.Option(
+        False, "--replace", help="Replace the installation file; a copy of the old one stays."
+    ),
+    as_json: bool = JSON_OPTION,
+) -> None:
+    """Write the installation file, which names the hosts and never holds a secret."""
+    if as_json and config is None:
+        errors.print("[red]error:[/] --json needs --config FILE")
+        raise typer.Exit(code=EXIT_ERROR)
+    try:
+        if config is not None:
+            result = service.install_configuration(config, replace=replace)
+        else:
+            service.require_replaceable(replace=replace)
+            text = service.draft_configuration(ask_installation())
+            typer.echo(f"\n{text}")
+            typer.confirm("Write this file?", abort=True)
+            result = service.save_configuration(text, replace=replace)
+    except AdlabError as exc:
+        _abort(exc)
+    if as_json:
+        print_json(result)
+    else:
+        print_installation(result)
+    if result.errors:
         raise typer.Exit(code=EXIT_FAILED)
 
 
@@ -314,12 +349,6 @@ def identities(
 
 
 # ── interface stubs: arguments are the specified contract; behavior lands per milestone ──
-
-
-@app.command()
-def init() -> None:
-    """Interactive environment configuration."""
-    _not_implemented("M0/M1")
 
 
 @app.command()

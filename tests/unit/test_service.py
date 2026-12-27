@@ -48,28 +48,31 @@ def test_nobody_can_tell_what_fits_without_an_installation_file(tmp_path, monkey
     assert "absent.yaml" in fit.note
 
 
-def test_check_environment_passes_on_a_healthy_checkout():
-    checks = service.check_environment()
+def find_checks(prefix, **options):
+    checks = service.check_environment(**options)
+    return [check for check in checks if check.name.startswith(prefix)]
 
-    assert service.environment_ready(checks)
-    assert checks[-1].detail == "32 families"
+
+def test_check_environment_loads_the_catalog():
+    (check,) = find_checks("catalog")
+
+    assert check.detail == "32 families"
 
 
 def test_check_environment_reports_a_broken_catalog(tmp_path):
-    checks = service.check_environment(tmp_path / "absent.yaml")
+    (check,) = find_checks("catalog", catalog_path=tmp_path / "absent.yaml")
 
-    assert checks[-1].verdict is Verdict.FAIL
-    assert not service.environment_ready(checks)
+    assert check.verdict is Verdict.FAIL
+    assert not service.environment_ready([check])
 
 
 def test_missing_python_module_fails_its_check(monkeypatch):
     monkeypatch.setattr("adlab.service.environment.find_spec", lambda _name: None)
 
-    checks = service.check_environment()
+    checks = find_checks("python module")
 
-    module_checks = [check for check in checks if check.name.startswith("python module")]
-    assert module_checks
-    assert all(check.verdict is Verdict.FAIL for check in module_checks)
+    assert checks
+    assert all(check.verdict is Verdict.FAIL for check in checks)
 
 
 def test_validate_manifests_defaults_to_repository_scenarios():

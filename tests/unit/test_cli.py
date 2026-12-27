@@ -24,7 +24,7 @@ from adlab.errors import (
     RunError,
 )
 from adlab.models import Mode, Placement, ScenarioManifest
-from adlab.preflight import Verdict
+from adlab.preflight import Check, Verdict
 from adlab.service import (
     DeployedRun,
     DeploymentRequest,
@@ -88,19 +88,33 @@ def test_catalog_says_why_a_family_does_not_fit(installation, valid_installation
     assert "AD-02:" not in output  # "not built yet" is what "planned" says already
 
 
-def test_doctor_exits_zero_when_ready():
+READY = [Check("catalog", Verdict.PASS, "32 families")]
+NOT_READY = [*READY, Check("tunnel", Verdict.FAIL, "never [answered]", fix="see docs/a-guide.md")]
+
+
+@pytest.fixture
+def doctor_finds(monkeypatch):
+    return lambda checks: monkeypatch.setattr("adlab.service.check_environment", lambda: checks)
+
+
+def test_doctor_exits_zero_when_ready(doctor_finds):
+    doctor_finds(READY)
+
     result = runner.invoke(app, ["doctor"])
 
     assert result.exit_code == 0
     assert "PASS" in result.output
+    assert "ready" in result.output
 
 
-def test_doctor_exits_one_when_not_ready(monkeypatch):
-    monkeypatch.setattr("adlab.service.environment_ready", lambda _checks: False)
+def test_doctor_exits_one_and_says_where_to_start(doctor_finds):
+    doctor_finds(NOT_READY)
 
     result = runner.invoke(app, ["doctor"])
 
     assert result.exit_code == EXIT_FAILED
+    assert "never [answered]" in result.output
+    assert "tunnel: see docs/a-guide.md" in result.output
 
 
 def test_validate_passes_on_repository_scenarios():
@@ -379,18 +393,25 @@ def test_catalog_as_json():
     assert families["AD-02"]["fits"] is None
 
 
-def test_doctor_as_json(monkeypatch):
+def test_doctor_as_json(doctor_finds):
+    doctor_finds(READY)
     ready = read_json("doctor")
-    monkeypatch.setattr("adlab.service.environment_ready", lambda _checks: False)
+    doctor_finds(NOT_READY)
+    not_ready = read_json("doctor", code=EXIT_FAILED)
 
-    assert ready["ready"] is True
-    assert ready["checks"][-1] == {
-        "name": "catalog",
-        "verdict": "PASS",
-        "detail": "32 families",
-        "mandatory": True,
+    assert ready == {
+        "ready": True,
+        "checks": [
+            {
+                "name": "catalog",
+                "verdict": "PASS",
+                "detail": "32 families",
+                "mandatory": True,
+                "fix": "",
+            }
+        ],
     }
-    assert read_json("doctor", code=EXIT_FAILED)["ready"] is False
+    assert not_ready["ready"] is False
 
 
 def test_validate_as_json(write_manifest, valid_manifest):
@@ -603,7 +624,6 @@ def test_plan_that_cannot_be_made_exits_with_error_code(args):
 @pytest.mark.parametrize(
     "args",
     [
-        ["init"],
         ["finish", "run-1"],
         ["report", "run-1"],
         ["retest", "run-1"],
