@@ -62,6 +62,12 @@ jobs:
           terraform init -backend=false
           terraform validate
           terraform test -var-file=examples/ad-01.tfvars.json
+      - name: Validate and test the gateway's stack
+        working-directory: terraform/stacks/gateway
+        run: |
+          terraform init -backend=false
+          terraform validate
+          terraform test
       # The vm module's guard rails against a mocked provider: no Proxmox, no credentials.
       - name: Test the vm module
         working-directory: terraform/modules/vm

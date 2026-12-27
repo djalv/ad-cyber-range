@@ -64,6 +64,63 @@ with a key and refuses passwords, `sockstat -4l` shows 22 and 443 only on 192.16
 127.0.0.1, and the router's MAC is still the one behind 192.168.1.1. Verify the SSH host key
 against the console (`ssh-keygen -lf /conf/sshd/ssh_host_ed25519_key.pub`) before trusting it.
 
+This is how VM 201 was made. A new gateway needs none of it: see the next section.
+
+## A new gateway from the image
+
+The official image, verified; one CD with everything that differs between two installations; and
+no configuration typed by hand (plan day 51). Terraform keeps the VM in a stack and a state of its
+own ([`terraform/stacks/gateway`](../../terraform/stacks/gateway)), which no run command reads.
+
+**It is for a host without a gateway.** With VM 201 in place, `terraform apply` fails because the ID
+is taken, and `build_media.py` refuses because the store already has a root password.
+
+1. **On the Proxmox host: the image.** `scripts/opnsense-image.sh` downloads it and checks its
+   SHA-256 and OPNsense's signature against [the public key in this directory](./OPNsense-26.1.pub).
+2. **On the controller: the CD.** It has a random root password (only its hash; the password goes to
+   the secret store), a new certificate and new SSH host keys.
+
+   ```bash
+   networking/opnsense/build_media.py --address 192.168.1.241/24 --router 192.168.1.1 \
+     --hostname opnsense --domain neto-lab.lan --admin-key ~/.ssh/id_ed25519.pub ~/gateway
+   scp ~/gateway/gateway-config.iso root@pve01:/var/lib/vz/template/iso/
+   ```
+
+3. **The VM, off and unplugged.** The credentials are an administrator's, in the environment and for
+   this only: the engine's token has no rights on the management bridge.
+
+   ```bash
+   cd terraform/stacks/gateway
+   terraform init -backend-config="path=$HOME/.local/share/adlab/gateway/terraform.tfstate"
+   terraform apply -var node_name=pve01 -var wan_mac=BC:24:11:xx:xx:xx -var lab_mac=BC:24:11:xx:xx:xx
+   ```
+
+4. **On the host: the first boot.** Start the script right after the VM. It answers OPNsense's
+   importer on the serial console, and says so if the configuration did not get in. It is one file and
+   needs only Python: copy it to the host.
+
+   ```bash
+   qm start 201 && python3 first_boot.py /var/run/qemu-server/201.serial0
+   ```
+
+   **If it fails, stop the VM and do not plug it in**: it may be running the image's configuration,
+   with a known password and a DHCP server on 192.168.1.1. Start again from step 3.
+5. **Plug it in:** the same `terraform apply` with `-var is_configured=true`. It also takes the CD
+   out.
+6. **From the controller:** `~/gateway/known_hosts` has the host keys, so the first connection is
+   already verified. Check that `ifconfig` shows the two MAC addresses on `vtnet0` and `vtnet1`. Then
+   run `wireguard.php`, `policy.php` and `api-access.php`, as the sections below say.
+7. **Back up** `config.xml` ([backups](../../docs/guides/backups.md)), install `gateway.pem` as
+   `OPNSENSE_CERTIFICATE`, and delete both copies of the ISO: it holds private keys.
+8. **Run G2** before any lab.
+
+If the network path is ever lost, the way in is `qm terminal 201` on the host, with the root password
+from the store. The student never reaches the host.
+
+Steps 1, 2, 4 and 6 were rehearsed on 2026-12-27 with a disposable gateway on `pve01`
+([record](../../docs/acceptance/2026-12-27-gateway-from-image.md)). The stack of steps 3 and 5 was only
+tested against an imitation of Proxmox.
+
 ## The policy and the tunnel (days 9 and 10)
 
 8. **[`wireguard.php`](./wireguard.php)** `ADMIN_PUBLIC_KEY STUDENT_PUBLIC_KEY` enables WireGuard

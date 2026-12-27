@@ -8,6 +8,9 @@ uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 ## [Unreleased]
 
 ### Added
+- A new OPNsense gateway comes up from the official image with no default credential and nothing typed by
+  hand (plan day 51): `scripts/opnsense-image.sh` verifies the image, `networking/opnsense/build_media.py`
+  makes a CD with new credentials, `first_boot.py` has it imported, and `terraform/stacks/gateway` holds the VM.
 - `adlab install` prepares a Proxmox host from an approved plan (plan day 50, ADR-0034): pool, roles, users,
   tokens, permissions and build storage. `--plan` only shows it, `--approve PLAN_ID` is refused if the host
   changed since. It never deletes, adopts what was made by hand, and a second run changes nothing.
