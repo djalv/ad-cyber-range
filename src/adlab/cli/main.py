@@ -2,13 +2,17 @@
 
 The command surface mirrors the specification (§4.1, §13.8, §15). This module only parses
 input, calls :mod:`adlab.service` and renders the result; it holds no business rules.
-``version``, ``catalog``, ``doctor``, ``validate``, ``plan`` and ``status`` do real work; the
-other lifecycle commands are interface stubs that exit cleanly until their milestone lands.
+``version``, ``catalog``, ``doctor``, ``validate``, ``plan``, ``deploy`` and ``status`` do real
+work; the other lifecycle commands are interface stubs that exit cleanly until their milestone
+lands.
 """
 
 from __future__ import annotations
 
+import signal
+from contextlib import contextmanager
 from datetime import UTC, timedelta
+from functools import partial
 from pathlib import Path
 from typing import TYPE_CHECKING, NoReturn
 
@@ -18,11 +22,13 @@ from rich.markup import escape
 from rich.table import Table
 
 from adlab import __version__, service
-from adlab.errors import AdlabError, CapacityError
-from adlab.models import Mode, Placement, TrainingLevel
+from adlab.errors import AdlabError, CapacityError, DeploymentError
+from adlab.models import HARDENED_VARIANT, Mode, Placement, TrainingLevel
 
 if TYPE_CHECKING:
-    from adlab.service import CompiledRun
+    from collections.abc import Iterator
+
+    from adlab.service import CompiledRun, DeployedRun
 
 EXIT_FAILED = 1  # the command ran and found problems (invalid manifest, not enough RAM)
 EXIT_ERROR = 2  # the command could not run (unreadable catalog or schema)
@@ -175,7 +181,52 @@ def status(
     console.print("Gates: no result recorded [dim](automated gates arrive on plan day 36)[/]")
 
 
-# An engine step, hidden until `adlab deploy` (plan day 34) runs it as part of a run.
+@app.command()
+def deploy(  # noqa: PLR0913, PLR0917  # the options the specification gives the command (spec §4.1, R02)
+    scenario: str | None = typer.Argument(None, help="Scenario id, e.g. AD-01."),
+    revision: int | None = typer.Option(None, help="Refuse any other revision of the scenario."),
+    mode: Mode | None = typer.Option(None, help="Disclosure level; the scenario's if omitted."),
+    seed: int | None = typer.Option(None, help="Seed that repeats a run; random if omitted."),
+    placement: Placement | None = typer.Option(
+        None, help="Where the VMs are placed; as the scenario says if omitted."
+    ),
+    variant: str | None = typer.Option(
+        None, help=f"Exercise variant, e.g. default; {HARDENED_VARIANT} if omitted."
+    ),
+    resume: str | None = typer.Option(
+        None, "--resume", metavar="RUN_ID", help="Continue a deployment that stopped half-way."
+    ),
+) -> None:
+    """Provision and configure a run; access is released only after the gates pass."""
+    if scenario is None:
+        choices = (revision, mode, seed, placement, variant)
+        if resume is None or any(choice is not None for choice in choices):
+            _refuse_deploy_options()
+        action = partial(service.resume_run, resume)
+    elif resume is not None:
+        _refuse_deploy_options()
+    else:
+        request = service.DeploymentRequest(
+            scenario=scenario,
+            revision=revision,
+            seed=seed,
+            mode=mode,
+            placement=placement,
+            variant=variant or HARDENED_VARIANT,
+        )
+        action = partial(service.deploy_run, request)
+    try:
+        with _interrupted_by_signals():
+            run = action(on_step=_print_step)
+    except (CapacityError, DeploymentError) as exc:
+        console.print(f"[red]not deployed:[/] {escape(str(exc))}")
+        raise typer.Exit(code=EXIT_FAILED) from exc
+    except AdlabError as exc:
+        _abort(exc)
+    _print_deployed(run)
+
+
+# The engine runs this step itself. The command stays for a run configured by hand.
 @app.command(hidden=True)
 def identities(
     manifest: Path = typer.Argument(..., help="The scenario manifest (seed, identity.user_count)."),
@@ -201,16 +252,6 @@ def identities(
 def init() -> None:
     """Interactive environment configuration."""
     _not_implemented("M0/M1")
-
-
-@app.command()
-def deploy(
-    scenario: str = typer.Argument(..., help="Scenario id, e.g. AD-01."),
-    mode: Mode = typer.Option(Mode.guided, help="Disclosure level of the run."),
-    seed: int | None = typer.Option(None, help="Reproducible seed; random if omitted."),
-) -> None:
-    """Provision and configure a run; access is released only after the gates pass."""
-    _not_implemented("M1")
 
 
 @app.command()
@@ -326,6 +367,45 @@ def _print_plan(run: CompiledRun) -> None:
         console.print(f"RAM:      {needed:g} of {available:.1f} GB available on {load.node}")
     console.print(f"Disk:     {sum(vm.disk_gb for vm in run.vms)} GB")
     console.print(f"Time:     about {round(run.estimated_time / timedelta(minutes=1))} min")
+
+
+def _refuse_deploy_options() -> NoReturn:
+    console.print("[red]error:[/] give a scenario and its options, or --resume RUN_ID alone")
+    raise typer.Exit(code=EXIT_ERROR)
+
+
+def _print_step(run_id: str, step: str) -> None:
+    console.print(f"{run_id}: {step}")
+
+
+def _print_deployed(run: DeployedRun) -> None:
+    console.print(f"Run:    {run.run_id}")
+    console.print(f"Family: {run.scenario or f'hidden in {run.mode.value} mode'}")
+    if run.seed is not None:
+        console.print(f"Seed:   {run.seed}")
+    console.print(f"State:  [bold]{run.state.value}[/]")
+    console.print(f"Logs:   {_display_path(run.logs_dir)}")
+    console.print(
+        "The student's access stays closed: check the gates by hand "
+        "[dim](automated gates arrive on plan day 36)[/]"
+    )
+
+
+@contextmanager
+def _interrupted_by_signals() -> Iterator[None]:
+    """Make a closed terminal or a ``kill`` stop a deployment the way Ctrl-C does."""
+
+    def _interrupt(*_args: object) -> NoReturn:
+        raise KeyboardInterrupt
+
+    previous = {number: signal.getsignal(number) for number in (signal.SIGTERM, signal.SIGHUP)}
+    for number in previous:
+        signal.signal(number, _interrupt)
+    try:
+        yield
+    finally:
+        for number, handler in previous.items():
+            signal.signal(number, handler)
 
 
 def _require_directory(path: Path) -> None:

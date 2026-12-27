@@ -1,0 +1,105 @@
+"""Runs on a Proxmox host: Terraform creates the VMs, the API finishes their bootstrap."""
+
+from __future__ import annotations
+
+import os
+from typing import TYPE_CHECKING
+
+from adlab.errors import ProviderError
+from adlab.providers.proxmox_api import ProxmoxApi
+from adlab.providers.terraform import Terraform
+
+if TYPE_CHECKING:
+    from collections.abc import Sequence
+    from pathlib import Path
+
+    from adlab.engine.compiler import CompiledVm
+    from adlab.engine.ports import Log
+    from adlab.providers.proxmox_api import VmConfig
+
+ENDPOINT_VARIABLE = "PROXMOX_VE_ENDPOINT"  # both are the Terraform provider's own names
+TOKEN_VARIABLE = "PROXMOX_VE_API_TOKEN"  # noqa: S105  # a variable's name, not a token
+CLOUD_INIT_PASSWORD = "cipassword"  # noqa: S105  # an option's name, not a password
+
+
+class ProxmoxProvisioner(Terraform):
+    """Creates runs on Proxmox.
+
+    Attributes:
+        secrets: Values that must never reach a log.
+    """
+
+    def __init__(self, stack: Path, api: ProxmoxApi, secrets: tuple[str, ...] = ()) -> None:
+        super().__init__(stack)
+        self.secrets = secrets
+        self._api = api
+
+    @classmethod
+    def from_environment(cls, stack: Path) -> ProxmoxProvisioner:
+        """Build the provisioner from the variables the Terraform provider reads.
+
+        Args:
+            stack: Directory of the Terraform root module.
+
+        Returns:
+            The provisioner.
+
+        Raises:
+            ProviderError: If a variable is missing or the endpoint is not HTTPS.
+        """
+        endpoint, token = (_get_variable(name) for name in (ENDPOINT_VARIABLE, TOKEN_VARIABLE))
+        # The token is user@realm!name=secret; an error may quote it whole or only its secret.
+        return cls(stack, ProxmoxApi(endpoint, token), (token, token.rpartition("=")[2]))
+
+    def remove_bootstrap_media(self, run_id: str, vms: Sequence[CompiledVm], log: Log) -> None:
+        """Take the cloud-init drive and password out of the VMs, and restart the changed ones.
+
+        The drive holds the first Administrator password in clear text, readable by any user of
+        the VM. It cannot be unplugged from a running VM: the change waits for a power cycle.
+
+        Args:
+            run_id: The run the VMs belong to.
+            vms: The VMs; one that has neither is left alone.
+            log: Where progress goes.
+
+        Raises:
+            ProviderError: If a VM is not the run's, or still has the drive afterwards.
+        """
+        media = {vm: _find_bootstrap_options(self._get_own_config(run_id, vm)) for vm in vms}
+        pending = {vm: options for vm, options in media.items() if options}
+        for vm, options in pending.items():
+            log.write(f"{vm.name}: deleting {', '.join(options)}")
+            self._api.delete_vm_options(vm.node, vm.vm_id, options)
+        tasks = {vm: self._api.reboot_vm(vm.node, vm.vm_id) for vm in pending}
+        for vm, task in tasks.items():
+            self._api.wait_for_task(vm.node, task)
+            if _find_bootstrap_options(self._get_own_config(run_id, vm)):
+                msg = f"VM {vm.vm_id} still has its first-boot drive after the restart"
+                raise ProviderError(msg)
+            log.write(f"{vm.name}: restarted without its first-boot drive")
+
+    def _get_own_config(self, run_id: str, vm: CompiledVm) -> VmConfig:
+        config = self._api.get_vm_config(vm.node, vm.vm_id)
+        # Ownership is the run's tag, never the VM's id or name (ADR-0012).
+        tag = f"run-{run_id}"
+        if tag not in str(config.get("tags", "")).split(";"):
+            msg = f"VM {vm.vm_id} does not carry the tag {tag}; it is not this run's"
+            raise ProviderError(msg)
+        return config
+
+
+def _get_variable(name: str) -> str:
+    value = os.environ.get(name)
+    if not value:
+        msg = (
+            f"{name} is not set; on the controller, load it with: "
+            'set -a; . ./.env; set +a; eval "$(adlab-secrets env)"'
+        )
+        raise ProviderError(msg)
+    return value
+
+
+def _find_bootstrap_options(config: VmConfig) -> list[str]:
+    # The drive's volume is always vm-<id>-cloudinit; its slot depends on the template.
+    drives = [name for name, value in config.items() if "-cloudinit" in str(value)]
+    return [*sorted(drives), *([CLOUD_INIT_PASSWORD] if CLOUD_INIT_PASSWORD in config else [])]

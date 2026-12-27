@@ -1,0 +1,8 @@
+---
+# The believable target object, with auditing on (plan day 26):
+#   ansible/run-playbook.sh RUN_ID playbooks/target_artifact.yml
+- name: Publish the target artifact
+  hosts: app
+  gather_facts: false
+  roles:
+    - role: target_artifact

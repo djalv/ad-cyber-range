@@ -49,6 +49,24 @@ adlab plan AD-01 --out DIR    # also writes run.auto.tfvars.json and inventory.y
 
 `ADLAB_INSTALLATION_FILE` points at another installation file. The file holds no secret.
 
+### Deploy a run
+
+`adlab deploy` creates the run's VMs and configures them, on the controller only: it needs Terraform,
+Ansible, the environment and the secret store. Open the admin path first, from the laptop
+([networking/wireguard](../../networking/wireguard/README.md)): without it Ansible reaches no VM.
+
+```bash
+pip install -e ".[runner]"    # once: ansible-runner
+set -a; . ./.env; set +a; eval "$(adlab-secrets env)"
+adlab deploy AD-01                        # the hardened variant; add --variant default for the exercise
+adlab deploy --resume <run-id>            # after a failure: continue from the last finished phase
+make lab-down RUN=<run-id>                # until `adlab destroy` exists
+```
+
+It stops in VALIDATING, before the gates, which are still checked by hand; close the admin path
+before you open the student's access. What each phase said is in
+`~/.local/share/adlab/runs/<run-id>/logs/`.
+
 ## 4. Run a scenario (from M1)
 
 ```bash

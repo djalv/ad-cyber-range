@@ -11,8 +11,9 @@ SCRIPT = Path(__file__).resolve().parents[2] / "terraform" / "stacks" / "run" / 
 BASH = shutil.which("bash")
 RUN_ID = "lab-local-01-ad01-0001"
 SECRET_FILES = {
-    "credentials.yml",
-    "identity-passwords.yml",
+    "secrets/credentials.yml",
+    "secrets/admin-passwords.yml",
+    "secrets/identity-passwords.yml",
     "ad-01-secrets.yml",
     "terraform.tfstate.backup",
 }
@@ -34,7 +35,7 @@ def apply_plan(tmp_path):
     terraform.write_text(FAKE_TERRAFORM, encoding="utf-8")
     terraform.chmod(0o755)
     run_dir = tmp_path / "runs" / RUN_ID
-    run_dir.mkdir(parents=True)
+    (run_dir / "secrets").mkdir(parents=True)
     for name in {"run.auto.tfvars.json", "plan.tfplan", *SECRET_FILES}:
         (run_dir / name).write_text("{}", encoding="utf-8")
 
@@ -60,13 +61,17 @@ def apply_plan(tmp_path):
     return _apply
 
 
+def files_in(run_dir):
+    return {str(path.relative_to(run_dir)) for path in run_dir.rglob("*")}
+
+
 def test_destruction_removes_every_secret_of_the_run(apply_plan):
     run_dir = apply_plan("")
 
-    assert SECRET_FILES.isdisjoint(path.name for path in run_dir.iterdir())
+    assert SECRET_FILES.isdisjoint(files_in(run_dir))
 
 
 def test_run_that_still_holds_resources_keeps_its_secrets(apply_plan):
     run_dir = apply_plan("module.vm.this")
 
-    assert {path.name for path in run_dir.iterdir()} >= SECRET_FILES
+    assert files_in(run_dir) >= SECRET_FILES

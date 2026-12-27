@@ -12,11 +12,32 @@ DNS, members, files, apps, PKI, database, telemetry, users, test data).
 
 > After release, Ansible must not undo legitimate changes the student made during the exercise.
 
-## Running against a run
+## How a run is configured
 
-After the run is applied (`terraform/README.md`), open the admin path on OPNsense
+`adlab deploy` runs `playbooks/bootstrap.yml` and then one playbook per phase, in the order of the
+`phases` of the family's `family.yaml`: phase `common` is `playbooks/common.yml`, which applies the
+role `common`. It passes the run's inventory, its secrets and `adlab_variant`. Each phase logs to
+`logs/<phase>.log` in the run's directory, with the secrets masked, and is a checkpoint that
+`adlab deploy --resume RUN_ID` continues from
+([ADR-0026](../docs/adr/0026-deployment-checkpoints-and-host-takeover.md)).
+
+`bootstrap.yml` takes each host over from cloudbase-init: it waits for the first boot to finish and
+gives the Administrator a password that was never on the configuration drive. The engine then
+removes that drive.
+
+## Running one playbook by hand
+
+Every run needs its admin path: open the admin path on OPNsense
 (`php /root/admin-path.php on`, [networking/wireguard](../networking/wireguard/README.md)): the
-lab answers the controller only while it is on. Then, on the controller:
+lab answers the controller only while it is on. Then, on the controller, for a run that
+`adlab deploy` made:
+
+```bash
+ansible/run-playbook.sh lab-local-01-0001 playbooks/ping.yml
+ansible/run-playbook.sh lab-local-01-0001 playbooks/scenario_ad01.yml -e adlab_variant=hardened
+```
+
+A run made without the engine (`terraform/README.md`) needs its inventory and identities first:
 
 ```bash
 cd /root/ad-cyber-range
@@ -31,20 +52,27 @@ ansible/run-playbook.sh lab-local-01-ad01-0001 playbooks/site.yml   # every phas
 Close the path afterwards (`php /root/admin-path.php off`, which also kills the controller's
 open states). The engine will do both through the OPNsense API (plan day 38).
 
-`run.sh inventory` writes two files into the run's directory
-(`~/.local/share/adlab/runs/<run_id>/`, owner-only):
+Either way the run's directory (`~/.local/share/adlab/runs/<run_id>/`, owner-only) holds:
 
-- **`inventory.yml`**, from `terraform output -json`. Hosts are grouped by OS family (`windows`,
+- **`inventory.yml`**, from the compiled run or from `terraform output -json`. Hosts are grouped by OS family (`windows`,
   `linux`), which carries the connection settings, and by role (`dc`, `app`, `workstation`, ...).
   It holds no secret: each Windows host's `ansible_password` is a reference to
-  `adlab_bootstrap_passwords['<host>']`, written in that host's block and keyed by its own name.
+  `adlab_admin_passwords['<host>']`, written in that host's block and keyed by its own name.
   The reference must not go through `inventory_hostname`: under `delegate_to` Ansible keeps the
   original host's `inventory_hostname` when it templates the delegated host's connection, so such
   a reference connects to the delegated host with the original host's password (a task delegated
   from `app01` to `dc01` was UNREACHABLE for that reason; `tests/unit/test_run_inventory_script.py`).
-- **`credentials.yml`**: that map, one bootstrap password per VM from the state's sensitive
-  output, each marked `!unsafe` so Ansible never templates it. `run-playbook.sh` passes it with
-  `-e @credentials.yml`. Never run it with `-vvv`, which prints connection variables.
+- **`secrets/`** (0700, files 0600): the values, each marked `!unsafe` so Ansible never templates
+  it, passed with `-e @<file>`. Never run a playbook with `-vvv`, which prints connection variables.
+
+  | File | Holds |
+  |---|---|
+  | `credentials.yml` | from the state's sensitive outputs: the first password of each VM, which `bootstrap.yml` replaces, and the DSRM password |
+  | `admin-passwords.yml` | each host's Administrator password, `adlab_admin_passwords`; `adlab deploy` draws it once |
+  | `identity-passwords.yml` | the synthetic users' passwords |
+
+  A run made by hand has no `admin-passwords.yml`: its hosts keep their first passwords, and
+  `credentials.yml` defines `adlab_admin_passwords` with them.
 
 Windows hosts are reached over **WinRM on HTTPS (5986) with NTLM**, as the local Administrator,
 through the WireGuard admin peer. Certificate validation is off on this path only: each VM's
@@ -56,11 +84,12 @@ contain the risk ([ADR-0002](../docs/adr/0002-ansible-for-configuration.md)).
 | Playbook | Hosts | Does |
 |---|---|---|
 | `playbooks/ping.yml` | `windows` | `ansible.windows.win_ping` over WinRM |
+| `playbooks/bootstrap.yml` | `windows` | replaces the first Administrator password once cloudbase-init is done; only `adlab deploy` runs it |
 | `playbooks/common.yml` | `windows` | the `common` role |
 | `playbooks/ad_ds.yml` | `dc[0]` | the `ad_ds` role: the run's first domain controller |
-| `playbooks/identities.yml` | `dc[0]` | the `synthetic_identities` role |
-| `playbooks/domain_members.yml` | `windows:!dc` | the `domain_member` role |
-| `playbooks/site.yml` | phases | 1 `common.yml`, 2 `ad_ds.yml`, 3 `identities.yml`, 4 `domain_members.yml` |
+| `playbooks/synthetic_identities.yml` | `dc[0]` | the `synthetic_identities` role |
+| `playbooks/domain_member.yml` | `windows:!dc` | the `domain_member` role |
+| `playbooks/site.yml` | phases | 1 `common.yml`, 2 `ad_ds.yml`, 3 `synthetic_identities.yml`, 4 `domain_member.yml` |
 | `playbooks/check-dc.yml` | `dc[0]` | read-only health checks (a preview of gate G3): dcdiag, time, DNS |
 
 **`roles/common`**: the baseline every Windows host gets before its own role.
@@ -81,7 +110,7 @@ from its own gateway at stratum 3, with automatic updates off and all three fire
 | Step | How |
 |---|---|
 | Forest name | `adlab_domain`: the run's domain, derived from the scenario's seed under `.test` (`adlab.engine.naming`; AD-01's seed 82914 gives `polaris.test`), NetBIOS name its first label in capitals |
-| DSRM password | `adlab_dsrm_password`: a random password per run in the run's state, passed through `credentials.yml` |
+| DSRM password | `adlab_dsrm_password`: a random password per run in the run's state, passed through `secrets/credentials.yml` |
 | Promotion | the AD DS role (`win_feature`), then `microsoft.ad.domain` with DNS, which reboots the host itself |
 | Readiness | polls (40 × 15 s at most) until `Get-ADDomain`, the SYSVOL and NETLOGON shares and the DC's `_ldap._tcp.dc._msdcs` SRV record all answer; never a fixed sleep |
 | Time | `common`'s time tasks again: the promotion resets `NtpServer` and `Type`, so without them the second run would not be clean |
@@ -100,8 +129,8 @@ found:
   and the SRV record pointing at `dc01.polaris.test`.
 
 **`roles/domain_member`**: points DNS at the run's domain controllers, joins the domain with
-`microsoft.ad.membership` (as the first DC's Administrator, whose password is that VM's bootstrap
-password) and reboots, then polls `Test-ComputerSecureChannel` until the channel is up. A join
+`microsoft.ad.membership` (as the first DC's Administrator, whose password is that VM's own in
+`adlab_admin_passwords`) and reboots, then polls `Test-ComputerSecureChannel` until the channel is up. A join
 resets the time service like a promotion does, so the role applies `common`'s time tasks again.
 Ansible keeps reaching the member as its local Administrator, over the WinRM rule `common` opened
 in every firewall profile: cloudbase-init opens it for the Public profile only, and a joined
@@ -110,8 +139,8 @@ host's network is in the Domain profile.
 **`roles/synthetic_identities`**: the run's fictitious organization, from `identities.json`.
 `adlab identities MANIFEST --out RUN_DIR` writes that file from the scenario's seed
 (`adlab.engine.identities`). People, departments and job titles come from the project's own
-lists, and the same seed always gives the same people. Next to it goes
-`identity-passwords.yml` (owner-only): one random password per user, per run, independent of the
+lists, and the same seed always gives the same people. In `secrets/`
+goes `identity-passwords.yml` (owner-only): one random password per user, per run, independent of the
 seed, created once and kept on reruns. The role creates:
 
 - an OU named after the company (`OU=Polaris`) and an OU per department under it;
@@ -129,7 +158,7 @@ settings a join resets.
 
 ## AD-01 Cerberus (plan day 26)
 
-`playbooks/ad-01.yml` runs the family in order: the baseline (`site.yml`), then AD-01's own roles.
+After the baseline (the phases of `site.yml`), AD-01 has a phase, a playbook and a role for each of:
 
 | Role | Host | Does |
 |---|---|---|

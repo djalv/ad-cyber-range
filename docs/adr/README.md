@@ -37,3 +37,4 @@ The format is inspired by [MADR](https://adr.github.io/madr/). To add a decision
 | [0023](./0023-opnsense-automation-scripts-and-api.md) | Automating OPNsense: scripts on the gateway for the base, the API for each run | Accepted |
 | [0024](./0024-second-node-capacity-cluster.md) | A second Proxmox node, for capacity only | Proposed |
 | [0025](./0025-exercise-variants-in-the-repository.md) | Exercise variants live in the repository, with an optional private override | Accepted |
+| [0026](./0026-deployment-checkpoints-and-host-takeover.md) | A deployment checkpoints each phase, and takes its hosts over from cloud-init | Accepted |

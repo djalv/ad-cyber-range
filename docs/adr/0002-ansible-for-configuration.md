@@ -23,7 +23,7 @@ Use **Ansible** (the `microsoft.ad` and `ansible.windows` collections) for confi
 - **The inventory comes from Terraform.** `terraform/stacks/run/run.sh inventory RUN_ID` writes it
   from the run's outputs into the run's directory, grouped by OS family and by role.
   Credentials stay out of it: each host's password is a reference into a separate,
-  owner-only `credentials.yml`, made from the state's sensitive output (one bootstrap password
+  owner-only `secrets/credentials.yml`, made from the state's sensitive output (one bootstrap password
   per VM) and passed with `-e @credentials.yml`.
 - **WinRM over HTTPS (5986), NTLM, through the controller's WireGuard admin peer,** and only
   while ADMIN_PATH is on (ADR-0005).

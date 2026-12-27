@@ -69,7 +69,9 @@ for rc in plan.get("resource_changes", []):
         continue
     v = rc["change"]["before"] if act == "delete" else rc["change"]["after"]
     role = next((t[5:] for t in v.get("tags") or [] if t.startswith("role-")), "?")
-    addr = v["initialization"][0]["ip_config"][0]["ipv4"][0]["address"]
+    # No cloud-init settings: the engine takes the drive out once the VM is configured.
+    boot = (v.get("initialization") or [{}])[0].get("ip_config")
+    addr = boot[0]["ipv4"][0]["address"] if boot else "-"
     rows.append((act, v["vm_id"], v["name"], role, v["node_name"], v["network_device"][0]["vlan_id"],
                  addr, v["cpu"][0]["cores"], v["memory"][0]["dedicated"]))
 head = ("action", "vm_id", "name", "role", "node", "vlan", "address", "vCPU", "RAM MiB")
@@ -119,8 +121,8 @@ apply)
     # run's passwords. A scenario role keeps what it draws for the run in <scenario>-secrets.yml;
     # a file left here would give the next run the same secret.
     if [ -z "$(tf state list)" ]; then
-        rm -f "$dir/terraform.tfstate.backup" "$dir/credentials.yml" "$dir/inventory.yml" \
-            "$dir/identity-passwords.yml" "$dir"/*-secrets.yml
+        rm -rf "$dir/secrets"
+        rm -f "$dir/terraform.tfstate.backup" "$dir/inventory.yml" "$dir"/*-secrets.yml
         echo "run '$run_id' holds no resource; its state backup, Ansible files and passwords were removed"
     fi
     ;;
@@ -131,7 +133,7 @@ output)
 inventory)
     need_run
     # The outputs, passwords included, go straight from Terraform to the two files; nothing is
-    # printed. inventory.yml holds no secret; credentials.yml (0600) holds the passwords.
+    # printed. inventory.yml holds no secret; secrets/credentials.yml (0600) holds the passwords.
     tf output -json | python3 "$STACK/inventory.py" "$dir"
     ;;
 *)

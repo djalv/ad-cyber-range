@@ -112,4 +112,10 @@ resource "proxmox_virtual_environment_vm" "this" {
       }
     }
   }
+
+  lifecycle {
+    # Read by the guest once, on its first boot. The engine then takes the drive out, because it
+    # holds the first password in clear text (ADR-0026); Terraform must not put it back.
+    ignore_changes = [initialization]
+  }
 }

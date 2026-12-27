@@ -59,7 +59,11 @@ The stack adds one thing to the module: a **bootstrap password per VM** (`random
 account cloud-init sets (the local Administrator on Windows). Each VM gets its own, so one dumped
 hash opens no other machine. It is never shown; it lives only in the run's state, which holds the
 cloud-init password anyway, and the configuration layer reads it from the sensitive output
-`bootstrap_passwords` (plan day 20). Plan day 34 rotates them.
+`bootstrap_passwords` (plan day 20). `adlab deploy` replaces them right after the first boot and
+removes the cloud-init drive that carried them, so the module ignores later changes to
+`initialization` ([ADR-0026](../docs/adr/0026-deployment-checkpoints-and-host-takeover.md)).
+
+`adlab deploy` drives this stack itself. `run.sh` does the same by hand.
 
 [`run.sh`](stacks/run/run.sh) keeps each run apart, in `~/.local/share/adlab/runs/<run_id>/`
 (mode 0700, files 0600): the definition (`run.auto.tfvars.json`), the state, the saved plan and the
@@ -90,7 +94,7 @@ Other resources: 3 to create
 ```
 
 When an apply leaves the state empty, `run.sh` deletes the state's backup, the Ansible files, the
-synthetic users' passwords and the scenario's own secrets (`<scenario>-secrets.yml`), which would
+run's `secrets/` and the scenario's own secrets (`<scenario>-secrets.yml`), which would
 still hold the run's secrets. On day 19, AD-01 came up in 9 seconds (the guests then take 1–3 minutes
 to finish their first boot), a second plan showed no change, and the destruction took 5 seconds
 and left nothing in the pool.
