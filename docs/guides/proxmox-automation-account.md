@@ -110,6 +110,23 @@ pveum acl modify /nodes/pve01 --users adlab@pve --tokens 'adlab@pve!terraform' -
 `adlab doctor` compares the token's rights with this page: what is missing fails, and what is beyond it is a
 warning.
 
+## A read-only token is enough to discover a host
+
+`adlab init` describes a host with seven `GET` requests. The role `PVEAuditor`, which can change nothing,
+covers them all. These are the permissions Proxmox VE 9.3 declares for each path in its own API:
+
+| Path | What it asks for | Without it |
+|---|---|---|
+| `/version`, `/nodes` | any account | |
+| `/nodes/NODE/status` | `Sys.Audit` on the node | the CPU and the memory are `UNKNOWN` |
+| `/nodes/NODE/storage` | `Datastore.Audit` or `Datastore.AllocateSpace` on each storage | the storage is left out of the list |
+| `/nodes/NODE/network` | `SDN.Audit` or `SDN.Use` on each bridge | the bridge is left out of the list |
+| `/pools` | `Pool.Audit` on each pool | the pool is left out of the list |
+| `/cluster/resources?type=vm` | `VM.Audit` on each VM | the VM is left out of the list |
+
+Proxmox leaves out what a token may not see without saying so. `adlab init` therefore says "the token sees no
+pool called adlab", not that there is none.
+
 ## Tokens
 
 - Privilege separation on (`privsep=1`), expiry **2027-06-30**. Rotate before then: create a new

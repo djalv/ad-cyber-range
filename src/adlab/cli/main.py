@@ -26,6 +26,7 @@ from adlab.cli.output import (
     print_catalog,
     print_checks,
     print_deployed,
+    print_discovery,
     print_installation,
     print_json,
     print_logs,
@@ -34,7 +35,13 @@ from adlab.cli.output import (
     print_validation,
 )
 from adlab.cli.questions import ask_installation
-from adlab.errors import AdlabError, CapacityError, DeploymentError, DestructionError
+from adlab.errors import (
+    AdlabError,
+    CapacityError,
+    DeploymentError,
+    DestructionError,
+    ProviderError,
+)
 from adlab.models import HARDENED_VARIANT, Mode, Placement, TrainingLevel
 
 if TYPE_CHECKING:
@@ -102,6 +109,16 @@ def doctor(as_json: bool = JSON_OPTION) -> None:
         raise typer.Exit(code=EXIT_FAILED)
 
 
+def _discover() -> service.Proposal | None:
+    try:
+        proposal = service.propose_installation()
+    except ProviderError as exc:
+        console.print(f"Nothing was discovered: {escape(str(exc))}\n")
+        return None
+    print_discovery(proposal.steps)
+    return proposal
+
+
 @app.command()
 def init(
     config: Path | None = typer.Option(
@@ -121,7 +138,7 @@ def init(
             result = service.install_configuration(config, replace=replace)
         else:
             service.require_replaceable(replace=replace)
-            text = service.draft_configuration(ask_installation())
+            text = service.draft_configuration(ask_installation(_discover()))
             typer.echo(f"\n{text}")
             typer.confirm("Write this file?", abort=True)
             result = service.save_configuration(text, replace=replace)

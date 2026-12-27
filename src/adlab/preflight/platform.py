@@ -48,6 +48,15 @@ STORAGE_RIGHTS = frozenset({"Datastore.AllocateSpace", "Datastore.Audit"})
 BRIDGE_RIGHTS = frozenset({"SDN.Use"})
 MEMORY_TOLERANCE_GB = 0.1  # the installation file rounds what the node's system sees
 PROBE_IMAGE = "probe-debian"
+# docs/support-matrix.md; of the ones without a version only their presence matters.
+TESTED_TOOLS = {
+    "terraform": "1.9.5",
+    "ansible-playbook": "2.22.0",
+    "age": "1.2.1",
+    "wg": "1.0.20210914",
+    "ssh": "",
+    "ssh-keygen": "",
+}
 TUNNEL_INTERFACE = "wg-adlab"
 TUNNEL_NETWORK = IPv4Network("10.220.0.0/24")  # docs/network-plan.md
 # WireGuard renews the handshake every 2 minutes and gives up on a silent peer after 3.
@@ -220,21 +229,56 @@ def check_routes(routes: Collection[Route]) -> Finding:
     """
     lab = IPv4Network(RUN_POOL)
     inside = [route for route in routes if route.interface == TUNNEL_INTERFACE]
-    conflicts = [
-        f"{route.network} goes out {route.interface}"
-        for route in routes
-        if route.interface != TUNNEL_INTERFACE
-        and route.network.prefixlen > 0  # the default route gives way to any other
-        and (route.network.overlaps(lab) or route.network.overlaps(TUNNEL_NETWORK))
-    ]
+    conflicts = find_route_conflicts(routes)
     if conflicts:
-        overlap = f"overlaps {lab} or {TUNNEL_NETWORK}"
-        return Finding(Verdict.FAIL, f"{'; '.join(conflicts)}, which {overlap}")
+        return Finding(Verdict.FAIL, "; ".join(conflicts))
     segments = [str(route.network) for route in inside if route.network.subnet_of(lab)]
     if not segments:
         detail = f"no route sends the lab's traffic into {TUNNEL_INTERFACE}"
         return Finding(Verdict.FAIL, detail)
     return Finding(Verdict.PASS, f"{', '.join(segments)} only through {TUNNEL_INTERFACE}")
+
+
+def find_route_conflicts(routes: Collection[Route]) -> tuple[str, ...]:
+    """Look for routes that take the traffic of the lab or of the VPN elsewhere.
+
+    Args:
+        routes: The controller's routes.
+
+    Returns:
+        One line for each.
+    """
+    lab = IPv4Network(RUN_POOL)
+    return tuple(
+        f"{route.network} goes out {route.interface}, and overlaps {lab} or {TUNNEL_NETWORK}"
+        for route in routes
+        if route.interface != TUNNEL_INTERFACE
+        and route.network.prefixlen > 0  # the default route gives way to any other
+        and (route.network.overlaps(lab) or route.network.overlaps(TUNNEL_NETWORK))
+    )
+
+
+def check_tools(tools: Mapping[str, str | None]) -> Finding:
+    """Judge the controller's tools against the versions the lab was tested with.
+
+    Args:
+        tools: Each tool's version: empty if it does not say, ``None`` if it is not installed.
+
+    Returns:
+        The verdict: another version may well work.
+    """
+    missing = [name for name in TESTED_TOOLS if tools.get(name) is None]
+    if missing:
+        return Finding(Verdict.FAIL, f"missing: {', '.join(missing)}")
+    others = [
+        f"{name} {tools[name] or 'of an unknown version'} (tested with {tested})"
+        for name, tested in TESTED_TOOLS.items()
+        if tested and tools[name] != tested
+    ]
+    if others:
+        return Finding(Verdict.WARN, ", ".join(others))
+    versions = [f"{name} {version}" for name, version in tools.items() if version]
+    return Finding(Verdict.PASS, ", ".join(versions))
 
 
 def _get_allowed_rights(

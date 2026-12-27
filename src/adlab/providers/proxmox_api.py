@@ -10,6 +10,7 @@ from __future__ import annotations
 import ssl
 import time
 from datetime import UTC, datetime
+from email.utils import parsedate_to_datetime
 from http.client import HTTPException, HTTPSConnection
 from typing import TYPE_CHECKING, TypeVar, cast
 from urllib.parse import urlencode, urlsplit
@@ -151,6 +152,45 @@ class ProxmoxApi:
         self._connect = connect or (
             lambda: HTTPSConnection(host, port, timeout=REQUEST_TIMEOUT_SECONDS)
         )
+
+    def read(self, path: str) -> object:
+        """Read a resource, whatever it is: discovery has no use for the other methods.
+
+        Args:
+            path: The resource, e.g. ``/nodes``.
+
+        Returns:
+            Its data.
+
+        Raises:
+            ProviderError: If the API cannot be reached or refuses.
+        """
+        return self._request("GET", path)
+
+    def get_time(self) -> datetime:
+        """Read the host's clock, which every answer carries.
+
+        Returns:
+            The time, to the second.
+
+        Raises:
+            ProviderError: If the API cannot be reached.
+        """
+        try:
+            connection = self._connect()
+            try:
+                connection.request("GET", "/api2/json/version", None, self._headers)
+                response = connection.getresponse()
+                date = response.getheader("Date") or ""
+                response.read()
+            finally:
+                connection.close()
+            return parsedate_to_datetime(date)
+        except (OSError, HTTPException) as exc:
+            msg = f"cannot reach the Proxmox API at {self._host}: {exc}"
+            raise ProviderError(msg) from exc
+        except ValueError as exc:
+            raise ProviderError(UNEXPECTED_ANSWER) from exc
 
     def get_version(self) -> str:
         """Read the version of Proxmox VE.

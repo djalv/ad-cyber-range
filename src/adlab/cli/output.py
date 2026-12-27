@@ -33,6 +33,7 @@ if TYPE_CHECKING:
         ManifestResult,
         RunLog,
         RunStatus,
+        Step,
     )
 
 STATUS_STYLE = {
@@ -157,6 +158,24 @@ def print_checks(checks: Sequence[Check]) -> None:
             console.print(f"{check.name}: {escape(check.fix)}", soft_wrap=True)
     if not any(check.blocks_release for check in checks):
         console.print("[green]ready[/]")
+
+
+def print_discovery(steps: Sequence[Step[object]]) -> None:
+    """Print what the installer wizard found, step by step.
+
+    Args:
+        steps: The steps, with their checks.
+    """
+    for number, step in enumerate(steps, start=1):
+        console.print(f"[bold]{number}. {step.name}[/]")
+        for check in step.checks:
+            style = VERDICT_STYLE[check.verdict.value]
+            fix = f"; {check.fix}" if check.fix else ""
+            line = (
+                f"   {check.name}: [{style}]{check.verdict.value}[/] {escape(check.detail + fix)}"
+            )
+            console.print(line, soft_wrap=True)
+    console.print()
 
 
 def print_installation(result: InstallationResult) -> None:

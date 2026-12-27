@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from datetime import UTC, datetime
+from ipaddress import IPv4Address
 from typing import TYPE_CHECKING, NamedTuple
 
 import yaml
@@ -19,7 +20,6 @@ from adlab.validation.manifest_check import load_schema_validator
 
 if TYPE_CHECKING:
     from collections.abc import Callable, Mapping, Sequence
-    from ipaddress import IPv4Address
     from pathlib import Path
 
 HEADER = """\
@@ -39,6 +39,10 @@ class ProtectedMachine(NamedTuple):
     name: str
     address: IPv4Address
     port: int
+
+
+# The student's end of the VPN, whose address the network plan fixes.
+STUDENT_TUNNEL = ProtectedMachine("student tunnel", IPv4Address("10.220.0.10"), 22)
 
 
 @dataclass(frozen=True)

@@ -219,6 +219,8 @@ ANSWERED = [
     "",
     "192.0.2.241",
     "",
+    "",  # the student's end of the tunnel, which the network plan fixes
+    "",
     "a home computer",
     "192.0.2.77",
     "445",
@@ -237,7 +239,14 @@ def test_command_asks_shows_the_file_and_writes_it_once_confirmed(destination):
     document = yaml.safe_load(destination.read_text(encoding="utf-8"))
     node = document["resources"]["nodes"][0]
     assert node["templates"] == {"ws2022-core": 9001, "win11-ent": 9011}
-    assert [host["port"] for host in document["network"]["protected"]] == [80, 8006, 22, 443, 445]
+    assert [host["port"] for host in document["network"]["protected"]] == [
+        80,
+        8006,
+        22,
+        443,
+        22,
+        445,
+    ]
     assert "credentials_ref: secret://proxmox/lab" in result.output
     assert "adlab doctor" in result.output
 

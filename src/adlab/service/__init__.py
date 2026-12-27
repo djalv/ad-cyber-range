@@ -12,6 +12,7 @@ from adlab.service.access import export_access, revoke_access
 from adlab.service.admission import Fit, check_room
 from adlab.service.catalog import check_fit, list_families
 from adlab.service.configuration import (
+    STUDENT_TUNNEL,
     InstallationAnswers,
     InstallationResult,
     ProtectedMachine,
@@ -30,10 +31,21 @@ from adlab.service.requests import DeploymentRequest
 from adlab.service.run_logs import RunLog, list_run_logs, read_run_log
 from adlab.service.runs import RunStatus, StudentAccess, find_run_status
 from adlab.service.switches import next_run
+from adlab.service.wizard import (
+    Proposal,
+    Step,
+    choose_access,
+    choose_network,
+    choose_node,
+    choose_provider,
+    choose_resources,
+    propose_installation,
+)
 from adlab.validation.gates import GateResult
 from adlab.validation.manifest_check import ManifestResult
 
 __all__ = [
+    "STUDENT_TUNNEL",
     "Check",
     "CompiledRun",
     "DeployedRun",
@@ -45,13 +57,20 @@ __all__ = [
     "InstallationAnswers",
     "InstallationResult",
     "ManifestResult",
+    "Proposal",
     "ProtectedMachine",
     "RunLog",
     "RunStatus",
+    "Step",
     "StudentAccess",
     "check_environment",
     "check_fit",
     "check_room",
+    "choose_access",
+    "choose_network",
+    "choose_node",
+    "choose_provider",
+    "choose_resources",
     "deploy_run",
     "destroy_run",
     "draft_configuration",
@@ -63,6 +82,7 @@ __all__ = [
     "list_run_logs",
     "next_run",
     "plan_run",
+    "propose_installation",
     "read_run_log",
     "require_replaceable",
     "reset_run",

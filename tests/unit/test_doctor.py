@@ -10,7 +10,7 @@ from adlab import service
 from adlab.engine.ports import ApiFacts, NodeMemory, Route, StorageSpace, TemplateFacts
 from adlab.errors import ProviderError
 from adlab.preflight import Verdict
-from adlab.preflight.platform import BRIDGE_RIGHTS, POOL_RIGHTS, STORAGE_RIGHTS
+from adlab.preflight.platform import BRIDGE_RIGHTS, POOL_RIGHTS, STORAGE_RIGHTS, TESTED_TOOLS
 from adlab.service.environment import Platform
 
 PLATFORM_CHECKS = [
@@ -20,6 +20,7 @@ PLATFORM_CHECKS = [
     "memory of pve01",
     "storage of pve01",
     "templates of pve01",
+    "tools",
     "gateway api",
     "tunnel",
     "routes",
@@ -70,6 +71,9 @@ class FakePlatform:
     def list_routes(self):
         return self._ask("routes", (Route(IPv4Network("10.29.10.0/24"), "wg-adlab"),))
 
+    def list_tools(self, names):
+        return self._ask("tools", {name: TESTED_TOOLS[name] for name in names})
+
     def get_handshake_age(self):
         return self._ask("tunnel", 30.0)
 
@@ -118,6 +122,7 @@ def test_machine_without_an_installation_is_not_ready(monkeypatch, tmp_path, pla
         ("storage", "storage of pve01"),
         ("templates", "templates of pve01"),
         ("gateway", "gateway api"),
+        ("tools", "tools"),
         ("tunnel", "tunnel"),
         ("routes", "routes"),
     ],
