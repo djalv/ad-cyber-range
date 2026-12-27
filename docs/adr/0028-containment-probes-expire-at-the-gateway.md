@@ -49,7 +49,8 @@ deployment. Three problems had to be solved:
    destroyed. A test that could not be done (ADMIN_PATH closed, a probe that did not boot) fails the
    run instead: it stays closed in the same way, and `--resume` tries again. The plan asked to
    quarantine on UNKNOWN too. That would throw away a 40-minute deployment because of a closed
-   ADMIN_PATH, when nothing was found open.
+   ADMIN_PATH, when nothing was found open. If a test breaks after one probe found an open way, that
+   way still counts and the run is quarantined.
 
 ## Consequences
 

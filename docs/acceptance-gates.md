@@ -31,6 +31,7 @@ and exam modes only the verdicts are shown, since the evidence names the run's m
 | G1 | `vms` | every VM exists and runs, and nothing else carries the run's tag |
 | G1 | `hardware` | cores and memory are the defined ones, and the system disk is at least as large |
 | G1 | `networks` | each VM has one NIC, on `vmbr1`, in its segment's VLAN |
+| G2 | `probes` | every probe was created, asked and removed, and the hypervisor's bridge was read |
 | G2 | `paths` | the probe reaches the gateway by ping and the run's other segments |
 | G2 | `gateway` | SSH, DNS and the web UI of the gateway do not answer on any lab address |
 | G2 | `management` | nothing in the installation file's `network.protected` can be reached |
