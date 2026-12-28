@@ -30,12 +30,13 @@
 # OPERATIONAL NOTES
 #   - Runs in the `app` play context (app01). Directory tasks are delegated to groups['dc'][0]
 #     because microsoft.ad.user must run on a Windows host with the ActiveDirectory module.
-#   - The account sits in CN=Users (the legacy default container), not under OU=Polaris: the
+#   - The account sits in CN=Users (the legacy default container), not under the company's OU, whose
+#     name changes with the seed: the
 #     synthetic_identities role asserts that the company OU holds exactly the manifest's users,
 #     and a family playbook re-runs that assertion on every full rerun.
 #   - A rerun is clean: the stat on the controller, the secret tasks and the user module report
 #     changed=0 the second time.
-#   - Remove ad-01-secrets.yml with the run's directory on destroy (run.sh does not know it).
+#   - `run.sh` removes ad-01-secrets.yml with the run's directory on destroy, so no later run inherits it.
 
 # ─────────────────────────────────────────────────────────────────────────────────────────────
 # Settings. Widen scenario_ad01_pw_words / _pw_suffixes / the year range to make the offline

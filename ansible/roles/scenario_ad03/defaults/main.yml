@@ -16,3 +16,32 @@ scenario_ad03_scan_dir: 'C:\Shares\Scans'
 scenario_ad03_scan_password: >-
   {{ lookup('ansible.builtin.password', adlab_run_dir ~ '/secrets/scan/' ~ inventory_hostname,
      length=24, chars=['ascii_letters', 'digits']) ~ '-aA1' }}
+
+# ─────────────────────────────────────────────────────────────────────────────────────────────
+# The condition of the `default` variant (tasks/default.yml): a local account the installing
+# contractor left on both servers, an administrator of each, one password for the two, and the
+# network restriction on local accounts lifted. The README tells the story.
+# ─────────────────────────────────────────────────────────────────────────────────────────────
+scenario_ad03_support_account: support
+scenario_ad03_support_fullname: Support (contractor)
+scenario_ad03_support_description: Support logon of the installing contractor (setup sheet)
+# What the two servers' objects in the directory say about it: the lead a low-privileged assessor
+# can read, the "documentation that states how the passwords were assigned" of the study text (3.5).
+scenario_ad03_computer_description: >-
+  Installed by the firm's first IT contractor from its setup sheet; local account support kept for
+  their remote maintenance
+# The registry value that lets a local administrator administer through the network (study text, 6.3):
+# the contractor's remote tool needed it on the servers they installed.
+scenario_ad03_system_key: HKLM\SOFTWARE\Microsoft\Windows\CurrentVersion\Policies\System
+scenario_ad03_remote_restriction: LocalAccountTokenFilterPolicy
+
+# The account's per-run password: on the contractor's sheet, a person chose it, so it is drawn from
+# a small human-pattern space (a word, a year, a symbol) the student can guess within the window.
+# Chosen once, recorded in the run's secrets on the controller, read back on a rerun (tasks/default.yml).
+scenario_ad03_secrets_file: "{{ adlab_run_dir }}/secrets/ad-03-secrets.yml"
+# Widen these to make the guessing harder; keep every candidate within reach of a small wordlist.
+scenario_ad03_password_words: >-
+  {{ ['Echo', 'Support', 'Welcome', 'Intranet', 'Winter', 'Spring', 'Summer', 'Autumn']
+     + [adlab_domain.split('.')[0] | capitalize] }}
+scenario_ad03_password_suffixes: ['!', '#', '1!']
+scenario_ad03_password_year_span: 3          # the current year or one of the two before it
