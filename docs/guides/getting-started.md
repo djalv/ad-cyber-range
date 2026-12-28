@@ -84,7 +84,8 @@ cp .env.example .env          # fill in the endpoints; NEVER commit .env
 adlab plan   AD-01 --placement single
 adlab deploy AD-01 --mode guided --seed 82914
 adlab status
-adlab vpn export <run-id>     # get the authorized access configuration
+adlab vpn export <run-id> --public-key KEY > wg-adlab.conf   # opens the lab to that key; the
+                              # student's domain account appears on the terminal, not in the file
 # ... work through the engagement ...
 adlab finish  <run-id>        # close the window and revoke access
 adlab report  <run-id>

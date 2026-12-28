@@ -5,9 +5,13 @@ from base64 import b64encode
 import pytest
 
 from adlab import service
+from adlab.engine.runs import SECRETS_DIR
 from adlab.engine.states import RunState
 from adlab.errors import ProviderError, RunError
 from adlab.service import DeploymentRequest
+from adlab.service.identities import PASSWORDS_FILE, PASSWORDS_VARIABLE
+from adlab.service.run_secrets import load_passwords
+from adlab.settings import runs_dir
 from tests.fakes import FakeLab
 
 RUN_ID = FakeLab.RUN_ID
@@ -25,7 +29,7 @@ def ready(lab, backend):
 
 
 def test_exported_access_reaches_the_runs_networks_only(ready, backend):
-    config = service.export_access(RUN_ID, KEY, backend)
+    config = service.export_access(RUN_ID, KEY, backend).config
 
     networks = ["10.29.10.0/24", "10.29.20.0/24", "10.29.30.0/24"]
     assert ready.student == (KEY, networks)
@@ -38,10 +42,30 @@ def test_exported_access_reaches_the_runs_networks_only(ready, backend):
 
 @pytest.mark.usefixtures("ready")
 def test_private_key_is_only_a_file_on_the_students_machine(backend):
-    config = service.export_access(RUN_ID, KEY, backend)
+    config = service.export_access(RUN_ID, KEY, backend).config
 
     assert "PrivateKey" not in config
     assert "private-key /etc/wireguard/" in config
+
+
+def test_student_gets_the_account_the_run_was_built_with(ready, backend):
+    handover = service.export_access(RUN_ID, KEY, backend)
+
+    secrets = runs_dir() / RUN_ID / SECRETS_DIR / PASSWORDS_FILE
+    assert handover.account.user == "assessor"
+    assert handover.account.domain == ready.definition["dns_domain"]
+    assert handover.account.password == load_passwords(secrets, PASSWORDS_VARIABLE)["assessor"]
+    assert handover.account.password not in handover.config
+    assert handover.account.password not in repr(handover)
+
+
+def test_run_without_an_account_for_the_student_does_not_open(ready, backend):
+    (runs_dir() / RUN_ID / SECRETS_DIR / PASSWORDS_FILE).unlink()
+
+    with pytest.raises(RunError, match=r"no account for a student.*adlab reset"):
+        service.export_access(RUN_ID, KEY, backend)
+
+    assert ready.calls == []
 
 
 def test_controller_is_shut_out_before_the_student_gets_in(ready, backend):

@@ -59,7 +59,14 @@ def hosts(run):
         clock_offset_seconds=0.02,
         secure_channel=True,
     )
-    controller = replace(member, secure_channel=None, failed_dcdiag=(), users=USERS)
+    controller = replace(
+        member,
+        secure_channel=None,
+        failed_dcdiag=(),
+        users=USERS,
+        assessor_logs_on=True,
+        assessor_groups=("SG-EXTERNAL",),
+    )
     return {"dc01": controller, "app01": member, "ws01": member}
 
 
@@ -221,7 +228,7 @@ def test_identity_passes_on_a_healthy_domain(run, hosts):
     results = check_identity(run, USERS, hosts)
 
     assert {result.gate for result in results} == {Gate.G3}
-    checks = ("dns", "time", "directory", "membership", "identities")
+    checks = ("dns", "time", "directory", "membership", "identities", "assessor")
     assert verdicts(results) == dict.fromkeys(checks, Verdict.PASS)
 
 
@@ -236,6 +243,9 @@ def test_identity_passes_on_a_healthy_domain(run, hosts):
         ("app01", {"domain": "WORKGROUP"}, "membership"),
         ("app01", {"secure_channel": False}, "membership"),
         ("dc01", {"users": USERS[:1]}, "identities"),
+        ("dc01", {"assessor_logs_on": False}, "assessor"),
+        ("dc01", {"assessor_groups": ("Domain Users", "SG-EXTERNAL")}, "assessor"),
+        ("dc01", {"assessor_groups": ()}, "assessor"),
     ],
 )
 def test_identity_problem_fails_only_its_own_check(run, hosts, host, change, check):
@@ -254,6 +264,8 @@ def test_identity_problem_fails_only_its_own_check(run, hosts, host, change, che
         ("dc01", {"failed_dcdiag": None}, "directory"),
         ("app01", {"secure_channel": None}, "membership"),
         ("dc01", {"users": None}, "identities"),
+        ("dc01", {"assessor_logs_on": None}, "assessor"),
+        ("dc01", {"assessor_groups": None}, "assessor"),
     ],
 )
 def test_what_a_host_did_not_say_is_unknown(run, hosts, host, change, check):

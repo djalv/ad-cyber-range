@@ -11,7 +11,7 @@ import json
 from dataclasses import dataclass
 from typing import TYPE_CHECKING
 
-from adlab.engine.identities import generate
+from adlab.engine.identities import ASSESSOR, generate
 from adlab.engine.naming import domain_name
 from adlab.engine.runs import SECRETS_DIR
 from adlab.errors import ManifestError
@@ -74,7 +74,7 @@ def create_identities(manifest: ScenarioManifest, run_dir: Path) -> Mapping[str,
         run_dir: The run's directory; it must exist.
 
     Returns:
-        The users' passwords, by account name.
+        The passwords of the users and of the student's account, by account name.
 
     Raises:
         RunError: If the run's password file cannot be read.
@@ -83,4 +83,4 @@ def create_identities(manifest: ScenarioManifest, run_dir: Path) -> Mapping[str,
     write_private(run_dir / IDENTITIES_FILE, json.dumps(identities, indent=2) + "\n")
     users = [str(user["sam"]) for user in identities["users"]]  # type: ignore[attr-defined]
     path = run_dir / SECRETS_DIR / PASSWORDS_FILE
-    return load_or_create_passwords(path, PASSWORDS_VARIABLE, users)
+    return load_or_create_passwords(path, PASSWORDS_VARIABLE, [*users, ASSESSOR])

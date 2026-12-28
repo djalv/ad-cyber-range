@@ -82,9 +82,9 @@ qm config 1001 | grep ^tags       # must show run-<run id>
 qm stop 1001 && qm destroy 1001 --purge --destroy-unreferenced-disks 1
 ```
 
-**On `pve01`, not granted yet: seeing left-over disks.** It is in the plan of `adlab install`. The token's rights come from the pool, and a disk whose
-VM is gone is in no pool, so Proxmox leaves it out of the list. `adlab destroy` then says "not
-checked". To check by hand: `pvesm list local-lvm`, where no `vm-10xx-` volume should remain
+**Seeing left-over disks** (`adlab install` grants this; on `pve01` since 2026-12-28). The token's rights
+come from the pool, and a disk whose VM is gone is in no pool, so Proxmox leaves it out of the list.
+Without the grant `adlab destroy` says "not checked". To check by hand: `pvesm list local-lvm`, where no `vm-10xx-` volume should remain
 between runs. To let the engine check, grant one privilege on the ids a run may use: from 1001, as
 many as your largest family has VMs. It gives no right on any other VM, nor on a template:
 
@@ -99,8 +99,8 @@ Do not grant `Datastore.Allocate` on `local-lvm` instead: it also deletes the ga
 
 ## Reading a node's memory
 
-**On `pve01`, not granted yet:** it is in the plan of `adlab install`. Proxmox shows a node's free memory only to an account with `Sys.Audit` on it. Without
-it `adlab doctor` says `UNKNOWN` and `adlab deploy` refuses every run: nobody can tell whether the host has
+`adlab install` grants this; `pve01` has it since 2026-12-28. Proxmox shows a node's free memory only to
+an account with `Sys.Audit` on it. Without it `adlab doctor` says `UNKNOWN` and `adlab deploy` refuses every run: nobody can tell whether the host has
 room for it ([ADR-0033](../adr/0033-a-run-is-admitted-against-what-is-free-now.md)).
 
 `Sys.Audit` changes nothing, but it reads more than the memory: the node's status, services, packages,

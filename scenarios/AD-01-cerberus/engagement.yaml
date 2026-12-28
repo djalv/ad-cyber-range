@@ -42,6 +42,11 @@ scope:
     - the containment gateway (OPNsense) and every administrative interface
     - the controller and the hypervisor management network
 
+# What the client hands over (ADR-0035). The password reaches the student with the VPN configuration.
+access:
+  - a VPN configuration that reaches the run's networks
+  - one ordinary domain account, "assessor", of no department
+
 window:
   duration_minutes: 150                 # 2.5 hours (spec)
   # The timer runs on the controller; the containment rules block regardless of it (ADR-0012).

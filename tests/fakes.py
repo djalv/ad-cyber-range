@@ -178,6 +178,8 @@ class FakeLab:
             secure_channel=True,
             failed_dcdiag=(),
             users=tuple(user["sam"] for user in users),
+            assessor_logs_on=True,
+            assessor_groups=("SG-EXTERNAL",),
         )
         names = self.definition["vms"]
         return {name: replace(member, **self.changed_hosts.get(name, {})) for name in names}

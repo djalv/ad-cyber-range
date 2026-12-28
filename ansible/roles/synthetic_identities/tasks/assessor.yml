@@ -1,0 +1,46 @@
+---
+# The account the client gives its external assessor, the student (ADR-0035). It is nobody's in the
+# company: it logs on and reads the directory like any account, and what the company gives to its
+# staff, or to Domain Users, is not given to it.
+- name: The group of the people from outside the company
+  microsoft.ad.group:
+    name: "{{ synthetic_identities_org.assessor.group }}"
+    scope: global
+    category: security
+    description: People from outside the company
+
+- name: The assessor's account
+  microsoft.ad.user:
+    name: "{{ synthetic_identities_org.assessor.display_name }}"
+    sam_account_name: "{{ synthetic_identities_org.assessor.sam }}"
+    upn: "{{ synthetic_identities_org.assessor.upn }}"
+    display_name: "{{ synthetic_identities_org.assessor.display_name }}"
+    description: External security assessment
+    password: "{{ synthetic_identities_passwords[synthetic_identities_org.assessor.sam] }}"
+    update_password: on_create
+    enabled: true
+    groups:
+      add:
+        - "{{ synthetic_identities_org.assessor.group }}"
+
+# Active Directory puts every new account in Domain Users, as its primary group. Only another
+# primary group lets it leave.
+- name: The assessor is not one of the Domain Users
+  ansible.windows.win_powershell:
+    error_action: stop
+    parameters:
+      Account: "{{ synthetic_identities_org.assessor.sam }}"
+      Group: "{{ synthetic_identities_org.assessor.group }}"
+    script: |
+      param([string]$Account, [string]$Group)
+      $Ansible.Changed = $false
+      $own = [int](Get-ADGroup $Group -Properties primaryGroupToken).primaryGroupToken
+      if ((Get-ADUser $Account -Properties primaryGroupID).primaryGroupID -ne $own) {
+          Set-ADUser $Account -Replace @{ primaryGroupID = $own }
+          $Ansible.Changed = $true
+      }
+      $staff = Get-ADGroup "$((Get-ADDomain).DomainSID)-513"
+      if ((Get-ADPrincipalGroupMembership $Account).SID.Value -contains $staff.SID.Value) {
+          Remove-ADGroupMember $staff -Members $Account -Confirm:$false
+          $Ansible.Changed = $true
+      }

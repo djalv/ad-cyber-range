@@ -45,6 +45,7 @@ and exam modes only the verdicts are shown, since the evidence names the run's m
 | G3 | `directory` | no dcdiag test failed, event-log tests aside |
 | G3 | `membership` | every other host belongs to the domain and its secure channel works |
 | G3 | `identities` | every user of the manifest exists |
+| G3 | `assessor` | the student's account logs on with its password, and `SG-EXTERNAL` is its only group ([ADR-0035](./adr/0035-the-student-starts-as-the-clients-assessor.md)) |
 | G4 | *the family's own* | its applications and resources work for one of the run's people |
 | G5 | *the family's own* | the target, the distractors and the artifact are as the variant leaves them |
 | G5 | `sanitized` | the briefing and the contract hold no secret of the run, nor anything shaped like one |

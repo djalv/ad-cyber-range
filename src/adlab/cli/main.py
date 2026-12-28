@@ -376,12 +376,20 @@ def vpn_export(
         ..., help="The student's WireGuard public key; the private one stays with them."
     ),
 ) -> None:
-    """Open a run to a student and print their WireGuard configuration, which holds no secret."""
+    """Open a run to a student: their WireGuard configuration, and their account on stderr."""
     try:
-        config = service.export_access(run_id, public_key)
+        handover = service.export_access(run_id, public_key)
     except AdlabError as exc:
         _abort(exc)
-    typer.echo(config, nl=False)
+    # Apart, so that the configuration can be saved with > and holds no secret.
+    typer.echo(handover.config, nl=False)
+    typer.echo(
+        "\nThe client's account for you, in this run only:\n"
+        f"  user      {handover.account.user}\n"
+        f"  domain    {handover.account.domain}\n"
+        f"  password  {handover.account.password}",
+        err=True,
+    )
 
 
 @vpn_app.command("revoke")

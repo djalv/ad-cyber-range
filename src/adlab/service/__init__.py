@@ -9,7 +9,7 @@ import-linter, see ``pyproject.toml``).
 from adlab.engine.compiler import CompiledRun
 from adlab.engine.installer import Change
 from adlab.preflight import Check
-from adlab.service.access import export_access, revoke_access
+from adlab.service.access import Handover, StudentAccount, export_access, revoke_access
 from adlab.service.admission import Fit, check_room
 from adlab.service.catalog import check_fit, list_families
 from adlab.service.configuration import (
@@ -62,6 +62,7 @@ __all__ = [
     "DestroyedRun",
     "Fit",
     "GateResult",
+    "Handover",
     "IdentitiesResult",
     "InstallationAnswers",
     "InstallationPlan",
@@ -74,6 +75,7 @@ __all__ = [
     "RunStatus",
     "Step",
     "StudentAccess",
+    "StudentAccount",
     "apply_installation",
     "check_environment",
     "check_fit",

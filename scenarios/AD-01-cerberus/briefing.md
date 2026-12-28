@@ -19,6 +19,12 @@ the passwords of those accounts keeps slipping.
 - Off limits: any network outside the scope, the Internet, the containment gateway and every
   administrative interface. The external firewall **blocks** those routes.
 
+## What the client gives you
+
+- A WireGuard configuration that reaches this run's networks.
+- One ordinary domain account, `assessor`, created for this assessment. It belongs to no department of
+  the company. It is yours, and it is not a finding.
+
 ## Objective
 
 Assess the exposure created by **weak service-account management**, and explain **why** the

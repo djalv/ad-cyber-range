@@ -30,7 +30,9 @@ from adlab.service import (
     DeploymentRequest,
     DestroyedRun,
     Fit,
+    Handover,
     StudentAccess,
+    StudentAccount,
     find_run_status,
 )
 from adlab.validation.gates import Gate, GateResult
@@ -899,18 +901,21 @@ def test_operator_reads_what_a_failure_left_open(monkeypatch, command):
 # ── vpn ─────────────────────────────────────────────────────────────────────────────────
 
 
-def test_vpn_export_prints_a_configuration_ready_to_save(monkeypatch):
-    """Nothing but the file itself, whatever the terminal: it is piped to a file."""
+def test_vpn_export_keeps_the_file_to_save_apart_from_the_account(monkeypatch):
+    """The output is piped to a file: nothing but the configuration, whatever the terminal."""
     config = f"# Save as a file\n[Interface]\nAllowedIPs = {'10.29.10.0/24, ' * 9}\n"
+    account = StudentAccount(user="assessor", domain="polaris.test", password="a#fake+Passw0rd")  # noqa: S106
     monkeypatch.setattr(
         "adlab.service.export_access",
-        lambda run_id, key: config if (run_id, key) == ("run-1", "a-public-key") else "",
+        lambda run_id, key: Handover(f"{config}# {run_id} {key}\n", account),
     )
 
     result = runner.invoke(app, ["vpn", "export", "run-1", "--public-key", "a-public-key"])
 
     assert result.exit_code == 0
-    assert result.output == config
+    assert result.stdout == f"{config}# run-1 a-public-key\n"
+    for text in ("assessor", "polaris.test", "a#fake+Passw0rd"):
+        assert text in result.stderr
 
 
 def test_vpn_export_needs_the_students_key():

@@ -12,6 +12,7 @@ from typing import TYPE_CHECKING
 
 from pydantic import BaseModel, ConfigDict, field_validator
 
+from adlab.engine.identities import ASSESSOR_GROUP
 from adlab.preflight import BLOCKING, Verdict
 
 if TYPE_CHECKING:
@@ -202,6 +203,7 @@ def check_identity(
         judge("directory", "no critical dcdiag failure", controllers, _find_failed_tests),
         judge("membership", f"{', '.join(members)} joined", members, partial(_find_outsider, run)),
         judge("identities", f"{len(users)} users", controllers[:1], partial(_find_absent, users)),
+        judge("assessor", "an account of no department", controllers[:1], _find_privilege),
     )
 
 
@@ -258,6 +260,17 @@ def _find_absent(users: Collection[str], host: HostIdentity) -> str | None:
         return None
     missing = len(set(users) - set(host.users))
     return f"{missing} of {len(users)} users are missing" if missing else ""
+
+
+def _find_privilege(host: HostIdentity) -> str | None:
+    if host.assessor_logs_on is None or host.assessor_groups is None:
+        return None
+    if not host.assessor_logs_on:
+        return "the student's account cannot log on"
+    if host.assessor_groups != (ASSESSOR_GROUP,):
+        groups = ", ".join(host.assessor_groups) or "no group"
+        return f"the student's account is in {groups}, not only in {ASSESSOR_GROUP}"
+    return ""
 
 
 def _describe_pin(pin: Pin) -> str:

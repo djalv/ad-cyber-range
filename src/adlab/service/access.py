@@ -4,14 +4,18 @@ from __future__ import annotations
 
 import json
 import re
+from dataclasses import dataclass, field
 from ipaddress import IPv4Interface
 from typing import TYPE_CHECKING
 
-from adlab.engine.runs import TFVARS_FILE, RunRegistry
+from adlab.engine.identities import ASSESSOR
+from adlab.engine.runs import SECRETS_DIR, TFVARS_FILE, RunRegistry
 from adlab.engine.states import RunState, access_allowed
 from adlab.errors import RunError
 from adlab.networking.wireguard import render_student_config
 from adlab.service.backends import build_backend
+from adlab.service.identities import PASSWORDS_FILE, PASSWORDS_VARIABLE
+from adlab.service.run_secrets import load_passwords
 from adlab.settings import runs_dir
 
 if TYPE_CHECKING:
@@ -24,8 +28,25 @@ if TYPE_CHECKING:
 PUBLIC_KEY = re.compile(r"[A-Za-z0-9+/]{42}[AEIMQUYcgkosw048]=")
 
 
-def export_access(run_id: str, public_key: str, backend: Backend | None = None) -> str:
-    """Open a run to the holder of a key, and write that student's configuration.
+@dataclass(frozen=True)
+class StudentAccount:
+    """The ordinary domain account the run's client gives its assessor (ADR-0035)."""
+
+    user: str
+    domain: str
+    password: str = field(repr=False)
+
+
+@dataclass(frozen=True)
+class Handover:
+    """What a student starts with: a WireGuard configuration, which is no secret, and an account."""
+
+    config: str
+    account: StudentAccount
+
+
+def export_access(run_id: str, public_key: str, backend: Backend | None = None) -> Handover:
+    """Open a run to the holder of a key, and hand over what that student starts with.
 
     Args:
         run_id: The run; its gates have passed.
@@ -33,10 +54,11 @@ def export_access(run_id: str, public_key: str, backend: Backend | None = None) 
         backend: The adapters; the installation's own if ``None``.
 
     Returns:
-        The WireGuard configuration, which holds no secret.
+        The student's WireGuard configuration and domain account.
 
     Raises:
-        RunError: If the run is not open to students or the key is not one.
+        RunError: If the run is not open to students or has no account for one, or the key is not
+            one.
         ProviderError: If the gateway did not do it; the access is closed again.
     """
     registry = RunRegistry(runs_dir())
@@ -48,7 +70,7 @@ def export_access(run_id: str, public_key: str, backend: Backend | None = None) 
         if not PUBLIC_KEY.fullmatch(public_key):
             msg = "that is not a WireGuard public key (44 characters, from `wg pubkey`)"
             raise RunError(msg)
-        networks = _list_networks(registry.root / run_id)
+        networks, account = _read_start(registry.root / run_id)
         gateway = (backend or build_backend()).gateway
         gateway.close_admin_path()  # the student and the controller are never in at the same time
         writer.record_access(run_id, is_open=True)  # first: a killed process may leave it open
@@ -60,7 +82,7 @@ def export_access(run_id: str, public_key: str, backend: Backend | None = None) 
             raise
         if record.state is RunState.READY:
             writer.transition(run_id, RunState.ACTIVE, "access opened")
-        return render_student_config(endpoint, networks)
+        return Handover(render_student_config(endpoint, networks), account)
 
 
 def revoke_access(run_id: str, backend: Backend | None = None) -> None:
@@ -81,12 +103,21 @@ def revoke_access(run_id: str, backend: Backend | None = None) -> None:
         writer.record_access(run_id, is_open=False)
 
 
-def _list_networks(run_dir: Path) -> tuple[IPv4Network, ...]:
-    """Read the networks the run was deployed on from its definition."""
+def _read_start(run_dir: Path) -> tuple[tuple[IPv4Network, ...], StudentAccount]:
+    """Read the networks a run was deployed on and the account it was built with."""
     path = run_dir / TFVARS_FILE
     try:
-        vms = json.loads(path.read_text(encoding="utf-8"))["vms"].values()
-        return tuple(sorted({IPv4Interface(vm["ipv4_address"]).network for vm in vms}))
+        definition = json.loads(path.read_text(encoding="utf-8"))
+        addresses = [IPv4Interface(vm["ipv4_address"]) for vm in definition["vms"].values()]
+        domain = str(definition["dns_domain"])
     except (OSError, ValueError, KeyError) as exc:
         msg = f"cannot read the run's definition, {path}"
         raise RunError(msg) from exc
+    password = load_passwords(run_dir / SECRETS_DIR / PASSWORDS_FILE, PASSWORDS_VARIABLE).get(
+        ASSESSOR
+    )
+    if password is None:
+        msg = f"run '{run_dir.name}' has no account for a student; `adlab reset` makes one that has"
+        raise RunError(msg)
+    networks = tuple(sorted({address.network for address in addresses}))
+    return networks, StudentAccount(ASSESSOR, domain, password)
