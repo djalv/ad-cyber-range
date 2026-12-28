@@ -24,8 +24,7 @@ class FakeProxmox:
     def __init__(self):
         self.vms = {}
         self.hidden_vms = set()  # they exist, but the token has no rights on them
-        self.disks = {}  # volume -> the VM id in its name
-        self.disk_rights = set()  # ids whose disks the token may see without a VM in the pool
+        self.destructions = []  # finished or not, the newest first
         self.bridge = {"iface": "vmbr1", "bridge_ports": ""}
         self.vlan_interfaces = []
         self.unstoppable = set()  # ids of the VMs that refuse to stop
@@ -54,8 +53,7 @@ class FakeProxmox:
         lists = {
             "resources": self.list_resources,
             "nextid": self.check_id,
-            "permissions": self.list_rights,
-            "content": self.list_volumes,
+            "tasks": self.list_tasks,
             "network": self.list_interfaces,
         }
         if parts[-1] in lists:
@@ -83,17 +81,15 @@ class FakeProxmox:
             vm["config"] = {k: v for k, v in vm["config"].items() if k not in vm["pending"]}
         return f"UPID:pve01:{vm_id}"
 
-    def sees_disks(self, vm_id):
-        return vm_id in self.vms or vm_id in self.disk_rights
-
     def check_id(self, vm_id):
         if int(vm_id) in {*self.vms, *self.hidden_vms}:
             self.refused = 400
         return vm_id
 
-    def list_rights(self, path):
-        vm_id = int(path.removeprefix("/vms/"))
-        return {path: {"VM.Config.Disk": 1} if self.sees_disks(vm_id) else {}}
+    def list_tasks(self, vm_id, kind, source):
+        # Without "all", a task that has just ended may be missing.
+        assert (kind, source) == ("qmdestroy", "all")
+        return [task for task in self.destructions if task["id"] == vm_id]
 
     def list_interfaces(self):
         others = [
@@ -102,14 +98,9 @@ class FakeProxmox:
         ]
         return [*others, *self.vlan_interfaces, *([self.bridge] if self.bridge else [])]
 
-    def list_volumes(self, _content):
-        seen = {volume: vm_id for volume, vm_id in self.disks.items() if self.sees_disks(vm_id)}
-        return [{"volid": volume, "vmid": vm_id} for volume, vm_id in seen.items()]
-
     def list_resources(self, kind):
-        if kind == "storage":
-            storage = {"storage": "local-lvm", "node": "pve01", "content": "rootdir,images"}
-            return [storage, {"storage": "local", "node": "pve01", "content": "iso,vztmpl"}]
+        if kind == "node":
+            return [{"node": "pve01"}]
         return [
             {
                 "id": f"qemu/{vm_id}",
@@ -320,28 +311,30 @@ def test_inventory_lists_every_vm_with_its_tags(proxmox, provisioner):
     }
 
 
-def test_inventory_lists_the_disks_whose_vm_is_gone(proxmox, provisioner):
+@pytest.mark.parametrize(
+    ("statuses", "unseen"),
+    [
+        (["OK"], ()),
+        (["OK", "WARNINGS: 1"], ()),  # an earlier run's
+        (["WARNINGS: 1", "OK"], ("qemu/1002",)),  # it could not remove a disk
+        (["RUNNING"], ("qemu/1002",)),
+        ([], ("qemu/1002",)),
+    ],
+)
+def test_disks_are_gone_only_if_their_vms_last_destruction_says_so(
+    proxmox, provisioner, statuses, unseen
+):
+    # The token may not list the disks of a VM that is gone: Proxmox leaves them out in silence.
     del proxmox.vms[1002]
-    proxmox.disk_rights = {1002}
-    proxmox.disks = {"local-lvm:vm-1001-disk-0": 1001, "local-lvm:vm-1002-disk-0": 1002}
-
-    inventory = provisioner.take_inventory(DEFINED)
-
-    disks = [item for item in inventory.items if item.ref != item.owner]
-    assert disks == [InventoryItem("local-lvm:vm-1002-disk-0", "qemu/1002", frozenset())]
-    assert inventory.unseen_disks == ()
-
-
-def test_inventory_says_which_disks_the_token_may_not_see(proxmox, provisioner):
-    # The token's rights come from the pool, and a VM that is gone is in no pool: Proxmox then
-    # leaves its disks out of the list, without an error.
-    del proxmox.vms[1002]
-    proxmox.disks = {"local-lvm:vm-1002-disk-0": 1002}
+    proxmox.destructions = [
+        {"id": "1001", "status": "OK", "starttime": 900},
+        *({"id": "1002", "status": s, "starttime": 800 - n} for n, s in enumerate(statuses)),
+    ]
 
     inventory = provisioner.take_inventory(DEFINED)
 
     assert [item.ref for item in inventory.items] == ["qemu/1001"]
-    assert inventory.unseen_disks == ("qemu/1002",)
+    assert inventory.unseen_disks == unseen
 
 
 def test_inventory_lists_a_vm_that_the_token_may_not_see(proxmox, provisioner):
@@ -357,14 +350,6 @@ def test_inventory_that_cannot_be_taken_is_an_error(proxmox, provisioner):
 
     with pytest.raises(ProviderError, match="refused"):
         provisioner.take_inventory(DEFINED)
-
-
-def test_storage_that_holds_no_disks_is_not_asked(proxmox, provisioner):
-    # The token may only read the storage the lab uses.
-    provisioner.take_inventory(DEFINED)
-
-    asked = [path for _, path, _ in proxmox.requests if path.endswith("content")]
-    assert asked == ["storage/local-lvm/content"]
 
 
 def test_tagged_vms_are_described_as_the_api_shows_them(proxmox, provisioner):

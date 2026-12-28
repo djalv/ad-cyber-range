@@ -45,11 +45,11 @@ class InventoryItem:
 
 @dataclass(frozen=True)
 class Inventory:
-    """What exists at the provider, and what the engine is not allowed to see there.
+    """What exists at the provider, and what may have stayed there unseen.
 
     Attributes:
-        unseen_disks: References of the VMs that are gone and whose left-over disks, if there are
-            any, the provider would not list.
+        unseen_disks: References of the VMs that are gone without the provider saying that it
+            deleted their disks too.
     """
 
     items: tuple[InventoryItem, ...]

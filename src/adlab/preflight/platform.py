@@ -289,5 +289,5 @@ def _get_allowed_rights(
     if path == f"/nodes/{target.node}":
         return frozenset({"Sys.Audit"})  # to read the node's memory
     if path.startswith("/vms/"):
-        return POOL_RIGHTS  # a guest has the pool's, and AdlabDiskAudit is one of them
+        return POOL_RIGHTS  # a guest has the pool's
     return needed.get(path, frozenset())

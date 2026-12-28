@@ -32,7 +32,7 @@ class DestroyedRun:
     """What a destruction proved.
 
     Attributes:
-        unseen_disks: References of the VMs whose left-over disks, if any, the engine may not list.
+        unseen_disks: References of the VMs whose disks the provider does not say it deleted.
     """
 
     run_id: str
@@ -71,7 +71,7 @@ def destroy_run(
             _enter_destroying(record, writer)
             unseen = _remove_resources(record, writer, run_dir, backend, on_step)
         _delete_secrets(run_dir)
-        detail = f"left-over disks of {', '.join(unseen)} not checked" if unseen else ""
+        detail = f"deletion of the disks of {', '.join(unseen)} not confirmed" if unseen else ""
         writer.transition(run_id, RunState.DESTROYED, detail)
         return DestroyedRun(run_id, unseen)
 

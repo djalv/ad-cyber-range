@@ -815,7 +815,7 @@ def test_destroy_names_the_run_it_destroyed(deployments):
     assert "nothing of it is left" in flat(result.output)
 
 
-def test_destroy_says_what_it_could_not_check(monkeypatch):
+def test_destroy_says_which_disks_may_be_left(monkeypatch):
     result = DestroyedRun("lab-local-01-0001", unseen_disks=("qemu/1001", "qemu/1002"))
     monkeypatch.setattr("adlab.service.destroy_run", lambda *_args, **_kwargs: result)
 

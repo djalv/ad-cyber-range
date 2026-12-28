@@ -29,7 +29,6 @@ REQUEST_TIMEOUT_SECONDS = 30
 SHUTDOWN_TIMEOUT_SECONDS = 180  # Windows may still be finishing its first boot
 TASK_TIMEOUT_SECONDS = 300
 TASK_POLL_SECONDS = 1
-DISK_PRIVILEGE = "VM.Config.Disk"
 UNEXPECTED_ANSWER = "the Proxmox API gave an unexpected answer"
 
 VmConfig = dict[str, str | int | float]
@@ -73,13 +72,6 @@ class VmResource(BaseModel):
     def vm_id(self) -> int:
         """The number in its reference."""
         return int(self.id.rpartition("/")[2])
-
-
-class Volume(BaseModel):
-    """A volume of a storage; ``vmid`` is the VM its name carries, alive or not."""
-
-    volid: str
-    vmid: int | None = None
 
 
 class NetworkInterface(BaseModel):
@@ -131,10 +123,13 @@ class _Ticket(BaseModel):
     needs_second_factor: bool = Field(default=False, alias="NeedTFA")
 
 
-class _Storage(BaseModel):
-    storage: str
+class _Node(BaseModel):
     node: str
-    content: str = ""
+
+
+class _PastTask(BaseModel):
+    starttime: int
+    status: str
 
 
 class ProxmoxApi:
@@ -357,25 +352,6 @@ class ProxmoxApi:
         data = self._request("GET", "/cluster/resources?type=vm")
         return _parse(TypeAdapter(list[VmResource]), data)
 
-    def list_disks(self) -> list[Volume]:
-        """List the VM disks the token may see.
-
-        Returns:
-            The volumes; one whose VM is gone is there only if :meth:`can_see_disks` says so.
-
-        Raises:
-            ProviderError: If the API cannot be reached or refuses.
-        """
-        data = self._request("GET", "/cluster/resources?type=storage")
-        storages = _parse(TypeAdapter(list[_Storage]), data)
-        disks: list[Volume] = []
-        for storage in storages:
-            if "images" not in storage.content.split(","):
-                continue
-            path = f"/nodes/{storage.node}/storage/{storage.storage}/content?content=images"
-            disks += _parse(TypeAdapter(list[Volume]), self._request("GET", path))
-        return disks
-
     def list_interfaces(self, node: str) -> list[NetworkInterface]:
         """List the network interfaces of a node.
 
@@ -411,22 +387,29 @@ class ProxmoxApi:
             raise
         return True
 
-    def can_see_disks(self, vm_id: int) -> bool:
-        """Tell whether :meth:`list_disks` would list the disks of a VM id.
+    def says_disks_are_gone(self, vm_id: int) -> bool:
+        """Tell whether Proxmox reports that it deleted a VM and every disk of it.
+
+        The disks themselves cannot be looked for: Proxmox lists a disk only to those with rights on
+        its VM, and it deletes those rights together with the VM.
 
         Args:
-            vm_id: The identifier; no VM needs to have it.
+            vm_id: The identifier of a VM that is gone.
 
         Returns:
-            Whether the token holds the privilege; without it, Proxmox leaves them out silently.
+            Whether its last destruction ended without a warning; a disk that stays is one.
 
         Raises:
             ProviderError: If the API cannot be reached or refuses.
         """
-        path = f"/vms/{vm_id}"
-        data = self._request("GET", f"/access/permissions?path={path}")
-        rights = _parse(TypeAdapter(dict[str, dict[str, int]]), data)
-        return DISK_PRIVILEGE in rights.get(path, {})
+        data = self._request("GET", "/cluster/resources?type=node")
+        tasks: list[_PastTask] = []
+        for node in _parse(TypeAdapter(list[_Node]), data):
+            # "all" includes a task that has just ended and is not archived yet.
+            path = f"/nodes/{node.node}/tasks?vmid={vm_id}&typefilter=qmdestroy&source=all"
+            tasks += _parse(TypeAdapter(list[_PastTask]), self._request("GET", path))
+        last = max(tasks, key=lambda task: task.starttime, default=None)
+        return last is not None and last.status == "OK"
 
     def delete_vm_options(self, node: str, vm_id: int, options: Iterable[str]) -> None:
         """Delete options from a VM's configuration; a deleted cloud-init drive is destroyed.

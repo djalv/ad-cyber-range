@@ -23,7 +23,6 @@ Both users have **no password**: only their tokens can sign in.
 | `AdlabPacker` | the same, plus `VM.Console` (Packer types the Windows boot command over VNC) |
 | `AdlabIsoUser` | `Datastore.Audit`, `Datastore.AllocateTemplate` |
 | `AdlabNodeAudit` | `Sys.Audit`, to read the node's memory (below) |
-| `AdlabDiskAudit` | `VM.Config.Disk`, to see left-over disks (below) |
 
 ## ACLs
 
@@ -38,7 +37,6 @@ intersection of both.
 | `/storage/adlab-build` | — | `PVEDatastoreAdmin` | Upload the generated answer-file CD and delete it after the build (day 13) |
 | `/sdn/zones/localnetwork/vmbr1` | `PVESDNUser` | `PVESDNUser` | Attach NICs to the lab bridge |
 | `/nodes/pve01` | `AdlabNodeAudit` | — | [Read the node's memory](#reading-a-nodes-memory) |
-| `/vms/1001` to `/vms/1005` | `AdlabDiskAudit` | — | [See left-over disks](#left-over-vms-and-disks) |
 | `/sdn/zones/localnetwork/vmbr0` | — | `PVESDNUser` | Image builds run on the management network (day 13) |
 
 **Deliberately not granted:** anything on `/`, every `Sys.*` privilege but `Sys.Audit` on the one node
@@ -82,20 +80,17 @@ qm config 1001 | grep ^tags       # must show run-<run id>
 qm stop 1001 && qm destroy 1001 --purge --destroy-unreferenced-disks 1
 ```
 
-**Seeing left-over disks** (`adlab install` grants this; on `pve01` since 2026-12-28). The token's rights
-come from the pool, and a disk whose VM is gone is in no pool, so Proxmox leaves it out of the list.
-Without the grant `adlab destroy` says "not checked". To check by hand: `pvesm list local-lvm`, where no `vm-10xx-` volume should remain
-between runs. To let the engine check, grant one privilege on the ids a run may use: from 1001, as
-many as your largest family has VMs. It gives no right on any other VM, nor on a template:
+**Left-over disks.** The token cannot look for them. Proxmox lists a disk only to those with rights on its
+VM, and deletes those rights together with the VM. The engine reads the result of the VM's destruction
+instead: Proxmox ends it with a warning when a disk could not be removed. If `adlab destroy` says that
+the deletion of some disks is to be checked, look on the host: between runs no `vm-10xx-` volume
+should be left.
 
 ```bash
-pveum role add AdlabDiskAudit --privs VM.Config.Disk
-for id in 1001 1002 1003 1004 1005; do
-  pveum acl modify /vms/$id --users adlab@pve --tokens 'adlab@pve!terraform' --roles AdlabDiskAudit
-done
+pvesm list local-lvm | grep vm-10
 ```
 
-Do not grant `Datastore.Allocate` on `local-lvm` instead: it also deletes the gateway's disk.
+Do not grant the token `Datastore.Allocate` on `local-lvm` to see them: it also deletes the gateway's disk.
 
 ## Reading a node's memory
 

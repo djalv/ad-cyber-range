@@ -36,7 +36,7 @@ class FakeLab:
         self.probes = ()  # what the state of its containment probes holds
         self.open_addresses = set()  # what the lab reaches and should not
         self.others = []  # what else exists at the provider
-        self.unseen_disks = ()  # VMs whose left-over disks the engine may not list
+        self.unseen_disks = ()  # VMs whose disks the provider does not say it deleted
         self.owner = None  # the run its VMs are tagged with
         self.rebuilt = frozenset({"dc01", "app01", "ws01"})
         self.errors = {}  # the call -> the errors its next calls raise, in order

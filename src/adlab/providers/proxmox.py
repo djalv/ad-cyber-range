@@ -60,17 +60,17 @@ class ProxmoxProvisioner(Terraform):
         return cls(stack, ProxmoxApi(endpoint, token), (token, token.rpartition("=")[2]))
 
     def take_inventory(self, vms: Collection[str]) -> Inventory:
-        """List the VMs that exist and the disks whose VM is gone.
+        """List the VMs that exist, and say whose disks may have stayed behind.
 
         Proxmox leaves out of its lists, without an error, what the token has no rights on. The
         rights come from the pool, and neither a disk without a VM nor a VM outside the pool is in
-        it, so for the given VMs the ids and the rights are asked for one by one.
+        it, so for the given VMs the ids and the last destruction are asked for one by one.
 
         Args:
             vms: References to look at closely, such as a run's own.
 
         Returns:
-            The inventory; a VM's disks are not listed, because they go with it.
+            The inventory; disks are not listed.
 
         Raises:
             ProviderError: If the API cannot be reached or refuses.
@@ -78,13 +78,11 @@ class ProxmoxProvisioner(Terraform):
         seen = {vm.id: _parse_tags(vm.tags) for vm in self._api.list_vms()}
         gone = [ref for ref in vms if ref not in seen]
         hidden = [ref for ref in gone if not self._api.is_vm_id_free(_parse_vm_id(ref))]
-        disks = ((disk.volid, f"qemu/{disk.vmid}") for disk in self._api.list_disks())
         items = (
             *(InventoryItem(ref, ref, tags) for ref, tags in seen.items()),
             *(InventoryItem(ref, ref, frozenset()) for ref in hidden),
-            *(InventoryItem(ref, vm, frozenset()) for ref, vm in disks if vm not in seen),
         )
-        unseen = (ref for ref in gone if not self._api.can_see_disks(_parse_vm_id(ref)))
+        unseen = (ref for ref in gone if not self._api.says_disks_are_gone(_parse_vm_id(ref)))
         return Inventory(items, tuple(unseen))
 
     def list_tagged_vms(self, run_id: str) -> tuple[VmFacts, ...]:

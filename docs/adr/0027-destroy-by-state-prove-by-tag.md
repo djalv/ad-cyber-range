@@ -64,3 +64,13 @@ For what the token cannot see:
 - (+) A destruction needs no host to answer and no admin path, and can be run again from any state.
 - (−) After a killed engine or a power cut during provisioning, someone deletes the VMs by hand.
 - (−) Until the token may read the disks of the lab's ids, each destruction ends with a warning.
+
+## Update — 2026-12-28
+
+Points 3 and 5 relied on a privilege on `/vms/<id>` to list the disks of a VM that is gone. The first run
+destroyed with it showed that Proxmox deletes every permission on `/vms/<id>` together with the VM
+(`remove_vm_access`), so the grant lasts for one run. It is no longer asked for.
+
+The engine now reads the result of each VM's last destruction, which the token may do for its own tasks.
+`OK` means that every disk was deleted. A disk that could not be removed ends it in `WARNINGS`, and then, or
+if there is no such task, the command and the event log say which VMs to check by hand.
