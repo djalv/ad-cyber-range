@@ -113,6 +113,12 @@ A laptop with 8 GB will join `pve01` as a capacity node. [ADR-0024](./0024-secon
 `pve01` holds the quorum, a direct cable for the lab trunk and per-node template copies. Plan
 days 87–92 build it, and AD-08's decision is taken with its measurements (day 92).
 
+## Update — 2026-12-29 (plan day 43)
+
+AD-03 ran whole on `pve01`, from nothing to READY and down again ([capacity.md](../capacity.md)). The host kept
+at least 1.7 GiB available without counting on KSM, and used no swap. The members keep 2 GB and the
+workstation 4 GB; the 1.75 GB fallback was not needed and stays available.
+
 ## Update — 2026-12-24 (the student station is a Kali VM)
 
 The maintainer runs the student station as a **Kali VM on the Windows PC** instead of a native

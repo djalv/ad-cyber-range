@@ -13,12 +13,12 @@ uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   error, next to the configuration; gate G3 checks that it logs on and has no other group.
 - AD-03 Echo's lab, in its `hardened` variant (plan day 42): separate administrative accounts for the help
   desk, a policy that places its groups on the computers they look after, Windows LAPS on every member, an
-  audited document on each server and `gate_ad03.yml`. Not deployed on the lab yet.
+  audited document on each server and `gate_ad03.yml`.
 - AD-03 Echo's `default` variant (issue #42): the contractor's local `support` account is an administrator of
   both servers with one human-chosen password for the two, drawn per run and kept in the run's `secrets/`;
   the remote restriction on local accounts is lifted there, and the servers' objects say what the installer's
   sheet left. The workstation has none of it. G5 checks the condition on each member, and `family.yaml`
-  lists the variant. Not deployed on the lab yet.
+  lists the variant.
 - The run reaches a member under Windows LAPS as the domain's Administrator (ADR-0031), so it can still
   be resumed and judged.
 - A new OPNsense gateway comes up from the official image with no default credential and nothing typed by
@@ -325,6 +325,8 @@ uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   copied per node with node-coded IDs (91xx on `pve02`), and the RAM budget is counted per node.
 
 ### Changed
+- `adlab plan` estimates the time up to READY, gates included, from this month's deployments: 35 minutes for
+  AD-01 and 38 for AD-03 (plan day 43).
 - **The whole installation file is checked, and a choice this version does not support is refused**:
   another provider, topology, VPN, firewall, run network or storage, remote access, Internet egress. They
   were accepted and ignored.

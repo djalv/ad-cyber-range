@@ -454,7 +454,7 @@ def test_plan_as_json():
         "scenario": "AD-01",
         "revision": 1,
         "domain": "polaris.test",
-        "minutes": 31,
+        "minutes": 35,
         "memory": [{"node": "pve01", "needed_mb": 8704, "available_mb": 10393}],
     }
 
@@ -559,7 +559,7 @@ def test_plan_shows_the_run_and_what_it_needs():
         "ws2022-core (9001)",
         "8.5 of 10.1 GB available on pve01",
         "174 GB",
-        "about 31 min",
+        "about 35 min",
     ):
         assert expected in text
 

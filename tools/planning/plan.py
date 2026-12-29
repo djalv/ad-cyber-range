@@ -857,7 +857,7 @@ RAM_INPUTS = [
         "OPNsense (permanent gateway)",
         1.5,
         "GB",
-        "Plan decision (day 8); 1.43 GiB resident on day 18.",
+        "Plan decision (day 8); 1.43 GiB resident on day 18, 1.45 on day 43.",
     ),
     (
         "Controller LXC (adlab-ctl)",
@@ -877,7 +877,7 @@ ROLES = [
         2,
         2,
         50,
-        "Spec: 2 vCPU, 2–4 GB, 50–80 GB. Day 18, fresh forest: 1.1–1.26 GiB in use, 0.7–0.85 free.",
+        "Spec: 2 vCPU, 2–4 GB, 50–80 GB. Days 18 and 43: 1.1–1.26 GiB in use, 0.7–0.85 free.",
     ),
     (
         "Member server (WS2022 Core)",
@@ -885,8 +885,8 @@ ROLES = [
         2,
         2,
         50,
-        "Below the spec range (4–8 GB): viable only with Server Core. Day 18: under 0.9 GiB in use; "
-        f"validate again on day {day_number('AD-03-pilot')}.",
+        "Below the spec range (4–8 GB): viable only with Server Core. Days 18 and 43: about 0.9 GiB "
+        "in use, 1 free.",
     ),
     ("App / file server (Core + IIS/SMB)", "ws2022-core", 2, 2.5, 60, "IIS or SMB on Server Core."),
     (
@@ -896,7 +896,7 @@ ROLES = [
         4,
         64,
         "The spec minimum for a workstation; unstable below 4 GB. Day 18: up to 2.25 GiB in use "
-        "during Defender's first-boot scan.",
+        "during Defender's first-boot scan; day 43, settled: 1.45.",
     ),
     (
         "Alternative workstation (WS2022 Desktop)",
