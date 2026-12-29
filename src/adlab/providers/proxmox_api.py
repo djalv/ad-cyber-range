@@ -21,6 +21,7 @@ from adlab.errors import ProviderError
 
 if TYPE_CHECKING:
     from collections.abc import Callable, Iterable
+    from datetime import datetime
     from http.client import HTTPConnection
 
 HTTP_ERROR = 400
@@ -387,7 +388,7 @@ class ProxmoxApi:
             raise
         return True
 
-    def says_disks_are_gone(self, vm_id: int) -> bool:
+    def says_disks_are_gone(self, vm_id: int, since: datetime) -> bool:
         """Tell whether Proxmox reports that it deleted a VM and every disk of it.
 
         The disks themselves cannot be looked for: Proxmox lists a disk only to those with rights on
@@ -395,6 +396,7 @@ class ProxmoxApi:
 
         Args:
             vm_id: The identifier of a VM that is gone.
+            since: The moment before which a destruction was another VM's.
 
         Returns:
             Whether its last destruction ended without a warning; a disk that stays is one.
@@ -407,6 +409,7 @@ class ProxmoxApi:
         for node in _parse(TypeAdapter(list[_Node]), data):
             # "all" includes a task that has just ended and is not archived yet.
             path = f"/nodes/{node.node}/tasks?vmid={vm_id}&typefilter=qmdestroy&source=all"
+            path += f"&since={int(since.timestamp())}"
             tasks += _parse(TypeAdapter(list[_PastTask]), self._request("GET", path))
         last = max(tasks, key=lambda task: task.starttime, default=None)
         return last is not None and last.status == "OK"

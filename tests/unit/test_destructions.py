@@ -196,6 +196,12 @@ def test_disks_that_nobody_saw_go_are_never_reported_as_gone(deployed, backend):
     assert "deletion of the disks of qemu/1001, qemu/1003 not confirmed" in event
 
 
+def test_only_destructions_since_the_run_began_count(deployed, backend):
+    service.destroy_run(RUN_ID, backend)
+
+    assert deployed.asked_since == deployed.record.history[0].at
+
+
 # ── failures and interruptions ──────────────────────────────────────────────────────────
 
 

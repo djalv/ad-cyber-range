@@ -8,7 +8,6 @@ from adlab.engine.ports import (
     Bridge,
     CheckAnswer,
     HostIdentity,
-    Inventory,
     InventoryItem,
     NodeMemory,
     Pin,
@@ -107,8 +106,11 @@ class FakeLab:
 
     def take_inventory(self, vms):  # noqa: ARG002
         tags = frozenset({"adlab", f"run-{self.owner}"})
-        items = (*(InventoryItem(vm, vm, tags) for vm in (*self.vms, *self.probes)), *self.others)
-        return Inventory(items, self.unseen_disks)
+        return (*(InventoryItem(vm, vm, tags) for vm in (*self.vms, *self.probes)), *self.others)
+
+    def list_unseen_disks(self, vms, since):  # noqa: ARG002
+        self.asked_since = since
+        return self.unseen_disks
 
     def list_tagged_vms(self, run_id):
         self._call("describe VMs")

@@ -1,6 +1,7 @@
 """The Proxmox adapter: taking the first-boot drive, which holds a password, out of the VMs."""
 
 import json
+from datetime import UTC, datetime
 from http.client import HTTPException
 from ipaddress import IPv4Interface
 from urllib.parse import parse_qs, urlsplit
@@ -16,6 +17,7 @@ from adlab.providers.proxmox_api import ProxmoxApi
 
 RUN_ID = "lab-local-01-0001"
 TOKEN = "adlab@pve!terraform=0000-abcd"  # noqa: S105  # a made-up token
+RUN_START = datetime.fromtimestamp(1000, UTC)
 
 
 class FakeProxmox:
@@ -86,10 +88,11 @@ class FakeProxmox:
             self.refused = 400
         return vm_id
 
-    def list_tasks(self, vm_id, kind, source):
+    def list_tasks(self, vm_id, kind, source, since):
         # Without "all", a task that has just ended may be missing.
         assert (kind, source) == ("qmdestroy", "all")
-        return [task for task in self.destructions if task["id"] == vm_id]
+        own = (task for task in self.destructions if task["id"] == vm_id)
+        return [task for task in own if task["starttime"] >= int(since)]
 
     def list_interfaces(self):
         others = [
@@ -304,7 +307,7 @@ def test_provisioner_knows_its_own_secrets(tmp_path, monkeypatch):
 def test_inventory_lists_every_vm_with_its_tags(proxmox, provisioner):
     proxmox.add_vm(9001, tags=None)
 
-    assert set(provisioner.take_inventory(DEFINED).items) == {
+    assert set(provisioner.take_inventory(DEFINED)) == {
         InventoryItem("qemu/1001", "qemu/1001", OWN_TAGS),
         InventoryItem("qemu/1002", "qemu/1002", OWN_TAGS),
         InventoryItem("qemu/9001", "qemu/9001", frozenset()),
@@ -315,7 +318,7 @@ def test_inventory_lists_every_vm_with_its_tags(proxmox, provisioner):
     ("statuses", "unseen"),
     [
         (["OK"], ()),
-        (["OK", "WARNINGS: 1"], ()),  # an earlier run's
+        (["OK", "WARNINGS: 1"], ()),
         (["WARNINGS: 1", "OK"], ("qemu/1002",)),  # it could not remove a disk
         (["RUNNING"], ("qemu/1002",)),
         ([], ("qemu/1002",)),
@@ -327,14 +330,20 @@ def test_disks_are_gone_only_if_their_vms_last_destruction_says_so(
     # The token may not list the disks of a VM that is gone: Proxmox leaves them out in silence.
     del proxmox.vms[1002]
     proxmox.destructions = [
-        {"id": "1001", "status": "OK", "starttime": 900},
-        *({"id": "1002", "status": s, "starttime": 800 - n} for n, s in enumerate(statuses)),
+        {"id": "1001", "status": "OK", "starttime": 1900},
+        *({"id": "1002", "status": s, "starttime": 1800 - n} for n, s in enumerate(statuses)),
     ]
 
-    inventory = provisioner.take_inventory(DEFINED)
+    assert provisioner.list_unseen_disks(["qemu/1002"], RUN_START) == unseen
 
-    assert [item.ref for item in inventory.items] == ["qemu/1001"]
-    assert inventory.unseen_disks == unseen
+
+def test_destruction_of_an_earlier_run_proves_nothing(proxmox, provisioner):
+    # Every run gives its VMs the same ids.
+    del proxmox.vms[1002]
+    before = int(RUN_START.timestamp()) - 1
+    proxmox.destructions = [{"id": "1002", "status": "OK", "starttime": before}]
+
+    assert provisioner.list_unseen_disks(["qemu/1002"], RUN_START) == ("qemu/1002",)
 
 
 def test_inventory_lists_a_vm_that_the_token_may_not_see(proxmox, provisioner):
@@ -342,7 +351,7 @@ def test_inventory_lists_a_vm_that_the_token_may_not_see(proxmox, provisioner):
     proxmox.hidden_vms = {1002}  # outside the pool, as a clone killed half-way may be
 
     item = InventoryItem("qemu/1002", "qemu/1002", frozenset())
-    assert item in provisioner.take_inventory(DEFINED).items
+    assert item in provisioner.take_inventory(DEFINED)
 
 
 def test_inventory_that_cannot_be_taken_is_an_error(proxmox, provisioner):

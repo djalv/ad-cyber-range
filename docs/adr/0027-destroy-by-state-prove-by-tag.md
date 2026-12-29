@@ -71,6 +71,7 @@ Points 3 and 5 relied on a privilege on `/vms/<id>` to list the disks of a VM th
 destroyed with it showed that Proxmox deletes every permission on `/vms/<id>` together with the VM
 (`remove_vm_access`), so the grant lasts for one run. It is no longer asked for.
 
-The engine now reads the result of each VM's last destruction, which the token may do for its own tasks.
+The engine now reads the result of each VM's last destruction since the run began, which the token may do for
+its own tasks. An older one says nothing: every run gives its VMs the same ids.
 `OK` means that every disk was deleted. A disk that could not be removed ends it in `WARNINGS`, and then, or
 if there is no such task, the command and the event log say which VMs to check by hand.
