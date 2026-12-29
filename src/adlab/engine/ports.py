@@ -479,8 +479,9 @@ class GatewayAdministrator(Protocol):
     def apply(self, changes: Iterable[Change], savepoint: str = "") -> str:
         """Close both ways into the lab, save changes and load everything.
 
-        With a savepoint, the gateway goes back to its rules unless ``confirm`` comes in time. The
-        answer names the configuration that is saved now.
+        With a savepoint, the gateway goes back to its rules unless ``confirm`` comes in time.
+        Without one, a rollback that an interrupted change left waiting is called off. The answer
+        names the configuration that is saved now.
         """
 
     def confirm(self, savepoint: str) -> None:

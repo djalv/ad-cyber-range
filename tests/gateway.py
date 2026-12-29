@@ -53,6 +53,7 @@ class FakeGateway:
 
     def apply(self, changes, savepoint=""):
         self._empty_tables()
+        self._stop_timer(savepoint)
         self._write(changes)
         self._load(savepoint)
         self._empty_tables()
@@ -65,6 +66,7 @@ class FakeGateway:
 
     def restore(self, revision):
         self._empty_tables()
+        self._stop_timer("")
         self._step("restore")
         self._save(self.saved[revision])
         self._load("")
@@ -99,9 +101,15 @@ class FakeGateway:
         self.revision = f"17000000{len(self.saved):02}.5"
         self.saved[self.revision] = items
 
+    def _stop_timer(self, savepoint):
+        if not savepoint:
+            self._step("stop timer")
+            self.timer = None
+
     def _load(self, savepoint):
         if savepoint:
             self._step("timer")
+            assert self.timer is None, "OPNsense runs one timer at a time"
             self.timer = savepoint
         self._step("load")
         self.load_rules()

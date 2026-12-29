@@ -110,6 +110,9 @@ is taken, and `build_media.py` refuses because the store already has a root pass
 6. **From the controller:** `~/gateway/known_hosts` has the host keys, so the first connection is
    already verified. Check that `ifconfig` shows the two MAC addresses on `vtnet0` and `vtnet1`. Then
    run `adlab gateway` and `api-access.php`, as the sections below say.
+   A new gateway has not written its configuration to the disk yet. Run `sync` on it and wait a minute
+   before anything may cut its power: without that it comes back with the image's own configuration, whose
+   LAN is 192.168.1.1.
 7. **Back up** `config.xml` ([backups](../../docs/guides/backups.md)), install `gateway.pem` as
    `OPNSENSE_CERTIFICATE`, and delete both copies of the ISO: it holds private keys.
 8. **Run G2** before any lab.

@@ -51,6 +51,8 @@ second run must change nothing, and an interruption at any point must leave no w
    ended. While a change is unfinished, `adlab deploy` and `adlab vpn export` refuse. Running the command again
    finishes it; `--restore` puts back the configuration from before the first attempt.
 7. An existing run blocks the plan: its gate G2 passed with the policy as it is.
+8. **A step answers only when its result is final**: the configuration is on the disk, and the aliases' tables
+   are filled. OPNsense leaves both for later, so a power cut could undo a change that was reported as done.
 
 ## Consequences
 
@@ -64,4 +66,8 @@ second run must change nothing, and an interruption at any point must leave no w
   it goes back to are the closed ones of the protection phase.
 - (−) The savepoint that OPNsense 26.1.6 names itself cannot be rolled back to: it rounds the time that names
   the backup, and then finds no such file. We give it the file's own name.
+- (−) Only one rollback can wait at a time on the gateway. Each attempt calls off whichever is waiting, so do
+  not run this while somebody tries out rules behind the web UI's own savepoint.
+- Rehearsed on a disposable gateway, with the connection, the process and the power lost at 26 moments
+  ([record](../acceptance/2026-12-29-gateway-policy-transaction.md)).
 - Gates: a deployment runs G2 before anyone is let in, so the first run after a change tests the new policy.

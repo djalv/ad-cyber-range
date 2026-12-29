@@ -132,7 +132,8 @@ class SshGateway:
 
         Args:
             changes: The changes.
-            savepoint: Which rules OPNsense goes back to if nobody confirms within a minute.
+            savepoint: Which rules OPNsense goes back to if nobody confirms within a minute. Without
+                one, a rollback that an interrupted change left waiting is called off.
 
         Returns:
             The revision that is saved now.

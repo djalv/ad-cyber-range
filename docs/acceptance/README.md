@@ -21,3 +21,4 @@ to the git-ignored `runs/` and `evidence/` directories ([evaluation.md](../evalu
 | 2026-12-27 | — | [A new gateway from the official image (day 51)](./2026-12-27-gateway-from-image.md) | PASS |
 | 2026-12-28 | G0–G5, N-01, N-02 | [AD-01 deployed, opened and destroyed by the engine (days 38 and 40)](./2026-12-28-ad01-by-the-engine.md) | PASS; kill switch not tested |
 | 2026-12-29 | G0–G5 | [AD-03 deployed in both variants (day 42)](./2026-12-29-ad03-both-variants.md) | PASS after resumed deployments; not solved by anybody yet |
+| 2026-12-29 | — | [The gateway's policy as a transaction (day 52)](./2026-12-29-gateway-policy-transaction.md) | PASS, rehearsal |

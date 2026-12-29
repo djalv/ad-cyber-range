@@ -30,7 +30,8 @@ const SETTINGS = [
 const OUTBOUND_NAT = 'outbound NAT';  // not in a model yet
 const COMPUTED = ['sort_order', 'prio_group', 'categories', 'description'];
 const UUID_LENGTH = 36;
-const TIMER_START_SECONDS = 5;
+const CONFIG_FILE = '/conf/config.xml';
+const TIMER_SECONDS = 5;
 
 function fail($message)
 {
@@ -76,15 +77,23 @@ function save_model($model, $what)
 }
 
 /** The name OPNsense gives the backup of the saved configuration. Its own savepoint answers with the
- * revision's time instead, which 26.1.6 rounds, and then finds no backup by that name. */
+ * revision's time instead, which 26.1.6 rounds, and then finds no backup by that name. Both files are
+ * on the disk when this returns: FreeBSD would take half a minute, and a power cut would undo them. */
 function get_revision()
 {
     $config = Config::getInstance();
     $config->forceReload();  // configd may have written to it since
     $newest = $config->getBackups()[0] ?? '';
-    if ($newest === '' || file_get_contents($newest) !== file_get_contents('/conf/config.xml')) {
+    if ($newest === '' || file_get_contents($newest) !== file_get_contents(CONFIG_FILE)) {
         $config->save();
         $newest = $config->getBackups()[0];
+    }
+    foreach ([CONFIG_FILE, $newest] as $file) {
+        $handle = fopen($file, 'r+');
+        if (!$handle || !fsync($handle)) {
+            fail("$file may not be on the disk");
+        }
+        fclose($handle);
     }
     return substr(basename($newest), strlen('config-'), -strlen('.xml'));
 }
@@ -235,6 +244,16 @@ function write($changes)
     }
 }
 
+/** Call off the rollback that an interrupted change left waiting: it would undo this one, and only
+ * one can wait at a time. */
+function cancel_rollback()
+{
+    foreach (glob('/tmp/filter_[0-9]*.lock') as $lock) {
+        configd('filter cancel_rollback', [substr(basename($lock, '.lock'), strlen('filter_'))]);
+    }
+    command('/usr/local/bin/flock -w ' . TIMER_SECONDS . ' /tmp/filter_rollback_timer.lock /usr/bin/true');
+}
+
 /** Empty the tables that let somebody in, and cut whoever is. */
 function close_ways($ways)
 {
@@ -253,13 +272,17 @@ function load($ways, $savepoint)
     if ($savepoint !== '') {
         configd('filter rollback_timer', [$savepoint], true);
         for ($i = 0; !file_exists("/tmp/filter_$savepoint.lock"); $i++) {
-            if ($i === TIMER_START_SECONDS) {
-                fail('the rollback timer did not start; another one may be running, wait a minute');
+            if ($i === TIMER_SECONDS) {
+                fail('the rollback timer did not start');
             }
             sleep(1);
         }
     }
     configd('filter reload');
+    // The reload leaves the aliases' tables to a process in the background, which gives up without a
+    // word if another one is at it. Do it here and wait, so that what is read back is final.
+    command('/usr/local/bin/flock -o /tmp/filter_update_tables.lock ' .
+            '/usr/local/opnsense/scripts/filter/update_tables.py');
     close_ways($ways);  // a rule that is new may have let through what an old table still held
 }
 
@@ -277,6 +300,9 @@ switch ($request['step']) {
         break;
     case 'apply':
         close_ways($request['ways']);
+        if ($savepoint === '') {
+            cancel_rollback();
+        }
         write($request['changes']);
         load($request['ways'], $savepoint);
         break;
@@ -292,6 +318,7 @@ switch ($request['step']) {
             fail("the gateway does not keep the configuration $savepoint any more");
         }
         close_ways($request['ways']);
+        cancel_rollback();
         if (!Config::getInstance()->restoreBackup($file)) {
             fail("the configuration $savepoint is not valid");
         }
