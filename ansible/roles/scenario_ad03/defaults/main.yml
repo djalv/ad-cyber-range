@@ -32,7 +32,7 @@ scenario_ad03_computer_description: >-
   their remote maintenance
 # The registry value that lets a local administrator administer through the network (study text, 6.3):
 # the contractor's remote tool needed it on the servers they installed.
-scenario_ad03_system_key: HKLM\SOFTWARE\Microsoft\Windows\CurrentVersion\Policies\System
+scenario_ad03_system_key: HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Policies\System
 scenario_ad03_remote_restriction: LocalAccountTokenFilterPolicy
 
 # The account's per-run password: on the contractor's sheet, a person chose it, so it is drawn from
