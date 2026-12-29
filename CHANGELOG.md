@@ -394,6 +394,8 @@ uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   follow.
 
 ### Fixed
+- AD-03's gate G4 can read each server's document: Ansible does not give a loop's item to the login of a
+  delegated task, so no AD-03 run could reach READY.
 - `adlab destroy` says again whether the disks of a run are gone. It looked for them with a permission on
   `/vms/<id>`, and Proxmox deletes that permission together with the VM, so from the second run on it could
   not look. It now reads the result of each VM's destruction, which needs no permission; the role
