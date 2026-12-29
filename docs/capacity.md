@@ -13,11 +13,48 @@ storage stay out of reach (ADR-0033). The last two columns are for `pve01`, with
 
 | Family | VMs | Memory | Disks: set aside / full size | Free memory needed | Free storage needed | Tested |
 |---|---|---|---|---|---|---|
-| AD-01 | 3 | 8.5 GiB | 27 / 174 GiB | 10.1 GiB | 53.1 GiB | Yes: this is the tested minimum (days 25, 27 and 35) |
-| AD-03 | 4 | 10 GiB | 36 / 214 GiB | 11.6 GiB | 62.1 GiB | Not yet. It leaves less than 0.3 GiB of the 11.8 that are free with only the gateway and the controller running |
+| AD-01 | 3 | 8.5 GiB | 27 / 174 GiB | 10.1 GiB | 53.1 GiB | Yes: this is the tested minimum (days 25, 27, 35 and 40) |
+| AD-03 | 4 | 10 GiB | 36 / 214 GiB | 11.6 GiB | 62.1 GiB | Yes, and it is the largest one tested (day 43). It leaves 0.3 GiB of the 11.9 that are free with only the gateway and the controller running |
 
 A larger configuration was never tested. The recommended host is the one in
 [the support matrix](./support-matrix.md).
+
+## 2026-12-29 — plan day 43: AD-03 at the limit of 16 GB
+
+`adlab deploy AD-03 --variant default`, seed 251462778, from nothing to READY without being resumed: 42 checks
+of G0 to G5 in PASS. Four VMs (10 GB) and 30 users; nothing else ran on the host but OPNsense and the
+controller. `adlab plan` had approved it, with 10 of 10.1 GB. The host's memory was read every 5 seconds,
+and each guest's once the run was READY.
+
+**It fits, and the sizes stay.** The host never had less than 1.7 GiB available and never used its swap.
+Processes waited for memory for 0.3 s in all.
+
+| Phase | Time | Least memory available |
+|---|---|---|
+| containment and provisioning | 45 s | 11,040 |
+| bootstrap | 11 min 37 s | 1,728 |
+| common | 2 min 29 s | 1,762 |
+| ad_ds | 13 min 7 s | 2,696 |
+| synthetic_identities | 2 min 50 s | 2,981 |
+| domain_member | 3 min 33 s | 1,819 |
+| local_administration, laps_member | 1 min 42 s | 2,664 |
+| target_artifact, scenario_ad03 | 1 min 7 s | 2,859 |
+| gates | 1 min 36 s | 3,031 |
+| **total** | **38 min 51 s** | **1,728** |
+
+- **KSM is still a cushion.** `ksmtuned` started it by itself, as day 18 foresaw, and it saved up to
+  1.6 GiB. Whenever it had nothing merged (the first boot, and after the restarts) 1.7 to 1.9 GiB were
+  available. Its counter is refreshed only by a scan, so it still shows the old saving after a restart.
+- **The tight moment is the first boot**, with all four VMs resident at once. The two deployments of day 42
+  went down to 1.4 and 2.1 GiB, by Proxmox's own one-minute figures.
+- **In the guests**, each member used 0.9 GiB of its 2 GB, the domain controller 1.2 GiB of 2 GB and the
+  workstation 1.45 GiB of 4 GB. The members could go down to 1.75 GB, ADR-0019's fallback, if the host ever
+  has less to give.
+- **What can stop a run is the admission, not the memory in use**: 0.3 GiB more taken on the host, by the
+  gateway, the controller or another VM, and `adlab deploy` refuses AD-03.
+- **The estimate `adlab plan` prints now goes up to READY**: 35 minutes for AD-01, which took 34 and 37 on
+  day 40, and 38 for AD-03. It was 31 and 34, without the gates.
+- `adlab destroy` left no VM, disk, secret or reservation. `adlab reset` was proved with AD-01.
 
 ## 2026-12-27 — plan day 48: how much a run's disks grow
 
