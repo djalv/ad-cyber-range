@@ -214,10 +214,10 @@ def print_installation_plan(plan: InstallationPlan) -> None:
             line = f"[{style}]{check.verdict.value}[/] {check.name}: {escape(check.detail)}"
             console.print(line, soft_wrap=True)
     for change in plan.changes:
-        line = f"  {change.action.value:8}{change.wanted.kind.value:8}{change.wanted.name}"
+        line = f"  {change.action.value:8}{change.wanted.kind.value:10}{change.wanted.name}"
         console.print(escape(line), soft_wrap=True, highlight=False)
         for detail in _describe_change(change):
-            console.print(f"[dim]{'':18}{escape(detail)}[/]", soft_wrap=True, highlight=False)
+            console.print(f"[dim]{'':20}{escape(detail)}[/]", soft_wrap=True, highlight=False)
     for note in plan.notes:
         console.print(f"[yellow]note:[/] {escape(note)}", soft_wrap=True)
     for blocker in plan.blockers:
@@ -237,7 +237,7 @@ def _describe_change(change: Change) -> list[str]:
     if found is None or action == "adopt":
         return []
     lines = [
-        f"{key}: {found.values.get(key) or 'none'} -> {value}"
+        f"{key}: {found.values.get(key) or 'none'} -> {value or 'none'}"
         for key, value in wanted.values.items()
         if found.values.get(key) != value and key != "secret"
     ]

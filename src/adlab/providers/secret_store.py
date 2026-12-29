@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import subprocess
+from hashlib import sha256
 
 from adlab.errors import ProviderError
 
@@ -35,6 +36,21 @@ class AgeSecretStore:
             ProviderError: If the store refuses it.
         """
         _run("set", name, text=f"{value}\n")
+
+    def back_up(self, name: str, content: str) -> None:
+        """Keep an encrypted copy of a configuration, next to the store.
+
+        Args:
+            name: What to call it; one that exists is never replaced.
+            content: The configuration; it goes through a pipe too.
+
+        Raises:
+            ProviderError: If there is no copy that decrypts to the same.
+        """
+        digest = _run("backup", name, text=content).strip()
+        if digest != sha256(content.encode()).hexdigest():
+            msg = f"the backup {name} does not decrypt to what was sent"
+            raise ProviderError(msg)
 
 
 def _run(*arguments: str, text: str = "") -> str:

@@ -17,9 +17,8 @@ requires passing gate G2 again. See [`docs/acceptance-gates.md`](../../docs/acce
 ## As implemented (plan days 9 and 10)
 
 The lab's rules came on day 9, the tunnel's on day 10; the external collector is not built yet.
-[`policy.php`](./policy.php) applies everything below and is the source of truth; run it again
-after editing it (after [`wireguard.php`](./wireguard.php), whose WireGuard group the tunnel
-rules need). Evidence: [G2, day 9](../../docs/acceptance/2026-11-28-g2-day09-default-deny.md) and
+[`gateway_policy.py`](../../src/adlab/engine/gateway_policy.py) is the source of truth for everything
+below, and [`adlab gateway`](./README.md#the-policy-and-the-tunnel-day-52) applies it. Evidence: [G2, day 9](../../docs/acceptance/2026-11-28-g2-day09-default-deny.md) and
 [N-01, day 10](../../docs/acceptance/2026-11-28-n01-day10-wireguard.md).
 
 ### Aliases
@@ -28,18 +27,19 @@ rules need). Evidence: [G2, day 9](../../docs/acceptance/2026-11-28-g2-day09-def
 |---|---|---|
 | `LAB_NETS` | network | 10.29.10.0/24, 10.29.20.0/24, 10.29.30.0/24: the lab segments with an interface on the gateway ([ADR-0020](../../docs/adr/0020-lab-addressing-plan.md)) |
 | `LAB_GATEWAYS` | host | 10.29.10.1, 10.29.20.1, 10.29.30.1: the gateway on each lab VLAN |
-| `MGMT_NETS` | network | 192.168.1.0/24 (home LAN), .50 (Proxmox), .240 (controller), .241 (gateway WAN) |
-| `ADMIN_CONTROLLER` | host | 192.168.1.240, for the control-plane rules of later days |
+| `MGMT_NETS` | network | The network around the lab (192.168.1.0/24) and every machine of `network.protected` in the installation file |
 | `RFC1918` | network | 10.0.0.0/8, 172.16.0.0/12, 192.168.0.0/16 |
 | `VPN_NET` | network | 10.220.0.0/24: the WireGuard tunnel |
-| `VPN_ADMIN` | host | 10.220.0.2: the controller's peer, `admin-controller` |
 | `VPN_STUDENTS` | host | 10.220.0.10: the student peer |
 | `ADMIN_OPEN` | external | Empty, or 10.220.0.2 while the engine configures a run: ADMIN_PATH |
 | `RUN_ALLOWED` | external | Empty, or the segments of the run that is open to its student |
 | `ADMIN_PORTS` | port | 22, 5985, 5986: SSH and WinRM |
 
-`MGMT_NETS` names the hosts although the home LAN contains them, so the alias stays right if
-management ever leaves the home LAN.
+A protected machine inside the home LAN adds nothing to `MGMT_NETS`. One outside it does, so the alias
+stays right if management ever leaves the home LAN.
+
+Each alias, rule and VLAN, and the group, ends its description with `[adlab:<installation id>]`: the mark of
+what `adlab gateway` may change.
 
 ### Rules on the `LAB` group
 
@@ -77,7 +77,7 @@ private, so rule 7 drops them, while the replies to connections the peers opened
 
 Rules on the `wireguard` group (every WireGuard instance), inbound and quick, in this order. The
 source of a packet is trustworthy here: WireGuard drops any packet whose source is not in its
-peer's allowed IPs, so `VPN_ADMIN` is always the controller.
+peer's allowed IPs, so 10.220.0.2 is always the controller.
 
 | # | Action | Protocol | Source → destination | Log | Why |
 |---|---|---|---|---|---|
@@ -93,7 +93,7 @@ peer's allowed IPs, so `VPN_ADMIN` is always the controller.
 
 The engine fills and empties `ADMIN_OPEN` and `RUN_ALLOWED` through the API
 ([ADR-0029](../../docs/adr/0029-the-engine-opens-access-through-two-tables.md)). They live in pf's
-memory only: a restart of the gateway, and running `policy.php` again, close both ways. pf keeps an
+memory only: a restart of the gateway, and every change by `adlab gateway`, close both ways. pf keeps an
 open connection alive after its rule stops matching, so whoever closes a way also cuts its
 connections. [`admin-path.php`](./admin-path.php) `on|off|status` does it by hand for ADMIN_PATH.
 
@@ -120,7 +120,8 @@ management rules (the peers share the WAN subnet).
 
 ### Check it
 
-On the gateway (`ssh adlab-opn "sh -s"`):
+`adlab gateway --plan` compares all of this with the gateway, and answers `nothing to change`. To look for
+yourself, on the gateway (`ssh adlab-opn "sh -s"`):
 
 ```sh
 pfctl -sr | grep ' on LAB '          # the eight rules, in order

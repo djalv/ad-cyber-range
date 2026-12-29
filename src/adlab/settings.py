@@ -21,6 +21,7 @@ CATALOG_PATH = SCENARIOS_DIR / "catalog.yaml"
 SCHEMAS_DIR = REPO_ROOT / "schemas"
 ANSIBLE_DIR = REPO_ROOT / "ansible"
 RUN_STACK_DIR = REPO_ROOT / "terraform/stacks/run"
+GATEWAY_PROGRAM = REPO_ROOT / "networking/opnsense/gateway.php"
 
 
 def runs_dir() -> Path:
@@ -31,6 +32,15 @@ def runs_dir() -> Path:
     """
     configured = os.environ.get("ADLAB_RUNS_DIR")
     return Path(configured) if configured else Path.home() / ".local/share/adlab/runs"
+
+
+def gateway_journal_path() -> Path:
+    """The record of every change to the gateway, next to the runs.
+
+    Returns:
+        The file, one JSON object per line.
+    """
+    return runs_dir().parent / "gateway/changes.jsonl"
 
 
 def installation_path() -> Path:

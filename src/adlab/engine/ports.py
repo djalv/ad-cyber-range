@@ -12,6 +12,7 @@ if TYPE_CHECKING:
     from pathlib import Path
 
     from adlab.engine.compiler import CompiledVm
+    from adlab.engine.gateway_state import GatewayState
     from adlab.engine.installer import Change, Item
 
 
@@ -460,14 +461,46 @@ class HostAdministrator(Protocol):
         """Make one change of an approved plan; return a token's new secret, if it has one."""
 
 
+class GatewayAdministrator(Protocol):
+    """Changes the gateway's base configuration, with an administrator's credentials (ADR-0036)."""
+
+    def read(self) -> GatewayState:
+        """Describe what it has saved and what it is doing, without changing it."""
+
+    def get_revision(self) -> str:
+        """Name the configuration that is saved now, for ``restore``."""
+
+    def fetch_config(self) -> str:
+        """Fetch its whole configuration, secrets included."""
+
+    def write(self, changes: Iterable[Change]) -> None:
+        """Save changes, all or none; what is loaded stays as it was."""
+
+    def apply(self, changes: Iterable[Change], savepoint: str = "") -> str:
+        """Close both ways into the lab, save changes and load everything.
+
+        With a savepoint, the gateway goes back to its rules unless ``confirm`` comes in time. The
+        answer names the configuration that is saved now.
+        """
+
+    def confirm(self, savepoint: str) -> None:
+        """Keep what is loaded."""
+
+    def restore(self, revision: str) -> None:
+        """Put a whole configuration back, with both ways into the lab closed."""
+
+
 class SecretStore(Protocol):
-    """Keeps the credentials the tools read from the environment."""
+    """Keeps the credentials the tools read from the environment, and encrypted backups."""
 
     def list_names(self) -> frozenset[str]:
         """List what it holds, by name."""
 
     def save(self, name: str, value: str) -> None:
         """Store a secret, in place of the one by that name."""
+
+    def back_up(self, name: str, content: str) -> None:
+        """Keep an encrypted copy of a configuration; never in place of another."""
 
 
 class ControllerSurvey(Protocol):

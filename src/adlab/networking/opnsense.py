@@ -16,6 +16,13 @@ from urllib.parse import urlencode, urlsplit
 
 from pydantic import BaseModel, ValidationError
 
+from adlab.engine.gateway_policy import (
+    ADMIN_ADDRESS,
+    ADMIN_TABLE,
+    STUDENT_ADDRESS,
+    STUDENT_TABLE,
+    WIREGUARD_PORT,
+)
 from adlab.engine.ports import TunnelEndpoint
 from adlab.errors import ProviderError
 
@@ -30,13 +37,6 @@ KEY_VARIABLE = "OPNSENSE_API_KEY"
 SECRET_VARIABLE = "OPNSENSE_API_SECRET"  # noqa: S105  # a variable's name, not a secret
 REQUEST_TIMEOUT_SECONDS = 30
 HTTP_ERROR = 300  # without credentials OPNsense redirects to its login page
-
-# networking/opnsense/policy.php and wireguard.php define them.
-ADMIN_TABLE = "ADMIN_OPEN"
-STUDENT_TABLE = "RUN_ALLOWED"
-ADMIN_ADDRESS = "10.220.0.2"
-STUDENT_ADDRESS = "10.220.0.10"
-WIREGUARD_PORT = 51820
 
 
 class _Row(BaseModel):
@@ -90,13 +90,9 @@ class OpnsenseGateway:
         Raises:
             ProviderError: If a setting is missing or unusable.
         """
-        url, certificate = _get_variable(URL_VARIABLE), _get_variable(CERTIFICATE_VARIABLE)
+        url, host = _get_variable(URL_VARIABLE), get_gateway_host()
+        certificate, port = _get_variable(CERTIFICATE_VARIABLE), urlsplit(url).port
         key, secret = _get_variable(KEY_VARIABLE), _get_variable(SECRET_VARIABLE)
-        address = urlsplit(url)
-        if address.scheme != "https" or not address.hostname:
-            msg = f"{URL_VARIABLE} must be an https:// URL"
-            raise ProviderError(msg)
-        host, port = address.hostname, address.port
         try:
             context = ssl.create_default_context(cafile=certificate)
         except OSError as exc:
@@ -234,6 +230,22 @@ class OpnsenseGateway:
         except ValidationError as exc:
             msg = f"the gateway gave an unexpected answer to {path}"
             raise ProviderError(msg) from exc
+
+
+def get_gateway_host() -> str:
+    """Read which machine the gateway is, from the controller's settings.
+
+    Returns:
+        Its name or address.
+
+    Raises:
+        ProviderError: If the setting is missing or is no such URL.
+    """
+    address = urlsplit(_get_variable(URL_VARIABLE))
+    if address.scheme != "https" or not address.hostname:
+        msg = f"{URL_VARIABLE} must be an https:// URL"
+        raise ProviderError(msg)
+    return address.hostname
 
 
 def _get_variable(name: str) -> str:

@@ -109,7 +109,7 @@ is taken, and `build_media.py` refuses because the store already has a root pass
    out.
 6. **From the controller:** `~/gateway/known_hosts` has the host keys, so the first connection is
    already verified. Check that `ifconfig` shows the two MAC addresses on `vtnet0` and `vtnet1`. Then
-   run `wireguard.php`, `policy.php` and `api-access.php`, as the sections below say.
+   run `adlab gateway` and `api-access.php`, as the sections below say.
 7. **Back up** `config.xml` ([backups](../../docs/guides/backups.md)), install `gateway.pem` as
    `OPNSENSE_CERTIFICATE`, and delete both copies of the ISO: it holds private keys.
 8. **Run G2** before any lab.
@@ -121,43 +121,54 @@ Steps 1, 2, 4 and 6 were rehearsed on 2026-12-27 with a disposable gateway on `p
 ([record](../../docs/acceptance/2026-12-27-gateway-from-image.md)). The stack of steps 3 and 5 was only
 tested against an imitation of Proxmox.
 
-## The policy and the tunnel (days 9 and 10)
+## The policy and the tunnel (day 52)
 
-8. **[`wireguard.php`](./wireguard.php)** `ADMIN_PUBLIC_KEY STUDENT_PUBLIC_KEY` enables WireGuard
-   and creates or updates the instance `adlab` and its two peers, generating the gateway's key
-   pair the first time; it prints the gateway's public key. See
-   [networking/wireguard](../wireguard/README.md).
-9. **[`policy.php`](./policy.php)** (run as root on the gateway, any number of times) applies the
-   default-deny policy described in [policy.reference.md](./policy.reference.md): it removes the
-   installer's "allow LAN to any" rules, sets outbound NAT to manual with no rules, turns off
-   Unbound and dnsmasq, and writes the aliases, the `LAB` interface group and the rules of the
-   lab, the tunnel and WireGuard's WAN port. Its tunnel rules need the WireGuard group, so it runs
-   after `wireguard.php`.
-10. **[`admin-path.php`](./admin-path.php)** `on|off|status` opens and closes ADMIN_PATH by hand; it
-    lives in `/root` on the gateway.
-11. **The engine's API user** (day 38), below.
+`adlab gateway` makes the policy of [policy.reference.md](./policy.reference.md) and the
+[tunnel](../wireguard/README.md), or shows how the gateway differs from them. It replaces the scripts of days 9
+and 10, and [ADR-0036](../../docs/adr/0036-the-gateways-policy-is-a-transaction.md) has the reasons.
 
-Copy the scripts over and run them behind a rollback timer: `daemon -f` (without `-f` the timer
-holds the SSH session open until it fires). Back up `config.xml` to the controller afterwards.
-`configctl dnsmasq stop` reports `Error (1)` when dnsmasq is already stopped; that is harmless.
+It runs on the controller, with your own SSH key: sign in with `ssh -A`, so the key stays on your machine. The
+controller needs the gateway's host key once. Compare its fingerprint with the one on the gateway's console
+(`ssh-keygen -lf /conf/sshd/ssh_host_ed25519_key.pub`) before you accept it.
 
-Two traps of the new rule model (*Firewall › Rules [new]*), both handled by the script: an
-interface group is not a valid rule interface until it is registered
-(`configctl interface invoke registration`), and the rule fields cache the aliases and
-interfaces they accept, so the rules are written by a second PHP process after the aliases and
-the group are saved. `wireguard.php` splits the same way: an instance's peer list accepts only
-peers already saved. The day 8 management rules on the WAN are still legacy rules.
+```sh
+ssh -A adlab-ctl
+adlab gateway --plan               # shows the plan and its id, changes nothing
+adlab gateway                      # shows it, asks, and applies it
+adlab gateway --approve PLAN_ID    # applies that plan, and refuses if the gateway changed since
+adlab gateway --controller-key KEY # a new gateway: the output of `wg pubkey` on the controller
+adlab gateway --restore            # undoes a change that stopped half-way
+```
+
+- **Destroy the active run first.** Its containment was tested with the policy as it is.
+- **Keep the console open** (`qm terminal 201` on the host) while a plan is applied. It touches neither the
+  interfaces nor the two management rules of the WAN, but it reloads everything.
+- From the first change until the result has been read back, the rules that let somebody into the lab are
+  disabled on the gateway. If anything stops, they stay so, and `adlab deploy` refuses until you run
+  `adlab gateway` again or `--restore`.
+- `blocked:` with "other settings" means that somebody changed an object by hand that this installation never
+  marked. It is not corrected: look at it in the web UI, then delete it or make it right.
+- `note:` is something the policy does not know. Remove it by hand if nobody needs it.
+- Every change leaves an encrypted copy of the `config.xml` before it in the store's `backups/`, and a line for
+  each phase in `gateway/changes.jsonl`, next to the runs.
+
+Traps of the new rule model (*Firewall › Rules [new]*), which [`gateway.php`](./gateway.php) handles: an
+interface group is not a valid rule interface until it is registered (`configctl interface invoke
+registration`), and the models remember which aliases, peers and interfaces they accept, so each kind of
+object is saved by a process of its own. The day 8 management rules on the WAN are still legacy rules.
+
+**[`admin-path.php`](./admin-path.php)** `on|off|status` opens and closes ADMIN_PATH by hand; it lives in
+`/root` on the gateway.
 
 ## The engine's API user
 
 [`api-access.php`](./api-access.php) creates the user `adlab-engine`, its privilege and the small
 endpoint it uses for the student's peer ([`StudentController.php`](./StudentController.php)). It needs
-the policy of day 38, so run `policy.php` first. The key and its secret go straight into the
+the policy, so run `adlab gateway` first. The key and its secret go straight into the
 controller's secret store and are never displayed. From a machine that reaches both:
 
 ```sh
-scp networking/opnsense/*.php adlab-opn:/root/
-ssh adlab-opn 'php /root/policy.php'
+scp networking/opnsense/{api-access,StudentController,admin-path}.php adlab-opn:/root/
 ssh adlab-opn 'php /root/api-access.php' | ssh adlab-ctl '
   for name in OPNSENSE_API_KEY OPNSENSE_API_SECRET; do
     IFS= read -r value; printf "%s\n" "$value" | adlab-secrets set "$name"

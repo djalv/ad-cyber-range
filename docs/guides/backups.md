@@ -9,7 +9,7 @@ into the repository.
 | What | Encrypted copy | Taken |
 |---|---|---|
 | The secret store (`secrets.env.age`: the Proxmox tokens, the OPNsense root password) | Already age-encrypted, on the controller in `/root/.config/adlab/` | When a secret changes |
-| OPNsense `config.xml` (the gateway's whole configuration, its WireGuard key included) | `backups/opnsense-config-<date>-<day>.xml.age` in the store | After every change to the gateway |
+| OPNsense `config.xml` (the gateway's whole configuration, its WireGuard key included) | `backups/opnsense-config-<date>-<day>.xml.age` in the store | By `adlab gateway` before each change it makes (`opnsense-config-<time>`); by hand after any other change |
 | The host's own configuration: `/etc/network/interfaces`, `/etc/hosts`, the Proxmox firewall, storages, users, roles and ACLs (`user.cfg`: no token secrets, those are in `priv/`), the SSH hardening, the module list, and the configs of LXC 200 and VMs 201, 208 and 209 | `backups/pve01-host-config-<date>-<day>.tar.age` in the store | Weekly, and after a change to the host |
 | The installation file (`installation.yaml`: the nodes, their templates and the machines no run may reach), without which no run can be planned | `backups/installation-<date>-<day>.yaml.age` in the store | After a change to it |
 | **The age identity** (`age-identity.txt`) | **Not in any of these**: in the maintainer's password manager | Once |

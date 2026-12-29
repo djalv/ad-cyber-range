@@ -3,6 +3,7 @@
 # Installed on the controller as /usr/local/bin/adlab-secrets, which `adlab install` runs too.
 #   adlab-secrets set NAME     read the value from stdin, never from the command line
 #   adlab-secrets list         names only
+#   adlab-secrets backup NAME  encrypt stdin as backups/NAME.xml.age; print the SHA-256 it decrypts to
 #   adlab-secrets env          print `export NAME='value'` lines: eval "$(adlab-secrets env)"
 set -euo pipefail
 dir=/root/.config/adlab
@@ -20,7 +21,15 @@ case "${1:-}" in
     { decrypt | grep -v "^$name=" || true; printf '%s=%s\n' "$name" "$value"; } | age -r "$recipient" -o "$tmp"
     chmod 600 "$tmp" && mv "$tmp" "$store"
     echo "stored $name" >&2 ;;
+  backup)
+    name=${2:?usage: adlab-secrets backup NAME}
+    [[ $name =~ ^[A-Za-z0-9][A-Za-z0-9._-]*$ ]] || { echo "invalid name: $name" >&2; exit 2; }
+    copy=$dir/backups/$name.xml.age
+    [[ ! -e $copy ]] || { echo "$copy exists already" >&2; exit 1; }
+    umask 077 && mkdir -p "$dir/backups"
+    age -r "$recipient" -o "$copy"
+    age -d -i "$identity" "$copy" | sha256sum | cut -d' ' -f1 ;;
   list) decrypt | cut -d= -f1 ;;
   env)  decrypt | while IFS='=' read -r name value; do printf "export %s='%s'\n" "$name" "${value//\'/\'\\\'\'}"; done ;;
-  *) echo "usage: adlab-secrets set NAME | list | env" >&2; exit 2 ;;
+  *) echo "usage: adlab-secrets set NAME | list | backup NAME | env" >&2; exit 2 ;;
 esac

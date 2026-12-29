@@ -38,6 +38,7 @@ from adlab.service.gates import (
     hide_evidence,
     load_gate_results,
 )
+from adlab.service.gateway_journal import require_settled_gateway
 from adlab.service.identities import create_identities
 from adlab.service.requests import (
     BOOTSTRAP_PHASE,
@@ -123,6 +124,7 @@ def deploy_run(
     backend = backend or build_backend()
     registry = RunRegistry(runs_dir())
     with registry.writing() as writer:
+        require_settled_gateway()
         run_id = registry.next_run_id(installation.installation_id)
         run = compile_run(run_id, manifest, family, installation, manifest.topology.placement)
         room = Room(installation, backend.survey, registry.find_active())
@@ -154,6 +156,7 @@ def resume_run(
         if not record.is_resumable:
             msg = f"run '{run_id}' is {record.state.value} and cannot be resumed"
             raise RunError(msg)
+        require_settled_gateway()
         manifest, family = load_scenario(record.scenario)
         manifest = apply_choices(manifest, repeat_request(record))
         require_playbooks(family)

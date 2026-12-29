@@ -8,6 +8,12 @@ uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 ## [Unreleased]
 
 ### Added
+- `adlab gateway` makes the gateway converge to its policy, from an approved plan and with the lab closed until
+  the result has been read back (plan day 52, ADR-0036). It takes an encrypted backup first, never corrects an
+  object that is not the installation's, and `--restore` undoes a change that stopped half-way. While one is
+  unfinished, `adlab deploy` and `adlab vpn export` refuse. It replaces `policy.php` and `wireguard.php`.
+- `adlab-secrets backup NAME` keeps an encrypted copy of a configuration in the store. **Install
+  `scripts/adlab-secrets.sh` on the controller again** before the first `adlab gateway`.
 - The student starts with an ordinary domain account, `assessor`, which the client creates for the assessment
   (ADR-0035). It is in no department and not in `Domain Users`. `adlab vpn export` hands it over on standard
   error, next to the configuration; gate G3 checks that it logs on and has no other group.
