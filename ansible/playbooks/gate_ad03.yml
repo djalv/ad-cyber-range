@@ -41,6 +41,7 @@
       }
   tasks:
     # From the workstation, where they work. Each one logs on there with their own password.
+    # One at a time: two logons at once may both start the service behind runas, and one then fails.
     - name: Open the document as somebody of its department
       ansible.windows.win_powershell:
         depth: 4 # gate, check, answer
@@ -52,6 +53,7 @@
       register: gate_ad03_document
       failed_when: false
       delegate_to: "{{ groups['workstation'][0] }}"
+      throttle: 1
       become: true
       become_method: ansible.builtin.runas
       become_user: "{{ adlab_domain.split('.')[0] | upper }}\\{{ gate_ad03_reader }}"
@@ -69,6 +71,7 @@
       register: gate_ad03_audience
       failed_when: false
       delegate_to: "{{ groups['workstation'][0] }}"
+      throttle: 1
       become: true
       become_method: ansible.builtin.runas
       become_user: "{{ adlab_domain.split('.')[0] | upper }}\\{{ gate_ad03_outsider }}"

@@ -101,6 +101,21 @@ def test_delegated_loop_never_logs_on_with_its_item():
     assert [task["name"] for task in loops if logs_on_with_its_item(task)] == []
 
 
+def test_delegated_logons_as_somebody_else_take_turns():
+    # Windows starts the service behind runas on demand, and two logons at once may both start it:
+    # one of them then fails with "already running".
+    files = [*PLAYBOOKS.glob("*.yml"), *ROLES.glob("*/tasks/*.yml")]
+    plays = [yaml.safe_load(path.read_text(encoding="utf-8")) for path in files]
+    runas = [
+        task
+        for task in tasks_in(plays)
+        if "delegate_to" in task and str(task.get("become_method")).endswith("runas")
+    ]
+
+    assert runas
+    assert [task["name"] for task in runas if task.get("throttle") != 1] == []
+
+
 def role_defaults(task_file):
     """The defaults of the role a task file belongs to; a playbook's tasks have none."""
     defaults = task_file.parent.parent / "defaults" / "main.yml"

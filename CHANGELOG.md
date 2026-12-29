@@ -394,6 +394,8 @@ uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   follow.
 
 ### Fixed
+- AD-03's gate G4 no longer leaves a document unanswered now and then: two logons at the workstation at once
+  could both start the Windows service behind them, and one failed. They now take turns.
 - AD-03's gate G4 can read each server's document: Ansible does not give a loop's item to the login of a
   delegated task, so no AD-03 run could reach READY.
 - `adlab destroy` says again whether the disks of a run are gone. It looked for them with a permission on
