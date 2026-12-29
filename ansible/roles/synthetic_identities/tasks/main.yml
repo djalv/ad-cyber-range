@@ -75,3 +75,6 @@
     that: synthetic_identities_count.output[0] | int == synthetic_identities_org.user_count
     fail_msg: "{{ synthetic_identities_count.output[0] }} users in the OU, {{ synthetic_identities_org.user_count }} in the manifest"
     success_msg: "{{ synthetic_identities_org.user_count }} users, as the manifest says"
+
+- name: The student's account
+  ansible.builtin.import_tasks: assessor.yml

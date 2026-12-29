@@ -52,6 +52,19 @@ def test_the_organization_describes_itself():
     assert [d["group"] for d in org["departments"]] == [d.group for d in DEPARTMENTS]
 
 
+def test_students_account_belongs_to_nobody_in_the_company():
+    org = generate(82914, 200, "polaris.test")
+
+    assert org["assessor"] == {
+        "sam": "assessor",
+        "display_name": "External Assessor",
+        "upn": "assessor@polaris.test",
+        "group": "SG-EXTERNAL",
+    }
+    assert "assessor" not in [user["sam"] for user in org["users"]]
+    assert "SG-EXTERNAL" not in [department["group"] for department in org["departments"]]
+
+
 def test_more_users_than_names_still_get_unique_names():
     users = generate(5, 2500, "polaris.test")["users"]
     assert len({(u["given_name"], u["surname"]) for u in users}) == 2500
@@ -69,7 +82,7 @@ def test_write_identities_keeps_passwords_across_reruns(tmp_path, write_manifest
     passwords = first.passwords_path.read_text()
     second = write_identities(manifest, tmp_path)
 
-    assert first.new_passwords == first.users
+    assert first.new_passwords == first.users + 1  # the student's account too
     assert second.new_passwords == 0
     assert first.passwords_path == tmp_path / SECRETS_DIR / PASSWORDS_FILE
     assert first.passwords_path.read_text() == passwords
@@ -77,7 +90,7 @@ def test_write_identities_keeps_passwords_across_reruns(tmp_path, write_manifest
         assert stat.S_IMODE(path.stat().st_mode) == 0o600
     data = json.loads((tmp_path / IDENTITIES_FILE).read_text())
     assert "password" not in json.dumps(data).lower()
-    assert passwords.count("!unsafe") == first.users
+    assert passwords.count("!unsafe") == first.new_passwords
 
 
 def test_write_identities_adds_passwords_for_new_users(tmp_path, write_manifest, valid_manifest):

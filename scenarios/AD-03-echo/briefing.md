@@ -16,6 +16,12 @@ Similar account names show up on different hosts.
 - Off limits: networks outside the scope, the Internet, the containment gateway and every
   administrative interface.
 
+## What the client gives you
+
+- A WireGuard configuration that reaches this run's networks.
+- One ordinary domain account, `assessor`, created for this assessment. It belongs to no department of
+  the company. It is yours, and it is not a finding.
+
 ## Objective
 
 Document **which fictitious resources are actually reachable**, and tell apart a logon,

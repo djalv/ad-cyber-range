@@ -99,6 +99,9 @@ class HostIdentity:
         secure_channel: Whether a member's trust with the domain works.
         failed_dcdiag: The dcdiag tests that failed on a domain controller.
         users: Account names under the company's OU, from a domain controller.
+        assessor_logs_on: Whether the student's account is accepted with its password, from a
+            domain controller.
+        assessor_groups: Every group of the student's account, from a domain controller.
     """
 
     domain: str
@@ -108,6 +111,8 @@ class HostIdentity:
     secure_channel: bool | None = None
     failed_dcdiag: tuple[str, ...] | None = None
     users: tuple[str, ...] | None = None
+    assessor_logs_on: bool | None = None
+    assessor_groups: tuple[str, ...] | None = None
 
 
 @dataclass(frozen=True)

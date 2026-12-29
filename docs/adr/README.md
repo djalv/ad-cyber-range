@@ -46,3 +46,4 @@ The format is inspired by [MADR](https://adr.github.io/madr/). To add a decision
 | [0032](./0032-next-draws-from-the-untrained-families.md) | `adlab next` draws from the untrained families | Accepted |
 | [0033](./0033-a-run-is-admitted-against-what-is-free-now.md) | A run is admitted against what is free now | Accepted |
 | [0034](./0034-the-installer-applies-an-approved-plan.md) | The installer applies only a plan somebody approved | Accepted |
+| [0035](./0035-the-student-starts-as-the-clients-assessor.md) | The student starts as the client's external assessor | Accepted |

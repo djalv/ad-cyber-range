@@ -8,6 +8,9 @@ uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 ## [Unreleased]
 
 ### Added
+- The student starts with an ordinary domain account, `assessor`, which the client creates for the assessment
+  (ADR-0035). It is in no department and not in `Domain Users`. `adlab vpn export` hands it over on standard
+  error, next to the configuration; gate G3 checks that it logs on and has no other group.
 - AD-03 Echo's lab, in its `hardened` variant (plan day 42): separate administrative accounts for the help
   desk, a policy that places its groups on the computers they look after, Windows LAPS on every member, an
   audited document on each server and `gate_ad03.yml`. Not deployed on the lab yet. The `default` variant

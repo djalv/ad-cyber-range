@@ -41,8 +41,7 @@ ssh adlab-opn 'cat /conf/config.xml' | ssh adlab-ctl "cd /root/.config/adlab && 
 # 2. The host's configuration
 ssh adlab-pve 'tar -C / -cf - etc/network/interfaces etc/hosts etc/pve/firewall etc/pve/storage.cfg etc/pve/user.cfg \
   etc/ssh/sshd_config.d/10-adlab-hardening.conf etc/modules-load.d/wireguard.conf \
-  etc/pve/lxc/200.conf etc/pve/qemu-server/201.conf etc/pve/qemu-server/208.conf \
-  etc/pve/qemu-server/209.conf' |
+  etc/pve/lxc/200.conf etc/pve/qemu-server/201.conf' |
   ssh adlab-ctl "cd /root/.config/adlab && umask 077 &&
   age -r \"\$(age-keygen -y age-identity.txt)\" -o backups/pve01-host-config-$d.tar.age"
 

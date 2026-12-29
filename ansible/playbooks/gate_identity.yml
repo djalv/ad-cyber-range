@@ -8,16 +8,20 @@
   ignore_unreachable: true # a host that does not answer is left out, and the gate says so
   vars:
     gate_identity_gateway: "{{ (ansible_host.split('.')[:3] + ['1']) | join('.') }}"
-    gate_identity_company: "{{ (lookup('ansible.builtin.file', adlab_run_dir ~ '/identities.json') | from_json).company }}"
+    gate_identity_org: "{{ lookup('ansible.builtin.file', adlab_run_dir ~ '/identities.json') | from_json }}"
   tasks:
     - name: Read membership, DNS, the clock and, on a domain controller, the directory
       ansible.windows.win_powershell:
         parameters:
           Domain: "{{ adlab_domain }}"
           Gateway: "{{ gate_identity_gateway }}"
-          Company: "{{ gate_identity_company }}"
+          Company: "{{ gate_identity_org.company }}"
+        sensitive_parameters:
+          - name: Assessor
+            username: "{{ gate_identity_org.assessor.sam }}"
+            password: "{{ adlab_identity_passwords[gate_identity_org.assessor.sam] }}"
         script: |
-          param([string]$Domain, [string]$Gateway, [string]$Company)
+          param([string]$Domain, [string]$Gateway, [string]$Company, [PSCredential]$Assessor)
           $Ansible.Changed = $false
           # What cannot be read stays null: the gate then reports UNKNOWN, never a pass.
           function Resolve-Record([string]$Name, [string]$Type, [string]$Property) {
@@ -35,6 +39,8 @@
           }
           $failed = $null
           $users = $null
+          $accepted = $null
+          $groups = $null
           if ($isController) {
               $report = dcdiag | Out-String
               if ($report -match 'passed test') {
@@ -45,6 +51,19 @@
                   $base = "OU=$Company,$((Get-ADDomain).DistinguishedName)"
                   $users = @(Get-ADUser -Filter * -SearchBase $base | ForEach-Object SamAccountName)
               } catch { $users = $null }
+              try {
+                  $groups = @(Get-ADPrincipalGroupMembership $Assessor.UserName | ForEach-Object Name)
+              } catch { $groups = $null }
+              # The student's own password, against this controller.
+              Add-Type -AssemblyName System.DirectoryServices.Protocols
+              $directory = [DirectoryServices.Protocols.LdapConnection]::new("$($env:COMPUTERNAME).$Domain")
+              $directory.Credential = [Net.NetworkCredential]::new($Assessor.UserName, $Assessor.Password, $Domain)
+              try {
+                  $directory.Bind()
+                  $accepted = $true
+              } catch [DirectoryServices.Protocols.LdapException] {
+                  if ($_.Exception.ErrorCode -eq 49) { $accepted = $false } # refused, not unreachable
+              }
           }
           [ordered]@{
               domain = "$($computer.Domain)"
@@ -54,6 +73,8 @@
               secure_channel = $trust
               failed_dcdiag = $failed
               users = $users
+              assessor_logs_on = $accepted
+              assessor_groups = $groups
           }
       register: gate_identity_read
       failed_when: false

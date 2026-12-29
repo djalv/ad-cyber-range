@@ -15,6 +15,9 @@ from adlab.engine.naming import netbios_name
 
 SCHEMA_VERSION = 1
 SAM_MAX = 20  # sAMAccountName's limit for users
+# The account the client gives the student (ADR-0035). No person's name can produce it.
+ASSESSOR = "assessor"
+ASSESSOR_GROUP = "SG-EXTERNAL"
 
 
 @dataclass(frozen=True)
@@ -116,7 +119,8 @@ def generate(seed: int, user_count: int, domain: str) -> dict[str, object]:
         domain: The run's Active Directory domain, e.g. ``polaris.test``.
 
     Returns:
-        A JSON-serializable mapping: the company, its departments and its users.
+        A JSON-serializable mapping: the company, its departments, its users and the student's
+        account.
 
     Raises:
         ValueError: If the seed is negative or the user count is not positive.
@@ -151,4 +155,10 @@ def generate(seed: int, user_count: int, domain: str) -> dict[str, object]:
         "company": netbios_name(domain).capitalize(),
         "departments": [{"name": d.name, "code": d.code, "group": d.group} for d in DEPARTMENTS],
         "users": [asdict(user) for user in users],
+        "assessor": {
+            "sam": ASSESSOR,
+            "display_name": "External Assessor",
+            "upn": f"{ASSESSOR}@{domain}",
+            "group": ASSESSOR_GROUP,
+        },
     }

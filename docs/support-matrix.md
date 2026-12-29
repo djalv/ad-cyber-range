@@ -81,7 +81,7 @@ What the lab actually runs, recorded as each component is installed. The hardwar
 | OPNsense for a new gateway | 26.1.6 nano image, comes up as 26.1.6_2 | 2026-12-27, day 51 | rehearsed, signature checked with the 26.1 key |
 | WireGuard on OPNsense | FreeBSD 14.3 kernel `if_wg`, OPNsense core | 2026-11-28, day 10 | instance `adlab` (`wg0`) |
 | WireGuard on the host | `wireguard` module of kernel 7.0.14-30-pve | 2026-11-28, day 10 | loaded at boot, for the controller's container |
-| Alpine Linux, G2 probes (VMs 208, 209) | 3.24.4 virt (kernel 6.18.60), BusyBox 1.37.0 | 2026-11-28, day 9 | live ISO, no disk, serial console |
+| Alpine Linux, the first G2 probes (VMs 208 and 209, removed 2026-12-28) | 3.24.4 virt (kernel 6.18.60), BusyBox 1.37.0 | 2026-11-28, day 9 | live ISO, no disk, serial console |
 
 ## Image templates
 

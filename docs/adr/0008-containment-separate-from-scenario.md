@@ -27,3 +27,8 @@ it. A run can therefore neither see, change nor delete them; on day 7 the Terraf
 403 on the controller's configuration. The G2 probes (VMs 208, 209) are permanent test fixtures
 on the lab VLANs. They are diskless, off outside tests, and never targets. Terraform state and
 audit records will live on the controller when they exist (plan days 19 and 31).
+
+## Update — 2026-12-28
+
+VMs 208 and 209 are gone. Every deployment brings its own probes and removes them
+([ADR-0028](./0028-containment-probes-expire-at-the-gateway.md)), and theirs held the same addresses.
