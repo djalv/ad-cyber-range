@@ -5,7 +5,7 @@
  *     php admin-path.php on|off|status
  * The engine does the same through the API around every deployment (ADR-0029); this script is for
  * working on a lab without it. ADMIN_PATH is open while the controller's tunnel address is in the
- * pf table ADMIN_OPEN, which policy.php creates and a restart empties. */
+ * pf table ADMIN_OPEN, which `adlab gateway` creates and a restart empties. */
 const TABLE = 'ADMIN_OPEN';
 const CONTROLLER = '10.220.0.2';
 
@@ -13,7 +13,7 @@ function pfctl($arguments)
 {
     exec("/sbin/pfctl $arguments 2>&1", $lines, $rc);
     if ($rc !== 0) {
-        fwrite(STDERR, implode("\n", $lines) . "\nis the policy applied? run policy.php first\n");
+        fwrite(STDERR, implode("\n", $lines) . "\nis the policy applied? run `adlab gateway` first\n");
         exit(1);
     }
     return $lines;

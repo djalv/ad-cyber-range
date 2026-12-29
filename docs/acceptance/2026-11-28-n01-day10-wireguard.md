@@ -5,7 +5,7 @@
 | Test | N-01 (a peer reaches the lab; not the LAN, the gateway UI or Proxmox), with G2c/G2d for the tunnel |
 | Result | **PASS**: 11 positive tests passed, 38 negative tests blocked, 0 packets leaked |
 | When | 2026-11-28, 21:33–21:42 UTC |
-| Gateway | OPNsense 26.1.6_2: instance `adlab` (`wg0`) from [`wireguard.php`](../../networking/opnsense/wireguard.php), rules from [`policy.php`](../../networking/opnsense/policy.php) |
+| Gateway | OPNsense 26.1.6_2: instance `adlab` (`wg0`) from `wireguard.php`, rules from `policy.php` |
 | Policy | [The tunnel](../../networking/opnsense/policy.reference.md#the-tunnel) |
 | Run by | The maintainer's coding agent, with the maintainer's approval of every change |
 

@@ -63,3 +63,9 @@ deployment. Three problems had to be solved:
   the loaded policy with `policy.php` yet.
 - (−) It depends on the gateway answering expired packets. If OPNsense ever stops doing it, the
   allowed paths fall silent and the gate blocks, which is the safe side.
+
+## Update — 2026-12-29 (plan day 52)
+
+`adlab gateway --plan` compares the loaded rules with the policy, in their order
+([ADR-0036](./0036-the-gateways-policy-is-a-transaction.md)). The probes stay: they test what the rules do,
+not what they say.

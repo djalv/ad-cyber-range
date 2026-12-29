@@ -198,6 +198,49 @@ def install(
 
 
 @app.command()
+def gateway(
+    plan_only: bool = typer.Option(False, "--plan", help="Show the plan and change nothing."),
+    approve: str | None = typer.Option(
+        None, "--approve", metavar="PLAN_ID", help="Apply this plan, if it is still the plan."
+    ),
+    controller_key: str = typer.Option(
+        "", help="The controller's WireGuard public key: for a new gateway, or to replace it."
+    ),
+    restore: bool = typer.Option(
+        False, "--restore", help="Undo a change that stopped half-way instead of finishing it."
+    ),
+    as_json: bool = JSON_OPTION,
+) -> None:
+    """Make the gateway converge to its policy, from an approved plan and with the lab closed."""
+    if sum((plan_only, bool(approve), restore)) > 1 or (as_json and not plan_only):
+        errors.print(
+            "[red]error:[/] choose one of --plan, --approve and --restore; --json needs --plan"
+        )
+        raise typer.Exit(code=EXIT_ERROR)
+    try:
+        tools = service.open_gateway()
+        if restore:
+            typer.confirm("Put back the configuration from before the change?", abort=True)
+            service.restore_gateway(tools)
+            console.print("[green]restored[/]; both ways into the lab are closed")
+            return
+        plan = service.plan_gateway(tools, controller_key)
+        if as_json:
+            print_json(plan)
+        else:
+            print_installation_plan(plan)
+        if not plan_only and (approve or plan.is_applicable):
+            if not approve:
+                typer.confirm("Make these changes, with the lab closed meanwhile?", abort=True)
+            plan = service.apply_gateway(approve or plan.plan_id, tools, controller_key)
+            console.print("\n[green]the gateway has its policy[/], loaded and verified")
+    except AdlabError as exc:
+        _abort(exc)
+    if plan.blockers:
+        raise typer.Exit(code=EXIT_FAILED)
+
+
+@app.command()
 def validate(
     paths: list[Path] | None = typer.Argument(
         None, help="Manifest files or directories; defaults to every scenario."

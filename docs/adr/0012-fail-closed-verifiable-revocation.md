@@ -40,3 +40,6 @@ Still to come:
 
 Sensitive state is age-encrypted, and the backups hold only ciphertext
 ([backups](../guides/backups.md)).
+
+Since plan day 52 `adlab gateway` applies the policy instead of `policy.php`, and keeps both ways in closed
+until it has read the result back (ADR-0036).

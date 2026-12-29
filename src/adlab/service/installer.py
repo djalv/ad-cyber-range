@@ -8,7 +8,16 @@ from dataclasses import asdict, dataclass, replace
 from typing import TYPE_CHECKING
 
 from adlab.discovery.proxmox import ProxmoxDiscovery
-from adlab.engine.installer import USERS, Action, Change, Item, Kind, compare, list_wanted
+from adlab.engine.installer import (
+    USERS,
+    Action,
+    Change,
+    Comparison,
+    Item,
+    Kind,
+    compare,
+    list_wanted,
+)
 from adlab.engine.runs import RunRegistry
 from adlab.errors import InstallationError, ProviderError
 from adlab.networking.controller import Controller
@@ -53,7 +62,7 @@ class InstallerTools:
 
 @dataclass(frozen=True)
 class InstallationPlan:
-    """What would be done to a host.
+    """What would be done to a host, or to the gateway.
 
     Attributes:
         plan_id: Changes when anything below does, except the checks.
@@ -75,6 +84,52 @@ class InstallationPlan:
         """Whether there is something the installer can do, and nothing against it."""
         by_hand = Action.BY_HAND
         return not self.blockers and any(change.action is not by_hand for change in self.changes)
+
+
+def make_plan(
+    installation_id: str, endpoint: str, result: Comparison, checks: tuple[Check, ...] = ()
+) -> InstallationPlan:
+    """Make a plan that somebody can approve, by an id that follows everything it says.
+
+    Args:
+        installation_id: The installation.
+        endpoint: What would be changed.
+        result: The differences, with everything that blocks them.
+        checks: What the host is fit for; the id does not follow them.
+
+    Returns:
+        The plan.
+    """
+    changes = [asdict(change) for change in result.changes]
+    content = (installation_id, endpoint, changes, result.blockers, result.notes)
+    digest = hashlib.sha256(json.dumps(content, sort_keys=True).encode()).hexdigest()
+    return InstallationPlan(
+        plan_id=digest[:PLAN_ID_LENGTH],
+        installation_id=installation_id,
+        endpoint=endpoint,
+        changes=result.changes,
+        blockers=result.blockers,
+        notes=result.notes,
+        checks=checks,
+    )
+
+
+def require_approved(plan: InstallationPlan, plan_id: str, command: str) -> None:
+    """Refuse to go on unless a plan is the one that was approved and nothing is against it.
+
+    Args:
+        plan: The plan, made again just now.
+        plan_id: The one that somebody approved.
+        command: The command that shows it.
+
+    Raises:
+        InstallationError: If it is another one, or something forbids it.
+    """
+    if plan.plan_id != plan_id:
+        msg = f"{plan_id} is not the plan any more: look at it again ({command} --plan)"
+        raise InstallationError(msg)
+    if plan.blockers:
+        raise InstallationError("; ".join(plan.blockers))
 
 
 def open_installer(user: str, secret: str) -> InstallerTools:
@@ -133,24 +188,8 @@ def plan_installation(tools: InstallerTools) -> InstallationPlan:
     wanted = list_wanted(target.node, target.storage)
     found = _list_found(wanted, tools, step.choice)
     result = compare(wanted, found, installation.installation_id)
-    blockers += result.blockers
-    content = (
-        installation.installation_id,
-        host.endpoint,
-        [asdict(change) for change in result.changes],
-        blockers,
-        result.notes,
-    )
-    digest = hashlib.sha256(json.dumps(content, sort_keys=True).encode()).hexdigest()
-    return InstallationPlan(
-        plan_id=digest[:PLAN_ID_LENGTH],
-        installation_id=installation.installation_id,
-        endpoint=host.endpoint,
-        changes=result.changes,
-        blockers=tuple(blockers),
-        notes=result.notes,
-        checks=checks,
-    )
+    result = replace(result, blockers=(*blockers, *result.blockers))
+    return make_plan(installation.installation_id, host.endpoint, result, checks)
 
 
 def apply_installation(plan_id: str, tools: InstallerTools) -> InstallationPlan:
@@ -171,11 +210,7 @@ def apply_installation(plan_id: str, tools: InstallerTools) -> InstallationPlan:
     """
     with RunRegistry(runs_dir()).writing():
         plan = plan_installation(tools)
-        if plan.plan_id != plan_id:
-            msg = f"{plan_id} is not the plan any more: look at it again (adlab install --plan)"
-            raise InstallationError(msg)
-        if plan.blockers:
-            raise InstallationError("; ".join(plan.blockers))
+        require_approved(plan, plan_id, "adlab install")
         for change in plan.changes:
             if change.action is not Action.BY_HAND:
                 _apply(change, tools)

@@ -25,6 +25,13 @@ from adlab.service.configuration import (
 from adlab.service.deployments import DeployedRun, deploy_run, reset_run, resume_run
 from adlab.service.destructions import DestroyedRun, destroy_run
 from adlab.service.environment import check_environment, environment_ready
+from adlab.service.gateway import (
+    GatewayTools,
+    apply_gateway,
+    open_gateway,
+    plan_gateway,
+    restore_gateway,
+)
 from adlab.service.identities import IdentitiesResult, write_identities
 from adlab.service.installer import (
     InstallationPlan,
@@ -62,6 +69,7 @@ __all__ = [
     "DestroyedRun",
     "Fit",
     "GateResult",
+    "GatewayTools",
     "Handover",
     "IdentitiesResult",
     "InstallationAnswers",
@@ -76,6 +84,7 @@ __all__ = [
     "Step",
     "StudentAccess",
     "StudentAccount",
+    "apply_gateway",
     "apply_installation",
     "check_environment",
     "check_fit",
@@ -95,13 +104,16 @@ __all__ = [
     "list_families",
     "list_run_logs",
     "next_run",
+    "open_gateway",
     "open_installer",
+    "plan_gateway",
     "plan_installation",
     "plan_run",
     "propose_installation",
     "read_run_log",
     "require_replaceable",
     "reset_run",
+    "restore_gateway",
     "resume_run",
     "revoke_access",
     "save_configuration",

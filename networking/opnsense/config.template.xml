@@ -1,7 +1,7 @@
 <?xml version="1.0"?>
 <!-- A new gateway's first configuration (plan day 51), filled in by build_media.py. It starts closed:
      the lab gets no rule, no NAT, no DNS and no DHCP, and only the WAN can reach the web UI and SSH.
-     wireguard.php, policy.php and api-access.php add the rest. Based on the configuration inside the
+     `adlab gateway` and api-access.php add the rest. Based on the configuration inside the
      OPNsense 26.1.6 image; OPNsense completes what is missing at its first boot. -->
 <opnsense>
   <theme>opnsense</theme>

@@ -81,3 +81,9 @@ from a CD at the first boot ([how](../../networking/opnsense/README.md#a-new-gat
 - (−) If the importer is missed, the image's own configuration comes up. The network cards are
   therefore unplugged until `first_boot.py` has seen the import succeed.
 - (−) VM 201 stays as it was made on day 8 and is not in this state.
+
+## Update — 2026-12-29 (plan day 52)
+
+`adlab gateway` replaces `wireguard.php` and `policy.php`
+([ADR-0036](./0036-the-gateways-policy-is-a-transaction.md)). The base still changes over SSH, as root and
+through OPNsense's own models, but the policy lives in Python and one program carries it out.

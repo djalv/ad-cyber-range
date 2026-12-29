@@ -5,7 +5,7 @@
 | Gate | G2, containment: G2a (routes), G2c (egress, IPv4 and IPv6) and G2d (edge) for the lab side |
 | Result | **PASS**: 5 of 5 positive tests passed, 25 of 25 negative tests blocked, 0 packets leaked |
 | When | 2026-11-28, 15:40–15:44 UTC (pf counters zeroed at 15:40:11) |
-| Gateway | OPNsense 26.1.6_2, VM 201, policy from [`policy.php`](../../networking/opnsense/policy.php) |
+| Gateway | OPNsense 26.1.6_2, VM 201, policy from `policy.php` |
 | Policy | [policy.reference.md](../../networking/opnsense/policy.reference.md#as-implemented-plan-day-9) |
 | Run by | The maintainer's coding agent, with the maintainer's approval of every change |
 

@@ -12,7 +12,7 @@ plan day 10; the rules are in [the policy](../opnsense/policy.reference.md#the-t
 | Instance | `adlab` on OPNsense (device `wg0`), UDP **51820** on the WAN address 192.168.1.241 |
 | Tunnel | 10.220.0.0/24, the gateway at 10.220.0.1 |
 | Who may connect | The home LAN: one WAN rule passes UDP 51820 from the WAN subnet, `reply-to` disabled |
-| Gateway key | Generated on the gateway by [`wireguard.php`](../opnsense/wireguard.php); the private key stays in its `config.xml` |
+| Gateway key | Generated on the gateway by [`adlab gateway`](../opnsense/README.md#the-policy-and-the-tunnel-day-52); the private key stays in its `config.xml` |
 | Preshared keys | None yet |
 
 | Peer | Tunnel address | Key generated on | May reach |
@@ -25,13 +25,12 @@ allowed IPs, so the student cannot claim the admin address (tested on day 10).
 
 ## Keys
 
-Each side generates its own key pair, and only public keys travel. The gateway prints its public
-key when `wireguard.php` runs (`wg show wg0 public-key` later); the peers' public keys are the
-script's arguments. Private keys are never typed, copied, displayed or committed.
+Each side generates its own key pair, and only public keys travel. `wg show wg0 public-key` prints the
+gateway's. Private keys are never typed, copied, displayed or committed.
 
-To replace a peer's key (the student key on day 12, or a suspected leak), generate the new pair
-on the client and run `wireguard.php` again with the new public key. The old key stops working
-when the configuration is applied.
+To replace a peer's key after a suspected leak, generate the new pair on the client. The controller's goes
+in with `adlab gateway --controller-key KEY`, the student's with `adlab vpn export RUN_ID --public-key KEY`. The
+old key stops working at once. On a new gateway the student's peer is disabled, with a key nobody holds.
 
 ## The controller's tunnel
 

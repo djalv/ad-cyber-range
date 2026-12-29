@@ -2,8 +2,8 @@
 /* AD Cyber Range, plan day 38: the engine's API user, who can open and close the two ways into the
  * lab and nothing else (ADR-0029).
  *
- * Run as root on the gateway, after wireguard.php and policy.php, with StudentController.php in the
- * same directory. The key and the secret go to
+ * Run as root on the gateway, after `adlab gateway`, with StudentController.php in the same directory.
+ * The key and the secret go to
  * standard output, one per line, and must be piped into the controller's secret store; the script
  * refuses to print them on a terminal. README.md has the whole command. Running it again replaces
  * the key: the old one stops working at once. */

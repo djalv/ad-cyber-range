@@ -34,10 +34,22 @@ class Kind(StrEnum):
     STORAGE = "storage"
     BRIDGE = "bridge"
     GRANT = "grant"
+    # On the gateway (ADR-0036).
+    SETTING = "setting"
+    INTERFACE = "interface"
+    VLAN = "vlan"
+    PEER = "peer"
+    INSTANCE = "instance"
+    ALIAS = "alias"
+    GROUP = "group"
+    RULE = "rule"
+    FILTER = "filter"  # what pf has loaded
 
 
-MARKED = frozenset({Kind.POOL, Kind.USER, Kind.TOKEN})  # the ones Proxmox keeps a comment for
-FIXED = frozenset({Kind.STORAGE, Kind.BRIDGE})  # other things may be using them as they are
+# The ones Proxmox and OPNsense keep a comment for.
+MARKED = frozenset({Kind.POOL, Kind.USER, Kind.TOKEN, Kind.VLAN, Kind.ALIAS, Kind.GROUP, Kind.RULE})
+# Other things may be using them as they are.
+FIXED = frozenset({Kind.STORAGE, Kind.BRIDGE, Kind.INTERFACE, Kind.VLAN})
 
 
 class Action(StrEnum):
@@ -46,22 +58,25 @@ class Action(StrEnum):
     CREATE = "create"
     CHANGE = "change"
     ADOPT = "adopt"  # it is as it should be, and gets the installation's mark
+    REMOVE = "remove"  # it has the installation's mark, and is not needed any more
     BY_HAND = "by hand"
 
 
 @dataclass(frozen=True)
 class Item:
-    """One object of the provider.
+    """One object of the provider or of the gateway.
 
     Attributes:
         values: Its settings, as far as the installation cares.
         comment: Where the installation's mark goes; empty for what has no comment.
+        ref: What the gateway calls it, if its name is not enough.
     """
 
     kind: Kind
     name: str
     values: Mapping[str, str]
     comment: str = ""
+    ref: str = ""
 
 
 @dataclass(frozen=True)
@@ -160,7 +175,7 @@ def compare(wanted: Iterable[Item], found: Iterable[Item], installation_id: str)
         if blocker:
             blockers.append(blocker)
         elif action := _choose_action(item, old, installation_id):
-            changes.append(Change(action, _mark(item, old, installation_id), old))
+            changes.append(Change(action, mark_item(item, old, installation_id), old))
     notes = tuple(
         f"{item.name} is not part of the installation; remove it by hand if nobody needs it"
         for key, item in existing.items()
@@ -183,6 +198,25 @@ def make_grant(role: str, path: str, user: str, holders: Iterable[str]) -> Item:
     """
     values = {"path": path, "role": role, "user": user, "holders": ",".join(sorted(holders))}
     return Item(Kind.GRANT, f"{role} on {path} for {user}", values)
+
+
+def mark_item(item: Item, old: Item | None, installation_id: str) -> Item:
+    """Give an item the installation's mark, next to the comment it already has.
+
+    Args:
+        item: The item, as the installation wants it.
+        old: What exists by its name, if anything does.
+        installation_id: The installation.
+
+    Returns:
+        The item, or the same one if there is nowhere to put a mark.
+    """
+    if item.kind not in MARKED:
+        return item
+    comment = old.comment if old else item.comment
+    mark = f"[adlab:{installation_id}]"
+    marked = comment if mark in comment else f"{comment} {mark}".strip()
+    return replace(item, comment=marked)
 
 
 def _role(name: str, privileges: Iterable[str]) -> Item:
@@ -232,12 +266,3 @@ def _differs(item: Item, old: Item) -> bool:
 
 def _split(holders: str) -> set[str]:
     return set(holders.split(","))
-
-
-def _mark(item: Item, old: Item | None, installation_id: str) -> Item:
-    if item.kind not in MARKED:
-        return item
-    comment = old.comment if old else item.comment
-    mark = f"[adlab:{installation_id}]"
-    marked = comment if mark in comment else f"{comment} {mark}".strip()
-    return replace(item, comment=marked)
