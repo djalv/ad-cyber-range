@@ -1,0 +1,144 @@
+---
+# AD-03 Echo — variant `default`: the exercise condition (ADR-0025: the condition is public and lives
+# only in this role; the per-run secret never enters the repository). The README states it at a high
+# level; this file carries it and the reasons behind its details.
+#
+# THE CONDITION
+#   A second local administrator on both servers, `support`, left by the outside contractor who
+#   installed them years apart from one setup sheet:
+#     - a local account of files01 and of ledger01 (two identities, each with its own SID), member of
+#       each server's Administrators; Windows LAPS manages only the built-in Administrator, so this
+#       account's password is never rotated (study text, Chapter 8, review question 5);
+#     - one password for the two accounts: a person wrote it on the sheet, so it is drawn per run
+#       from a small human-pattern space (a word, a year, a symbol) that the student can guess
+#       within the window; control of one server then yields the hash that opens the other
+#       (Chapters 3.4, 7.3);
+#     - LocalAccountTokenFilterPolicy = 1 on both servers: the contractor's remote tool needed a
+#       local account to administer through the network, and the UAC remote restriction that would
+#       have kept the shared credential useless over the network is lifted (Chapter 6.3).
+#   The two servers' computer objects carry the description an inventory reads: installed by the
+#   contractor from its sheet, local account `support` kept for remote maintenance. It is the lead
+#   for an assessor who starts with a plain domain account, the "documentation that states how the
+#   passwords were assigned" of Section 3.5.
+#
+# WHY A COMPANY ENDS UP HERE
+#   Each machine was set up by a different person. The two servers came from the same small IT
+#   contractor, each time with its setup sheet; the workstation came later, from the firm's own help
+#   desk, by its current procedure and without the account. The contractor left, nobody manages
+#   the account, and the sheet stayed in the office.
+#
+# WHAT IT LEAVES ALONE
+#   - every department reads its own document (G4)
+#   - each technician administers the computers they look after (G4)
+#   - Windows LAPS manages the built-in Administrator of every member (G5)
+#   - Domain Admins in every member's Administrators, and WinRM: the platform administers with them
+#     (ADR-0031)
+#   - the printer's two accounts, which are the distractor (G5)
+#   - the workstation ws01, which has no such account
+#
+# THE FIX is the `hardened` variant: the accounts do not exist and the remote restriction stands.
+#
+# THE PER-RUN SECRET
+#   The password is chosen once, on the first application, and recorded for the instructor in
+#   adlab_run_dir/secrets/ad-03-secrets.yml on the controller (owner-only). Reruns read it back and
+#   never change it. It is independent of the public seed and is never logged (no_log on every task
+#   that touches it). `run.sh` deletes secrets/ when the run is destroyed.
+
+# ─────────────────────────────────────────────────────────────────────────────────────────────
+# The per-run secret: drawn once for the run, kept on the controller, read back by every member.
+# ─────────────────────────────────────────────────────────────────────────────────────────────
+- name: Look for the variant's per-run secret on the controller
+  ansible.builtin.stat:
+    path: "{{ scenario_ad03_secrets_file }}"
+  delegate_to: localhost
+  become: false
+  run_once: true
+  register: scenario_ad03_secrets
+
+- name: Choose the support account's password for this run
+  ansible.builtin.set_fact:
+    scenario_ad03_support_password: >-
+      {{ scenario_ad03_password_words | random }}{{ ('%Y' | strftime | int)
+         - (scenario_ad03_password_year_span | random) }}{{ scenario_ad03_password_suffixes | random }}
+  when: not scenario_ad03_secrets.stat.exists
+  no_log: true
+  run_once: true # one draw and one record for the run, whatever the number of members
+
+- name: Record the run's secret for the instructor, owner-only on the controller
+  ansible.builtin.copy:
+    dest: "{{ scenario_ad03_secrets_file }}"
+    content: |
+      # AD-03 default variant: the support account's password for THIS run. Owner-only, the
+      # instructor's record; `run.sh` deletes secrets/ with the run.
+      adlab_ad03_support_password: {{ scenario_ad03_support_password | to_json }}
+    mode: '0600'
+  delegate_to: localhost
+  become: false
+  when: not scenario_ad03_secrets.stat.exists
+  no_log: true
+  run_once: true
+
+# One file, read by each member from the controller: the three members agree on the value.
+- name: Read the run's secret back on every member
+  ansible.builtin.set_fact:
+    scenario_ad03_support_password: "{{ (lookup('ansible.builtin.file', scenario_ad03_secrets_file) | ansible.builtin.from_yaml).adlab_ad03_support_password }}"
+  no_log: true
+
+# ─────────────────────────────────────────────────────────────────────────────────────────────
+# The directory: what the servers' objects say about their installation.
+# ─────────────────────────────────────────────────────────────────────────────────────────────
+- name: The servers' objects say who installed them and what the sheet left
+  ansible.windows.win_powershell:
+    error_action: stop
+    parameters:
+      Computer: "{{ item }}$"
+      Description: "{{ scenario_ad03_computer_description }}"
+    script: |
+      param([string]$Computer, [string]$Description)
+      $Ansible.Changed = $false
+      $current = (Get-ADComputer -Identity $Computer -Properties description).description
+      if ($current -ne $Description) {
+          $null = Set-ADComputer -Identity $Computer -Description $Description
+          $Ansible.Changed = $true
+      }
+  loop: "{{ groups['file_server'] + groups['ledger_server'] }}"
+  loop_control:
+    label: "{{ item }}"
+  delegate_to: "{{ groups['dc'][0] }}"
+  run_once: true
+  tags: directory
+
+# ─────────────────────────────────────────────────────────────────────────────────────────────
+# The servers: the account, and the remote restriction lifted for it.
+# ─────────────────────────────────────────────────────────────────────────────────────────────
+# groups_action is add, never replace: Domain Admins and the help desk's group stay (ADR-0031).
+# The password is set at creation only; a rerun never resets it.
+- name: The contractor's support account, a local administrator of the two servers
+  ansible.windows.win_user:
+    name: "{{ scenario_ad03_support_account }}"
+    fullname: "{{ scenario_ad03_support_fullname }}"
+    description: "{{ scenario_ad03_support_description }}"
+    password: "{{ scenario_ad03_support_password }}"
+    update_password: on_create
+    password_never_expires: true # nobody manages the account (study text, 11.2)
+    user_cannot_change_password: true
+    account_disabled: false
+    groups: [Administrators, Users]
+    groups_action: add
+  when: inventory_hostname not in groups['workstation']
+  no_log: true
+
+- name: The remote restriction lifted for local accounts, as the contractor's tool needed
+  ansible.windows.win_regedit:
+    path: "{{ scenario_ad03_system_key }}"
+    name: "{{ scenario_ad03_remote_restriction }}"
+    data: 1
+    type: dword
+  when: inventory_hostname not in groups['workstation']
+
+- name: AD-03 default variant applied
+  ansible.builtin.debug:
+    msg: >-
+      AD-03 default: the support account {{ scenario_ad03_support_account }} administers the two servers with
+      one password between them, and the remote restriction is lifted there. The run's secret is in
+      {{ scenario_ad03_secrets_file }} on the controller, owner-only.

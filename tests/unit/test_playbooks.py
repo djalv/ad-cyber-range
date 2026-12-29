@@ -99,3 +99,32 @@ def test_delegated_loop_never_logs_on_with_its_item():
     assert delegated
     loops = [task for task in delegated if "loop" in task]
     assert [task["name"] for task in loops if logs_on_with_its_item(task)] == []
+
+
+def role_defaults(task_file):
+    """The defaults of the role a task file belongs to; a playbook's tasks have none."""
+    defaults = task_file.parent.parent / "defaults" / "main.yml"
+    return yaml.safe_load(defaults.read_text(encoding="utf-8")) if defaults.exists() else {}
+
+
+def test_win_regedit_paths_name_a_registry_root():
+    # Only Windows refuses `HKLM\SOFTWARE...`: YAML, lint and these tests on Linux accept it, and
+    # the phase fails half an hour into a deployment.
+    roots = re.compile(r"^HK(LM|CU|U|CC):\\")
+    files = [*PLAYBOOKS.glob("*.yml"), *ROLES.glob("*/tasks/*.yml")]
+    paths = []
+
+    for path in files:
+        defaults = role_defaults(path)
+        for task in tasks_in(yaml.safe_load(path.read_text(encoding="utf-8"))):
+            module = task.get("ansible.windows.win_regedit")
+            if not isinstance(module, dict):
+                continue
+            value = str(module.get("path", ""))
+            variable = re.fullmatch(r"\{\{\s*(\w+)\s*\}\}", value)
+            paths.append((path, defaults.get(variable.group(1)) if variable else value))
+
+    # The repository writes registry values; an empty scan would prove nothing.
+    assert len(paths) >= 3
+    bad = [(path, value) for path, value in paths if not roots.match(str(value))]
+    assert bad == []

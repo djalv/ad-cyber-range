@@ -65,9 +65,9 @@ phases:
   - target_artifact
   - scenario_ad03
 
-# The variants a run may select, with -e adlab_variant=<variant>. hardened is the default. The other
-# one, `default`, joins this list when its tasks are written (roles/scenario_ad03/README.md).
+# The variants a run may select, with -e adlab_variant=<variant>. hardened is the default.
 variants:
   - hardened     # the baseline stands, and the help desk can do its work
+  - default      # the condition the briefing asks the student to assess
 
 # The engagement contract (ADR-0021) lives next to this file, in engagement.yaml.

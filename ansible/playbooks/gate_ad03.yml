@@ -134,15 +134,24 @@
   hosts: windows:!dc
   gather_facts: false
   ignore_unreachable: true
-  vars_files: [../roles/local_administration/defaults/main.yml]
+  vars_files: [../roles/local_administration/defaults/main.yml, ../roles/scenario_ad03/defaults/main.yml]
   vars:
     gate_ad03_scope: "{{ local_administration_scopes | selectattr('hosts', 'contains', inventory_hostname) | first }}"
     # What each variant leaves in a member's Administrators besides the built-in account. A variant
     # that is not here has not said what it leaves, and its checks stay unanswered.
+    gate_ad03_baseline_administrators:
+      - "{{ local_administration_netbios }}\\Domain Admins"
+      - "{{ local_administration_netbios }}\\{{ gate_ad03_scope.group }}"
+    # The default variant adds a local account on the servers only; the workstation has none. A
+    # local account is written with its computer's name; the separator is a plain value so that no
+    # template has to escape a backslash.
+    gate_ad03_separator: "\\"
     gate_ad03_administrators:
-      hardened:
-        - "{{ local_administration_netbios }}\\Domain Admins"
-        - "{{ local_administration_netbios }}\\{{ gate_ad03_scope.group }}"
+      hardened: "{{ gate_ad03_baseline_administrators }}"
+      default: >-
+        {{ gate_ad03_baseline_administrators
+           + ([inventory_hostname | upper ~ gate_ad03_separator ~ scenario_ad03_support_account]
+              if inventory_hostname not in groups['workstation'] else []) }}
   tasks:
     - name: Log on with the administrative account of the technician who looks after it
       ansible.windows.win_powershell:
@@ -207,6 +216,38 @@
       delegate_to: "{{ groups['dc'][0] }}"
       when: adlab_variant in gate_ad03_administrators
 
+    # The condition of the default variant, asked in both variants: present on the servers it
+    # belongs to, absent everywhere in hardened. Without this check nothing would notice a run that
+    # opened without the exercise. What a passing line says is nothing the exercise asks (ADR-0030).
+    - name: Look for what the variant leaves
+      ansible.windows.win_powershell:
+        depth: 4 # gate, check, answer
+        parameters:
+          Member: "{{ inventory_hostname }}"
+          Account: "{{ scenario_ad03_support_account }}"
+          Expected: "{{ adlab_variant == 'default' and inventory_hostname not in groups['workstation'] }}"
+        script: |
+          param([string]$Member, [string]$Account, [bool]$Expected)
+          $Ansible.Changed = $false
+          $user = Get-LocalUser -Name $Account -ErrorAction SilentlyContinue
+          $administrators = @(Get-LocalGroupMember -SID S-1-5-32-544 -ErrorAction Stop).SID.Value
+          $administrator = [bool]$user -and [bool]$user.Enabled -and $administrators -contains $user.SID.Value
+          $key = 'HKLM:\Software\Microsoft\Windows\CurrentVersion\Policies\System'
+          $policy = Get-ItemProperty $key -ErrorAction SilentlyContinue
+          $lifted = [int]$policy.LocalAccountTokenFilterPolicy -eq 1
+          $problems = @()
+          if ($Expected -and -not $administrator) { $problems += "$Account is missing, disabled or not an administrator" }
+          if ($Expected -and -not $lifted) { $problems += 'the network restriction on local accounts stands' }
+          if (-not $Expected -and $administrator) { $problems += "$Account administers this member" }
+          if (-not $Expected -and $lifted) { $problems += 'the network restriction on local accounts is lifted' }
+          $passed = -not $problems
+          @{ curriculum = @{ "target-$Member" = @{
+                      passed = $passed
+                      evidence = if ($problems) { $problems -join '; ' } else { 'as the variant leaves it' }
+                  } } }
+      register: gate_ad03_target
+      failed_when: false
+
 - name: Write the answers down
   hosts: localhost
   connection: local
@@ -215,7 +256,8 @@
     gate_ad03_unknown: { passed: null, evidence: nobody answered }
     gate_ad03_servers: "{{ groups['file_server'] + groups['ledger_server'] }}"
     gate_ad03_members: "{{ groups['windows'] | difference(groups['dc']) }}"
-    gate_ad03_parts: [gate_ad03_document, gate_ad03_audience, gate_ad03_artifact, gate_ad03_printer, gate_ad03_technician, gate_ad03_local, gate_ad03_laps]
+    gate_ad03_parts: [gate_ad03_document, gate_ad03_audience, gate_ad03_artifact, gate_ad03_printer, gate_ad03_technician, gate_ad03_local,
+                      gate_ad03_laps, gate_ad03_target]
   tasks:
     - name: Write gate-scenario.json
       ansible.builtin.copy:
@@ -223,7 +265,7 @@
           {% set answers = {'services': {}, 'curriculum': {}} %}
           {% for host in gate_ad03_members %}
           {% set services = ['help-desk'] + (['document'] if host in gate_ad03_servers else []) %}
-          {% set curriculum = ['administrators', 'managed-password']
+          {% set curriculum = ['administrators', 'managed-password', 'target']
              + (['audience', 'artifact', 'distractors'] if host in gate_ad03_servers else []) %}
           {% for check in services %}{% set _ = answers.services.update({check ~ '-' ~ host: gate_ad03_unknown}) %}{% endfor %}
           {% for check in curriculum %}{% set _ = answers.curriculum.update({check ~ '-' ~ host: gate_ad03_unknown}) %}{% endfor %}
