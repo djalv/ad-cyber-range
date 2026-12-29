@@ -240,11 +240,11 @@ def test_clean_host_gets_everything(clean, tools):
     assert {change.action for change in plan.changes} == {Action.CREATE}
     assert Counter(change.wanted.kind for change in plan.changes) == {
         Kind.POOL: 1,
-        Kind.ROLE: 5,
+        Kind.ROLE: 4,
         Kind.USER: 2,
         Kind.TOKEN: 2,
         Kind.STORAGE: 1,
-        Kind.GRANT: 15,
+        Kind.GRANT: 10,
     }
     assert plan.blockers == ()
 
@@ -257,16 +257,11 @@ def test_existing_installation_is_adopted_and_each_difference_is_named(adopted, 
     assert [(c.action.value, c.wanted.kind.value, c.wanted.name) for c in plan.changes] == [
         ("adopt", "pool", "adlab"),
         ("create", "role", "AdlabNodeAudit"),
-        ("create", "role", "AdlabDiskAudit"),
         ("adopt", "user", "adlab@pve"),
         ("adopt", "user", "packer@pve"),
         ("adopt", "token", "adlab@pve!terraform"),
         ("adopt", "token", "packer@pve!packer"),
         ("create", "grant", "AdlabNodeAudit on /nodes/pve01 for adlab@pve"),
-        *(
-            ("create", "grant", f"AdlabDiskAudit on /vms/{vm} for adlab@pve")
-            for vm in range(1001, 1006)
-        ),
     ]
     assert plan.notes == ()
 
@@ -721,5 +716,5 @@ def test_guide_lists_every_role_and_path():
     for item in list_wanted("pve01", "local-lvm"):
         if item.kind is Kind.ROLE:
             assert item.name in guide
-        if item.kind is Kind.GRANT and item.values["role"] != "AdlabDiskAudit":
+        if item.kind is Kind.GRANT:
             assert item.values["path"] in guide

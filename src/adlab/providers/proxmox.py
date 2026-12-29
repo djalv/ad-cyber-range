@@ -7,13 +7,14 @@ import re
 from typing import TYPE_CHECKING
 
 from adlab.engine.ownership import build_run_tag
-from adlab.engine.ports import Bridge, Inventory, InventoryItem, VmFacts
+from adlab.engine.ports import Bridge, InventoryItem, VmFacts
 from adlab.errors import ProviderError
 from adlab.providers.proxmox_api import ProxmoxApi
 from adlab.providers.terraform import Terraform
 
 if TYPE_CHECKING:
     from collections.abc import Collection, Sequence
+    from datetime import datetime
     from pathlib import Path
 
     from adlab.engine.compiler import CompiledVm
@@ -59,18 +60,18 @@ class ProxmoxProvisioner(Terraform):
         # The token is user@realm!name=secret; an error may quote it whole or only its secret.
         return cls(stack, ProxmoxApi(endpoint, token), (token, token.rpartition("=")[2]))
 
-    def take_inventory(self, vms: Collection[str]) -> Inventory:
-        """List the VMs that exist and the disks whose VM is gone.
+    def take_inventory(self, vms: Collection[str]) -> tuple[InventoryItem, ...]:
+        """List the VMs that exist.
 
         Proxmox leaves out of its lists, without an error, what the token has no rights on. The
-        rights come from the pool, and neither a disk without a VM nor a VM outside the pool is in
-        it, so for the given VMs the ids and the rights are asked for one by one.
+        rights come from the pool, and a VM outside it is not listed, so the ids of the given VMs
+        are asked for one by one.
 
         Args:
             vms: References to look at closely, such as a run's own.
 
         Returns:
-            The inventory; a VM's disks are not listed, because they go with it.
+            The VMs.
 
         Raises:
             ProviderError: If the API cannot be reached or refuses.
@@ -78,14 +79,27 @@ class ProxmoxProvisioner(Terraform):
         seen = {vm.id: _parse_tags(vm.tags) for vm in self._api.list_vms()}
         gone = [ref for ref in vms if ref not in seen]
         hidden = [ref for ref in gone if not self._api.is_vm_id_free(_parse_vm_id(ref))]
-        disks = ((disk.volid, f"qemu/{disk.vmid}") for disk in self._api.list_disks())
-        items = (
+        return (
             *(InventoryItem(ref, ref, tags) for ref, tags in seen.items()),
             *(InventoryItem(ref, ref, frozenset()) for ref in hidden),
-            *(InventoryItem(ref, vm, frozenset()) for ref, vm in disks if vm not in seen),
         )
-        unseen = (ref for ref in gone if not self._api.can_see_disks(_parse_vm_id(ref)))
-        return Inventory(items, tuple(unseen))
+
+    def list_unseen_disks(self, vms: Collection[str], since: datetime) -> tuple[str, ...]:
+        """List the VMs whose disks may have stayed behind.
+
+        Args:
+            vms: References of VMs that are gone.
+            since: When their run began; the ids are used again, so what came before says nothing.
+
+        Returns:
+            Those that Proxmox does not say it deleted together with their disks.
+
+        Raises:
+            ProviderError: If the API cannot be reached or refuses.
+        """
+        return tuple(
+            ref for ref in vms if not self._api.says_disks_are_gone(_parse_vm_id(ref), since)
+        )
 
     def list_tagged_vms(self, run_id: str) -> tuple[VmFacts, ...]:
         """Describe every VM that carries a run's tag.

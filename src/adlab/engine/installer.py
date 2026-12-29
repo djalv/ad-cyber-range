@@ -21,7 +21,6 @@ ENGINE_USER, ENGINE_TOKEN = "adlab@pve", "adlab@pve!terraform"
 BUILDER_USER, BUILDER_TOKEN = "packer@pve", "packer@pve!packer"
 USERS = (ENGINE_USER, BUILDER_USER)
 BUILD_STORAGE = "adlab-build"
-RUN_VM_IDS = range(1001, 1006)  # docs/network-plan.md: the ids of a run's own VMs
 MARK = re.compile(r"\[adlab:(?P<owner>[a-z0-9-]+)\]")
 
 
@@ -117,7 +116,6 @@ def list_wanted(node: str, storage: str) -> tuple[Item, ...]:
         _role("AdlabPacker", POOL_RIGHTS | {"VM.Console"}),
         _role("AdlabIsoUser", {"Datastore.Audit", "Datastore.AllocateTemplate"}),
         _role("AdlabNodeAudit", {"Sys.Audit"}),
-        _role("AdlabDiskAudit", {"VM.Config.Disk"}),
         _user(ENGINE_USER, "Terraform automation"),
         _user(BUILDER_USER, "Packer template builds"),
         _token(ENGINE_TOKEN, "PROXMOX_VE_API_TOKEN"),
@@ -132,7 +130,6 @@ def list_wanted(node: str, storage: str) -> tuple[Item, ...]:
         _grant("PVEDatastoreUser", f"/storage/{storage}", ENGINE_TOKEN),
         _grant("PVESDNUser", BRIDGE_PATH, ENGINE_TOKEN),
         _grant("AdlabNodeAudit", f"/nodes/{node}", ENGINE_TOKEN),
-        *(_grant("AdlabDiskAudit", f"/vms/{vm_id}", ENGINE_TOKEN) for vm_id in RUN_VM_IDS),
         _grant("AdlabPacker", POOL_PATH, BUILDER_TOKEN),
         _grant("PVEDatastoreUser", f"/storage/{storage}", BUILDER_TOKEN),
         _grant("AdlabIsoUser", "/storage/local", BUILDER_TOKEN),

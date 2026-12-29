@@ -364,7 +364,7 @@ def destroy(run_id: str = typer.Argument(..., help="Run id.")) -> None:
         return
     console.print(
         f"{run_id}: [bold]DESTROYED[/], no VM of it is left\n"
-        f"[yellow]not checked:[/] the API token may not list left-over disks of "
+        f"[yellow]to check:[/] Proxmox does not say that it deleted the disks of "
         f"{', '.join(run.unseen_disks)} (docs/guides/proxmox-automation-account.md)"
     )
 

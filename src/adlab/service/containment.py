@@ -110,7 +110,7 @@ def destroy_own_vms(run_id: str, state_dir: Path, provisioner: Provisioner, log:
     """
     provisioner.plan_destruction(state_dir, log)
     held = provisioner.list_vms(state_dir)
-    foreign = find_foreign(held, provisioner.take_inventory(held).items, run_id)
+    foreign = find_foreign(held, provisioner.take_inventory(held), run_id)
     if foreign:
         msg = f"{', '.join(foreign)} in its state: not this run's any more, nothing touched"
         raise ProviderError(msg)

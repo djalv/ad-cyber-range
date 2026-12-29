@@ -32,7 +32,7 @@ class DestroyedRun:
     """What a destruction proved.
 
     Attributes:
-        unseen_disks: References of the VMs whose left-over disks, if any, the engine may not list.
+        unseen_disks: References of the VMs whose disks the provider does not say it deleted.
     """
 
     run_id: str
@@ -71,7 +71,7 @@ def destroy_run(
             _enter_destroying(record, writer)
             unseen = _remove_resources(record, writer, run_dir, backend, on_step)
         _delete_secrets(run_dir)
-        detail = f"left-over disks of {', '.join(unseen)} not checked" if unseen else ""
+        detail = f"deletion of the disks of {', '.join(unseen)} not confirmed" if unseen else ""
         writer.transition(run_id, RunState.DESTROYED, detail)
         return DestroyedRun(run_id, unseen)
 
@@ -105,19 +105,19 @@ def _remove_resources(
             remove_probes(run_id, run_dir, provisioner, log)
             destroy_own_vms(run_id, run_dir, provisioner, log)
             defined = provisioner.list_defined_vms(run_dir)
-            inventory = provisioner.take_inventory(defined)
-            leftovers = find_leftovers(defined, inventory.items, run_id)
+            leftovers = find_leftovers(defined, provisioner.take_inventory(defined), run_id)
             writer.record_resources(run_id, leftovers)
             if leftovers:
                 msg = f"left behind: {', '.join(leftovers)}; check and remove them by hand"
                 raise ProviderError(msg)
+            unseen = provisioner.list_unseen_disks(defined, record.history[0].at)
         provisioner.discard_state(run_dir)
     except (AdlabError, OSError, KeyboardInterrupt) as exc:
         detail = steps.describe_failure(exc)
         writer.transition(run_id, RunState.FAILED, detail)
         msg = f"{detail}\nread why: {steps.log_command}\nthen run again: adlab destroy {run_id}"
         raise DestructionError(msg) from exc
-    return inventory.unseen_disks
+    return unseen
 
 
 def _delete_secrets(run_dir: Path) -> None:

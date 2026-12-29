@@ -44,19 +44,6 @@ class InventoryItem:
 
 
 @dataclass(frozen=True)
-class Inventory:
-    """What exists at the provider, and what the engine is not allowed to see there.
-
-    Attributes:
-        unseen_disks: References of the VMs that are gone and whose left-over disks, if there are
-            any, the provider would not list.
-    """
-
-    items: tuple[InventoryItem, ...]
-    unseen_disks: tuple[str, ...] = ()
-
-
-@dataclass(frozen=True)
 class Pin:
     """A tool's version: the one the repository asks for and the one in use.
 
@@ -347,8 +334,11 @@ class Provisioner(Protocol):
     def list_defined_vms(self, run_dir: Path) -> tuple[str, ...]:
         """List the VMs in the run's definition, created or not."""
 
-    def take_inventory(self, vms: Collection[str]) -> Inventory:
-        """List what exists: every VM, whatever took the ids of ``vms``, and VM-less disks."""
+    def take_inventory(self, vms: Collection[str]) -> tuple[InventoryItem, ...]:
+        """List what exists: every VM, and whatever took the ids of ``vms``."""
+
+    def list_unseen_disks(self, vms: Collection[str], since: datetime) -> tuple[str, ...]:
+        """List those of ``vms`` whose disks nothing since a moment says are deleted."""
 
     def list_tagged_vms(self, run_id: str) -> tuple[VmFacts, ...]:
         """Describe every VM that carries a run's tag."""

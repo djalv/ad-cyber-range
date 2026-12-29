@@ -390,6 +390,10 @@ uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   follow.
 
 ### Fixed
+- `adlab destroy` says again whether the disks of a run are gone. It looked for them with a permission on
+  `/vms/<id>`, and Proxmox deletes that permission together with the VM, so from the second run on it could
+  not look. It now reads the result of each VM's destruction, which needs no permission; the role
+  `AdlabDiskAudit` is no longer part of `adlab install` (ADR-0027, update).
 - A deployment that failed in the blind or exam mode named the phase and the machines, which gives the
   family away. Now only the log does.
 - The gateway let the lab send packets to the parts of 10.29.0.0/16 that no segment uses, and those

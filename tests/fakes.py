@@ -8,7 +8,6 @@ from adlab.engine.ports import (
     Bridge,
     CheckAnswer,
     HostIdentity,
-    Inventory,
     InventoryItem,
     NodeMemory,
     Pin,
@@ -36,7 +35,7 @@ class FakeLab:
         self.probes = ()  # what the state of its containment probes holds
         self.open_addresses = set()  # what the lab reaches and should not
         self.others = []  # what else exists at the provider
-        self.unseen_disks = ()  # VMs whose left-over disks the engine may not list
+        self.unseen_disks = ()  # VMs whose disks the provider does not say it deleted
         self.owner = None  # the run its VMs are tagged with
         self.rebuilt = frozenset({"dc01", "app01", "ws01"})
         self.errors = {}  # the call -> the errors its next calls raise, in order
@@ -107,8 +106,11 @@ class FakeLab:
 
     def take_inventory(self, vms):  # noqa: ARG002
         tags = frozenset({"adlab", f"run-{self.owner}"})
-        items = (*(InventoryItem(vm, vm, tags) for vm in (*self.vms, *self.probes)), *self.others)
-        return Inventory(items, self.unseen_disks)
+        return (*(InventoryItem(vm, vm, tags) for vm in (*self.vms, *self.probes)), *self.others)
+
+    def list_unseen_disks(self, vms, since):  # noqa: ARG002
+        self.asked_since = since
+        return self.unseen_disks
 
     def list_tagged_vms(self, run_id):
         self._call("describe VMs")
