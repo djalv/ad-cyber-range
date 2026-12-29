@@ -13,51 +13,67 @@
   vars_files: [../roles/target_artifact/defaults/main.yml]
   vars:
     gate_ad03_org: "{{ lookup('ansible.builtin.file', adlab_run_dir ~ '/identities.json') | from_json }}"
+    # Ansible reads a delegated task's login with the workstation's variables, plus the server's name:
+    # the server's role has to be asked for, and a loop's item is not there.
+    gate_ad03_readers: "{{ target_artifact_documents[hostvars[inventory_hostname].adlab_role].readers }}"
     gate_ad03_department: >-
-      {{ gate_ad03_org.departments | selectattr('group', 'equalto', target_artifact_document.readers) | map(attribute='name') | first }}
-    gate_ad03_people:
-      - check: document
-        sam: >-
-          {{ gate_ad03_org.users | selectattr('department', 'equalto', gate_ad03_department) | map(attribute='sam') | first | default('nobody') }}
-      - check: audience
-        sam: >-
-          {{ gate_ad03_org.users | rejectattr('department', 'equalto', gate_ad03_department) | map(attribute='sam') | first | default('nobody') }}
+      {{ gate_ad03_org.departments | selectattr('group', 'equalto', gate_ad03_readers) | map(attribute='name') | first }}
+    gate_ad03_reader: >-
+      {{ gate_ad03_org.users | selectattr('department', 'equalto', gate_ad03_department) | map(attribute='sam') | first | default('nobody') }}
+    gate_ad03_outsider: >-
+      {{ gate_ad03_org.users | rejectattr('department', 'equalto', gate_ad03_department) | map(attribute='sam') | first | default('nobody') }}
+    gate_ad03_path: '\\{{ inventory_hostname }}.{{ adlab_domain }}\{{ target_artifact_share }}\{{ target_artifact_file }}'
+    gate_ad03_open: |
+      param([string]$Check, [string]$Server, [string]$Path)
+      $Ansible.Changed = $false
+      $rows = 0
+      try { $rows = @(Import-Csv $Path -ErrorAction Stop).Count } catch [UnauthorizedAccessException] { $rows = 0 }
+      if ($Check -eq 'document') {
+          @{ services = @{ "document-$Server" = @{
+                      passed = $rows -gt 0
+                      evidence = "somebody of its department reads $rows rows"
+                  } } }
+      } else {
+          @{ curriculum = @{ "audience-$Server" = @{
+                      passed = $rows -eq 0
+                      evidence = "somebody of another department $(if ($rows) { 'reads it' } else { 'is refused' })"
+                  } } }
+      }
   tasks:
     # From the workstation, where they work. Each one logs on there with their own password.
-    - name: Open the document as somebody of its department, and as somebody of another
+    - name: Open the document as somebody of its department
       ansible.windows.win_powershell:
         depth: 4 # gate, check, answer
         parameters:
-          Check: "{{ item.check }}"
+          Check: document
           Server: "{{ inventory_hostname }}"
-          Path: '\\{{ inventory_hostname }}.{{ adlab_domain }}\{{ target_artifact_share }}\{{ target_artifact_file }}'
-        script: |
-          param([string]$Check, [string]$Server, [string]$Path)
-          $Ansible.Changed = $false
-          $rows = 0
-          try { $rows = @(Import-Csv $Path -ErrorAction Stop).Count } catch [UnauthorizedAccessException] { $rows = 0 }
-          if ($Check -eq 'document') {
-              @{ services = @{ "document-$Server" = @{
-                          passed = $rows -gt 0
-                          evidence = "somebody of its department reads $rows rows"
-                      } } }
-          } else {
-              @{ curriculum = @{ "audience-$Server" = @{
-                          passed = $rows -eq 0
-                          evidence = "somebody of another department $(if ($rows) { 'reads it' } else { 'is refused' })"
-                      } } }
-          }
-      loop: "{{ gate_ad03_people }}"
-      loop_control:
-        label: "{{ item.check }}"
-      register: gate_ad03_reads
+          Path: "{{ gate_ad03_path }}"
+        script: "{{ gate_ad03_open }}"
+      register: gate_ad03_document
       failed_when: false
       delegate_to: "{{ groups['workstation'][0] }}"
       become: true
       become_method: ansible.builtin.runas
-      become_user: "{{ adlab_domain.split('.')[0] | upper }}\\{{ item.sam }}"
+      become_user: "{{ adlab_domain.split('.')[0] | upper }}\\{{ gate_ad03_reader }}"
       vars:
-        ansible_become_password: "{{ adlab_identity_passwords[item.sam] | default('') }}"
+        ansible_become_password: "{{ adlab_identity_passwords[gate_ad03_reader] | default('') }}"
+
+    - name: Open the document as somebody of another department
+      ansible.windows.win_powershell:
+        depth: 4 # gate, check, answer
+        parameters:
+          Check: audience
+          Server: "{{ inventory_hostname }}"
+          Path: "{{ gate_ad03_path }}"
+        script: "{{ gate_ad03_open }}"
+      register: gate_ad03_audience
+      failed_when: false
+      delegate_to: "{{ groups['workstation'][0] }}"
+      become: true
+      become_method: ansible.builtin.runas
+      become_user: "{{ adlab_domain.split('.')[0] | upper }}\\{{ gate_ad03_outsider }}"
+      vars:
+        ansible_become_password: "{{ adlab_identity_passwords[gate_ad03_outsider] | default('') }}"
 
     - name: Read the identifier and the auditing of the document
       ansible.windows.win_powershell:
@@ -199,7 +215,7 @@
     gate_ad03_unknown: { passed: null, evidence: nobody answered }
     gate_ad03_servers: "{{ groups['file_server'] + groups['ledger_server'] }}"
     gate_ad03_members: "{{ groups['windows'] | difference(groups['dc']) }}"
-    gate_ad03_parts: [gate_ad03_reads, gate_ad03_artifact, gate_ad03_printer, gate_ad03_technician, gate_ad03_local, gate_ad03_laps]
+    gate_ad03_parts: [gate_ad03_document, gate_ad03_audience, gate_ad03_artifact, gate_ad03_printer, gate_ad03_technician, gate_ad03_local, gate_ad03_laps]
   tasks:
     - name: Write gate-scenario.json
       ansible.builtin.copy:

@@ -25,6 +25,22 @@ def phases_of(family):
     return yaml.safe_load(family.read_text(encoding="utf-8"))["phases"]
 
 
+def tasks_in(node):
+    if isinstance(node, list):
+        for entry in node:
+            yield from tasks_in(entry)
+    elif isinstance(node, dict):
+        yield node
+        for key in ("pre_tasks", "tasks", "post_tasks", "handlers", "block", "rescue", "always"):
+            yield from tasks_in(node.get(key))
+
+
+def logs_on_with_its_item(task):
+    name = task.get("loop_control", {}).get("loop_var", "item")
+    login = [value for key, value in task.get("vars", {}).items() if key.startswith("ansible_")]
+    return re.search(rf"\b{name}\b", str(login)) is not None
+
+
 def baseline():
     site = yaml.safe_load((PLAYBOOKS / "site.yml").read_text(encoding="utf-8"))
     return [play["ansible.builtin.import_playbook"].removesuffix(".yml") for play in site]
@@ -72,3 +88,14 @@ def test_role_names_no_directory_path_of_one_seed(path):
     names = "|".join(COMPANY_WORDS)
 
     assert re.findall(rf"(?:OU|DC)=(?:{names})|(?:{names})\.test", settings, re.IGNORECASE) == []
+
+
+def test_delegated_loop_never_logs_on_with_its_item():
+    # Ansible reads a delegated host's login from variables that lack the loop's: the task fails.
+    files = [*PLAYBOOKS.glob("*.yml"), *ROLES.glob("*/tasks/*.yml")]
+    plays = [yaml.safe_load(path.read_text(encoding="utf-8")) for path in files]
+    delegated = [task for task in tasks_in(plays) if "delegate_to" in task]
+
+    assert delegated
+    loops = [task for task in delegated if "loop" in task]
+    assert [task["name"] for task in loops if logs_on_with_its_item(task)] == []
