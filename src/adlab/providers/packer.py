@@ -4,12 +4,12 @@ from __future__ import annotations
 
 import os
 import shutil
-import subprocess
 from typing import TYPE_CHECKING
 
 from adlab.engine.installer import BUILDER_TOKEN
 from adlab.engine.ports import Stage
 from adlab.errors import ProviderError
+from adlab.providers.checkout import describe_commit
 from adlab.providers.processes import run_long
 
 if TYPE_CHECKING:
@@ -23,7 +23,6 @@ TOKEN_VARIABLE = "PROXMOX_TOKEN"  # noqa: S105  # a variable's name, not a token
 PASSWORD_VARIABLE = "WINDOWS_BUILD_PASSWORD"  # noqa: S105  # the same
 CREDENTIALS = (TOKEN_VARIABLE, PASSWORD_VARIABLE)
 TIMEOUT_SECONDS = 3 * 3600.0  # Windows Update alone may take more than an hour
-GIT_TIMEOUT_SECONDS = 30
 
 
 class Packer:
@@ -57,19 +56,7 @@ class Packer:
         Returns:
             The commit, marked if a file was changed since; empty if this is not a checkout.
         """
-        command = ["git", "describe", "--always", "--dirty", "--exclude=*"]
-        try:
-            result = subprocess.run(  # noqa: S603  # fixed arguments, no shell
-                command,
-                cwd=self._definitions,
-                capture_output=True,
-                text=True,
-                check=True,
-                timeout=GIT_TIMEOUT_SECONDS,
-            )
-        except (OSError, subprocess.SubprocessError):
-            return ""
-        return result.stdout.strip()
+        return describe_commit(self._definitions)
 
     def build(self, build: ImageBuild, log: Log) -> None:
         """Build an image; Packer destroys what it made if it fails or is interrupted.

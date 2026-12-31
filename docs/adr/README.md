@@ -55,3 +55,4 @@ The format is inspired by [MADR](https://adr.github.io/madr/). To add a decision
 | [0041](./0041-an-image-catalog-for-each-installation.md) | An image catalog for each installation | Accepted |
 | [0042](./0042-the-wizard-ends-with-an-approved-plan.md) | The wizard ends with an approved plan, and the command line carries it out | Accepted |
 | [0043](./0043-changes-of-the-platform-are-written-down.md) | Changes of the platform are written down, and uninstalling removes only what is marked | Accepted |
+| [0044](./0044-a-runs-confidential-files-are-sealed-at-rest.md) | A run's confidential files are sealed at rest, and its record outlives it | Accepted |

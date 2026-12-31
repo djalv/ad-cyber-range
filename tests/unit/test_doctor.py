@@ -19,6 +19,7 @@ from tests.templates import TEMPLATES
 PLATFORM_CHECKS = [
     "installation",
     "platform changes",
+    "files of the runs",
     "proxmox api",
     "proxmox rights",
     "memory of pve01",
@@ -112,6 +113,18 @@ def test_change_that_stopped_makes_the_platform_unfit(platform):
 
     assert found.verdict is Verdict.FAIL
     assert "adlab install stopped in images: run `adlab install` again" in found.detail
+
+
+def test_files_an_interrupted_operation_left_readable_are_pointed_out(platform, lab):
+    (lab.root / "lab-local-01-0001").mkdir(parents=True)
+    (lab.root / "lab-local-01-0001/terraform.tfstate").write_text("{}", encoding="utf-8")
+
+    checks = service.check_environment(platform)
+
+    found = {check.name: check for check in checks}["files of the runs"]
+    assert found.verdict is Verdict.WARN
+    assert "lab-local-01-0001" in found.detail
+    assert service.environment_ready(checks)  # it may be an operation at work
 
 
 def test_machine_without_an_installation_is_not_ready(monkeypatch, tmp_path, platform, fake):

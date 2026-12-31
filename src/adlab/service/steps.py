@@ -14,12 +14,32 @@ if TYPE_CHECKING:
     from pathlib import Path
 
     from adlab.engine.ports import Log
+    from adlab.engine.runs import RunWriter
 
     StepListener = Callable[[str, str], None]
 
 
+CONTAINMENT_STEP = "containment"
+PROVISIONING_STEP = "provisioning"
+BOOTSTRAP_PHASE = "bootstrap"  # before a family's own phases, in every run
+GATES_STEP = "gates"
+QUARANTINE_STEP = "quarantine"
+DESTRUCTION_STEP = "destruction"
+# Every run has these; the name of any other step gives the family's theme away.
+COMMON_STEPS = frozenset(
+    {
+        CONTAINMENT_STEP,
+        PROVISIONING_STEP,
+        BOOTSTRAP_PHASE,
+        GATES_STEP,
+        QUARANTINE_STEP,
+        DESTRUCTION_STEP,
+    }
+)
+
+
 class Steps:
-    """Runs one operation's steps.
+    """Runs one operation's steps, and writes down how each went.
 
     Attributes:
         mask: The secrets that no log, record or message may show.
@@ -29,12 +49,17 @@ class Steps:
     """
 
     def __init__(
-        self, run_dir: Path, secrets: tuple[str, ...], on_step: StepListener | None
+        self,
+        run_dir: Path,
+        writer: RunWriter,
+        secrets: tuple[str, ...],
+        on_step: StepListener | None,
     ) -> None:
         self.mask = SecretMask(secrets)
         self.labels: Mapping[str, str] = {}
         self.hides_reasons = False
         self._run_id = run_dir.name
+        self._writer = writer
         self._logs = PhaseLogs(run_dir / LOGS_DIR, self.mask)
         self._on_step = on_step
         self._current = ""
@@ -52,12 +77,16 @@ class Steps:
         self._current = name
         if self._on_step is not None:
             self._on_step(self._run_id, self.labels.get(name, name))
+        self._writer.start_step(self._run_id, name)
         with self._logs.open(name) as log:
             try:
                 yield log
-            except (AdlabError, OSError) as exc:
-                log.write(f"stopped: {exc}")
+            except (AdlabError, OSError, KeyboardInterrupt) as exc:
+                reason = str(exc) or "interrupted"
+                log.write(f"stopped: {reason}")
+                self._writer.end_step(self._run_id, self.mask.apply(reason))
                 raise
+        self._writer.end_step(self._run_id)
 
     def describe_failure(self, cause: BaseException) -> str:
         """Say, without secrets, which step stopped and why.

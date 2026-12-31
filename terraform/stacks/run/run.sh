@@ -41,6 +41,8 @@ tf() {
 }
 
 need_run() {
+    [ ! -f "$dir/confidential.age" ] ||
+        die "adlab sealed the files of '$run_id'; see docs/guides/command-line.md, What stays of a run"
     [ -f "$definition" ] || die "no run '$run_id' (run.sh new $run_id DEFINITION.json)"
     : "${PROXMOX_VE_ENDPOINT:?load the controller .env}"
     : "${PROXMOX_VE_API_TOKEN:?load the secret store: eval \"\$(adlab-secrets env)\"}"

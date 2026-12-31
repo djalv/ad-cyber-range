@@ -31,7 +31,8 @@ errors go to the standard error, so the two never mix.
 | `adlab upgrade --plan`, `adlab uninstall --plan` | the same keys as `adlab install --plan`; for `uninstall`, `checks[]` is empty |
 | `adlab validate` | `valid`, `files[]`: `path`, `errors[]` |
 | `adlab plan` | `run_id`, `scenario`, `revision`, `domain`, `minutes`, `memory[]` for each node, `room`: `fits` (`null` when nobody can tell) and `note`, `vms[]` |
-| `adlab status` | `null` with no active run; otherwise `run_id`, `mode`, `scenario`, `state`, `access`, `failure`, `resumable`, `history[]`, `gates[]` |
+| `adlab status` | `null` with no active run; otherwise `run_id`, `mode`, `scenario`, `state`, `access`, `failure`, `resumable`, `history[]`, `gates[]`, `steps[]`: `name`, `started_at`, `ended_at` (`null` if it never ended), `failure`; `images` and `tools` (name to VM id, name to version), `used_resources[]` |
+| `adlab runs` | `runs[]`, the newest first: `run_id`, `mode`, `scenario`, `variant`, `state`, `outcome`, `started_at`, `minutes_to_ready` (`null` if it never was), `minutes` |
 | `adlab logs RUN` | `run_id`, `logs[]`: `phase`, `updated_at` |
 | `adlab logs RUN PHASE` | `run_id`, `phase`, `text` |
 
@@ -209,7 +210,7 @@ adlab upgrade           # shows it, asks, and applies it
 
 It takes the options of `adlab install`, and one approval covers everything in the plan. First it keeps an
 encrypted copy of the installation file, the run records and the image catalog in the secret store
-([backups](./backups.md)). It refuses while a run exists, so destroy the run first. It does not touch the gateway:
+([backups](./backups.md)). It also deletes the confidential files that older versions left of destroyed runs. It refuses while a run exists, so destroy the run first. It does not touch the gateway:
 run `adlab gateway --plan` afterwards.
 
 ## Remove the platform from a host
@@ -282,3 +283,31 @@ checks that it fits, before destroying anything
 
 In the blind and exam modes, `adlab status` says only which step stopped, by its number. The logs name
 the family's phases and machines, so `adlab logs` asks for `--reveal`.
+
+## What stays of a run
+
+```bash
+adlab runs                # every run: ready after how long, lasted how long, ended how
+adlab status <run-id>     # one of them, also after it was destroyed
+```
+
+| In the run's directory | While the run exists | After `adlab destroy` |
+|---|---|---|
+| `run.json`, `events.jsonl`: the record | readable by root | kept |
+| `gates.json`, `logs/`: the evidence, with the secrets masked | readable by root | kept |
+| `confidential.age`: Terraform's state, the definition, the inventory and the passwords | encrypted; open only while an operation uses it | deleted |
+
+`adlab doctor` warns when confidential files are readable. If no operation is under way, one was killed: resume the
+run or destroy it, and they are sealed or deleted. For runs that were destroyed by an older version, run
+`adlab upgrade`. A directory without `run.json` was made by hand with `run.sh`, and adlab leaves it alone.
+
+To look inside, or to run Terraform by hand, unpack the archive in the run's directory and delete it, so that there
+are not two versions of the state. The next operation seals the files again:
+
+```bash
+cd ~/.local/share/adlab/runs/<run-id>
+(umask 077 && adlab-secrets unseal < confidential.age | tar x) && rm confidential.age
+```
+
+Without the age identity nobody can open it, and adlab cannot destroy the run ([backups](./backups.md),
+[ADR-0044](../adr/0044-a-runs-confidential-files-are-sealed-at-rest.md)).

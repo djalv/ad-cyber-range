@@ -8,6 +8,14 @@ uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 ## [Unreleased]
 
 ### Added
+- What is confidential in a run's directory (Terraform's state, the definition, the inventory, the passwords) is one
+  encrypted file whenever no operation uses it (plan day 57, ADR-0044). **On the controller, install
+  `scripts/adlab-secrets.sh` again before the next `deploy`**, which refuses to start without it, and run
+  `adlab upgrade`: it deletes what older versions left of destroyed runs.
+- `adlab runs` lists every run: how long it took to be ready, how long it lasted and how it ended.
+- `adlab status` also shows how long each step took and what stopped it, the images and tools the run was built
+  with, and all the resources it ever owned. The run record is now in its third version.
+- `adlab doctor` warns when a run's confidential files are readable.
 - `adlab upgrade` brings an installation to the version of the code, from one plan: it keeps an encrypted backup,
   migrates the files an older version wrote, and does what `adlab install` would (plan day 56, ADR-0043). **Run it
   after every update of the controller.** Install `scripts/adlab-secrets.sh` there again first: a backup is now

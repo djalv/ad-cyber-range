@@ -66,11 +66,31 @@ class PhaseEntry(BaseModel):
     at: AwareDatetime
 
 
+class StepRun(BaseModel):
+    """One step of an operation on a run, as it went.
+
+    Attributes:
+        ended_at: ``None`` while it is under way, and for good if its process died.
+        failure: Why it stopped, without secrets; empty if it did not.
+    """
+
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    name: str
+    started_at: AwareDatetime
+    ended_at: AwareDatetime | None = None
+    failure: str = ""
+
+
 class RunRecord(BaseModel):
     """What the engine knows about a run; it never holds a secret.
 
     Attributes:
         resources: Provider references of what the run owns, e.g. ``qemu/1001``.
+        used_resources: All it ever owned, which a destroyed run still names.
+        images: VM id of the template each of its images was cloned from.
+        tools: Version of the code and of each tool that built it.
+        steps: The steps of every operation on it, oldest first.
         completed_phases: Configuration phases already applied, which a resumed deployment skips.
         access_open: Whether the student may be able to get in, as the engine last left the gateway.
         reservations: What the run holds on each node until it is DESTROYED.
@@ -79,7 +99,7 @@ class RunRecord(BaseModel):
     # Validation errors reach the operator's screen; quoting the record would show the seed.
     model_config = ConfigDict(extra="forbid", frozen=True, hide_input_in_errors=True)
 
-    schema_version: Literal[2] = 2
+    schema_version: Literal[3] = 3
     run_id: str
     scenario: str
     revision: int
@@ -93,6 +113,10 @@ class RunRecord(BaseModel):
     completed_phases: tuple[str, ...] = ()
     access_open: bool
     reservations: tuple[Reservation, ...]
+    used_resources: tuple[str, ...] = ()
+    images: dict[str, int] = Field(default_factory=dict)
+    tools: dict[str, str] = Field(default_factory=dict)
+    steps: tuple[StepRun, ...] = ()
 
     @model_validator(mode="after")
     def _state_ends_history(self) -> RunRecord:
@@ -225,7 +249,8 @@ class RunRegistry:
         except (OSError, ValidationError):
             return ""  # the record is the authority; the log only adds to it
         stopped_at = record.history[-1].at
-        return next((event.detail for event in events if event.at == stopped_at), "")
+        stops = (event for event in events if event.source is not event.target)
+        return next((event.detail for event in stops if event.at == stopped_at), "")
 
     def next_run_id(self, installation_id: str) -> str:
         """Choose the id of the installation's next run.
@@ -366,9 +391,67 @@ class RunWriter:
         Raises:
             RunError: If the run is unknown, its record is unusable or the write fails.
         """
-        return self._annotate(
-            run_id, {"resources": resources}, f"resources: {', '.join(resources) or 'none'}"
-        )
+        used = self._registry.get(run_id).used_resources
+        update = {
+            "resources": resources,
+            "used_resources": (*used, *(ref for ref in resources if ref not in used)),
+        }
+        return self._annotate(run_id, update, f"resources: {', '.join(resources) or 'none'}")
+
+    def record_build(
+        self, run_id: str, images: Mapping[str, int], tools: Mapping[str, str]
+    ) -> RunRecord:
+        """Record what the run is built with, next to what was recorded before.
+
+        Args:
+            run_id: The run's identifier.
+            images: VM id of each template, by the image's name.
+            tools: Version of each tool, by its name.
+
+        Returns:
+            The persisted record.
+
+        Raises:
+            RunError: If the run is unknown, its record is unusable or the write fails.
+        """
+        current = self._registry.get(run_id)
+        update = {"images": {**current.images, **images}, "tools": {**current.tools, **tools}}
+        return self._annotate(run_id, update, "images and tools recorded")
+
+    def start_step(self, run_id: str, name: str) -> RunRecord:
+        """Record that a step of an operation starts.
+
+        Args:
+            run_id: The run's identifier.
+            name: The step's name.
+
+        Returns:
+            The persisted record.
+
+        Raises:
+            RunError: If the run is unknown, its record is unusable or the write fails.
+        """
+        step = StepRun(name=name, started_at=self._now())
+        steps = (*self._registry.get(run_id).steps, step)
+        return self._annotate(run_id, {"steps": steps}, f"step {name} started")
+
+    def end_step(self, run_id: str, failure: str = "") -> RunRecord:
+        """Record that the step that started last ended.
+
+        Args:
+            run_id: The run's identifier.
+            failure: Why it stopped, without secrets; empty if it did not.
+
+        Returns:
+            The persisted record.
+
+        Raises:
+            RunError: If the run is unknown, its record is unusable or the write fails.
+        """
+        *before, last = self._registry.get(run_id).steps
+        ended = last.model_copy(update={"ended_at": self._now(), "failure": failure})
+        detail = f"step {last.name} {'stopped' if failure else 'ended'}"
+        return self._annotate(run_id, {"steps": (*before, ended)}, detail)
 
     def complete_phase(self, run_id: str, phase: str) -> RunRecord:
         """Record a finished configuration phase: the checkpoint a resumed deployment starts from.

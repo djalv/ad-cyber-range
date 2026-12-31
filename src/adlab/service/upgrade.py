@@ -11,6 +11,7 @@ import yaml
 from adlab.engine.installer import Action, Change, Comparison, Item, Kind
 from adlab.engine.migrations import RUN_STEPS, VERSION
 from adlab.engine.runs import RECORD_FILE, RunRegistry
+from adlab.engine.states import RunState
 from adlab.errors import InstallationError
 from adlab.service.files import read_file, write_private
 from adlab.service.installer import (
@@ -24,6 +25,7 @@ from adlab.service.installer import (
 )
 from adlab.service.journal import PLATFORM, Phase, make_entry
 from adlab.service.scenarios import read_installation
+from adlab.service.vault import discard_confidential, list_readable_runs
 from adlab.settings import images_dir, installation_path, runs_dir
 
 if TYPE_CHECKING:
@@ -42,7 +44,8 @@ def plan_upgrade(tools: InstallerTools) -> InstallationPlan:
         tools: What to read the host with.
 
     Returns:
-        The plan: the files an older version wrote, and what ``adlab install`` would do.
+        The plan: the files an older version wrote or left behind, and what ``adlab install``
+        would do.
 
     Raises:
         ImageError: If the image catalog cannot be read.
@@ -101,7 +104,19 @@ def _list_outdated_files() -> list[Change]:
         name = "1 run record" if len(outdated) == 1 else f"{len(outdated)} run records"
         versions = sorted({str(version) for version in outdated.values()})
         changes.append(_change_version(name, ", ".join(versions), str(1 + len(RUN_STEPS))))
+    left_behind = _list_left_behind()
+    if left_behind:
+        count = "1 destroyed run" if len(left_behind) == 1 else f"{len(left_behind)} destroyed runs"
+        files = Item(Kind.RECORD, f"confidential files of {count}", {})
+        changes.append(Change(Action.REMOVE, files, files))
     return changes
+
+
+def _list_left_behind() -> tuple[str, ...]:
+    """List the destroyed runs that older versions left more of than the record (ADR-0044)."""
+    registry = RunRegistry(runs_dir())
+    destroyed = {run.run_id for run in registry.list_runs() if run.state is RunState.DESTROYED}
+    return tuple(name for name in list_readable_runs(registry.root) if name in destroyed)
 
 
 def _change_version(name: str, old: str, new: str) -> Change:
@@ -129,3 +144,5 @@ def _migrate_files(writer: RunWriter) -> None:
         draft.replace(path)  # an interruption leaves the old file or the new one
     for run_id in RunRegistry(runs_dir()).list_outdated():
         writer.migrate(run_id)
+    for run_id in _list_left_behind():
+        discard_confidential(runs_dir() / run_id)

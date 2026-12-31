@@ -64,7 +64,19 @@ def write_private(path: Path, text: str) -> None:
         path: The file; it is replaced if it exists.
         text: Its new content.
     """
+    write_private_bytes(path, text.encode())
+
+
+def write_private_bytes(path: Path, content: bytes) -> None:
+    """Write a file that only its owner can read, on the disk before anything else happens.
+
+    Args:
+        path: The file; it is replaced if it exists.
+        content: Its new content.
+    """
     fd = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
-    with os.fdopen(fd, "w", encoding="utf-8") as handle:
-        handle.write(text)
+    with os.fdopen(fd, "wb") as handle:
+        handle.write(content)
+        handle.flush()
+        os.fsync(fd)
     path.chmod(0o600)  # O_CREAT's mode does not apply to a file that already existed

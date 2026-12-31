@@ -480,6 +480,10 @@ def test_status_as_json(deploy_run, tmp_path):
         "access": {"is_open": False, "opened_at": None, "minutes_left": None},
         "failure": "",
         "resumable": True,
+        "steps": [],
+        "images": {},
+        "tools": {},
+        "used_resources": [],
     }
 
 

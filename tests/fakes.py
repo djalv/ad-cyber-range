@@ -1,6 +1,7 @@
 """An imaginary lab behind the engine's ports, shared by the tests of its operations."""
 
 import json
+import stat
 from dataclasses import replace
 from datetime import UTC, datetime, timedelta
 
@@ -20,9 +21,31 @@ from adlab.engine.ports import (
     VmFacts,
 )
 from adlab.engine.runs import RunRegistry
+from adlab.errors import ProviderError
+from adlab.service.vault import RunVault
 from tests.templates import NAMES, TEMPLATES, describe_windows
 
 PROBES_DIR = "probes"  # a run's containment probes have a definition and a state of their own
+
+
+class FakeSealer:
+    """An imitation of the controller's key: nothing it seals can be read by looking at it."""
+
+    def __init__(self):
+        self.is_broken = False
+        self.corrupts = False
+
+    def seal(self, content):
+        if self.is_broken:
+            raise ProviderError("no key")
+        return b"age-encryption.org/v1\n" + bytes(byte ^ 0x5A for byte in content)
+
+    def unseal(self, sealed):
+        if self.is_broken:
+            raise ProviderError("no key")
+        header, _, content = sealed.partition(b"\n")
+        assert header == b"age-encryption.org/v1"
+        return bytes(byte ^ 0x5A for byte in content) + (b"?" if self.corrupts else b"")
 
 
 class FakeLab:
@@ -34,6 +57,7 @@ class FakeLab:
     def __init__(self, root):
         self.root = root
         self.calls = []
+        self.sealer = FakeSealer()
         self.vms = ()  # what the run's Terraform state holds
         self.probes = ()  # what the state of its containment probes holds
         self.open_addresses = set()  # what the lab reaches and should not
@@ -236,7 +260,9 @@ class FakeLab:
     def run_playbook(self, playbook, run_dir, variables, log):
         self.variables = dict(variables)
         self.on_playbook(playbook)
-        self.secret_files = sorted(path.name for path in (run_dir / "secrets").iterdir())
+        secrets = sorted((run_dir / "secrets").iterdir())
+        self.secret_files = {path.name: stat.S_IMODE(path.stat().st_mode) for path in secrets}
+        self.secret_directory = stat.S_IMODE((run_dir / "secrets").stat().st_mode)
         self._call(playbook, log)
 
     def set_state(self, *states):
@@ -246,6 +272,15 @@ class FakeLab:
         document["history"] += [{**document["history"][-1], "state": state} for state in states]
         document["state"] = states[-1]
         path.write_text(json.dumps(document), encoding="utf-8")
+
+    def read_confidential(self, name, run_id=RUN_ID, root=None):
+        """Read a file of a run that is sealed at rest, or ``None`` if there is none."""
+        run_dir = (root or self.root) / run_id
+        path = run_dir / name
+        if path.exists():  # an operation is using it
+            return path.read_text(encoding="utf-8")
+        with RunVault(self.sealer).opened(run_dir):
+            return path.read_text(encoding="utf-8") if path.exists() else None
 
     @property
     def state(self):

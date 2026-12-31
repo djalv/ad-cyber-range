@@ -5,21 +5,31 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from typing import TYPE_CHECKING
 
+from adlab.__about__ import __version__
+from adlab.networking.controller import Controller
 from adlab.networking.opnsense import OpnsenseGateway
 from adlab.networking.probe import SshProber
 from adlab.providers.ansible import AnsibleConfigurator
+from adlab.providers.checkout import describe_commit
 from adlab.providers.proxmox import ProxmoxProvisioner, build_api
 from adlab.providers.proxmox_survey import ProxmoxSurvey
-from adlab.settings import ANSIBLE_DIR, RUN_STACK_DIR
+from adlab.providers.secret_store import AgeSecretStore
+from adlab.settings import ANSIBLE_DIR, REPO_ROOT, RUN_STACK_DIR
 
 if TYPE_CHECKING:
+    from collections.abc import Callable, Mapping
+
     from adlab.engine.ports import (
         AccessGateway,
         Configurator,
         Prober,
         Provisioner,
         RunSurvey,
+        Sealer,
     )
+
+
+TOOLS = ("terraform", "ansible-playbook")
 
 
 @dataclass(frozen=True)
@@ -27,6 +37,7 @@ class Backend:
     """The adapters behind the engine's ports.
 
     Attributes:
+        versions: Asks for the version of the code and of each tool that is no adapter's pin.
         secrets: Their own credentials, which no log may show.
     """
 
@@ -35,6 +46,8 @@ class Backend:
     prober: Prober
     gateway: AccessGateway
     survey: RunSurvey
+    sealer: Sealer
+    versions: Callable[[], Mapping[str, str]] = dict
     secrets: tuple[str, ...] = field(default=(), repr=False)
 
 
@@ -54,5 +67,16 @@ def build_backend() -> Backend:
         SshProber(),
         OpnsenseGateway.from_environment(),
         ProxmoxSurvey(build_api()),
+        AgeSecretStore(),
+        _list_versions,
         provisioner.secrets,
     )
+
+
+def _list_versions() -> dict[str, str]:
+    found = {
+        "adlab": __version__,
+        "code": describe_commit(REPO_ROOT),
+        **Controller().list_tools(TOOLS),
+    }
+    return {name: version for name, version in found.items() if version}

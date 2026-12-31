@@ -570,6 +570,16 @@ class SecretStore(Protocol):
         """Keep an encrypted copy of a configuration; never in place of another."""
 
 
+class Sealer(Protocol):
+    """Encrypts what a run leaves on the controller's disk, with the controller's own key."""
+
+    def seal(self, content: bytes) -> bytes:
+        """Encrypt something."""
+
+    def unseal(self, sealed: bytes) -> bytes:
+        """Decrypt what ``seal`` made."""
+
+
 class ControllerSurvey(Protocol):
     """Describes the controller: its network and its tools."""
 

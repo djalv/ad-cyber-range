@@ -4,6 +4,8 @@
 #   adlab-secrets set NAME     read the value from stdin, never from the command line
 #   adlab-secrets list         names only
 #   adlab-secrets backup NAME  encrypt stdin as backups/NAME.age; print the SHA-256 it decrypts to
+#   adlab-secrets seal         encrypt stdin to stdout, for the files a run leaves on the disk
+#   adlab-secrets unseal       decrypt what seal made, from stdin to stdout
 #   adlab-secrets env          print `export NAME='value'` lines: eval "$(adlab-secrets env)"
 set -euo pipefail
 dir=/root/.config/adlab
@@ -29,7 +31,9 @@ case "${1:-}" in
     umask 077 && mkdir -p "$dir/backups"
     age -r "$recipient" -o "$copy"
     age -d -i "$identity" "$copy" | sha256sum | cut -d' ' -f1 ;;
+  seal)   age -r "$recipient" ;;
+  unseal) age -d -i "$identity" ;;
   list) decrypt | cut -d= -f1 ;;
   env)  decrypt | while IFS='=' read -r name value; do printf "export %s='%s'\n" "$name" "${value//\'/\'\\\'\'}"; done ;;
-  *) echo "usage: adlab-secrets set NAME | list | backup NAME | env" >&2; exit 2 ;;
+  *) echo "usage: adlab-secrets set NAME | list | backup NAME | seal | unseal | env" >&2; exit 2 ;;
 esac

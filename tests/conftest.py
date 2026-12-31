@@ -158,4 +158,13 @@ def lab(tmp_path, monkeypatch, valid_installation):
 @pytest.fixture
 def backend(lab):
     """The imaginary lab as every adapter of an operation."""
-    return Backend(lab, lab, lab, gateway=lab, survey=lab, secrets=("api-Hunter2",))
+    return Backend(
+        lab,
+        lab,
+        lab,
+        gateway=lab,
+        survey=lab,
+        sealer=lab.sealer,
+        versions=lambda: {"adlab": "0.0.0", "terraform": "1.9.5"},
+        secrets=("api-Hunter2",),
+    )

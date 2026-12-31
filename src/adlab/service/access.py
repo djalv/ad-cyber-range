@@ -17,6 +17,7 @@ from adlab.service.backends import build_backend
 from adlab.service.identities import PASSWORDS_FILE, PASSWORDS_VARIABLE
 from adlab.service.journal import require_settled_platform
 from adlab.service.run_secrets import load_passwords
+from adlab.service.vault import RunVault
 from adlab.settings import runs_dir
 
 if TYPE_CHECKING:
@@ -73,8 +74,11 @@ def export_access(run_id: str, public_key: str, backend: Backend | None = None) 
             msg = "that is not a WireGuard public key (44 characters, from `wg pubkey`)"
             raise RunError(msg)
         require_settled_platform()
-        networks, account = _read_start(registry.root / run_id)
-        gateway = (backend or build_backend()).gateway
+        backend = backend or build_backend()
+        run_dir = registry.root / run_id
+        with RunVault(backend.sealer).opened(run_dir):
+            networks, account = _read_start(run_dir)
+        gateway = backend.gateway
         gateway.close_admin_path()  # the student and the controller are never in at the same time
         writer.record_access(run_id, is_open=True)  # first: a killed process may leave it open
         try:

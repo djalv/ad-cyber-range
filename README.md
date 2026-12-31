@@ -99,6 +99,7 @@ adlab validate                     # validate scenario manifests against the con
 adlab plan    AD-01 --placement single
 adlab deploy  AD-01 --mode blind --seed 82914
 adlab status                       # state, gates, access and time left, and why a run stopped
+adlab runs                         # every run: how long it took and how it ended
 adlab logs    <run-id> [phase]     # what each phase said, with the secrets masked
 adlab next    --mode blind         # destroy the finished run and deploy an untrained family
 adlab vpn export  <run-id> --public-key <key>   # open a run to a student
