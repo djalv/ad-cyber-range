@@ -10,7 +10,7 @@ from typing import TYPE_CHECKING
 from adlab.engine.runs import RunRegistry
 from adlab.engine.states import RunState
 from adlab.service.gates import HIDDEN_FAMILY_MODES, load_gate_results
-from adlab.service.scenarios import load_window
+from adlab.service.scenarios import load_engagement
 from adlab.service.steps import COMMON_STEPS
 from adlab.settings import runs_dir
 
@@ -218,6 +218,6 @@ def _describe_access(record: RunRecord, now: datetime) -> StudentAccess:
     opened_at = record.activated_at
     if not record.access_open or opened_at is None:
         return StudentAccess(record.access_open, opened_at, minutes_left=None)
-    window = timedelta(minutes=load_window(record.scenario))
-    minutes_left = (opened_at + window - now) // timedelta(minutes=1)
+    window = load_engagement(record.scenario).window
+    minutes_left = (opened_at + window.duration - now) // timedelta(minutes=1)
     return StudentAccess(is_open=True, opened_at=opened_at, minutes_left=minutes_left)

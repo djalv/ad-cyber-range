@@ -19,6 +19,7 @@ from adlab.engine.runs import EVENTS_FILE, LOGS_DIR, PRIVATE_DIR, RECORD_FILE, T
 from adlab.errors import AdlabError, ProviderError
 from adlab.service.files import write_private_bytes
 from adlab.service.gates import GATES_FILE
+from adlab.service.instructor import INSTRUCTOR_FILE
 
 if TYPE_CHECKING:
     from collections.abc import Iterator, Mapping
@@ -26,10 +27,13 @@ if TYPE_CHECKING:
     from adlab.engine.ports import Sealer
 
 SEALED_FILE = "confidential.age"
+AGREEMENT_FILE = "engagement.md"  # the run's contract, as the student got it
 PROVIDER_DATA = ".terraform"  # programs and the path of the state, nothing about the run
 # What anybody who can read the directory may read, and what stays of a destroyed run. Whatever
 # else an operation or a role leaves there is confidential until somebody adds it here.
-RETAINED = frozenset({RECORD_FILE, EVENTS_FILE, GATES_FILE, LOGS_DIR})
+RETAINED = frozenset(
+    {RECORD_FILE, EVENTS_FILE, GATES_FILE, LOGS_DIR, AGREEMENT_FILE, INSTRUCTOR_FILE}
+)
 PROBE = b"adlab"
 
 

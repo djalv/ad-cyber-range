@@ -135,13 +135,15 @@ and gives you only the public key:
 adlab vpn export <run-id> --public-key KEY > wg-adlab.conf
 ```
 
-The file goes to the student. The account they start with appears on the terminal, not in the file. The run is ACTIVE
-from here on, and its briefing is `scenarios/<family>/briefing.md`.
+The file goes to the student, with the contract that the command names. The account they start with appears on the
+terminal, not in the file. The window starts here and closes by itself
+([the engagement](./command-line.md#an-engagement-from-the-first-access-to-its-end)). The briefing is
+`scenarios/<family>/briefing.md`; do not hand it over in Blind or Exam mode, because it names the theme.
 
 ### End it
 
 ```bash
-adlab vpn revoke <run-id>     # closes the access and cuts open connections
+adlab finish <run-id>         # shuts the student out for good, before the window closes by itself
 adlab reset <run-id>          # the same exercise again, as a new run with new passwords
 adlab destroy <run-id>        # deletes its VMs, checks that none is left, deletes its secrets
 adlab runs                    # what stays: every run, and how it ended
@@ -169,7 +171,8 @@ result on a machine that only develops. To try `adlab plan`, write a file with `
 1. Copy `scenarios/_template/manifest.yaml` to `scenarios/AD-XX-<codename>/manifest.yaml`, and
    describe the VMs, roles and segments in `family.yaml` beside it
    ([`schemas/family.schema.json`](../../schemas/family.schema.json); AD-01 is the example).
-2. Write the **public** `briefing.md` and `engagement.yaml` (no answer key).
+2. Write the **public** `briefing.md` and `engagement.yaml` (no answer key), with the `blind` words that do not name
+   the theme.
 3. Write the family's Ansible roles: reusable roles stay secure by default, and the risk
    condition goes only into `ansible/roles/scenario_<family>/tasks/<variant>.yml`, with a
    `hardened` no-op and a `README.md` stating the condition (AGENTS.md, ADR-0025).

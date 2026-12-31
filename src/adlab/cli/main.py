@@ -484,7 +484,9 @@ def deploy(  # noqa: PLR0913, PLR0917  # the options the specification gives the
         None, help="Where the VMs are placed; as the scenario says if omitted."
     ),
     variant: str | None = typer.Option(
-        None, help=f"Exercise variant, e.g. default; {HARDENED_VARIANT} if omitted."
+        None,
+        help=f"Exercise variant, e.g. default. If omitted, {HARDENED_VARIANT}; in blind and exam, "
+        "one of the exercises, without saying which.",
     ),
     resume: str | None = typer.Option(
         None, "--resume", metavar="RUN_ID", help="Continue a deployment that stopped half-way."
@@ -505,7 +507,7 @@ def deploy(  # noqa: PLR0913, PLR0917  # the options the specification gives the
             seed=seed,
             mode=mode,
             placement=placement,
-            variant=variant or HARDENED_VARIANT,
+            variant=variant,
         )
         action = partial(service.deploy_run, request)
     with _changing_a_run():
@@ -524,7 +526,7 @@ def reset(run_id: str = typer.Argument(..., help="Run id.")) -> None:
 @app.command(name="next")
 def next_scenario(
     mode: Mode = typer.Option(Mode.blind, help="Disclosure level."),
-    variant: str = typer.Option(HARDENED_VARIANT, help="Exercise variant, e.g. default."),
+    variant: str | None = typer.Option(None, help="Exercise variant, as for `adlab deploy`."),
     destroy: str | None = typer.Option(
         None, metavar="RUN_ID", help="The active run, to destroy it although it is not finished."
     ),
@@ -587,7 +589,7 @@ def vpn_export(
         ..., help="The student's WireGuard public key; the private one stays with them."
     ),
 ) -> None:
-    """Open a run to a student: their WireGuard configuration, and their account on stderr."""
+    """Open a run to a student: their WireGuard configuration; account and contract on stderr."""
     try:
         handover = service.export_access(run_id, public_key)
     except AdlabError as exc:
@@ -598,7 +600,8 @@ def vpn_export(
         "\nThe client's account for you, in this run only:\n"
         f"  user      {handover.account.user}\n"
         f"  domain    {handover.account.domain}\n"
-        f"  password  {handover.account.password}",
+        f"  password  {handover.account.password}\n"
+        f"The contract, which starts now: {handover.contract_path}",
         err=True,
     )
 
@@ -632,13 +635,17 @@ def identities(
     )
 
 
-# ── interface stubs: arguments are the specified contract; behavior lands per milestone ──
-
-
 @app.command()
 def finish(run_id: str = typer.Argument(..., help="Run id.")) -> None:
-    """End the engagement window: revoke student access and move the run to FINISHED."""
-    _not_implemented("M1-C")
+    """End the engagement: shut the student out for good and check it. A timer does it too."""
+    try:
+        service.finish_run(run_id)
+    except AdlabError as exc:
+        _abort(exc)
+    console.print(f"{run_id}: [bold]FINISHED[/], nothing is left open")
+
+
+# ── interface stubs: arguments are the specified contract; behavior lands per milestone ──
 
 
 @app.command()

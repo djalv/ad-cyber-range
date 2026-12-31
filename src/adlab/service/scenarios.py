@@ -84,21 +84,21 @@ def find_scenario_dir(scenario: str) -> Path:
     return SCENARIOS_DIR / f"{entry.id}-{entry.codename.lower()}"
 
 
-def load_window(scenario: str) -> int:
-    """Load how long a family's engagement lasts.
+def load_engagement(scenario: str) -> Engagement:
+    """Load a family's engagement contract.
 
     Args:
         scenario: The family's identifier, e.g. ``AD-01``.
 
     Returns:
-        Minutes.
+        The contract.
 
     Raises:
         CatalogError: If the scenario is not in the catalog.
-        ManifestError: If its contract is missing or gives no window.
+        ManifestError: If its contract is missing or invalid.
     """
     path = find_scenario_dir(scenario) / CONTRACT_FILE
-    return load_document(path, Engagement, ManifestError).window.duration_minutes
+    return load_document(path, Engagement, ManifestError)
 
 
 def read_installation(path: Path) -> str:

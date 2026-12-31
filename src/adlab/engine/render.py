@@ -18,7 +18,7 @@ INVENTORY_TEMPLATE = "inventory.yml.j2"
 OS_FAMILY = "windows"  # every ImageTemplate is a Windows release
 PROBE_HARDWARE = {"cores": 1, "memory_mb": 512, "disk_gb": 3}  # the probe template's own
 
-_templates = Environment(  # noqa: S701  # the output is YAML, not HTML
+templates = Environment(  # noqa: S701  # the output is YAML or Markdown, not HTML
     loader=PackageLoader("adlab.engine"),
     undefined=StrictUndefined,
     trim_blocks=True,
@@ -101,4 +101,4 @@ def render_inventory(run: CompiledRun, run_dir: Path) -> str:
     Returns:
         The text of ``inventory.yml``.
     """
-    return _templates.get_template(INVENTORY_TEMPLATE).render(run=run, run_dir=str(run_dir))
+    return templates.get_template(INVENTORY_TEMPLATE).render(run=run, run_dir=str(run_dir))

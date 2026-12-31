@@ -259,13 +259,33 @@ Stop what else uses the node, or choose a smaller family. `adlab plan` answers t
 
 ```bash
 adlab next --mode guided                      # the first untrained family of the catalog
-adlab next --mode blind --variant default     # one drawn among the untrained, without its name
+adlab next --mode blind                       # one drawn among the untrained, without its name
 adlab next --mode blind --destroy <run-id>    # also when the active run is not FINISHED
 ```
 
 It never destroys a run that is not FINISHED unless you name it, and it chooses the next family, and
 checks that it fits, before destroying anything
 ([ADR-0032](../adr/0032-next-draws-from-the-untrained-families.md)).
+
+## An engagement, from the first access to its end
+
+```bash
+adlab vpn export <run-id> --public-key KEY > wg-adlab.conf   # opens the run and starts the window
+adlab status                                                 # the time left
+adlab finish <run-id>                                        # ends it now
+```
+
+- The first export starts the family's window (2 h 30 for AD-01) and writes the contract, `engagement.md`, in the run's
+  directory: give it to the student with the configuration. Another key does not move the end.
+- The end is a systemd timer on the controller, `adlab-finish-<run-id>.timer`. If it cannot be set, no access opens.
+  If the controller was off when the window closed, the run is finished as soon as it is back; until then the student
+  may still be in, and the lab is as closed to everything else as ever.
+- `FINISHED` means that the gateway has confirmed that the student is out. No access opens after it.
+- `adlab vpn revoke` only shuts the student out for now: the window goes on, and a new export lets them in again.
+
+In Blind and Exam modes the contract does not say what the exercise is about, and a variant you do not choose is drawn
+among the family's exercises. No command tells you which
+([ADR-0045](../adr/0045-an-engagement-ends-by-itself.md)).
 
 ## When a deployment stops
 
@@ -295,6 +315,8 @@ adlab status <run-id>     # one of them, also after it was destroyed
 |---|---|---|
 | `run.json`, `events.jsonl`: the record | readable by root | kept |
 | `gates.json`, `logs/`: the evidence, with the secrets masked | readable by root | kept |
+| `engagement.md`: the contract, once somebody was let in | readable by root | kept |
+| `instructor.age`: what a report is compared with | encrypted with the instructor's key | kept |
 | `confidential.age`: Terraform's state, the definition, the inventory and the passwords | encrypted; open only while an operation uses it | deleted |
 
 `adlab doctor` warns when confidential files are readable. If no operation is under way, one was killed: resume the

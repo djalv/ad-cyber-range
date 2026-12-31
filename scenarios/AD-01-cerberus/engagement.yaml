@@ -31,6 +31,29 @@ questions:
       What remediation removes the exposure without breaking the legitimate application, and how
       would you verify it?
 
+# What the client says instead in Blind and Exam: the same situation, without the theme (ADR-0045).
+blind:
+  client:
+    name: Helios Services Ltd.
+    contact: Operations Team
+    context: >-
+      The company runs its intranet on a server of its own, and nobody from outside has looked at its
+      network for years. Before the next audit it wants to know what a person with an ordinary account
+      could do, and what to fix first.
+  questions:
+    - id: Q1
+      text: >-
+        What can somebody who holds only the account you were given do that the company does not
+        intend? Name the identity, the machine and the setting behind it, and say what looks alike
+        and is not a finding.
+    - id: Q2
+      text: >-
+        Demonstrate its authorized impact on a synthetic business resource, keeping the evidence
+        sanitized (no passwords, hashes or tickets in the report).
+    - id: Q3
+      text: >-
+        What removes it without breaking anything the company uses, and how would you verify both?
+
 scope:
   # Resolved to the run's real CIDRs and hosts by the engine; names here, never addresses.
   in_scope:

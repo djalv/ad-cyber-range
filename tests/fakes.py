@@ -58,6 +58,8 @@ class FakeLab:
         self.root = root
         self.calls = []
         self.sealer = FakeSealer()
+        self.instructor = FakeSealer()
+        self.alarms = {}  # when each run's engagement ends by itself
         self.vms = ()  # what the run's Terraform state holds
         self.probes = ()  # what the state of its containment probes holds
         self.open_addresses = set()  # what the lab reaches and should not
@@ -243,6 +245,13 @@ class FakeLab:
     def revoke(self):
         self._call("revoke")
         self.student = None
+
+    def set(self, run_id, at):
+        self._call("set alarm")
+        self.alarms[run_id] = at
+
+    def cancel(self, run_id):
+        self.alarms.pop(run_id, None)
 
     def discard_state(self, run_dir):
         if run_dir.name != PROBES_DIR:

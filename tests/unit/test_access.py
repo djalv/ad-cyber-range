@@ -72,7 +72,7 @@ def test_run_without_an_account_for_the_student_does_not_open(ready, backend):
 def test_controller_is_shut_out_before_the_student_gets_in(ready, backend):
     service.export_access(RUN_ID, KEY, backend)
 
-    assert ready.calls == ["close admin path", "authorize"]
+    assert ready.calls == ["close admin path", "set alarm", "authorize"]
 
 
 @pytest.mark.parametrize("state", ["VALIDATING", "FAILED", "QUARANTINED", "FINISHED"])

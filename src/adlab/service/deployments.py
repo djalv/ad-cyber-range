@@ -39,9 +39,11 @@ from adlab.service.gates import (
     load_gate_results,
 )
 from adlab.service.identities import create_identities
+from adlab.service.instructor import AnswerKey, require_key, write_answers
 from adlab.service.journal import require_settled_platform
 from adlab.service.requests import (
     apply_choices,
+    choose_variant,
     load_request,
     repeat_request,
     require_playbooks,
@@ -130,10 +132,12 @@ def deploy_run(
     with registry.writing() as writer:
         require_settled_platform()
         vault.require_key()
+        require_key(backend.instructor)
         run_id = registry.next_run_id(installation.installation_id)
         run = compile_run(run_id, manifest, family, installation, manifest.topology.placement)
         room = Room(installation, backend.survey, registry.find_active())
-        record = writer.create(run_id, manifest, request.variant, room.reserve(run))
+        variant = choose_variant(request, family, manifest.mode)
+        record = writer.create(run_id, manifest, variant, room.reserve(run))
         run_dir = registry.root / run_id
         deployment = _Deployment(run, writer, run_dir, backend, on_step)
         with vault.opened(run_dir):
@@ -267,6 +271,7 @@ class _Deployment:
         self._provision(done)
         self._writer.transition(self._run.run_id, RunState.CONFIGURING)
         self._bootstrap(done, manifest)
+        self._write_answers(record)
         for phase in phases:
             if phase not in done:
                 self._configure(phase, record.variant)
@@ -337,6 +342,18 @@ class _Deployment:
         for values in (credentials.passwords, admins, users, artifacts):
             self._steps.mask.add(values.values())
         self._steps.mask.add([credentials.dsrm_password])
+
+    def _write_answers(self, record: RunRecord) -> None:
+        """Keep what a report is compared with, apart from the run's own secrets."""
+        answers = AnswerKey(
+            run_id=record.run_id,
+            scenario=record.scenario,
+            revision=record.revision,
+            variant=record.variant,
+            seed=record.seed,
+            artifact_ids=load_or_create_artifact_ids(self._run_dir, ()),
+        )
+        write_answers(self._run_dir, answers, self._backend.instructor)
 
     def _wait_for_hosts(self, log: Log) -> None:
         """Repeat the bootstrap playbook until every host answers with its own password."""

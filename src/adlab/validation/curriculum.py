@@ -10,8 +10,9 @@ import re
 from typing import TYPE_CHECKING
 
 import yaml
-from pydantic import BaseModel, ValidationError
+from pydantic import ValidationError
 
+from adlab.models import Engagement
 from adlab.preflight import Verdict
 from adlab.validation.gates import Gate, GateResult, conclude
 
@@ -32,23 +33,6 @@ SECRET_SHAPES = re.compile(
     r"|\bpassword\b[\"']?\s*(?:is\s*)?[:=]\s*\S",
     re.IGNORECASE,
 )
-
-
-class _Targets(BaseModel):
-    networks: frozenset[str]
-    hosts: frozenset[str]
-
-
-class _Scope(BaseModel):
-    in_scope: _Targets
-
-
-class _Contract(BaseModel):
-    """What the gate reads from ``engagement.yaml``."""
-
-    family: str
-    questions: tuple[object, ...]
-    scope: _Scope
 
 
 def check_scenario(answers: ScenarioAnswers) -> tuple[GateResult, ...]:
@@ -101,16 +85,17 @@ def check_documents(
 
 def _find_contract_problems(run: CompiledRun, text: str) -> list[str]:
     try:
-        contract = _Contract.model_validate(yaml.safe_load(text))
+        contract = Engagement.model_validate(yaml.safe_load(text))
     except (yaml.YAMLError, ValidationError):
         return [f"{CONTRACT_FILE} is not a contract"]
     problems = []
     if contract.family != run.scenario:
         problems.append(f"it is about {contract.family}, not {run.scenario}")
-    asked = len(contract.questions)
-    if asked not in QUESTIONS:
-        limits = f"{QUESTIONS[0]} to {QUESTIONS[-1]}"
-        problems.append(f"it asks {asked} question{'s' if asked != 1 else ''}, not {limits}")
+    asks = [contract.questions, *([contract.blind.questions] if contract.blind else [])]
+    for asked in map(len, asks):
+        if asked not in QUESTIONS:
+            limits = f"{QUESTIONS[0]} to {QUESTIONS[-1]}"
+            problems.append(f"it asks {asked} question{'s' if asked != 1 else ''}, not {limits}")
     scope = contract.scope.in_scope
     pairs = (
         (scope.hosts, {vm.name for vm in run.vms}),

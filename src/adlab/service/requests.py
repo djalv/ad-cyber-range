@@ -8,8 +8,8 @@ from typing import TYPE_CHECKING
 
 from adlab.errors import CompileError
 from adlab.models import HARDENED_VARIANT
-from adlab.service.gates import name_gate_playbook
-from adlab.service.scenarios import load_installation, load_scenario
+from adlab.service.gates import HIDDEN_FAMILY_MODES, name_gate_playbook
+from adlab.service.scenarios import load_engagement, load_installation, load_scenario
 from adlab.service.steps import BOOTSTRAP_PHASE
 from adlab.settings import ANSIBLE_DIR, installation_path
 
@@ -30,7 +30,8 @@ class DeploymentRequest:
         seed: Seed of the run's names and people; random if ``None``.
         mode: Disclosure level.
         placement: How the VMs are spread over the nodes.
-        variant: The exercise variant; the safe one unless another is chosen (ADR-0025).
+        variant: The exercise variant (ADR-0025). ``None`` is the safe one, or one drawn from the
+            family's exercises in the modes that hide it (ADR-0045).
     """
 
     scenario: str
@@ -38,7 +39,7 @@ class DeploymentRequest:
     seed: int | None = None
     mode: Mode | None = None
     placement: Placement | None = None
-    variant: str = HARDENED_VARIANT
+    variant: str | None = None
 
 
 def load_request(
@@ -57,7 +58,10 @@ def load_request(
     """
     manifest, family = load_scenario(request.scenario)
     manifest = apply_choices(manifest, request)
-    _require_variant(family, request.variant)
+    if request.variant is not None:
+        _require_variant(family, request.variant)
+    if manifest.mode in HIDDEN_FAMILY_MODES:
+        _require_blind_terms(request.scenario)
     require_playbooks(family)
     return manifest, family, load_installation(installation_path())
 
@@ -105,6 +109,32 @@ def apply_choices(manifest: ScenarioManifest, request: DeploymentRequest) -> Sce
             "topology": manifest.topology.model_copy(update={"placement": placement}),
         }
     )
+
+
+def choose_variant(request: DeploymentRequest, family: FamilyDefinition, mode: Mode) -> str:
+    """Choose the variant of a new run.
+
+    Args:
+        request: What the operator chose.
+        family: The family's definition.
+        mode: The run's disclosure level.
+
+    Returns:
+        The one that was asked for; the safe one if none was; in a mode that hides the family,
+        one of its exercises, which the operator is not told.
+    """
+    if request.variant is not None:
+        return request.variant
+    exercises = [name for name in family.variants if name != HARDENED_VARIANT]
+    if mode in HIDDEN_FAMILY_MODES and exercises:
+        return secrets.choice(exercises)
+    return HARDENED_VARIANT
+
+
+def _require_blind_terms(scenario: str) -> None:
+    if load_engagement(scenario).blind is None:
+        msg = f"{scenario} has no contract for the modes that hide it: `blind` in engagement.yaml"
+        raise CompileError(msg)
 
 
 def _require_variant(family: FamilyDefinition, variant: str) -> None:
