@@ -216,7 +216,14 @@ def test_refusal_names_the_field_and_not_what_it_holds(finish, document, refuse)
 
 @pytest.mark.parametrize(
     "secret",
-    ["admin", "$krb5tgs$23$*svc$", "aad3b435b51404eeaad3b435b51404ee", "BEGIN KEY"],
+    [
+        "admin",
+        "BEGIN KEY",
+        "$krb5tgs$23$*svc$",
+        "aad3b435b51404eeaad3b435b51404ee",
+        "aes256-cts-hmac-sha1-96:" + "ab" * 32,
+        "doIF" + "Ab1+" * 12,
+    ],
 )
 def test_report_that_holds_a_secret_is_refused_by_its_line(finish, document, refuse, secret):
     lab = finish()
@@ -239,6 +246,24 @@ def test_password_a_role_drew_is_known_too(finish, document, refuse, lab):
     finish()
 
     assert "line" in refuse(document(), "\nIts password is Winter-Hunter2.\n")
+
+
+def test_digest_of_an_evidence_file_is_no_secret(finish, document, submit):
+    finish()
+
+    assert submit(document(), f"\nSHA-256 of e-01.png: {'ab' * 32}\n")
+
+
+def test_name_of_an_unknown_field_is_not_repeated(finish, document, refuse):
+    finish()
+    changed = document()
+    changed["findings"][0]["\x1b[2JHunter2"] = "x"
+
+    message = refuse(changed)
+
+    assert "findings.0: a field the template does not have" in message
+    assert "Hunter2" not in message
+    assert "\x1b" not in message
 
 
 def test_word_password_alone_is_no_secret(finish, document, submit):

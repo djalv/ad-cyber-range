@@ -39,6 +39,8 @@ if TYPE_CHECKING:
     from collections.abc import Callable
     from pathlib import Path
 
+    from pydantic_core import ErrorDetails
+
     from adlab.engine.ports import Log
     from adlab.engine.runs import RunRecord
     from adlab.service.backends import Backend
@@ -49,11 +51,17 @@ T = TypeVar("T")
 KIB = 1024
 MAX_REPORT_BYTES = 256 * KIB
 FENCE = "---\n"
-# A private key, a Kerberos ticket or an NT hash. The run's own passwords are looked for by value,
-# so that a report may still talk about passwords.
+# A private key, a Kerberos ticket or key, or an NT hash. The run's own passwords are looked for by
+# value, so that a report may still talk about passwords; 64 digits alone are a file's SHA-256.
 SECRET_SHAPES = re.compile(
-    r"-----BEGIN [A-Z0-9 ]*PRIVATE KEY|\$krb5|(?<![0-9a-f])[0-9a-f]{32}(?![0-9a-f])", re.IGNORECASE
+    r"-----BEGIN [A-Z0-9 ]*PRIVATE KEY"
+    r"|\$krb5"
+    r"|aes(?:128|256)-cts[\w-]*\W+[0-9a-f]{32}"
+    r"|(?-i:\bdo[G-L][A-Za-z0-9+/]{40})"  # a ticket file (KRB-CRED) in base64
+    r"|(?<![0-9a-f])[0-9a-f]{32}(?![0-9a-f])",
+    re.IGNORECASE,
 )
+UNKNOWN_KEYS = frozenset({"extra_forbidden", "invalid_key"})  # errors whose place ends in the key
 
 
 class FactSheet(BaseModel):
@@ -219,12 +227,18 @@ def _parse(text: str) -> Report:
         msg = f"the report's front matter is not valid YAML{where}"
         raise ReportError(msg) from exc
     except ValidationError as exc:
-        problems = "\n".join(
-            f"  {'.'.join(map(str, error['loc'])) or 'report'}: {error['msg']}"
-            for error in exc.errors(include_url=False, include_input=False)
-        )
+        errors = exc.errors(include_url=False, include_context=False, include_input=False)
+        problems = "\n".join(map(_describe_error, errors))
         msg = f"the report does not follow its template:\n{problems}"
         raise ReportError(msg) from exc
+
+
+def _describe_error(error: ErrorDetails) -> str:
+    """Say where a report breaks its template, in the template's words and never in the report's."""
+    place, message = error["loc"], error["msg"]
+    if error["type"] in UNKNOWN_KEYS:
+        place, message = place[:-1], "a field the template does not have"
+    return f"  {'.'.join(map(str, place)) or 'report'}: {message}"
 
 
 def _require_answers(report: Report, record: RunRecord) -> None:
