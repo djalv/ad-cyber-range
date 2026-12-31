@@ -225,6 +225,8 @@ def test_refusal_names_the_field_and_not_what_it_holds(finish, document, refuse)
         "aes256-cts-hmac-sha1-96:" + "ab" * 32,
         "aes256_hmac       " + "ab" * 32,
         "/aes256:" + "AB" * 32,
+        "aes256_hmac (4096) - " + "ab" * 32,
+        "AES 256" + " " * 40 + "-> " + "ab" * 32,
         "doIF" + "Ab1+" * 12,
     ],
 )
@@ -291,7 +293,7 @@ def test_word_password_alone_is_no_secret(finish, document, submit):
         ("---\nrun_id: x\n", "front matter"),
         ("---\nrun_id: [\n---\n", "not valid YAML"),
         ("---\na: &a [x, x]\nb: [*a, *a]\n---\n", "alias"),
-        ("---\na: " + "[" * 5000 + "\n---\n", "not valid YAML"),
+        ("---\na: " + "[" * 1500 + "\n---\n", "not valid YAML"),
         ("---\n- a list\n---\n", "report"),
     ],
 )

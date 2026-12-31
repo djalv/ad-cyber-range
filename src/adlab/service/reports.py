@@ -51,16 +51,18 @@ T = TypeVar("T")
 KIB = 1024
 MAX_REPORT_BYTES = 256 * KIB
 FENCE = "---\n"
-# A private key, a Kerberos ticket or key, or an NT hash. The run's own passwords are looked for by
-# value, so that a report may still talk about passwords; 64 digits alone are a file's SHA-256.
+# A private key, a Kerberos ticket or an NT hash. The run's own passwords are looked for by value,
+# so that a report may still talk about passwords.
 SECRET_SHAPES = re.compile(
     r"-----BEGIN [A-Z0-9 ]*PRIVATE KEY"
     r"|\$krb5"
-    r"|aes[-_ ]?(?:128|256)[\w-]{0,40}[^\w-]{1,20}[0-9a-f]{32}"  # bounded: the text is hostile
     r"|(?-i:\bdo[G-L][A-Za-z0-9+/]{40})"  # a ticket file (KRB-CRED) in base64
     r"|(?<![0-9a-f])[0-9a-f]{32}(?![0-9a-f])",
     re.IGNORECASE,
 )
+# A Kerberos key is as long as a file's SHA-256, which a report may cite: only its label tells.
+KEY_LABEL = re.compile(r"aes[-_ ]?(?:128|256)", re.IGNORECASE)
+KEY_DIGITS = re.compile(r"[0-9a-f]{32}", re.IGNORECASE)
 UNKNOWN_KEYS = frozenset({"extra_forbidden", "invalid_key"})  # errors whose place ends in the key
 
 
@@ -261,7 +263,7 @@ def _require_sanitized(text: str, secrets: tuple[str, ...]) -> None:
     lines = [
         str(number)
         for number, line in enumerate(text.splitlines(), start=1)
-        if SECRET_SHAPES.search(line) or mask.apply(line) != line
+        if _looks_secret(line) or mask.apply(line) != line
     ]
     if lines:
         msg = (
@@ -269,3 +271,9 @@ def _require_sanitized(text: str, secrets: tuple[str, ...]) -> None:
             f"{', '.join(lines)}); take it out and hand it in again"
         )
         raise ReportError(msg)
+
+
+def _looks_secret(line: str) -> bool:
+    label = KEY_LABEL.search(line)
+    has_key = label is not None and KEY_DIGITS.search(line, label.end()) is not None
+    return has_key or SECRET_SHAPES.search(line) is not None
