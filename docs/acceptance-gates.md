@@ -77,7 +77,7 @@ gate passes, the engine leaves the lab's network and the run is READY.
 | **G2b — VPN** | An authorized student reaches only their own run; a revoked identity cannot connect |
 | **G2c — Egress** | Attempts to controlled test destinations outside the scope are blocked, IPv4 **and** IPv6 |
 | **G2d — Edge** | No gateway, hypervisor or cloud API administration is reachable by the student |
-| **G2e — Failure** | Losing the controller or the tunnel keeps traffic blocked; the **kill switch** works |
+| **G2e — Failure** | Losing the controller or the tunnel keeps traffic blocked; the **kill switch** works ([emergency runbook](./runbooks/emergency.md)) |
 | **G2f — Cleanup** | Routes, rules, keys, disks and ephemeral resources are reconciled after destroy |
 | **G2g — Controlled egress** *(planned, ADR-0039)* | Only in a run that declares it: the declared machine reaches the listed names, everything else stays blocked, and G2a to G2f still pass |
 

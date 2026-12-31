@@ -11,6 +11,8 @@ password hashes, and no configuration backups.
 Evidence of a training run (a scenario's gates, a student's work) does not belong here: it goes
 to the git-ignored `runs/` and `evidence/` directories ([evaluation.md](../evaluation.md)).
 
+[M1.md](./M1.md) puts them together: what the first release still needs.
+
 | Date | Gate | Subject | Result |
 |---|---|---|---|
 | 2026-11-28 | G2 | [The lab's default-deny policy (day 9)](./2026-11-28-g2-day09-default-deny.md) | PASS |

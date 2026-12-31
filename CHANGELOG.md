@@ -8,6 +8,8 @@ uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 ## [Unreleased]
 
 ### Added
+- An [emergency runbook](docs/runbooks/emergency.md): how to close the lab with Proxmox and OPNsense alone (plan day
+  58; not rehearsed yet), and [the state of M1's acceptance](docs/acceptance/M1.md).
 - What is confidential in a run's directory (Terraform's state, the definition, the inventory, the passwords) is one
   encrypted file whenever no operation uses it (plan day 57, ADR-0044). **On the controller, install
   `scripts/adlab-secrets.sh` again before the next `deploy`**, which refuses to start without it, and run
