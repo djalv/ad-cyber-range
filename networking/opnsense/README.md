@@ -136,6 +136,7 @@ controller needs the gateway's host key once. Compare its fingerprint with the o
 
 ```sh
 ssh -A adlab-ctl
+set -a; . ./.env; set +a; eval "$(adlab-secrets env)"    # in the repository's directory
 adlab gateway --plan               # shows the plan and its id, changes nothing
 adlab gateway                      # shows it, asks, and applies it
 adlab gateway --approve PLAN_ID    # applies that plan, and refuses if the gateway changed since
