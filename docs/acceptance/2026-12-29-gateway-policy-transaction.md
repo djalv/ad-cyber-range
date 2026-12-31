@@ -1,7 +1,6 @@
 # The gateway's policy as a transaction (day 52)
 
-**Result: PASS** on a disposable gateway. The live gateway was only read: its plan is 31 marks, and it was not
-applied yet.
+**Result: PASS**, on a disposable gateway (2026-12-29) and on the [live one](#the-live-gateway) (2026-12-31).
 
 **Where:** on `pve01`, a disposable QEMU process with the verified image and a generated configuration, as on
 [day 51](./2026-12-27-gateway-from-image.md). Its WAN card was on a private network inside QEMU that reaches
@@ -56,5 +55,23 @@ final program.
 4. **A new gateway that loses power in its first minute comes back with the image's own configuration**, whose
    LAN is 192.168.1.1. The [guide](../../networking/opnsense/README.md) says what to do.
 
-**Not covered:** traffic between the lab's segments and from a real peer. Gate G2 tests that in the first
-deployment after the policy is applied to the live gateway.
+## The live gateway
+
+VM 201, on 2026-12-31, from the controller with the maintainer's key lent by `ssh -A`. No run was active, and the
+plan was the one the maintainer had seen two days before, with the same id.
+
+| Check | Observed |
+|---|---|
+| The gateway's host key | The same fingerprint on the gateway, on the laptop that checked it on day 8, and as offered to the controller |
+| Plan `fb04f4321ee2` | 31 objects adopted in 10 s; nothing created, changed or removed |
+| Loaded rules, NAT and interfaces | Identical before and after, and again once OPNsense's rollback minute was over |
+| A second run (I-03) | `nothing to change`; `config.xml` has the same SHA-256 |
+| The backup | It decrypts to the SHA-256 that `config.xml` had before the change |
+| Ways in | Both tables empty; only the controller's peer is in WireGuard, until the next `adlab vpn export` |
+| `adlab doctor` | Everything passes |
+
+`policy.php` and `wireguard.php` were deleted from the gateway; they matched the versions in this repository's
+history. Three aliases of an older policy (ADMIN_CONTROLLER, VPN_ADMIN and RUN_SCOPE) are only noted by the plan.
+
+**Not covered:** traffic between the lab's segments and from a real peer. Gate G2 tests that in the next
+deployment, before anyone is let in.

@@ -117,8 +117,9 @@ change`. It exits with `1` if something is blocked or still has to be done by ha
 ## Prepare the gateway
 
 `adlab gateway` does the same for OPNsense: the containment policy and the tunnel, from a plan with an id. It
-signs in with your SSH key, so run it on the controller from an `ssh -A` session. The words of the plan are those
-above, plus `remove`: something this installation made that the policy does not need any more.
+signs in with your SSH key, so run it on the controller from an `ssh -A` session, with the environment loaded.
+The words of the plan are those above, plus `remove`: something this installation made that the policy does not
+need any more.
 
 ```bash
 adlab gateway --plan      # is the gateway as it should be?
