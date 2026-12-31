@@ -35,9 +35,9 @@ before training starts, and every change made during an exercise stays on the ma
 provisioning needs, while the domain, servers and fictitious data belong to the instance and
 are removed when it ends.
 
-The initial catalog has **32 scenario families** across four levels (Fundamental,
-Intermediate, Advanced, Specialist). A family defines the skills and the invariants; each
-concrete instance gets its own names, addresses and objects from a reproducible `seed`.
+The catalog has **42 scenario families**: four levels (Fundamental, Intermediate, Advanced,
+Specialist) and a [CRTE track](./docs/crte-track.md). A family defines the skills and the
+invariants; each concrete instance gets its own names, addresses and objects from a reproducible `seed`.
 **Domain Admin is not the universal goal.** Each briefing asks for something narrower: prove a
 limited exposure, find a misplaced trust boundary or show that a countermeasure works.
 
@@ -94,7 +94,7 @@ G2a–G2f) passes. Any containment failure quarantines the run.
 ```bash
 adlab init                         # describe the installation, by questions or --config FILE
 adlab doctor                       # check the software and the platform, changing nothing
-adlab catalog                      # list the 32 families, their status and compatibility
+adlab catalog                      # list the 42 families, their status and compatibility
 adlab validate                     # validate scenario manifests against the contract
 adlab plan    AD-01 --placement single
 adlab deploy  AD-01 --mode blind --seed 82914
@@ -179,6 +179,7 @@ up front: the first working flow, from image to VM removal, comes before the ful
 | Intermediate | AD-09 … AD-16 | 1 domain; 40–100 identities; 4–5 VMs |
 | Advanced | AD-17 … AD-24 | 1–3 domains; 100–250 identities; 5–7 VMs |
 | Specialist | AD-25 … AD-32 | Multiple sites; 200–1,000 identities; 7–12 VMs |
+| CRTE track | AD-33 … AD-42 | One technique per lab, 1–3 domains; 2–4 VMs |
 
 Codenames and themes are in [`docs/catalog.md`](./docs/catalog.md); the machine-readable index
 is [`scenarios/catalog.yaml`](./scenarios/catalog.yaml).
@@ -215,6 +216,7 @@ assessment needs human review. Details in [`docs/evaluation.md`](./docs/evaluati
 | M1-C / M1-D | Engagement mode and the post-engagement AI reviewer |
 | M2 — Services | AD-06, AD-09, AD-14; reusable identity, file and application roles |
 | M3 — Advanced identity | AD-17, AD-24: PKI/AD CS and multiple domains; inter-site tests |
+| M3-C — CRTE track | AD-33 to AD-42: several forests, dMSA, application control and Entra ID |
 | M4 — Observability | AD-30: logs, evaluation and defensive replay (Purple Team) |
 | M5 — Catalog | The remaining 24 families, released in piloted batches |
 | M6 — Optimization | Blue-green, scheduler, quotas, coordinated snapshots, metrics |
@@ -238,11 +240,11 @@ The project does **not** redistribute proprietary ISOs, Windows images or licens
 operator supplies valid media and licenses. GOAD and Ludus inform architectural choices, and
 reusing third-party components requires reviewing their licenses.
 
-The platform can support study for **PNPT, CRTP and CRTO**, but it contains no private exam
+The platform can support study for **PNPT, CRTP, CRTE and CRTO**, but it contains no private exam
 material and is not official coverage of those certifications.
 
-The full technical specification (v1.2, including chapter 15 on engagements and evaluation) is
-in [`docs/spec/`](./docs/spec/); technical references are in
+The full technical specification (v1.3; chapter 16 covers the CRTE track, the cloud
+and hybrid identity) is in [`docs/spec/`](./docs/spec/); technical references are in
 [`docs/references.md`](./docs/references.md).
 
 A textbook-style study text for the first family, *Active Directory Fundamentals* (AD-01

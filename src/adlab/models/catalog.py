@@ -1,4 +1,4 @@
-"""Contract of ``scenarios/catalog.yaml``: the index of the 32 scenario families."""
+"""Contract of ``scenarios/catalog.yaml``: the index of the 42 scenario families."""
 
 from __future__ import annotations
 

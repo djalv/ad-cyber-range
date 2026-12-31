@@ -16,6 +16,8 @@ from tools.planning import backlog
 from tools.planning.families import (
     ADVANCED,
     ADVANCED_FAMILIES,
+    CRTE,
+    CRTE_FOREST_FAMILIES,
     ECHO,
     FINAL,
     FUNDAMENTAL,
@@ -26,9 +28,11 @@ from tools.planning.families import (
     MECM_SITE,
     MONITORED,
     RAGNAROK,
+    SKYBRIDGE,
     SPECIALIST,
     SPECIALIST_FAMILIES,
     VAULT,
+    WARDEN,
     WATCHTOWER,
     Family,
     Level,
@@ -753,6 +757,23 @@ def _days_of(families: list[Family], level: Level) -> list[Task]:
     return [task for family in families for task in family_days(family, level)]
 
 
+# The CRTE track joined the plan when its issues already existed: its tasks are done after the
+# Advanced level, and numbered after all the others.
+CRTE_AT_HOME = [
+    *backlog.CRTE_START,
+    *_days_of(CRTE_FOREST_FAMILIES, CRTE),
+    *backlog.CRTE_EXTENSIONS,
+]
+CRTE_HYBRID = [
+    *backlog.HYBRID,
+    *family_days(WARDEN, CRTE),
+    *family_days(SKYBRIDGE, CRTE),
+    variants_day(CRTE, 1, "AD-33 to AD-37", ("AD-36-training", "AD-37-training")),
+    variants_day(CRTE, 2, "AD-38 to AD-42", ("AD-42-training", "variants-crte-1")),
+    *backlog.CRTE_END,
+]
+ADDED = [task.key for task in (*CRTE_AT_HOME, *CRTE_HYBRID)]
+
 # The order the work is done in. A family is always its study text, then its lab, then its training.
 SEQUENCE = [
     *backlog.ENGINE,
@@ -787,7 +808,9 @@ SEQUENCE = [
     variants_day(ADVANCED, 1, "AD-17 to AD-20", ("AD-17-report", "AD-20-report")),
     variants_day(ADVANCED, 2, "AD-21 to AD-24", ("AD-24-report", "variants-advanced-1")),
     *backlog.ADVANCED_END,
+    *CRTE_AT_HOME,
     *backlog.OBSERVABILITY,
+    *CRTE_HYBRID,
     *family_days(WATCHTOWER, MONITORED),
     *backlog.VPN_ALTERNATIVES,
     *backlog.SPECIALIST_START,
@@ -799,7 +822,7 @@ SEQUENCE = [
     *backlog.CONCURRENCY,
     *backlog.STABLE,
 ]
-_later, NUMBERS = schedule(SEQUENCE, first=len(FIRST_DAYS) + 1)
+_later, NUMBERS = schedule(SEQUENCE, first=len(FIRST_DAYS) + 1, added=ADDED)
 _numbered = [*FIRST_DAYS, *_later]
 
 # The pace. The first four full days closed 23 tasks (November 26 to 30, 2026: 32.5 hours, about
@@ -811,7 +834,11 @@ PACE = Pace(
     holidays=(dt.date(2026, 12, 31), dt.date(2027, 1, 1)),
 )
 FIRST_TRAINING = 28
-OPEN = [FIRST_TRAINING, *range(len(FIRST_DAYS) + 1, len(_numbered) + 1)]
+OPEN = [
+    FIRST_TRAINING,
+    *NUMBERS.values(),
+    *(n for n, day in enumerate(_numbered, start=1) if n > len(FIRST_DAYS) and day.kind == LIGHT),
+]
 _coming = calendar(_numbered, OPEN, PACE)
 DAYS = hold_reviews(
     _numbered,
@@ -929,6 +956,10 @@ SCENARIOS = [
     ("AD-08 Vault · plan B (2× WS2022 Desktop)", 4, [1, 0, 1, 0, 2]),
     ("Reference: AD-09 Mirror (Intermediate)", 4, [1, 0, 2, 1, 0]),
     ("Reference: AD-12 Hydra (Intermediate)", 5, [1, 0, 3, 1, 0]),
+    ("Reference: AD-33 Lineage (CRTE track)", 3, [2, 1, 0, 0, 0]),
+    ("Reference: AD-35 Embassy (CRTE track)", 4, [2, 2, 0, 0, 0]),
+    ("Reference: AD-38 Detour (CRTE track)", 4, [3, 1, 0, 0, 0]),
+    ("Reference: AD-41 Warden (CRTE track)", 3, [1, 1, 0, 1, 0]),
 ]
 
 # Dashboard milestone markers: (label, plan day).
@@ -948,9 +979,10 @@ MILESTONE_MARKERS = [
     ("Intermediate catalog, several targets · v0.3.0", day_number("release-0.3.0")),
     ("AWS backend certified with two pilots", day_number("aws-pilots")),
     ("Advanced catalog · v0.4.0", day_number("release-0.4.0")),
+    ("CRTE track: every learning objective practised", day_number("crte-coverage")),
     ("Observability and Purple Team, with AD-30", day_number("AD-30-report")),
     ("Tailscale, Headscale and the remote station", day_number("remote-station")),
-    ("The 32 families · v0.5.0", day_number("release-0.5.0")),
+    ("The 42 families · v0.5.0", day_number("release-0.5.0")),
     ("Stable release · v1.0.0", day_number("release-1.0.0")),
 ]
 
@@ -1136,8 +1168,8 @@ HOWTO = [
     (
         "What this is",
         f"A day-by-day plan, {START} to {END}, that takes AD Cyber Range (repository "
-        "djalv/ad-cyber-range, specification v1.2) from paper to the stable release: the platform, "
-        f"the 32 families and your training on each one. Up to {PACE.tasks} tasks a day.",
+        "djalv/ad-cyber-range, specification v1.3) from paper to the stable release: the platform, "
+        f"the 42 families and your training on each one. Up to {PACE.tasks} tasks a day.",
     ),
     (
         "Numbers and dates",
@@ -1146,7 +1178,9 @@ HOWTO = [
         "trainings, because an engagement's window lasts up to four hours by the clock. The first "
         "four full days (November 26 to 30, 2026) closed 23 tasks at about 1.4 hours each. The "
         "numbers missing from the Schedule are holidays, and reviews that this pace made "
-        "unnecessary.",
+        "unnecessary. A task that joined the plan later has a number after the last one, wherever it "
+        "falls in the order: the CRTE track starts at "
+        f"D{day_number('crte-level')} and is done after the Advanced level.",
     ),
     (
         "The order",
@@ -1170,8 +1204,9 @@ HOWTO = [
     (
         "Assumptions",
         "A dedicated host with up to 16 GB (Basic profile: one run at a time, Fundamental scenarios "
-        "only) that also runs the controller in an LXC container. The student station is a Kali VM on "
-        "another computer. The host holds one run: test a lab before a training starts or after its "
+        "only) that also runs the controller in an LXC container, and a second node when it arrives. "
+        "What does not fit at home runs on cheap EC2 Spot instances, under a ceiling per run and per "
+        "month (ADR-0037). The student station is a Kali VM on another computer. The host holds one run: test a lab before a training starts or after its "
         "report, never beside it. Sundays are review days; Dec 24, Dec 25, Dec 31 and Jan 1 are "
         "holidays.",
     ),

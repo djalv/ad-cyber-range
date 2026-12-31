@@ -29,7 +29,7 @@ pip install -e ".[dev]"
 ```bash
 adlab version
 adlab doctor                  # checks the software and the platform, changing nothing
-adlab catalog                 # lists the 32 families, and which fit this installation
+adlab catalog                 # lists the 42 families, and which fit this installation
 adlab catalog --level advanced
 adlab validate                # validates every manifest.yaml and family.yaml (same as make validate)
 make test                     # tests with the coverage floor

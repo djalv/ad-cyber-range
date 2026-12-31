@@ -33,7 +33,7 @@ INK = colors.Color(0.13, 0.13, 0.14)
 INK2 = colors.Color(0.37, 0.39, 0.41)
 GRID = colors.Color(0.78, 0.78, 0.78)
 HEAD_BG = colors.Color(0.937, 0.937, 0.937)
-VERSION = "1.2"
+VERSION = "1.3"
 
 FONT_FILES = [
     ("Sans", "LiberationSans-Regular.ttf"),

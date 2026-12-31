@@ -48,3 +48,6 @@ The format is inspired by [MADR](https://adr.github.io/madr/). To add a decision
 | [0034](./0034-the-installer-applies-an-approved-plan.md) | The installer applies only a plan somebody approved | Accepted |
 | [0035](./0035-the-student-starts-as-the-clients-assessor.md) | The student starts as the client's external assessor | Accepted |
 | [0036](./0036-the-gateways-policy-is-a-transaction.md) | The gateway's policy is applied as a transaction that fails closed | Accepted |
+| [0037](./0037-home-first-and-a-cheap-cloud.md) | Home first, and a cheap cloud for what does not fit | Accepted |
+| [0038](./0038-the-crte-track.md) | A CRTE track after the four levels, and a run's own keys | Accepted |
+| [0039](./0039-controlled-egress-tenant-and-sensor.md) | One controlled egress, the lab's own Entra ID tenant, and the real Defender sensor | Proposed |

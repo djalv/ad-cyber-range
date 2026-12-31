@@ -79,6 +79,7 @@ gate passes, the engine leaves the lab's network and the run is READY.
 | **G2d — Edge** | No gateway, hypervisor or cloud API administration is reachable by the student |
 | **G2e — Failure** | Losing the controller or the tunnel keeps traffic blocked; the **kill switch** works |
 | **G2f — Cleanup** | Routes, rules, keys, disks and ephemeral resources are reconciled after destroy |
+| **G2g — Controlled egress** *(planned, ADR-0039)* | Only in a run that declares it: the declared machine reaches the listed names, everything else stays blocked, and G2a to G2f still pass |
 
 ## Principles
 

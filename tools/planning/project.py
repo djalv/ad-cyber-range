@@ -127,7 +127,8 @@ dependencies, risks); this project says *when* and *where it stands*.
 
 **D01 to D{last} are names, not dates.** A task keeps its number when the pace changes; its Planned
 date and Week are what move. The numbers without an issue are holidays, and reviews that a faster
-pace made unnecessary.
+pace made unnecessary. A task that joined the plan later has a number after the last one: the CRTE
+track starts at D{crte} and is done after the Advanced level.
 
 The plan covers the whole specification: the workbook's **Spec coverage** sheet lists every
 section, gate, criterion, command and family with the days that deliver it.
@@ -161,9 +162,12 @@ whole week is off, change `PACE` in `tools/planning/plan.py`: every open date fo
 ## Decisions that wait for you
 
 - **Second node ({node})**: when the laptop arrives. Without it, AD-08 uses plan B.
-- **Capacity ({capacity})**: where the Advanced and Specialist levels run. Nothing is bought and
-  no cloud account is opened before it.
-- **AWS ({aws})**: your approval of the budget comes first.
+- **Capacity ({capacity})**: what runs at home and what in a cheap cloud, with your ceiling per run
+  and per month. Nothing is bought and no cloud account is opened before it.
+- **AWS ({aws})**: you open the account, after approving the ceilings.
+- **Entra ID and Azure ({tenant})**: you open the lab's own tenant and subscription, for AD-41 and
+  AD-42 only.
+- **The controlled egress ({egress})**: you approve the gateway's plan before it is applied.
 
 ## Fields
 
@@ -173,7 +177,7 @@ whole week is off, change `PACE` in `tools/planning/plan.py`: every open date fo
 | Day | The task's number (1–{last}); the issue title starts with it |
 | Planned date | Baseline date from the plan; never edited by hand |
 | Week | Mon–Sun iteration; week 1 is the short Thu–Sun start. Move this when you slip |
-| Phase | F0 Preparation … F21 Stable release, plus the review routine |
+| Phase | F0 Preparation … F22 CRTE track, plus the review routine; numbers are names |
 | Kind | Build, Training or Review |
 | Estimate (h) / Actual (h) | Planned vs. real effort, to calibrate later phases |
 
@@ -241,6 +245,9 @@ def readme() -> str:
         start, end = plan.day_number(first), plan.day_number(last)
         return f"D{start}–D{end}, from {plan.DATES[start]}"
 
+    def when(key: str) -> str:
+        return f"D{plan.day_number(key)}, {plan.DATES[plan.day_number(key)]}"
+
     return README.format(
         last=len(plan.DAYS),
         start=plan.START,
@@ -248,9 +255,11 @@ def readme() -> str:
         node=span("node-inventory", "node-capacity"),
         tasks=plan.PACE.tasks,
         trainings=plan.PACE.trainings,
-        capacity=f"D{plan.day_number('capacity-decision')}, "
-        f"{plan.DATES[plan.day_number('capacity-decision')]}",
+        capacity=when("capacity-decision"),
         aws=span("aws-account", "aws-pilots"),
+        tenant=when("entra-tenant"),
+        egress=when("cloud-egress"),
+        crte=plan.day_number("crte-level"),
         milestones="\n".join(f"- **{title}**: {due}" for title, due, _ in milestones()),
     )
 

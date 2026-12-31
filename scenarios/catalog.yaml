@@ -1,4 +1,4 @@
-# Machine-readable index of the 32 scenario families.
+# Machine-readable index of the 42 scenario families.
 # Codenames are family labels, not the generated domain names. `status`:
 #   validated     — piloted, and released on the current images
 #   experimental  — its lab exists or is being built; human pilot pending
@@ -46,3 +46,15 @@ families:
   - { id: AD-30, codename: Watchtower,   level: specialist,   vms: 8,  status: planned,      theme: "Monitored environment (Purple Team)" }
   - { id: AD-31, codename: Fort-Knox,    level: specialist,   vms: 10, status: planned,      theme: "Segregated administration (tiering/PAW)" }
   - { id: AD-32, codename: Ragnarok,     level: specialist,   vms: 12, status: planned,      theme: "Full corporate simulation" }
+
+  # ── CRTE track (AD-33..AD-42): one technique per lab, lean topologies, 2–4 VMs (ADR-0038) ──
+  - { id: AD-33, codename: Lineage,      level: crte,         vms: 3,  status: planned,      theme: "Child domains, trust keys and the forest root" }
+  - { id: AD-34, codename: Compass,      level: crte,         vms: 3,  status: planned,      theme: "AD sites and site-linked policies" }
+  - { id: AD-35, codename: Embassy,      level: crte,         vms: 4,  status: planned,      theme: "SID filtering and delegation across forests" }
+  - { id: AD-36, codename: Notary,       level: crte,         vms: 4,  status: planned,      theme: "One certificate authority for two forests" }
+  - { id: AD-37, codename: Conduit,      level: crte,         vms: 4,  status: planned,      theme: "SQL Server links across forests" }
+  - { id: AD-38, codename: Detour,       level: crte,         vms: 4,  status: planned,      theme: "External trusts and transitivity" }
+  - { id: AD-39, codename: Sanctum,      level: crte,         vms: 3,  status: planned,      theme: "Administrative forests and shadow principals" }
+  - { id: AD-40, codename: Heir,         level: crte,         vms: 2,  status: planned,      theme: "Delegated managed service accounts (Windows Server 2025)" }
+  - { id: AD-41, codename: Warden,       level: crte,         vms: 3,  status: planned,      theme: "Application control and endpoint detection" }
+  - { id: AD-42, codename: Skybridge,    level: crte,         vms: 2,  status: planned,      theme: "Hybrid identity with Microsoft Entra ID" }

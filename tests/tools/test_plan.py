@@ -32,7 +32,7 @@ FAMILIES = [
     for family in yaml.safe_load((ROOT / "scenarios/catalog.yaml").read_text())["families"]
 ]
 # The acceptance criteria and gates the specification numbers, e.g. "N-02" or "G2a".
-CRITERION = re.compile(r"\b(?:R0\d|G[0-6][a-f]?|(?:I|N|C|AI|EG|RV)-0\d)\b")
+CRITERION = re.compile(r"\b(?:R0\d|G[0-6][a-g]?|(?:I|N|C|AI|EG|RV|HY)-0\d)\b")
 SECTION = re.compile(r'h2\("(\d+\.\d+) ')
 COMMAND = re.compile(r"adlab ([a-z]+(?: / [a-z]+)*)")
 
@@ -81,6 +81,29 @@ def test_schedule_turns_needs_into_day_numbers():
 def test_schedule_refuses_a_need_that_comes_later():
     with pytest.raises(ValueError, match="'a' needs 'b'"):
         schedule([_task("a", "b"), _task("b")], first=34)
+
+
+def test_a_task_added_later_takes_the_number_after_the_last_one():
+    before, _ = schedule([_task("a"), _task("b")], first=34)
+    days, numbers = schedule([_task("a"), _task("new", "a"), _task("b", "new")], 34, added=["new"])
+
+    assert [day.task for day in days[:2]] == [day.task for day in before]
+    assert numbers == {"a": 34, "new": 36, "b": 35}
+    assert list(numbers) == ["a", "new", "b"]  # the order of the work
+    assert days[1].dep == "36"
+
+
+def test_a_second_addition_does_not_renumber_the_first():
+    work = [_task("a"), _task("second"), _task("first"), _task("b")]
+
+    _, numbers = schedule(work, first=34, added=["first", "second"])
+
+    assert (numbers["first"], numbers["second"]) == (36, 37)
+
+
+def test_an_added_task_still_needs_only_what_comes_before_it():
+    with pytest.raises(ValueError, match="'new' needs 'b'"):
+        schedule([_task("a"), _task("new", "b"), _task("b")], first=34, added=["new"])
 
 
 def test_schedule_refuses_a_repeated_key():
@@ -139,6 +162,7 @@ def test_a_review_checks_the_phases_finished_since_the_last_one():
 # ── the pace of the plan ─────────────────────────────────────────────────────────────────
 
 OPEN = [(number, day) for number, day in DAYS if number in plan.OPEN]
+ADDED = {plan.day_number(key) for key in plan.ADDED}
 
 
 def test_every_task_has_a_date_and_every_date_a_task():
@@ -171,6 +195,20 @@ def test_every_check_a_phase_asks_for_is_made():
     assert all(check.focus in titles for items in REVIEW_CHECKS.values() for check in items)
 
 
+@pytest.mark.parametrize(
+    ("key", "number"),
+    [
+        ("deploy", 34),
+        ("capacity-decision", 155),
+        ("aws-account", 157),
+        ("release-0.4.0", 220),
+        ("release-1.0.0", 318),
+    ],
+)
+def test_an_open_issue_keeps_its_number_when_the_plan_grows(key, number):
+    assert plan.day_number(key) == number
+
+
 def test_the_first_days_keep_their_dates():
     assert plan.DATES[1] == plan.START
     assert plan.DATES[33] == dt.date(2027, 1, 4)
@@ -180,7 +218,8 @@ def test_the_first_days_keep_their_dates():
 def test_a_task_depends_only_on_earlier_ones(number, day):
     needs = parse_deps(day.dep)
 
-    assert all(dep < number for dep in needs)
+    # A task that joined the plan later has a high number, whatever its place in the work.
+    assert all(dep < number or dep in ADDED for dep in needs)
     assert all(plan.DATES[dep] <= plan.DATES[number] for dep in needs if dep in plan.OPEN)
 
 
@@ -239,6 +278,14 @@ def test_every_criterion_of_the_specification_is_covered():
     wanted = set(CRITERION.findall(_specification()))
 
     assert wanted - {requirement.ref for requirement in coverage.REQUIREMENTS} == set()
+
+
+def test_every_learning_objective_of_the_crte_has_a_family():
+    objectives = [f"LO {n}" for n in range(1, 22)]
+    practised = {requirement.ref: requirement.days for requirement in coverage.CRTE}
+
+    assert [ref for ref in practised if ref != "LO bonus"] == objectives
+    assert all(practised.values())
 
 
 def test_every_section_of_the_specification_is_covered():

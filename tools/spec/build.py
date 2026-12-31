@@ -16,7 +16,7 @@ from reportlab.platypus import (
 )
 from reportlab.platypus.tableofcontents import TableOfContents
 
-from tools.spec import part1, part2, part3, part4, part5
+from tools.spec import part1, part2, part3, part4, part5, part6
 from tools.spec.base import BODY, H1S, INK, INK2, MARGIN, VERSION, H, W, register_fonts
 
 DEFAULT_OUT = Path(f"docs/spec/AD-Cyber-Range_Technical-Specification_v{VERSION}.pdf")
@@ -112,14 +112,14 @@ def cover() -> list[Flowable]:
             "Design and technical specification of an Active Directory training platform", SUBTITLE
         ),
         Paragraph(
-            f"Version {VERSION}  |  November 2026  |  Proxmox, AWS, VPN and AI assistance",
+            f"Version {VERSION}  |  December 2026  |  Proxmox, AWS, VPN and AI assistance",
             VERSION_LINE,
         ),
         Paragraph(
             "This document describes how to build a private identity-security lab in which the "
             "infrastructure of an exercise can be destroyed and replaced by another without manual "
             "work on the machines. The goal is to turn a homelab into a continuous training "
-            "platform with 32 scenario families, reproducible variations and an explicit "
+            "platform with 42 scenario families, reproducible variations and an explicit "
             "separation between whoever maintains the environment and whoever trains in it.",
             COVER_BODY,
         ),
@@ -136,8 +136,8 @@ def cover() -> list[Flowable]:
         Paragraph("Contents", CONTENTS),
         toc,
         Paragraph(
-            f"Version {VERSION}: English edition, rewritten from v1.1. It includes "
-            "chapter 15 on realistic engagements and AI-assisted review.",
+            f"Version {VERSION}: adds the CRTE track (section 6.5) and chapter 16, on lean labs, "
+            "a cheap cloud for what does not fit at home, and hybrid identity.",
             COVER_NOTE,
         ),
         PageBreak(),
@@ -159,7 +159,8 @@ def build_spec(out: Path) -> int:
     story += part2.chapters()
     story += part3.chapters()
     story += part4.chapters()
-    story += part5.chapters(Paragraph("Version history", H1S))
+    story += part5.chapters()
+    story += part6.chapters(Paragraph("Version history", H1S))
     doc = SpecDoc(
         str(out),
         title=f"AD Cyber Range — Technical Specification v{VERSION}",

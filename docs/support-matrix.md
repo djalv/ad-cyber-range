@@ -24,6 +24,7 @@
 | Intermediate (AD-09–16) | 4–5 | 14–24 GB | 32–48 GB | 400–600 GB |
 | Advanced (AD-17–24) | 5–7 | 24–40 GB | 48–64 GB | 600 GB–1 TB |
 | Specialist (AD-25–32) | 7–12 | 32–64+ GB | 96–128 GB | 1–2 TB |
+| CRTE track (AD-33–42) | 2–4 | 4–10 GB | 16 GB | 250 GB |
 
 ## Starting budget per role
 
@@ -63,6 +64,20 @@ VPN endpoint or gateway is the only way in. IMDS is disabled where compatible, a
 needed it requires **IMDSv2**, with no privileged IAM profile attached to vulnerable instances.
 AWS use must follow the current security-testing policy, including the restrictions on denial
 of service and on third-party assets.
+
+The backend is planned, not built. It will take only what does not fit at home, with Windows on
+Spot instances, a ceiling per run and per month, and no Windows client
+([ADR-0037](./adr/0037-home-first-and-a-cheap-cloud.md)).
+
+## Microsoft cloud services (AD-41 and AD-42, planned)
+
+| Service | Used by | Needs |
+|---|---|---|
+| Microsoft Entra ID Free, in a tenant of the lab alone | AD-42 | An Azure free account opened by the maintainer; Entra Connect Sync on a server with Desktop Experience and 6 GB |
+| Defender for Servers Plan 1 | The servers of AD-41 | The same subscription; without it, the run uses the local profile |
+
+Both go through the controlled egress and nothing else does
+([ADR-0039](./adr/0039-controlled-egress-tenant-and-sensor.md)).
 
 ## Tested versions
 

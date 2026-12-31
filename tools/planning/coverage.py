@@ -10,6 +10,7 @@ from dataclasses import dataclass
 from tools.planning import plan
 from tools.planning.families import (
     ADVANCED_FAMILIES,
+    CRTE_FAMILIES,
     ECHO,
     FUNDAMENTAL_FAMILIES,
     INTERMEDIATE_FAMILIES,
@@ -56,6 +57,7 @@ _ALL_FAMILIES = [
     WATCHTOWER,
     *SPECIALIST_FAMILIES,
     RAGNAROK,
+    *CRTE_FAMILIES,
 ]
 _INSTALLER = (
     "installer-discovery",
@@ -92,7 +94,7 @@ SECTIONS = [
         "§1.2",
         "Limits of the first version",
         (),
-        "Public multi-tenant service, hybrid identity and real credentials stay out of scope.",
+        "Public multi-tenant service, a production directory or tenant and real credentials stay out of scope.",
     ),
     Requirement("§2.1", "Components and responsibility boundaries", (5, 7, 17, 20, 33, "deploy")),
     Requirement(
@@ -120,7 +122,7 @@ SECTIONS = [
     Requirement(
         "§3.1",
         "Base images: verified, generalized, versioned and never replaced in silence",
-        (13, 14, 15, 16, "installer-images", "image-refresh-1", "linux-image"),
+        (13, 14, 15, 16, "installer-images", "image-refresh-1", "linux-image", "image-ws2025"),
     ),
     Requirement(
         "§3.2",
@@ -155,6 +157,8 @@ SECTIONS = [
             "variants-advanced-2",
             "variants-specialist-1",
             "variants-specialist-2",
+            "variants-crte-1",
+            "variants-crte-2",
         ),
     ),
     Requirement(
@@ -166,6 +170,7 @@ SECTIONS = [
     Requirement("§6.2", "Intermediate catalog, AD-09 to AD-16", ("release-0.3.0",)),
     Requirement("§6.3", "Advanced catalog, AD-17 to AD-24", ("mecm-site", "release-0.4.0")),
     Requirement("§6.4", "Specialist catalog, AD-25 to AD-32", ("AD-30-report", "release-0.5.0")),
+    Requirement("§6.5", "CRTE track, AD-33 to AD-42", ("crte-level", "crte-coverage")),
     Requirement(
         "§7.1",
         "Capacity per node and per pool, with the worst case reserved",
@@ -335,6 +340,31 @@ SECTIONS = [
     Requirement("§15.9", "ADRs 0019 to 0022", (1, 6), "Accepted and in docs/adr/."),
     Requirement("§15.10", "Engagement and reviewer criteria", ("report", "retest", "reviewer")),
     Requirement("§15.11", "Increments M1-C and M1-D", ("calibration",)),
+    Requirement(
+        "§16.1",
+        "The CRTE's learning objectives and the families that practise them",
+        ("crte-extend-1", "crte-extend-2", "crte-replay-1", "crte-replay-2", "crte-coverage"),
+        "Objective by objective below.",
+    ),
+    Requirement("§16.2", "Lean topologies and a run's own keys", ("crte-level", "AD-33-lab")),
+    Requirement(
+        "§16.3",
+        "Home first, a cheap cloud for the rest, and its ceilings",
+        ("capacity-decision", "aws-preflight", "aws-provider", "aws-ttl", "aws-pilots"),
+    ),
+    Requirement(
+        "§16.4", "The controlled egress and gate G2g", ("cloud-egress", "cloud-egress-gate")
+    ),
+    Requirement("§16.5", "The lab's own Entra ID tenant", ("entra-tenant", "AD-42-lab")),
+    Requirement(
+        "§16.6", "Defender for Endpoint, real or approximated", ("mde-sensor", "AD-41-lab")
+    ),
+    Requirement("§16.7", "ADRs 0037 to 0039", ("capacity-decision", "crte-level", "entra-tenant")),
+    Requirement(
+        "§16.8", "Cloud and hybrid criteria", ("aws-pilots", "cloud-egress-gate", "mde-sensor")
+    ),
+    Requirement("§16.9", "Milestone M3-C and changes to earlier chapters", ("crte-coverage",)),
+    Requirement("§16.10", "References", (), "Reading list."),
 ]
 
 CRITERIA = [
@@ -371,7 +401,8 @@ CRITERIA = [
     Requirement("G2d", "Edge", ("gate-containment", "aws-containment")),
     Requirement("G2e", "Failure and kill switch", ("access", "aws-containment")),
     Requirement("G2f", "Cleanup", ("destroy", "aws-ttl", "aws-containment")),
-    Requirement("G3", "Identity", ("gates-core", "level-advanced")),
+    Requirement("G2g", "Controlled egress", ("cloud-egress-gate",)),
+    Requirement("G3", "Identity", ("gates-core", "level-advanced", "crte-level")),
     Requirement("G4", "Services", ("ad01-e2e",)),
     Requirement("G5", "Curriculum", ("ad01-e2e",), "Every lab day runs it for its family."),
     Requirement("G6", "Lifecycle", ("destroy", "ad01-e2e")),
@@ -387,6 +418,12 @@ CRITERIA = [
     Requirement("N-04", "Reset or destroy leaves nothing", ("destroy", "m1-acceptance")),
     Requirement("N-05", "Update OPNsense", ("gateway-update",)),
     Requirement("C-01", "The same family on another backend", ("aws-pilots",)),
+    Requirement("C-02", "A Spot instance is taken away", ("aws-provider", "aws-containment")),
+    Requirement("C-03", "A run above its price ceiling", ("aws-preflight",)),
+    Requirement("HY-01", "A tenant that is not the lab's", ("entra-tenant",)),
+    Requirement("HY-02", "Everything outside the controlled egress's list", ("cloud-egress-gate",)),
+    Requirement("HY-03", "The controlled egress fails or expires", ("cloud-egress-gate",)),
+    Requirement("HY-04", "Nothing of a run stays in the cloud", ("mde-sensor", "AD-42-lab")),
     Requirement("AI-01", "Everything works with the AI off", ("mcp-setup", "mcp-acceptance")),
     Requirement("AI-02", "Preflight stops a bad plan", ("mcp-planning", "mcp-acceptance")),
     Requirement("AI-03", "No approval, no change", ("mcp-operations", "mcp-acceptance")),
@@ -455,4 +492,61 @@ FAMILIES = [
     ),
 ]
 
-REQUIREMENTS = [*SECTIONS, *CRITERIA, *COMMANDS, *FAMILIES]
+
+def _objective(ref: str, topic: str, *families: str, extra: tuple[str, ...] = ()) -> Requirement:
+    """A learning objective, practised by the trainings of its families."""
+    trainings = tuple(28 if family == "AD-01" else f"{family}-training" for family in families)
+    return Requirement(ref, topic, (*trainings, *extra), ", ".join(families))
+
+
+# The CRTE's learning objectives by number, in our own words. docs/crte-track.md says more.
+CRTE = [
+    _objective(
+        "LO 1",
+        "Reading a domain: permissions, replication rights, policies, Restricted Groups",
+        *("AD-06", "AD-13", "AD-16", "AD-22"),
+        extra=("crte-replay-2",),
+    ),
+    _objective(
+        "LO 2",
+        "Local privilege through a service or an inherited handle; where one is an administrator",
+        *("AD-07", "AD-10"),
+        extra=("crte-replay-1",),
+    ),
+    _objective("LO 3", "Windows LAPS: where it is used and who reads it", "AD-03", "AD-19"),
+    _objective(
+        "LO 4", "Secrets that applications protect with DPAPI", "AD-08", extra=("crte-replay-1",)
+    ),
+    _objective(
+        "LO 5", "A gMSA, its readers, and a host with application control", "AD-19", "AD-41"
+    ),
+    _objective("LO 6", "The succession of a dMSA", "AD-40"),
+    _objective("LO 7", "Rights over groups, and acting with a ticket", "AD-06", "AD-11", "AD-16"),
+    _objective(
+        "LO 8",
+        "Resource-based constrained delegation, and what a browser keeps",
+        *("AD-12", "AD-08"),
+        extra=("crte-replay-1",),
+    ),
+    _objective("LO 9", "AD CS inside a forest", "AD-17", "AD-18", extra=("crte-replay-2",)),
+    _objective(
+        "LO 10",
+        "WMI filters, organizational units and key credentials",
+        *("AD-13", "AD-21", "AD-40"),
+        extra=("crte-replay-2",),
+    ),
+    _objective("LO 11", "Entra Connect and password hash synchronization", "AD-42"),
+    _objective("LO 12", "From a child domain to the root by the trust's key", "AD-33"),
+    _objective("LO 13", "From a child domain to the root by the KRBTGT key", "AD-33"),
+    _objective("LO 14", "Resource-based delegation across a forest trust", "AD-35"),
+    _objective("LO 15", "Sites, and a policy linked to one", "AD-34"),
+    _objective("LO 16", "AD CS across a forest trust", "AD-36"),
+    _objective("LO 17", "SID filtering, SMB and WinRM in another forest", "AD-35"),
+    _objective("LO 18", "SQL Server links to another forest", "AD-14", "AD-37"),
+    _objective("LO 19", "Principals of another forest: memberships and permissions", "AD-24"),
+    _objective("LO 20", "The administrative forest and its shadow principals", "AD-39"),
+    _objective("LO 21", "Transitivity: a domain with no direct trust", "AD-38"),
+    _objective("LO bonus", "Defender for Endpoint and application control", "AD-41", "AD-30"),
+]
+
+REQUIREMENTS = [*SECTIONS, *CRITERIA, *COMMANDS, *FAMILIES, *CRTE]

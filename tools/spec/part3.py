@@ -37,7 +37,7 @@ def chapters() -> list[Flowable]:
     s += h1("7. Sizing and operations")
     s += [
         p(
-            "Capacity is calculated for the active scenario, not for all 32. The catalog itself is code and "
+            "Capacity is calculated for the active scenario, not for all 42. The catalog itself is code and "
             "metadata; the largest storage volumes are the base images, the disks of active instances and, "
             "when they are used, snapshots. Blue-green mode changes this assumption, because two instances "
             "coexist during the transition."
@@ -56,6 +56,7 @@ def chapters() -> list[Flowable]:
             ["Intermediate", "14–24 GB", "150–300 GB"],
             ["Advanced", "24–40 GB", "250–450 GB"],
             ["Specialist", "32–64 GB or more", "400–800 GB or more"],
+            ["CRTE track", "4–10 GB (Server Core)", "50–200 GB"],
         ],
         [130, 160, FULL - 290],
     )
@@ -206,7 +207,7 @@ def chapters() -> list[Flowable]:
     s += [
         p(
             "Implementation proceeds in increments that validate the architecture's assumptions before the "
-            "catalog grows. The first goal is not 32 environments; it is proving that one simple environment "
+            "catalog grows. The first goal is not 42 environments; it is proving that one simple environment "
             "can be created, validated, used and removed safely. New families then build on modules that are "
             "already tested."
         ),
@@ -230,6 +231,10 @@ def chapters() -> list[Flowable]:
             [
                 "M3 — Advanced identity",
                 "AD-17 and AD-24; PKI and multiple domains; inter-site tests.",
+            ],
+            [
+                "M3-C — CRTE track",
+                "AD-33 to AD-42 and new variants of four families; the controlled egress and the lab's own tenant (chapter 16).",
             ],
             [
                 "M4 — Observability",
@@ -279,8 +284,8 @@ def chapters() -> list[Flowable]:
             "without evidence."
         ),
         p(
-            "The project can support study for PNPT, CRTP and CRTO, but it uses no private exam content and is "
-            "not official coverage of those certifications. Its curricular value lies in practicing "
+            "The project can support study for PNPT, CRTP, CRTO and CRTE, but it uses no private course or exam "
+            "content and is not official coverage of those certifications. Its curricular value lies in practicing "
             "investigation, identity analysis, documentation and impact assessment, together with automating "
             "and safely operating the infrastructure itself."
         ),

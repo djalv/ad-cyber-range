@@ -470,6 +470,7 @@ COVERAGE_GROUPS = [
     ("Requirements, gates and acceptance criteria", coverage.CRITERIA),
     ("Commands", coverage.COMMANDS),
     ("Scenario families", coverage.FAMILIES),
+    ("CRTE learning objectives", coverage.CRTE),
 ]
 
 
@@ -509,7 +510,7 @@ def fill_coverage(ws: Worksheet, first: int, last: int) -> None:
         last: Last day row on the Schedule sheet.
     """
     rng = _Ranges(first, last)
-    ws["A1"] = "Where the plan covers the specification (v1.2)"
+    ws["A1"] = "Where the plan covers the specification (v1.3)"
     ws["A1"].font = font(bold=True, size=14)
     ws["A2"] = (
         "Each row is something the specification asks for. It is delivered when its last task is "
@@ -685,7 +686,7 @@ def _ram_scenarios(ws: Worksheet) -> None:
         "day 18, forced on; it is left out of the math as headroom.",
         "• Provisioned disk is a ceiling: linked clones on LVM-thin use much less. Add the "
         "templates (~3 × 20–30 GB).",
-        "• The “Reference” rows show why the Intermediate level needs the second node (or AWS).",
+        "• “Reference” rows: the Intermediate level needs a second node; the CRTE labs do not.",
         "• The engine's compiler (day 33) uses the same math to reject plans before provisioning.",
     ]
     for k, text in enumerate(notes):
@@ -708,7 +709,7 @@ def fill_ram_budget(ws: Worksheet) -> None:
     ws["A1"].font = font(bold=True, size=14)
     ws["A2"] = (
         f"Yellow = edit with measured values (days 1, 18 and {plan.day_number('AD-03-pilot')}). "
-        "Everything else is calculated. Ranges come from specification v1.2, §7 and §12.3."
+        "Everything else is calculated. Ranges come from specification v1.3, §7 and §12.3."
     )
     ws["A2"].font = font(italic=True, color=INK2)
     _ram_parameters(ws)

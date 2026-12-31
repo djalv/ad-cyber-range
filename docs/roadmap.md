@@ -1,7 +1,7 @@
 # Roadmap
 
 Delivery is incremental: each step validates an architectural assumption **before** the
-catalog grows. The first goal is not 32 environments; it is proving that one simple
+catalog grows. The first goal is not 42 environments; it is proving that one simple
 environment can be **created, validated, used and removed safely**. New families then reuse
 modules that are already tested.
 
@@ -11,6 +11,7 @@ modules that are already tested.
 | **M1 — MVP** | Standalone Proxmox, OPNsense + WireGuard; **AD-01** and **AD-03** with approved deploy/reset/destroy and gates G2a–f | ⬜ |
 | **M2 — Services** | AD-06, AD-09, AD-14; reusable identity, file and application roles | ⬜ |
 | **M3 — Advanced identity** | AD-17, AD-24: PKI/AD CS and multiple domains; inter-site tests | ⬜ |
+| **M3-C — CRTE track** | AD-33 to AD-42 and new variants of AD-07, AD-08, AD-13 and AD-17; the controlled egress with gate G2g; every learning objective practised ([crte-track.md](./crte-track.md)) | ⬜ |
 | **M4 — Observability** | AD-30: logs, evaluation and defensive replay (Purple Team) | ⬜ |
 | **M5 — Catalog** | The remaining 24 families, released in batches after human pilots | ⬜ |
 | **M6 — Optimization** | Blue-green, scheduler, quotas, coordinated snapshots, metrics | ⬜ |
@@ -46,7 +47,7 @@ that PC, and the station is first needed for the day 28 training session.
 |---|---|
 | M1 (MVP) | Standalone Proxmox, OPNsense, WireGuard; install/reset/destroy approved |
 | M2 | A single multi-node cluster and multiple clusters; placement, inter-site routes. First step: a second Proxmox node for capacity ([ADR-0024](./adr/0024-second-node-capacity-cluster.md), plan days 87–92) |
-| M3 | AWS EC2 backend: private VPC, images, IAM, cost and TTL controls, two pilot scenarios. It waits for the capacity decision at the end of the Intermediate level, and for the approval of its budget |
+| M3 | AWS EC2 backend: private VPC, images, IAM, cost and TTL controls, two pilot scenarios. It takes only what does not fit at home, on Spot instances and under two ceilings ([ADR-0037](./adr/0037-home-first-and-a-cheap-cloud.md)). It waits for the capacity decision at the end of the Intermediate level, and for the maintainer to open the account |
 | M4 | Tailscale, then Headscale; compatibility, revocation, isolation and failure tested |
 
 ## AI integration (optional, after M1)

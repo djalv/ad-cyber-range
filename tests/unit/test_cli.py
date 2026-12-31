@@ -91,7 +91,7 @@ def test_catalog_says_why_a_family_does_not_fit(installation, valid_installation
     assert "AD-02:" not in output  # "not built yet" is what "planned" says already
 
 
-READY = [Check("catalog", Verdict.PASS, "32 families")]
+READY = [Check("catalog", Verdict.PASS, "42 families")]
 NOT_READY = [*READY, Check("tunnel", Verdict.FAIL, "never [answered]", fix="see docs/a-guide.md")]
 
 
@@ -382,7 +382,7 @@ def test_version_as_json():
 def test_catalog_as_json():
     families = {family["id"]: family for family in read_json("catalog")["families"]}
 
-    assert len(families) == 32
+    assert len(families) == 42
     assert families["AD-01"] == {
         "id": "AD-01",
         "codename": "Cerberus",
@@ -408,7 +408,7 @@ def test_doctor_as_json(doctor_finds):
             {
                 "name": "catalog",
                 "verdict": "PASS",
-                "detail": "32 families",
+                "detail": "42 families",
                 "mandatory": True,
                 "fix": "",
             }

@@ -24,9 +24,11 @@ def test_valid_manifest_parses(valid_manifest):
         ("AD-24", TrainingLevel.advanced),
         ("AD-25", TrainingLevel.specialist),
         ("AD-32", TrainingLevel.specialist),
+        ("AD-33", TrainingLevel.crte),
+        ("AD-42", TrainingLevel.crte),
     ],
 )
-def test_level_of_maps_blocks_of_eight_families(scenario_id, level):
+def test_level_of_maps_blocks_of_eight_families_and_then_the_crte_track(scenario_id, level):
     assert level_of(scenario_id) is level
 
 
@@ -51,7 +53,7 @@ def test_domains_cannot_be_fewer_than_forests(valid_manifest):
         ScenarioManifest.model_validate(valid_manifest)
 
 
-@pytest.mark.parametrize("bad_id", ["AD-00", "AD-33", "ad-01", "AD-1", "BD-01"])
+@pytest.mark.parametrize("bad_id", ["AD-00", "AD-43", "ad-01", "AD-1", "BD-01"])
 def test_invalid_scenario_id_is_rejected(valid_manifest, bad_id):
     valid_manifest["scenario"] = bad_id
 

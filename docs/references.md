@@ -47,4 +47,14 @@ this project are its own proposals, not features of the projects cited here.
 - [36] Model Context Protocol — <https://modelcontextprotocol.io/>
 - [37] OWASP — MCP Security Cheat Sheet — <https://cheatsheetseries.owasp.org/cheatsheets/MCP_Security_Cheat_Sheet.html>
 
+## CRTE track, cloud and hybrid identity
+- [39] Amazon EC2 — Spot prices — <https://aws.amazon.com/ec2/spot/pricing/>
+- [40] Amazon EC2 — Spot interruptions — <https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/interruption-behavior.html>
+- [41] AWS — Windows licensing — <https://aws.amazon.com/windows/faq/>
+- [42] Microsoft Entra Connect — prerequisites — <https://learn.microsoft.com/en-us/entra/identity/hybrid/connect/how-to-connect-install-prerequisites>
+- [43] Microsoft Entra ID Free — <https://learn.microsoft.com/en-us/azure/cost-management-billing/manage/microsoft-entra-id-free>
+- [44] Microsoft — Penetration testing rules of engagement — <https://www.microsoft.com/en-us/msrc/pentest-rules-of-engagement>
+- [45] Microsoft Defender for Cloud — prices — <https://azure.microsoft.com/en-us/pricing/details/defender-for-cloud/>
+- [46] Privileged Access Management for AD DS — <https://learn.microsoft.com/en-us/microsoft-identity-manager/pam/privileged-identity-management-for-active-directory-domain-services>
+
 > Reusing third-party components requires reviewing their **licenses**.

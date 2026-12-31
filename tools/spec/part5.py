@@ -1,12 +1,12 @@
-"""Chapters 14–15 and the version history of the English specification."""
+"""Chapters 14–15 of the English specification."""
 
-from reportlab.platypus import Flowable, Paragraph
+from reportlab.platypus import Flowable
 
 from tools.spec.base import FULL, bullets, code, h1, h2, h3, p, refs, table, two_col
 
 
-def chapters(version_heading: Paragraph) -> list[Flowable]:
-    """Chapters 14–15 and the version history, which opens with ``version_heading``."""
+def chapters() -> list[Flowable]:
+    """Chapters 14–15 of the specification, in reading order."""
     s = []
     # ── 14 ─────────────────────────────────────────────────────────────────────────────
     s += h1("14. Installation assistance and AI integration")
@@ -16,7 +16,7 @@ def chapters(version_heading: Paragraph) -> list[Flowable]:
             "networks or infrastructure as code. The main goal of this extension is to prevent avoidable "
             "failures before provisioning, and to offer a recovery procedure people can follow when a "
             "deployment fails. The integration does not replace the CLI/TUI, and it is not a requirement for "
-            "using the catalog's 32 scenarios."
+            "using the catalog's 42 scenarios."
         ),
         p(
             "The ADLab Assistant will be an optional interface to the same application service the installer "
@@ -677,29 +677,6 @@ def chapters(version_heading: Paragraph) -> list[Flowable]:
             ]
         ),
     ]
-    # ── Version history ───────────────────────────────────────────────────────────────
-    s += [version_heading]
-    s += table(
-        ["Version", "Date", "Changes"],
-        [
-            [
-                "1.0",
-                "November 2026",
-                "Initial consolidated version: architecture, catalog, installation and AI assistance (chapters 1–14).",
-            ],
-            [
-                "1.1",
-                "November 2026",
-                "Chapter 15: realistic engagements and AI-assisted review (ADR-021 and ADR-022), with a list of changes to §4, §4.1, §8, §10, §13.9 and §14.",
-            ],
-            [
-                "1.2",
-                "November 2026",
-                "English edition: the whole specification rewritten in English rather than translated. The changes v1.1 listed in §15.11 are now written into the chapters they affect. No requirement was added or removed.",
-            ],
-        ],
-        [50, 95, FULL - 145],
-    )
     return s
 
 
