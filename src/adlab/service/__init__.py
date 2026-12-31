@@ -33,6 +33,12 @@ from adlab.service.gateway import (
     restore_gateway,
 )
 from adlab.service.identities import IdentitiesResult, write_identities
+from adlab.service.images import (
+    ListedImage,
+    get_removable_image,
+    list_images,
+    remove_image,
+)
 from adlab.service.installer import (
     InstallationPlan,
     InstallerTools,
@@ -76,6 +82,7 @@ __all__ = [
     "InstallationPlan",
     "InstallationResult",
     "InstallerTools",
+    "ListedImage",
     "ManifestResult",
     "Proposal",
     "ProtectedMachine",
@@ -100,8 +107,10 @@ __all__ = [
     "environment_ready",
     "export_access",
     "find_run_status",
+    "get_removable_image",
     "install_configuration",
     "list_families",
+    "list_images",
     "list_run_logs",
     "next_run",
     "open_gateway",
@@ -111,6 +120,7 @@ __all__ = [
     "plan_run",
     "propose_installation",
     "read_run_log",
+    "remove_image",
     "require_replaceable",
     "reset_run",
     "restore_gateway",

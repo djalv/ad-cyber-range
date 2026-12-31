@@ -9,6 +9,7 @@ from typing import TYPE_CHECKING
 
 from adlab.discovery.proxmox import ProxmoxDiscovery
 from adlab.engine.installer import (
+    BUILDER_TOKEN,
     USERS,
     Action,
     Change,
@@ -22,12 +23,15 @@ from adlab.engine.runs import RunRegistry
 from adlab.errors import InstallationError, ProviderError
 from adlab.networking.controller import Controller
 from adlab.preflight import Check, Verdict
+from adlab.providers.packer import Packer
 from adlab.providers.proxmox_admin import ProxmoxAdministrator
 from adlab.providers.proxmox_api import ProxmoxApi
+from adlab.providers.proxmox_images import ProxmoxImages
 from adlab.providers.secret_store import AgeSecretStore
+from adlab.service.images import ImageWorkshop
 from adlab.service.scenarios import load_installation
 from adlab.service.wizard import choose_node, choose_provider, choose_resources
-from adlab.settings import installation_path, runs_dir
+from adlab.settings import PACKER_DIR, installation_path, runs_dir
 
 if TYPE_CHECKING:
     from collections.abc import Iterable
@@ -37,8 +41,12 @@ if TYPE_CHECKING:
         HostAdministrator,
         HostDiscovery,
         HostNode,
+        ImageBuilder,
+        ImageHost,
         SecretStore,
     )
+    from adlab.models import Installation
+    from adlab.service.steps import StepListener
 
 PLAN_ID_LENGTH = 12
 # Without these there is no host to install on; the rest is only told, or is what the plan makes.
@@ -58,6 +66,8 @@ class InstallerTools:
     discovery: HostDiscovery
     controller: ControllerSurvey
     store: SecretStore
+    image_host: ImageHost
+    image_builder: ImageBuilder
 
 
 @dataclass(frozen=True)
@@ -84,6 +94,16 @@ class InstallationPlan:
         """Whether there is something the installer can do, and nothing against it."""
         by_hand = Action.BY_HAND
         return not self.blockers and any(change.action is not by_hand for change in self.changes)
+
+    @property
+    def licenses(self) -> tuple[str, ...]:
+        """The terms the operator has to accept, because a build uses the media they are for."""
+        terms = (
+            change.wanted.values.get("license")
+            for change in self.changes
+            if change.wanted.kind is Kind.IMAGE and change.action is Action.CREATE
+        )
+        return tuple(dict.fromkeys(term for term in terms if term))
 
 
 def make_plan(
@@ -153,6 +173,8 @@ def open_installer(user: str, secret: str) -> InstallerTools:
         discovery=ProxmoxDiscovery(api),
         controller=Controller(),
         store=AgeSecretStore(),
+        image_host=ProxmoxImages(api),
+        image_builder=Packer(PACKER_DIR, target.endpoint),
     )
 
 
@@ -166,9 +188,14 @@ def plan_installation(tools: InstallerTools) -> InstallationPlan:
         The plan; without changes, the host is ready.
 
     Raises:
+        ImageError: If the image catalog cannot be read.
         InstallationError: If there is no valid installation file.
         ProviderError: If the host or the secret store cannot be read.
     """
+    return _compare_host(tools, has_new_token=False)
+
+
+def _compare_host(tools: InstallerTools, *, has_new_token: bool) -> InstallationPlan:
     installation = load_installation(installation_path())
     target = installation.deployment.targets[0]
     host = tools.discovery.describe_host()
@@ -188,21 +215,40 @@ def plan_installation(tools: InstallerTools) -> InstallationPlan:
     wanted = list_wanted(target.node, target.storage)
     found = _list_found(wanted, tools, step.choice)
     result = compare(wanted, found, installation.installation_id)
-    result = replace(result, blockers=(*blockers, *result.blockers))
+    workshop = _open_workshop(installation, tools)
+    has_new_token = has_new_token or _renews_builder_token(result.changes)
+    images, notes = (
+        ((), ()) if blockers else workshop.plan(step.choice, has_new_token=has_new_token)
+    )
+    result = replace(
+        result,
+        changes=(*result.changes, *images),
+        blockers=(*blockers, *result.blockers),
+        notes=(*result.notes, *notes),
+    )
     return make_plan(installation.installation_id, host.endpoint, result, checks)
 
 
-def apply_installation(plan_id: str, tools: InstallerTools) -> InstallationPlan:
+def apply_installation(
+    plan_id: str,
+    tools: InstallerTools,
+    *,
+    accepts_licenses: bool = False,
+    on_step: StepListener | None = None,
+) -> InstallationPlan:
     """Do what an approved plan says, and nothing else.
 
     Args:
         plan_id: The plan somebody approved.
         tools: What to change the host with.
+        accepts_licenses: Whether the operator accepts the license terms of the plan.
+        on_step: Called with a release and the name of each step of its build that starts.
 
     Returns:
-        What is left: only what has to be done by hand.
+        What is left: what has to be done by hand, and an image that nothing holds up any more.
 
     Raises:
+        ImageError: If a template that was built may not be released.
         InstallationError: If the plan is another one now, or something forbids it.
         ProviderError: If the host or the store refuses a change. What was done stays, and the next
             plan holds only the rest.
@@ -211,15 +257,29 @@ def apply_installation(plan_id: str, tools: InstallerTools) -> InstallationPlan:
     with RunRegistry(runs_dir()).writing():
         plan = plan_installation(tools)
         require_approved(plan, plan_id, "adlab install")
+        if plan.licenses and not accepts_licenses:
+            msg = f"the license terms were not accepted: {'; '.join(plan.licenses)}"
+            raise InstallationError(msg)
         for change in plan.changes:
-            if change.action is not Action.BY_HAND:
+            if change.action is not Action.BY_HAND and change.wanted.kind is not Kind.IMAGE:
                 _apply(change, tools)
-        left = plan_installation(tools)
-    if left.is_applicable:
-        names = [c.wanted.name for c in left.changes if c.action is not Action.BY_HAND]
+        installation = load_installation(installation_path())
+        _open_workshop(installation, tools).make(plan.changes, on_step)
+        left = _compare_host(tools, has_new_token=_renews_builder_token(plan.changes))
+    planned = {c.wanted.name for c in plan.changes if c.action is not Action.BY_HAND}
+    names = [c.wanted.name for c in left.changes if c.wanted.name in planned]
+    if names:
         msg = f"the host accepted every change, but these are still missing: {', '.join(names)}"
         raise ProviderError(msg)
     return left
+
+
+def _renews_builder_token(changes: Iterable[Change]) -> bool:
+    return any(change.is_new_secret and change.wanted.name == BUILDER_TOKEN for change in changes)
+
+
+def _open_workshop(installation: Installation, tools: InstallerTools) -> ImageWorkshop:
+    return ImageWorkshop(installation, tools.image_host, tools.image_builder, tools.controller)
 
 
 def _apply(change: Change, tools: InstallerTools) -> None:

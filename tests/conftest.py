@@ -7,6 +7,7 @@ import yaml
 
 from adlab.service.backends import Backend
 from tests.fakes import FakeLab
+from tests.templates import record_templates
 
 VALID_MANIFEST = {
     "schema_version": 1,
@@ -150,6 +151,7 @@ def lab(tmp_path, monkeypatch, valid_installation):
     monkeypatch.setenv("ADLAB_INSTALLATION_FILE", str(path))
     monkeypatch.setenv("ADLAB_RUNS_DIR", str(tmp_path / "runs"))
     monkeypatch.setattr("adlab.service.deployments.time.sleep", lambda _seconds: None)
+    record_templates()
     return FakeLab(tmp_path / "runs")
 
 

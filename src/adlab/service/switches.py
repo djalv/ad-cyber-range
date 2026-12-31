@@ -8,7 +8,7 @@ from typing import TYPE_CHECKING
 from adlab.engine.compiler import compile_run
 from adlab.engine.runs import RunRegistry
 from adlab.engine.states import RunState
-from adlab.errors import CapacityError, CatalogError, CompileError, RunError
+from adlab.errors import CapacityError, CatalogError, CompileError, ImageError, RunError
 from adlab.models import HARDENED_VARIANT, FamilyStatus
 from adlab.service.admission import Room
 from adlab.service.backends import build_backend
@@ -81,7 +81,8 @@ def _choose(mode: Mode, variant: str, registry: RunRegistry, backend: Backend) -
         for family in load_families()
         if family.status in TRAINABLE and family.id not in trained
     ]
-    choices, too_big = [], []
+    choices: list[DeploymentRequest] = []
+    refused: dict[str, CompileError] = {}
     for request in requests:
         try:
             manifest, family, installation = load_request(request)
@@ -89,8 +90,8 @@ def _choose(mode: Mode, variant: str, registry: RunRegistry, backend: Backend) -
             room.reserve(
                 compile_run(run_id, manifest, family, installation, manifest.topology.placement)
             )
-        except CapacityError as exc:
-            too_big.append(f"{request.scenario}: {exc}")
+        except (CapacityError, ImageError) as exc:
+            refused[request.scenario] = exc
         except CompileError:
             continue  # its lab, or that variant of it, is not built yet
         else:
@@ -98,8 +99,9 @@ def _choose(mode: Mode, variant: str, registry: RunRegistry, backend: Backend) -
     if choices:
         # The catalog is public, so its order would give a hidden family away.
         return secrets.choice(choices) if mode in HIDDEN_FAMILY_MODES else choices[0]
-    if too_big:
-        raise CapacityError("; ".join(too_big))
+    if refused:
+        error = type(next(iter(refused.values())))
+        raise error("; ".join(f"{scenario}: {exc}" for scenario, exc in refused.items()))
     msg = (
         f"every family with a lab and a variant {variant!r} was trained; repeat one with "
         "adlab deploy"

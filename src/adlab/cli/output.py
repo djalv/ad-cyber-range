@@ -32,6 +32,7 @@ if TYPE_CHECKING:
         GateResult,
         InstallationPlan,
         InstallationResult,
+        ListedImage,
         ManifestResult,
         RunLog,
         RunStatus,
@@ -230,6 +231,8 @@ def print_installation_plan(plan: InstallationPlan) -> None:
 
 def _describe_change(change: Change) -> list[str]:
     action, wanted, found = change.action.value, change.wanted, change.found
+    if wanted.kind.value == "image" and action != "adopt":
+        return [f"{key}: {value}" for key, value in wanted.values.items()]
     if action == "by hand":
         return [f"run scripts/lab-bridge.sh on the node, see {BRIDGE_GUIDE}"]
     if wanted.kind.value == "role" and found is None:
@@ -244,6 +247,32 @@ def _describe_change(change: Change) -> list[str]:
     if change.is_new_secret:
         lines.append("gets a new secret: the one in use now, if any, stops working")
     return lines
+
+
+def print_images(images: Sequence[ListedImage]) -> None:
+    """Print the releases of the image catalog.
+
+    Args:
+        images: The releases.
+    """
+    if not images:
+        console.print("no image is recorded; adlab install builds and records them")
+        return
+    table = Table()
+    for name in ("Release", "Template", "Built", "Expires", "State", "Families"):
+        table.add_column(name, no_wrap=name != "Families")
+    for image in images:
+        record = image.record
+        state = "removed" if record.removed_at else "kept"
+        table.add_row(
+            record.release,
+            f"{record.node}/{record.vm_id}",
+            str(record.built_at.date()),
+            str(record.evaluation_end or "never"),
+            "[green]in use[/]" if image.is_declared else state,
+            ", ".join(image.families) or "[dim]-[/]",
+        )
+    console.print(table)
 
 
 def print_validation(results: Sequence[ManifestResult]) -> None:

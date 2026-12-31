@@ -34,6 +34,7 @@ class Kind(StrEnum):
     STORAGE = "storage"
     BRIDGE = "bridge"
     GRANT = "grant"
+    IMAGE = "image"  # a release template (ADR-0041)
     # On the gateway (ADR-0036).
     SETTING = "setting"
     INTERFACE = "interface"

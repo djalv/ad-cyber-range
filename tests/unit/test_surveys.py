@@ -7,7 +7,7 @@ from ipaddress import IPv4Address, IPv4Network
 
 import pytest
 
-from adlab.engine.ports import ApiFacts, NodeMemory, Route, StorageSpace, TemplateFacts, Uplink
+from adlab.engine.ports import ApiFacts, NodeMemory, Route, StorageSpace, Uplink
 from adlab.errors import ProviderError
 from adlab.networking.controller import Controller
 from adlab.providers.proxmox_api import ProxmoxApi
@@ -127,10 +127,6 @@ def test_storage_that_cannot_take_a_disk_says_so(survey, answers, change):
     answers["/nodes/pve01/storage"] = [{**ANSWERS["/nodes/pve01/storage"][0], **change}]
 
     assert not survey.get_storage("pve01", "local-lvm").accepts_disks
-
-
-def test_only_templates_are_listed(survey):
-    assert survey.list_templates() == {9001: TemplateFacts("tpl-ws2022-core-r001", "pve01")}
 
 
 # The controller: stand-ins for ip and wg, which print what $FAKE holds.

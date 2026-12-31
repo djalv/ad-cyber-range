@@ -15,10 +15,10 @@ from adlab.settings import ANSIBLE_DIR, RUN_STACK_DIR
 if TYPE_CHECKING:
     from adlab.engine.ports import (
         AccessGateway,
-        CapacitySurvey,
         Configurator,
         Prober,
         Provisioner,
+        RunSurvey,
     )
 
 
@@ -34,7 +34,7 @@ class Backend:
     configurator: Configurator
     prober: Prober
     gateway: AccessGateway
-    survey: CapacitySurvey
+    survey: RunSurvey
     secrets: tuple[str, ...] = field(default=(), repr=False)
 
 

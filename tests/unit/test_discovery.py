@@ -409,6 +409,17 @@ def test_init_has_no_default_for_what_it_did_not_find(discovered, answers):
     assert "memory: UNKNOWN" in flat(result.output)
 
 
+def test_init_offers_the_first_release_of_an_image_nobody_built(discovered, answers):
+    answers[VMS] = []
+
+    result = runner.invoke(app, ["init"], input="\n" * 19 + "y\n")
+
+    text = discovered.read_text(encoding="utf-8")
+    assert "templates: FAIL no release of" in flat(result.output)
+    assert "run adlab install" in flat(result.output)
+    assert [vm_id for vm_id in ("9001", "9011", "9021") if vm_id not in text] == []
+
+
 def test_init_still_asks_when_there_is_no_host_to_ask(monkeypatch, tmp_path):
     monkeypatch.setenv("ADLAB_INSTALLATION_FILE", str(tmp_path / "installation.yaml"))
 

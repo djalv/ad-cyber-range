@@ -9,9 +9,10 @@ files (`../windows-common/`):
 | `base` | `Win11_26H2_Enterprise_Eval_en-us.iso` (build 26300.9457) | unattended install, Windows Update, component cleanup | 9010 `tpl-win11-ent-base`: **not generalized**, cloned only by `release` |
 | `release` | a full clone of 9010 | cloudbase-init, sysprep | `tpl-win11-ent-rNNN` at 9010 + NNN (`r001` = 9011) |
 
-Run it from `packer/windows-client` exactly like the server builds (`-only='base.*'`, then
-`-only='release.*'`, then `scripts/template-nic-to-lab.sh <vm_id>` as root on `pve01`). Every
-release is recorded in [`../BUILDS.md`](../BUILDS.md).
+`adlab install` builds and records it ([guide](../../docs/guides/command-line.md#build-the-images)). By hand, run it
+from `packer/windows-client` exactly like the server builds (`-only='base.*'`, then `-only='release.*'`,
+then `scripts/template-nic-to-lab.sh <vm_id>` as root on `pve01`). The reference installation's releases are in
+[`../BUILDS.md`](../BUILDS.md).
 
 ## What differs from Windows Server
 
@@ -35,8 +36,8 @@ release is recorded in [`../BUILDS.md`](../BUILDS.md).
 The lab has no Internet. A rearmed Windows 11 evaluation clone has **no grace period**
 (`LicenseStatus` 5, "0xC004F009, grace time expired"), unlike WS2022's 10 days. So the answer file
 keeps the activation the build got online (`SkipRearm`). Every clone then starts licensed, with the
-time left on the base's 90-day evaluation. Rebuild `base` and `release` before it runs out; the
-date is in [`../BUILDS.md`](../BUILDS.md).
+time left on the base's 90-day evaluation. Build the next revision before it runs out:
+`adlab images list` shows the date, and `adlab doctor` warns 21 days before.
 
 ## Plan B
 

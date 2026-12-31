@@ -26,6 +26,7 @@ errors go to the standard error, so the two never mix.
 | `adlab doctor` | `ready`, `checks[]`: `name`, `verdict`, `detail`, `mandatory`, `fix` |
 | `adlab init --config FILE` | `path`, `changed`, `previous` (where the replaced file is), `errors[]` |
 | `adlab install --plan` | `plan_id`, `installation_id`, `endpoint`, `changes[]`: `action`, `wanted`, `found`; `blockers[]`, `notes[]`, `checks[]` |
+| `adlab images list` | a list: `record` (`release`, `node`, `vm_id`, `storage`, `built_at`, `evaluation_end`, `sources[]`, `fingerprint`, …), `is_declared`, `families[]` |
 | `adlab gateway --plan` | the same keys, for the gateway; `checks[]` is empty |
 | `adlab validate` | `valid`, `files[]`: `path`, `errors[]` |
 | `adlab plan` | `run_id`, `scenario`, `revision`, `domain`, `minutes`, `memory[]` for each node, `room`: `fits` (`null` when nobody can tell) and `note`, `vms[]` |
@@ -53,7 +54,8 @@ adlab init --config installation.yaml  # validates a file and installs it as it 
 
 - With the environment loaded, `adlab init` first looks at the host and at this machine, says what it found in
   five steps, and offers it as the default answers. It only reads. What it did not find, or may not read, has
-  no default: you have to say it. Nothing can be discovered without credentials, and then it only asks.
+  no default: you have to say it. Only an image that nobody built has one, its first release, because
+  `adlab install` can build it. Nothing can be discovered without credentials, and then it only asks.
 - It cannot know your personal machines. Add each one that no run may ever reach.
 - The same file again changes nothing. A different one needs `--replace`, which keeps the old file beside
   the new one, and is refused while a run is active.
@@ -75,7 +77,7 @@ sees what a deployment would see.
 | `proxmox rights` | the token has what the engine needs, and nothing else |
 | `memory of NODE` | the node has the memory the file declares, and what a run may take is free |
 | `storage of NODE` | the storage takes VM disks and has 20% free, or what the installation file asks for |
-| `templates of NODE` | each declared ID is a release (`rNNN`) of the right image, on that node |
+| `templates of NODE` | each declared template, and the containment probe's, is on that node exactly as it was recorded, and its evaluation has not ended; a warning starts 21 days before |
 | `tools` | Terraform, Ansible, age, WireGuard and SSH are installed, in the versions of the [support matrix](../support-matrix.md); another version is a warning |
 | `gateway api` | the gateway answers the engine's API user; it also says which ways into the lab are open |
 | `tunnel` | the gateway answered the controller's WireGuard in the last three minutes, so its UDP endpoint is reachable |
@@ -88,7 +90,7 @@ information is never taken as a yes. `WARN` deserves a look and blocks nothing.
 
 `adlab install` makes what the platform needs on Proxmox: the pool, the roles, the two automation users with
 their tokens and permissions, and the storage of the image builds
-([what and why](./proxmox-automation-account.md)). Write the installation file first (`adlab init`), and run it
+([what and why](./proxmox-automation-account.md)). Then it makes the [images](#build-the-images). Write the installation file first (`adlab init`), and run it
 on the controller:
 
 ```bash
@@ -113,6 +115,39 @@ process could read.
 
 An installation that stopped half-way goes on with the same command. A finished one answers `nothing to
 change`. It exits with `1` if something is blocked or still has to be done by hand.
+
+## Build the images
+
+Runs are made from templates, and `adlab install` builds the ones that the installation file declares and the
+host does not have: Packer installs Windows from its media, updates it and generalizes it, and the result is
+checked and recorded in the image catalog. A release never changes
+([ADR-0041](../adr/0041-an-image-catalog-for-each-installation.md)).
+
+1. Load the environment first ([getting started](./getting-started.md#deploy-a-run)): Packer's token and the
+   build password are in the secret store. On a new host, `adlab install` creates that token, and you create the
+   password without seeing it: `echo "$(openssl rand -base64 24)aA1!" | adlab-secrets set WINDOWS_BUILD_PASSWORD`.
+   Load the environment after that, and run it again.
+2. `adlab install --plan` names what is missing. This project does not distribute media: download each file from
+   the page that the plan gives, and put it on the node's storage `local` under the name it gives.
+3. `adlab install` asks whether you accept Microsoft's evaluation terms. With `--approve`, say so with
+   `--accept-licenses`.
+
+The updates of a base take an hour or more, so it is used for a week. The plan shows if it will be built again,
+and each step says where Packer's log is. No other `adlab` operation can start meanwhile, and no run may exist: a
+build needs its memory. The containment probe's template comes from a script, and the plan gives the command.
+
+To build a new revision, for example because an evaluation ends, declare the next VM ID in the installation file
+(`win11-ent: 9012` is `win11-ent-r002`) and run `adlab install`. The old release stays until you remove it:
+
+```bash
+adlab images list                    # every release, when it expires and which families use its image
+adlab images remove win11-ent-r001   # asks, and destroys the template; its record stays
+```
+
+| `adlab doctor` or a run says | Do |
+|---|---|
+| `is not in the image catalog` | run `adlab install`: it checks the template and records it |
+| `was altered`, `is missing` or `its evaluation ended` | declare the next revision and run `adlab install` |
 
 ## Prepare the gateway
 

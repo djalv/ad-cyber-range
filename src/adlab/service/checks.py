@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING
 
-from adlab.errors import ProviderError
+from adlab.errors import ImageError, ProviderError
 from adlab.preflight import Check, Verdict
 
 if TYPE_CHECKING:
@@ -13,7 +13,7 @@ if TYPE_CHECKING:
     from adlab.preflight.platform import Finding
 
 ACCOUNT_GUIDE = "see docs/guides/proxmox-automation-account.md"
-IMAGES_GUIDE = "see packer/BUILDS.md"
+IMAGES_GUIDE = "run adlab install, which builds, checks and records them"
 TOOLS_GUIDE = "see docs/support-matrix.md"
 TUNNEL_GUIDE = "see networking/wireguard/README.md"
 
@@ -31,6 +31,6 @@ def ask(name: str, fix: str, question: Callable[[], Finding]) -> Check:
     """
     try:
         verdict, detail = question()
-    except ProviderError as exc:
+    except (ImageError, ProviderError) as exc:
         verdict, detail = Verdict.UNKNOWN, str(exc)
     return Check(name, verdict, detail, fix="" if verdict is Verdict.PASS else fix)

@@ -13,6 +13,7 @@ from adlab.networking.controller import Controller
 from adlab.networking.opnsense import OpnsenseGateway
 from adlab.preflight import Check, Verdict, release_blocked
 from adlab.preflight.platform import (
+    PROBE_IMAGE,
     TESTED_TOOLS,
     check_api,
     check_gateway,
@@ -20,13 +21,13 @@ from adlab.preflight.platform import (
     check_rights,
     check_routes,
     check_storage,
-    check_templates,
     check_tools,
     check_tunnel,
 )
 from adlab.providers.proxmox import build_api
 from adlab.providers.proxmox_survey import ProxmoxSurvey
 from adlab.service.checks import ACCOUNT_GUIDE, IMAGES_GUIDE, TOOLS_GUIDE, TUNNEL_GUIDE, ask
+from adlab.service.image_catalog import check_images
 from adlab.service.scenarios import load_installation
 from adlab.settings import CATALOG_PATH, installation_path
 
@@ -145,6 +146,8 @@ def _check_node(node: Node, installation: Installation, survey: ProviderSurvey) 
     name = node.name
     target = installation.deployment.targets[0]
     min_free = installation.resources.storage_policy.min_free_percent
+    images = {image.value: vm_id for image, vm_id in node.templates.items()}
+    images[PROBE_IMAGE] = node.probe_template
     return [
         ask(
             f"memory of {name}",
@@ -159,7 +162,7 @@ def _check_node(node: Node, installation: Installation, survey: ProviderSurvey) 
         ask(
             f"templates of {name}",
             IMAGES_GUIDE,
-            lambda: check_templates(node, survey.list_templates()),
+            lambda: check_images(images, name, survey),
         ),
     ]
 

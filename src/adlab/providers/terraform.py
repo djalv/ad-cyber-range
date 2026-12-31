@@ -9,18 +9,16 @@ from __future__ import annotations
 import os
 import re
 import shutil
-import signal
 import subprocess
-import threading
-from contextlib import contextmanager
 from pathlib import Path
-from typing import IO, TYPE_CHECKING
+from typing import TYPE_CHECKING
 
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
 
 from adlab.engine.ports import BootstrapCredentials, Pin
 from adlab.engine.runs import TFVARS_FILE
 from adlab.errors import ProviderError
+from adlab.providers.processes import run_long
 
 if TYPE_CHECKING:
     from collections.abc import Iterable, Iterator, Sequence
@@ -295,25 +293,14 @@ class Terraform:
     def _stream(self, run_dir: Path, arguments: Sequence[str], log: Log) -> list[_Message]:
         """Run a command, logging what it says as it says it."""
         messages: list[_Message] = []
-        with subprocess.Popen(  # noqa: S603  # fixed arguments, no shell
-            self._command(arguments),
-            env=_environment(run_dir),
-            stdin=subprocess.DEVNULL,
-            stdout=subprocess.PIPE,
-            stderr=subprocess.STDOUT,
-            text=True,
-            # Ctrl+C reaches the whole terminal group; a second signal would make terraform quit
-            # without saving its state, so only _stopping sends one.
-            start_new_session=True,
-            umask=0o077,  # the state and the saved plan hold passwords
-        ) as process:
-            with _stopping(process, log) as output:
-                for line in output:
-                    message = _parse_message(line)
-                    log.write(_render_message(message) if message else line.rstrip("\n"))
-                    if message:
-                        messages.append(message)
-            code = process.wait()
+
+        def note(line: str) -> None:
+            message = _parse_message(line)
+            log.write(_render_message(message) if message else line)
+            if message:
+                messages.append(message)
+
+        code = run_long(self._command(arguments), _environment(run_dir), note, TIMEOUT_SECONDS)
         if code:
             raise ProviderError(_describe_failure(arguments[0], messages))
         return messages
@@ -341,29 +328,6 @@ def _environment(run_dir: Path) -> dict[str, str]:
         "TF_PLUGIN_CACHE_DIR": str(cache),
         "TF_IN_AUTOMATION": "1",
     }
-
-
-@contextmanager
-def _stopping(process: subprocess.Popen[str], log: Log) -> Iterator[IO[str]]:
-    """Hand out a process's output; when interrupted or late, let it save its state and stop."""
-    if process.stdout is None:
-        msg = "the process has no output pipe"
-        raise ProviderError(msg)
-    timer = threading.Timer(TIMEOUT_SECONDS, process.send_signal, [signal.SIGINT])
-    timer.start()
-    try:
-        yield process.stdout
-        timed_out = timer.finished.is_set()
-    except KeyboardInterrupt:
-        process.send_signal(signal.SIGINT)
-        for line in process.stdout:
-            log.write(line.rstrip("\n"))
-        raise
-    finally:
-        timer.cancel()
-    if timed_out:
-        msg = f"terraform took longer than {TIMEOUT_SECONDS / 60:g} min and was stopped"
-        raise ProviderError(msg)
 
 
 def _parse_message(line: str) -> _Message | None:

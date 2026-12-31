@@ -101,7 +101,8 @@ What the lab actually runs, recorded as each component is installed. The hardwar
 ## Image templates
 
 What scenarios clone, one immutable revision per VM ID (plan days 13–16). Each revision's media,
-updates, hashes and tests are in [`packer/BUILDS.md`](../packer/BUILDS.md).
+updates, hashes and tests are in [`packer/BUILDS.md`](../packer/BUILDS.md). These are the reference installation's:
+`adlab images list` shows your own.
 
 | Template | VM | OS and build | Built | Evaluation and activation |
 |---|---|---|---|---|

@@ -247,6 +247,11 @@ build {
     script = "${path.root}/scripts/remove-user-appx.ps1"
   }
 
+  # Stops the release if a password, a key or a credential would stay in it
+  provisioner "powershell" {
+    script = "${local.common}/scripts/check-secrets.ps1"
+  }
+
   provisioner "powershell" {
     script = "${local.common}/scripts/sysprep.ps1"
   }

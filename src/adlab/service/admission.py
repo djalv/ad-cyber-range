@@ -1,4 +1,4 @@
-"""Whether the nodes have room for a run now, which is asked before anything is created."""
+"""Whether a run can be made now, which is asked before anything is created."""
 
 from __future__ import annotations
 
@@ -14,15 +14,18 @@ from adlab.engine.capacity import (
     get_disk_reserve,
 )
 from adlab.engine.runs import RunRegistry
-from adlab.errors import CapacityError, ProviderError
+from adlab.errors import CapacityError, ImageError, ProviderError
+from adlab.preflight import Verdict
+from adlab.preflight.platform import PROBE_IMAGE
 from adlab.providers.proxmox import build_api
 from adlab.providers.proxmox_survey import ProxmoxSurvey
+from adlab.service.image_catalog import check_images
 from adlab.service.scenarios import load_installation
 from adlab.settings import installation_path, runs_dir
 
 if TYPE_CHECKING:
     from adlab.engine.compiler import CompiledRun
-    from adlab.engine.ports import CapacitySurvey
+    from adlab.engine.ports import RunSurvey
     from adlab.engine.runs import RunRecord
     from adlab.models import Installation
 
@@ -43,16 +46,17 @@ class Fit:
 
 
 class Room:
-    """What the nodes can give now, each one measured once.
+    """What the nodes can give now, each one measured once, and the templates runs are made from.
 
     What the active run holds counts as free: a new run only ever takes its place.
     """
 
     def __init__(
-        self, installation: Installation, survey: CapacitySurvey, active: RunRecord | None
+        self, installation: Installation, survey: RunSurvey, active: RunRecord | None
     ) -> None:
         self._storage = installation.deployment.targets[0].storage
         self._policy = installation.resources.storage_policy
+        self._probes = {node.name: node.probe_template for node in installation.resources.nodes}
         self._survey = survey
         self._held = {held.before.node: held for held in active.reservations} if active else {}
         self._measured: dict[str, NodeCapacity] = {}
@@ -68,8 +72,10 @@ class Room:
 
         Raises:
             CapacityError: If a node lacks memory or storage for the run.
+            ImageError: If a template it is made from is missing, altered or expired.
             ProviderError: If nobody can tell what a node has.
         """
+        self._require_images(run)
         reservations: list[Reservation] = []
         problems: list[str] = []
         for load in run.loads:
@@ -84,6 +90,16 @@ class Room:
         if problems:
             raise CapacityError("; ".join(problems))
         return tuple(reservations)
+
+    def _require_images(self, run: CompiledRun) -> None:
+        for load in run.loads:
+            images = {
+                vm.template.value: vm.template_vm_id for vm in run.vms if vm.node == load.node
+            }
+            images[PROBE_IMAGE] = self._probes[load.node]  # gate G2 clones it
+            finding = check_images(images, load.node, self._survey)
+            if finding.verdict is Verdict.FAIL:
+                raise ImageError(finding.detail)
 
     def _measure(self, node: str) -> NodeCapacity:
         if node not in self._measured:
@@ -113,7 +129,7 @@ class Room:
         return add_released(now, before=held.before, memory_mb=held.memory_mb, disk_gb=held.disk_gb)
 
 
-def check_room(run: CompiledRun, survey: CapacitySurvey | None = None) -> Fit:
+def check_room(run: CompiledRun, survey: RunSurvey | None = None) -> Fit:
     """Tell whether a planned run could be deployed now.
 
     Args:
@@ -131,7 +147,7 @@ def check_room(run: CompiledRun, survey: CapacitySurvey | None = None) -> Fit:
     active = RunRegistry(runs_dir()).find_active()
     try:
         Room(installation, survey or ProxmoxSurvey(build_api()), active).reserve(run)
-    except CapacityError as exc:
+    except (CapacityError, ImageError) as exc:
         return Fit(fits=False, note=str(exc))
     except ProviderError as exc:
         return Fit(None, str(exc))

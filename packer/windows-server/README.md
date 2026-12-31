@@ -9,7 +9,7 @@ Two Packer builds, run on the controller (plan days 13 and 14):
 
 The slow part (updates) lives in `base`, rebuilt when updates matter. `release` takes minutes, so
 cloudbase-init and sysprep can change without waiting for Windows Update. A release is immutable:
-a new revision gets a new VM ID, and every release is recorded in [`../BUILDS.md`](../BUILDS.md).
+a new revision gets a new VM ID, and the reference installation's are in [`../BUILDS.md`](../BUILDS.md).
 
 | File | What it does |
 |---|---|
@@ -26,6 +26,7 @@ Shared with [windows-client](../windows-client/README.md), in `../windows-common
 | `scripts/install-update.ps1` | Installs a cumulative update from Microsoft's catalog, when one is pinned |
 | `scripts/install-cloudbase-init.ps1` | Downloads the pinned cloudbase-init MSI, checks its SHA-256 and Authenticode signature, installs it as LocalSystem |
 | `cloudbase-init/` | Its configuration (service and specialize stage) and `specialize.ps1` |
+| `scripts/check-secrets.ps1` | Runs right before sysprep: removes the build's answer files, logs and history, and stops the release if a password, a private key or a saved credential stays |
 | `scripts/sysprep.ps1` | `sysprep /generalize /oobe /quit` with the answer file; fails unless the image is sealed |
 
 ## The VM
@@ -42,7 +43,10 @@ Shared with [windows-client](../windows-client/README.md), in `../windows-common
 
 ## Run it
 
-On the controller, from the repository clone (`xorriso` builds the CD):
+`adlab install` does all of this and records the release
+([guide](../../docs/guides/command-line.md#build-the-images)). To work on the definition itself, run Packer by hand
+on the controller, from the repository clone (`xorriso` builds the CD), and use a VM ID that no installation
+file declares:
 
 ```bash
 cd /root/ad-cyber-range
