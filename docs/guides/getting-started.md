@@ -138,7 +138,8 @@ adlab vpn export <run-id> --public-key KEY > wg-adlab.conf
 The file goes to the student, with the contract that the command names. The account they start with appears on the
 terminal, not in the file. The window starts here and closes by itself
 ([the engagement](./command-line.md#an-engagement-from-the-first-access-to-its-end)). The briefing is
-`scenarios/<family>/briefing.md`; do not hand it over in Blind or Exam mode, because it names the theme.
+`scenarios/<family>/briefing.md`; hand it over only in Guided mode, because it names the theme. The
+contract has everything else.
 
 ### End it
 

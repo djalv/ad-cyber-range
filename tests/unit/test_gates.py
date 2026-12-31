@@ -353,6 +353,7 @@ schema_version: 1
 family: AD-01
 client: {name: A company, contact: Somebody, context: They ask.}
 questions: [{id: Q1, text: Which one}, {id: Q2, text: How}]
+guidance: {theme: Something, references: [a text]}
 blind:
   client: {name: A company, contact: Somebody, context: They ask.}
   questions: [{id: Q1, text: What}, {id: Q2, text: Why}, {id: Q3, text: And now}]
@@ -362,7 +363,9 @@ scope:
 access: [an account]
 window: {duration_minutes: 150}
 prohibited: [damage]
+authentication: [three tries]
 stop_conditions: [damage]
+evidence: {retention_days: 90}
 """
 
 

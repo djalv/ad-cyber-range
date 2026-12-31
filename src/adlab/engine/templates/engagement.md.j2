@@ -5,9 +5,26 @@
 | Reference | {{ run_id }} |
 | Contact | {{ client.contact }} |
 | Ends | **{{ closes_at }} UTC**, when your access closes by itself, or earlier with `adlab finish` |
+{% if report_hours %}
+| Report | Due **{{ report_hours }} hours** after the end. The first one that is accepted counts, and nothing is extended |
+{% else %}
+| Report | After the end, as long as the lab is up. The last one counts |
+{% endif %}
 
 {{ client.context }}
 
+{% if guidance %}
+## What it is about
+
+{{ guidance.theme }}
+
+To read:
+
+{% for item in guidance.references %}
+- {{ item }}
+{% endfor %}
+
+{% endif %}
 ## What the client wants to know
 
 {% for question in questions %}
@@ -48,8 +65,35 @@ Out of scope:
 - {{ item }}
 {% endfor %}
 
+## How you may try to log on
+
+{% for item in terms.authentication %}
+- {{ item }}
+{% endfor %}
+
 ## When to stop
 
 {% for item in terms.stop_conditions %}
 - {{ item }}
 {% endfor %}
+
+## How you are graded
+
+{% if comes_first %}
+The client looks at these first: {{ comes_first | join(", ") }}. Say which objective of its business each step served, and
+what it could have cost.
+
+{% endif %}
+| | Points | What is looked at |
+|---|---|---|
+{% for name, points, criterion in rubric %}
+| {{ name }} | {{ points }} | {{ criterion }} |
+{% endfor %}
+
+A person judges the report, with what the lab saw. Running a tool earns nothing by itself, and a serious violation of the
+scope voids everything.
+
+## What is kept
+
+This contract, your report and what the lab says about it, until **{{ retained_until }}**. Your captures stay with you, for as
+long. The machines, the accounts and every password are deleted with the lab.

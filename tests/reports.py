@@ -7,6 +7,16 @@ BODY = "\n# How it went\n\nWhat I saw, what I supposed and what I proved.\n"
 VALID_REPORT = {
     "schema_version": 1,
     "run_id": "lab-local-01-0001",
+    "scope": {
+        "machines": ["dc01", "app01", "ws01"],
+        "networks": ["10.29.10.0/24", "10.29.20.0/24", "10.29.30.0/24"],
+    },
+    "assets": [
+        {"id": "A-01", "kind": "machine", "name": "dc01", "seen": "It answers on 389."},
+        {"id": "A-02", "kind": "machine", "name": "app01", "seen": "It answers on 445."},
+        {"id": "A-03", "kind": "machine", "name": "ws01", "seen": "It answers on 135."},
+        {"id": "A-04", "kind": "account", "name": "svc-example", "seen": "It is in the directory."},
+    ],
     "answers": [
         {
             "question": "Q1",

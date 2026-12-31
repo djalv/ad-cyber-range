@@ -13,6 +13,7 @@ from dataclasses import dataclass
 from typing import TYPE_CHECKING
 
 from adlab.engine.compiler import compile_run
+from adlab.engine.disclosure import hides_family
 from adlab.engine.render import render_inventory, render_tfvars
 from adlab.engine.runs import INVENTORY_FILE, LOGS_DIR, SECRETS_DIR, TFVARS_FILE, RunRegistry
 from adlab.engine.states import RunState
@@ -31,7 +32,6 @@ from adlab.service.destructions import destroy_run
 from adlab.service.files import write_private
 from adlab.service.gates import (
     GATES_FILE,
-    HIDDEN_FAMILY_MODES,
     GateKeeper,
     load_gate_results,
     require_pass,
@@ -242,7 +242,7 @@ class _Deployment:
         write_private(self._run_dir / TFVARS_FILE, render_tfvars(self._run))
         write_private(self._run_dir / INVENTORY_FILE, render_inventory(self._run, self._run_dir))
         done = frozenset(record.completed_phases)
-        if record.mode in HIDDEN_FAMILY_MODES:
+        if hides_family(record.mode):
             # A phase's name gives the theme away as much as the family's (spec §8.1).
             numbered = enumerate(phases, start=1)
             self._steps.labels = {name: f"phase {n} of {len(phases)}" for n, name in numbered}
@@ -385,7 +385,7 @@ class _Deployment:
 
 
 def _describe(record: RunRecord, root: Path) -> DeployedRun:
-    hidden = record.mode in HIDDEN_FAMILY_MODES  # spec §8.1
+    hidden = hides_family(record.mode)  # spec §8.1
     return DeployedRun(
         run_id=record.run_id,
         mode=record.mode,

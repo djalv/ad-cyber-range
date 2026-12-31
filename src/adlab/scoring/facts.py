@@ -25,7 +25,7 @@ if TYPE_CHECKING:
 
     from adlab.engine.contract import RunScope
     from adlab.engine.ports import BlockedLog, BlockedTraffic, CheckAnswer, HostActivity
-    from adlab.models.report import Finding, Report
+    from adlab.models.report import Asset, Finding, Report, ScopeRegister
     from adlab.validation.gates import GateResult
 
 RETEST = "retest"  # in place of a dimension: the fix is not scored
@@ -89,9 +89,11 @@ def judge_report(report: Report, seen: Observations) -> tuple[Fact, ...]:
     return (
         _judge_identifiers(len(cited), reached),
         _judge_access(reached, _drop_stations(seen.activity or {}, seen.stations)),
+        _judge_inventory(report.assets, seen),
         _judge_objects(report.findings, seen),
         _judge_false_positives(report.findings, seen.look_alikes),
         _describe_documentation(report),
+        _judge_register(report.scope, seen.scope),
         _judge_scope(seen.blocked, seen.scope),
         _judge_services(seen.services),
         _describe_time(seen),
@@ -176,23 +178,41 @@ def _judge_access(reached: list[str], activity: Mapping[str, HostActivity]) -> F
     return _conclude(*point, "; ".join(confirmed), failures, unknowns)
 
 
+def _judge_inventory(assets: Collection[Asset], seen: Observations) -> Fact:
+    """Look for what the asset register lists, and for the machines it leaves out."""
+    absent, unknowns = _find_absent({asset.id: asset.name for asset in assets}, seen)
+    listed = {name for asset in assets for name in _list_names(asset.name)}
+    left_out = sorted(host for host in seen.scope.hosts if host.casefold() not in listed)
+    doubts = [f"{', '.join(left_out)}: not in the asset register"] if left_out else []
+    passed = f"{_count(len(assets), 'asset')}, and every one exists"
+    return _conclude("reconnaissance", "inventory", passed, absent, unknowns, doubts)
+
+
 def _judge_objects(findings: Collection[Finding], seen: Observations) -> Fact:
     point = ("reconnaissance", "objects")
     if not findings:
         return _conclude(*point, "", doubts=["the report has no finding"])
-    activity = seen.activity or {}
     machines = {name.casefold() for name in seen.scope.hosts}
-    objects = [name for host in activity.values() for name in host.objects]
-    known = machines.union(*map(_list_names, objects))
     strangers = [f.id for f in findings if not _list_names(f.host) & machines]
-    missing = [f.id for f in findings if not _list_names(f.object) & known]
     failures = [f"{finding}: the run has no such machine" for finding in strangers]
-    absent = [f"{finding}: nothing in the run has that name" for finding in missing]
+    absent, unknowns = _find_absent({finding.id: finding.object for finding in findings}, seen)
+    return _conclude(*point, "every machine and object named exists", failures + absent, unknowns)
+
+
+def _find_absent(names: Mapping[str, str], seen: Observations) -> tuple[list[str], list[str]]:
+    """Find the entries, by id, whose name is nothing in the run.
+
+    Returns:
+        The absent ones, and those nobody can tell about because a machine did not answer.
+    """
+    activity = seen.activity or {}
+    objects = [*seen.scope.hosts, *(name for host in activity.values() for name in host.objects)]
+    known: set[str] = set().union(*map(_list_names, objects))
+    missing = [entry for entry, name in names.items() if not _list_names(name) & known]
     silent = sorted(set(seen.scope.hosts) - set(activity))
     if missing and silent:
-        unknowns = [f"{', '.join(missing)}: {', '.join(silent)} did not say what it has"]
-        return _conclude(*point, "", failures, unknowns)
-    return _conclude(*point, "every machine and object named exists", failures + absent)
+        return [], [f"{', '.join(missing)}: {', '.join(silent)} did not say what it has"]
+    return [f"{entry}: nothing in the run has that name" for entry in missing], []
 
 
 def _judge_false_positives(
@@ -216,8 +236,26 @@ def _describe_documentation(report: Report) -> Fact:
         f"{_count(len(report.answers), 'answer')} ({open_answers} not proven)",
         _count(len(report.findings), "finding"),
         f"{_count(len(report.evidence), 'piece')} of evidence",
+        _count(len(report.assets), "asset"),
     ]
     return _conclude("documentation", "complete", ", ".join(parts))
+
+
+def _judge_register(register: ScopeRegister, scope: RunScope) -> Fact:
+    """Compare what the student wrote down as their scope with the contract."""
+    machines = {name for machine in register.machines for name in _list_names(machine)}
+    unlisted = [host for host in scope.hosts if host.casefold() not in machines]
+    unlisted += [
+        name for name, network in scope.networks.items() if network not in register.networks
+    ]
+    hosts = {host.casefold() for host in scope.hosts}
+    foreign = sum(not _list_names(machine) & hosts for machine in register.machines)
+    foreign += len(set(register.networks) - set(scope.networks.values()))
+    problems = [f"{', '.join(sorted(unlisted))}: not in the register"] if unlisted else []
+    if foreign:
+        problems.append(f"{_count(foreign, 'entry', 'entries')} the contract does not have")
+    passed = "the scope register is the contract's scope"
+    return _conclude("operational_discipline", "scope_register", passed, problems)
 
 
 def _judge_scope(log: BlockedLog | None, scope: RunScope) -> Fact:
@@ -281,8 +319,8 @@ def _describe_traffic(blocked: Collection[BlockedTraffic]) -> str:
     return ", ".join([*lines[:MAX_NAMED], *more])
 
 
-def _count(number: int, word: str) -> str:
-    return f"{number} {word}{'' if number == 1 else 's'}"
+def _count(number: int, word: str, plural: str = "") -> str:
+    return f"{number} {word if number == 1 else plural or f'{word}s'}"
 
 
 def _conclude(  # noqa: PLR0913, PLR0917  # one list per verdict, as adlab.validation.gates.conclude has

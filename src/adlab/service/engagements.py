@@ -6,6 +6,7 @@ from dataclasses import dataclass
 from typing import TYPE_CHECKING
 
 from adlab.engine.contract import REMEDIATION_WINDOW
+from adlab.engine.disclosure import DISCLOSURES
 from adlab.engine.runs import RunRegistry
 from adlab.engine.states import ENGAGEMENT_STATES, RunState
 from adlab.errors import RunError
@@ -51,6 +52,20 @@ def find_window(record: RunRecord) -> AccessWindow:
         raise RunError(msg)
     duration = load_engagement(record.scenario).window.duration
     return AccessWindow(record.activated_at, record.activated_at + duration)
+
+
+def find_report_due(record: RunRecord) -> datetime | None:
+    """Find until when a run's report is taken.
+
+    Args:
+        record: The run.
+
+    Returns:
+        The time; ``None`` if its mode sets none, or the engagement is not over.
+    """
+    ended_at = record.entered_at(RunState.FINISHED)
+    due = DISCLOSURES[record.mode].report_due
+    return None if ended_at is None or due is None else ended_at + due
 
 
 def finish_run(run_id: str, backend: Backend | None = None) -> RunState:

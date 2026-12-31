@@ -662,6 +662,7 @@ def test_status_as_json(deploy_run, tmp_path):
         "images": {},
         "tools": {},
         "used_resources": [],
+        "report_due_at": None,
     }
 
 

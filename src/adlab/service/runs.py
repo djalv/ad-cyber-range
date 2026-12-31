@@ -7,11 +7,13 @@ from datetime import UTC, datetime, timedelta
 from enum import StrEnum
 from typing import TYPE_CHECKING
 
+from adlab.engine.disclosure import hides_family
 from adlab.engine.runs import RunRegistry
 from adlab.engine.states import RunState
-from adlab.service.engagements import find_window
-from adlab.service.gates import HIDDEN_FAMILY_MODES, load_gate_results
+from adlab.service.engagements import find_report_due, find_window
+from adlab.service.gates import load_gate_results
 from adlab.service.steps import COMMON_STEPS
+from adlab.service.vault import FACTS_FILE
 from adlab.settings import runs_dir
 
 if TYPE_CHECKING:
@@ -56,6 +58,8 @@ class RunStatus:
         images: The template each image was cloned from; none when the mode hides the family.
         tools: Version of the code and of each tool that built it.
         used_resources: Provider references of all it ever owned.
+        report_due_at: Until when its report is taken; ``None`` if it was handed in, the mode sets
+            no time, or the engagement is not over.
     """
 
     run_id: str
@@ -71,6 +75,7 @@ class RunStatus:
     images: dict[str, int]
     tools: dict[str, str]
     used_resources: tuple[str, ...]
+    report_due_at: datetime | None
 
 
 class Outcome(StrEnum):
@@ -148,7 +153,9 @@ def find_run_status(
     record = registry.find_active() if run_id is None else registry.get(run_id)
     if record is None:
         return None
-    hidden = record.mode in HIDDEN_FAMILY_MODES
+    hidden = hides_family(record.mode)
+    has_report = (registry.root / record.run_id / FACTS_FILE).exists()
+    waits_for_report = record.state is RunState.FINISHED and not has_report
     return RunStatus(
         run_id=record.run_id,
         mode=record.mode,
@@ -163,6 +170,7 @@ def find_run_status(
         images={} if hidden else record.images,
         tools=record.tools,
         used_resources=record.used_resources,
+        report_due_at=find_report_due(record) if waits_for_report else None,
     )
 
 
@@ -182,7 +190,7 @@ def _hide_steps(steps: tuple[StepRun, ...]) -> tuple[StepRun, ...]:
 
 
 def _summarize(record: RunRecord, now: datetime) -> PastRun:
-    hidden = record.mode in HIDDEN_FAMILY_MODES
+    hidden = hides_family(record.mode)
     entered = {entry.state: entry.at for entry in reversed(record.history)}  # the first time
     started_at = record.history[0].at
     ready_at = entered.get(RunState.READY)

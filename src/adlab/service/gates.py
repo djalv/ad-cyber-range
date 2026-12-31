@@ -8,6 +8,7 @@ from typing import TYPE_CHECKING, Literal
 
 from pydantic import AwareDatetime, BaseModel, ConfigDict, ValidationError
 
+from adlab.engine.disclosure import hides_family
 from adlab.errors import AdlabError, ContainmentError, GateError, RunError
 from adlab.models import Mode
 from adlab.preflight import Verdict
@@ -44,7 +45,6 @@ if TYPE_CHECKING:
 GATES_FILE = "gates.json"
 # Whoever runs these modes may know only the run's public identifier (spec §8.1): the family's
 # theme alone would give the finding away.
-HIDDEN_FAMILY_MODES = frozenset({Mode.blind, Mode.exam})
 
 
 class GateReport(BaseModel):
@@ -253,7 +253,7 @@ def hide_evidence(results: tuple[GateResult, ...], mode: Mode) -> tuple[GateResu
     Returns:
         The verdicts as they may be shown.
     """
-    if mode not in HIDDEN_FAMILY_MODES:
+    if not hides_family(mode):
         return results
     return tuple(result.model_copy(update={"evidence": ""}) for result in results)
 

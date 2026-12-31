@@ -125,7 +125,7 @@ def test_controller_is_in_the_lab_only_while_it_asks(finish, document, submit):
 @pytest.mark.parametrize(
     ("call", "facts"),
     [
-        ("collect activity", {"access", "objects"}),
+        ("collect activity", {"access", "inventory", "objects"}),
         ("collect answers gate_ad01 default", {"services", "false_positives"}),
         ("list blocked", {"scope"}),
     ],

@@ -5,13 +5,13 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import TYPE_CHECKING
 
+from adlab.engine.disclosure import hides_family
 from adlab.engine.ownership import find_leftovers
 from adlab.engine.runs import RunRegistry
 from adlab.engine.states import ENGAGEMENT_STATES, RunState
 from adlab.errors import AdlabError, DestructionError, ProviderError, RunError
 from adlab.service.backends import build_backend
 from adlab.service.containment import destroy_own_vms, remove_probes
-from adlab.service.gates import HIDDEN_FAMILY_MODES
 from adlab.service.steps import DESTRUCTION_STEP, Steps
 from adlab.service.vault import RunVault, discard_confidential
 from adlab.settings import runs_dir
@@ -96,7 +96,7 @@ def _remove_resources(
     run_id = record.run_id
     provisioner = backend.provisioner
     steps = Steps(run_dir, writer, backend.secrets, on_step)
-    steps.hides_reasons = record.mode in HIDDEN_FAMILY_MODES
+    steps.hides_reasons = hides_family(record.mode)
     try:
         with steps.step(DESTRUCTION_STEP) as log:
             backend.gateway.revoke()

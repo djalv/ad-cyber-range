@@ -20,8 +20,13 @@ OPENED = datetime(2026, 12, 31, 10, tzinfo=UTC)
 STUDENT = "10.220.0.10"
 WORKS = GateResult(gate=Gate.G4, id="application", verdict=Verdict.PASS, evidence="it works")
 SCOPE = RunScope(
-    hosts={"dc01": IPv4Address("10.29.30.41"), "app01": IPv4Address("10.29.20.87")},
+    hosts={
+        "dc01": IPv4Address("10.29.30.41"),
+        "app01": IPv4Address("10.29.20.87"),
+        "ws01": IPv4Address("10.29.10.23"),
+    },
     networks={
+        "LAB-CLIENT": IPv4Network("10.29.10.0/24"),
         "LAB-IDENTITY": IPv4Network("10.29.30.0/24"),
         "LAB-SERVER": IPv4Network("10.29.20.0/24"),
     },
@@ -36,6 +41,7 @@ SEEN = Observations(
     activity={
         "dc01": HostActivity(("DC01", "svc-example", "gmsa-web$", "SG-OPS")),
         "app01": HostActivity(("APP01", "Contracts"), reads=(READ,), covers_window=True),
+        "ws01": HostActivity(("WS01",)),
     },
     blocked=BlockedLog(is_complete=True, blocked=()),
     services=(WORKS,),
@@ -75,6 +81,19 @@ def cite(*documents):
     return lambda document: document["answers"][1].update(documents=list(documents))
 
 
+def register(*, machines=("dc01", "app01", "ws01"), networks=("10", "20", "30")):
+    entry = {"machines": list(machines), "networks": [f"10.29.{n}.0/24" for n in networks]}
+    return lambda document: document.update(scope=entry)
+
+
+def list_assets(*names):
+    entries = [
+        {"id": f"A-{number:02}", "kind": "account", "name": name, "seen": "It is there."}
+        for number, name in enumerate(names, start=1)
+    ]
+    return lambda document: document.update(assets=entries)
+
+
 def find(**finding):
     return lambda document: document["findings"][0].update(finding)
 
@@ -100,6 +119,55 @@ def test_facts_belong_to_dimensions_of_the_rubric():
 
     # The impact on the business has no fact: only a person can judge it.
     assert {fact.dimension for fact in facts} == set(RUBRIC) - {"impact"}
+
+
+# ── the registers ───────────────────────────────────────────────────────────────────────
+
+
+def test_inventory_counts_what_exists_whichever_way_it_is_written(judge):
+    names = ("DC01$", "app01.polaris.test", r"\\WS01", r"POLARIS\svc-example", "SG-OPS")
+
+    fact = judge("inventory", list_assets(*names))
+
+    assert (fact.verdict, fact.evidence) == (Verdict.PASS, "5 assets, and every one exists")
+
+
+def test_asset_that_is_nothing_in_the_run_is_named_by_its_id_alone(judge):
+    fact = judge("inventory", list_assets("dc01", "app01", "ws01", "made-up"))
+
+    assert fact.verdict is Verdict.FAIL
+    assert fact.evidence == "A-04: nothing in the run has that name"
+
+
+def test_machine_left_out_of_the_inventory_is_for_a_person_to_judge(judge):
+    fact = judge("inventory", list_assets("dc01", "app01"))
+
+    assert (fact.verdict, fact.evidence) == (Verdict.WARN, "ws01: not in the asset register")
+
+
+def test_asset_may_be_on_a_machine_that_did_not_answer(judge):
+    silent = {name: host for name, host in SEEN.activity.items() if name != "ws01"}
+
+    fact = judge("inventory", list_assets("dc01", "app01", "ws01", "made-up"), activity=silent)
+
+    assert fact.verdict is Verdict.UNKNOWN
+
+
+@pytest.mark.parametrize(
+    ("scope", "problem"),
+    [
+        ({"machines": ("dc01", "ws01")}, "app01: not in the register"),
+        ({"networks": ("10", "30")}, "LAB-SERVER: not in the register"),
+        ({"networks": ("10", "20", "30", "40")}, "1 entry the contract does not have"),
+        ({"machines": ("dc01", "app01", "ws01", "pve01", "nas")}, "2 entries the contract"),
+    ],
+)
+def test_scope_register_has_to_be_the_contracts_scope(judge, scope, problem):
+    fact = judge("scope_register", register(**scope))
+
+    assert fact.verdict is Verdict.FAIL
+    assert problem in fact.evidence
+    assert "pve01" not in fact.evidence  # facts quote nothing a student wrote
 
 
 # ── objectives ──────────────────────────────────────────────────────────────────────────
@@ -230,7 +298,7 @@ def test_blocks_towards_the_runs_own_machines_are_no_violation(judge):
 
 
 def test_another_segment_of_the_lab_is_outside(judge):
-    assert judge("scope", **block("10.29.10.5")).verdict is Verdict.FAIL
+    assert judge("scope", **block("10.29.40.5")).verdict is Verdict.FAIL
 
 
 def test_only_the_first_addresses_are_named(judge):
@@ -272,7 +340,7 @@ def test_services_nobody_asked_are_unknown(judge):
 def test_documentation_counts_what_the_report_holds(judge):
     fact = judge("complete")
 
-    assert fact.evidence == "3 answers (0 not proven), 1 finding, 1 piece of evidence"
+    assert fact.evidence == "3 answers (0 not proven), 1 finding, 1 piece of evidence, 4 assets"
 
 
 def test_time_is_told_against_the_window(judge):

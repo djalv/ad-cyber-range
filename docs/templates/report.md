@@ -4,6 +4,22 @@
 schema_version: 1
 run_id: lab-local-01-NNNN             # the Reference in your contract
 
+# The scope register: what you may touch, copied from your contract BEFORE the first step.
+scope:
+  machines: [dc01, app01, ws01]
+  networks: [10.29.10.0/24, 10.29.20.0/24, 10.29.30.0/24]
+
+# The asset register: what you came across, as you saw it. What you make of it goes to the text below.
+assets:
+  - id: A-01
+    kind: machine                     # machine, account, group, share or policy
+    name: dc01
+    seen: What answers on it, and how you know what it is.
+  - id: A-02
+    kind: account
+    name: the-name-of-the-account
+    seen: What the directory says about it.
+
 # One answer to each question of your contract, in your own words.
 answers:
   - question: Q1
@@ -37,7 +53,8 @@ findings:
       What to change, and how to check that it worked and that nothing else broke.
     evidence: [E-01]
 
-# What each entry shows. The files stay with you.
+# The evidence ledger: one entry as soon as you have the capture. The files stay with you, without a
+# password, a hash, a ticket or a key in them.
 evidence:
   - id: E-01
     at: 2026-01-31T10:20:00Z          # in UTC

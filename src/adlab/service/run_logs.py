@@ -10,10 +10,10 @@ from dataclasses import dataclass
 from datetime import UTC, datetime
 from typing import TYPE_CHECKING
 
+from adlab.engine.disclosure import hides_family
 from adlab.engine.logs import LOG_SUFFIX
 from adlab.engine.runs import LOGS_DIR, RunRegistry
 from adlab.errors import RunError
-from adlab.service.gates import HIDDEN_FAMILY_MODES
 from adlab.settings import runs_dir
 
 if TYPE_CHECKING:
@@ -75,7 +75,7 @@ def read_run_log(run_id: str, phase: str, *, reveal: bool = False) -> str:
 def _find_logs(run_id: str, *, reveal: bool) -> dict[str, Path]:
     registry = RunRegistry(runs_dir())
     record = registry.get(run_id)
-    if record.mode in HIDDEN_FAMILY_MODES and not reveal:
+    if hides_family(record.mode) and not reveal:
         msg = (
             f"run '{run_id}' is in {record.mode.value} mode and its logs give the family away; "
             "add --reveal to read them anyway"

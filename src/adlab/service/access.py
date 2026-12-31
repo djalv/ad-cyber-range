@@ -9,6 +9,7 @@ from datetime import UTC, datetime
 from typing import TYPE_CHECKING
 
 from adlab.engine.contract import render_contract
+from adlab.engine.disclosure import DISCLOSURES
 from adlab.engine.identities import ASSESSOR
 from adlab.engine.runs import SECRETS_DIR, RunRegistry
 from adlab.engine.states import ENGAGEMENT_STATES, RunState
@@ -17,7 +18,6 @@ from adlab.networking.wireguard import render_student_config
 from adlab.service.backends import build_backend
 from adlab.service.definitions import load_definition
 from adlab.service.files import write_private
-from adlab.service.gates import HIDDEN_FAMILY_MODES
 from adlab.service.identities import PASSWORDS_FILE, PASSWORDS_VARIABLE
 from adlab.service.journal import require_settled_platform
 from adlab.service.run_secrets import load_passwords
@@ -104,8 +104,7 @@ def export_access(
         run_dir = registry.root / run_id
         with RunVault(backend.sealer).opened(run_dir):
             scope, account = _read_start(run_dir)
-        hides_family = record.mode in HIDDEN_FAMILY_MODES
-        contract = render_contract(terms, run_id, scope, closes_at, hides_family=hides_family)
+        contract = render_contract(terms, run_id, scope, closes_at, DISCLOSURES[record.mode])
         write_private(run_dir / AGREEMENT_FILE, contract)
         networks = tuple(sorted(scope.networks.values()))
         backend.gateway.close_admin_path()  # the student and the controller are never in together

@@ -28,6 +28,7 @@ from adlab.service.deployments import DeployedRun, deploy_run, reset_run, resume
 from adlab.service.destructions import DestroyedRun, destroy_run
 from adlab.service.engagements import finish_run
 from adlab.service.environment import check_environment, environment_ready
+from adlab.service.exports import Export, ExportManifest, export_evidence
 from adlab.service.gateway import (
     GatewayTools,
     apply_gateway,
@@ -103,6 +104,8 @@ __all__ = [
     "DeployedRun",
     "DeploymentRequest",
     "DestroyedRun",
+    "Export",
+    "ExportManifest",
     "Fact",
     "FactSheet",
     "Fit",
@@ -151,6 +154,7 @@ __all__ = [
     "draft_configuration",
     "environment_ready",
     "export_access",
+    "export_evidence",
     "find_run_status",
     "finish_run",
     "get_removable_image",
