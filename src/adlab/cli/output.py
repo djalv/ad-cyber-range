@@ -29,6 +29,7 @@ if TYPE_CHECKING:
         Check,
         CompiledRun,
         DeployedRun,
+        Fact,
         FactSheet,
         Fit,
         GateResult,
@@ -37,6 +38,7 @@ if TYPE_CHECKING:
         ListedImage,
         ManifestResult,
         PastRun,
+        Retest,
         RunLog,
         RunStatus,
         Step,
@@ -451,6 +453,18 @@ def print_deployed(run: DeployedRun) -> None:
     )
 
 
+def _print_facts(title: str, facts: tuple[Fact, ...]) -> None:
+    table = Table(title=title)
+    for column in ("Dimension", "Fact", "Verdict", "Evidence"):
+        table.add_column(column)
+    for fact in facts:
+        verdict = fact.verdict.value
+        style = VERDICT_STYLE[verdict]
+        names = (name.replace("_", " ") for name in (fact.dimension, fact.id))
+        table.add_row(*names, f"[{style}]{verdict}[/]", escape(fact.evidence))
+    console.print(table)
+
+
 def _print_gates(results: tuple[GateResult, ...]) -> None:
     table = Table(title="Gates")
     for column in ("Gate", "Check", "Verdict", "Evidence"):
@@ -469,18 +483,7 @@ def print_facts(sheet: FactSheet) -> None:
     Args:
         sheet: The facts.
     """
-    table = Table(title="What the run says about the report")
-    for column in ("Dimension", "Fact", "Verdict", "Evidence"):
-        table.add_column(column)
-    for fact in sheet.facts:
-        style = VERDICT_STYLE[fact.verdict.value]
-        table.add_row(
-            fact.dimension.replace("_", " "),
-            fact.id.replace("_", " "),
-            f"[{style}]{fact.verdict.value}[/]",
-            escape(fact.evidence),
-        )
-    console.print(table)
+    _print_facts("What the run says about the report", sheet.facts)
     if any(fact.verdict.value == "UNKNOWN" for fact in sheet.facts):
         console.print(
             f"UNKNOWN: nobody could tell. Read why with adlab logs {sheet.run_id} report, and hand "
@@ -488,6 +491,28 @@ def print_facts(sheet: FactSheet) -> None:
             soft_wrap=True,
         )
     console.print("The facts are not a score: a person judges the report.")
+
+
+def print_retest(run_id: str, retest: Retest) -> None:
+    """Print what a run says about the fix its student applied.
+
+    Args:
+        run_id: The run.
+        retest: The facts.
+    """
+    _print_facts("What the run says about the fix", retest.facts)
+    console.print(
+        "[green]The fix works[/]: the exposure is gone and the services still work."
+        if retest.has_passed
+        else "[yellow]The fix is not confirmed[/]: every line has to pass."
+    )
+    if not retest.is_account_deleted:
+        console.print(
+            "The administrative account could not be deleted. It is of no use: the access is "
+            f"closed and it expires by itself. Read why with adlab logs {run_id} retest.",
+            soft_wrap=True,
+        )
+    console.print(f"When you are done: adlab destroy {run_id}", soft_wrap=True)
 
 
 def display_path(path: Path) -> str:

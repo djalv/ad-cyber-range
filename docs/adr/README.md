@@ -58,3 +58,4 @@ The format is inspired by [MADR](https://adr.github.io/madr/). To add a decision
 | [0044](./0044-a-runs-confidential-files-are-sealed-at-rest.md) | A run's confidential files are sealed at rest, and its record outlives it | Accepted |
 | [0045](./0045-an-engagement-ends-by-itself.md) | An engagement ends by itself, and what it was is not told before that | Accepted |
 | [0046](./0046-the-run-answers-and-the-report-is-only-compared.md) | The run answers, and the report is only compared with it | Accepted |
+| [0047](./0047-the-student-applies-the-fix-they-recommended.md) | The student applies the fix they recommended, and the lab checks it | Accepted |

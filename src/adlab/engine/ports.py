@@ -128,11 +128,13 @@ class ScenarioAnswers:
         curriculum: What the exercise needs to be there (gate G5).
         look_alikes: Legitimate objects that resemble the finding, by name. Nobody shows them
             before the engagement is over.
+        exposure: Whether each part of the risk condition is gone. Only a family's retest says it.
     """
 
     services: dict[str, CheckAnswer]
     curriculum: dict[str, CheckAnswer]
     look_alikes: tuple[str, ...] = ()
+    exposure: dict[str, CheckAnswer] = field(default_factory=dict)
 
 
 @dataclass(frozen=True)

@@ -79,7 +79,7 @@ Details in [`docs/architecture.md`](./docs/architecture.md).
 ## Run lifecycle
 
 ```
-PLANNED → PROVISIONING → CONFIGURING → VALIDATING → READY/ACTIVE → FINISHED → DESTROYING/DESTROYED
+PLANNED → PROVISIONING → CONFIGURING → VALIDATING → READY/ACTIVE → FINISHED (→ REMEDIATING) → DESTROYING/DESTROYED
                                                           └── FAILED / QUARANTINED (access blocked)
 ```
 
@@ -111,6 +111,8 @@ adlab vpn export  <run-id> --public-key <key>   # open a run to a student
 adlab vpn revoke  <run-id>         # close it and cut open connections
 adlab finish  <run-id>             # end the engagement window and revoke access
 adlab report  <run-id> report.md   # compare the report with what the lab saw
+adlab remediate <run-id> --public-key <key>     # reopen it for 45 minutes, to apply the fix
+adlab retest  <run-id>             # is the exposure gone, and does everything still work?
 adlab reset   <run-id>             # deploy the same exercise again, as a new run
 adlab destroy <run-id>             # destroy only this run and check that nothing is left
 ```

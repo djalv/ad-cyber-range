@@ -77,6 +77,9 @@ class FakeLab:
         self.changed_vms = {}  # VM name -> what differs from its definition
         self.changed_hosts = {}  # host name -> what differs from a healthy answer
         self.scenario_problem = ""  # what its family's own checks find wrong
+        self.application = CheckAnswer(passed=True, evidence="it works")
+        self.exposure = CheckAnswer(passed=True, evidence="gone")  # what the retest finds
+        self.asked = {}  # playbook -> the variables it got the last time
         self.used_by_others = (0, 0)  # MiB of memory and GiB of disk that are not the run's
         self.storage_works = True
         self.admin_path_is_open = False
@@ -225,10 +228,15 @@ class FakeLab:
         return {name: replace(member, **self.changed_hosts.get(name, {})) for name in names}
 
     def collect_answers(self, playbook, run_dir, variables, log):  # noqa: ARG002
+        self.asked[playbook] = dict(variables)
         self._call(f"collect answers {playbook} {variables['adlab_variant']}", log)
-        works = CheckAnswer(passed=True, evidence="it works")
+        if playbook.startswith("retest"):
+            assert self.admin_path_is_open
+            return ScenarioAnswers({}, {}, exposure={"exposure": self.exposure})
         artifact = CheckAnswer(passed=not self.scenario_problem, evidence=self.scenario_problem)
-        return ScenarioAnswers({"application": works}, {"artifact": artifact}, ("gmsa-web",))
+        return ScenarioAnswers(
+            {"application": self.application}, {"artifact": artifact}, ("gmsa-web",)
+        )
 
     def collect_activity(self, run_dir, opened_at, closed_at, log):  # noqa: ARG002
         assert self.admin_path_is_open
@@ -286,7 +294,7 @@ class FakeLab:
         self._call("remove media", log)
 
     def run_playbook(self, playbook, run_dir, variables, log):
-        self.variables = dict(variables)
+        self.variables = self.asked[playbook] = dict(variables)
         self.on_playbook(playbook)
         secrets = sorted((run_dir / "secrets").iterdir())
         self.secret_files = {path.name: stat.S_IMODE(path.stat().st_mode) for path in secrets}

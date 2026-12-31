@@ -1,0 +1,68 @@
+---
+# Whether AD-03's exposure is gone, for `adlab retest` (ADR-0047). It changes nothing: the last play
+# writes the answers to gate-scenario.json in the run's directory, where `adlab` reads them.
+#   ansible/run-playbook.sh RUN_ID playbooks/retest_ad03.yml -e adlab_finished_at=2026-12-31T12:30:00Z
+#
+# It looks for the exposure and not for the object the variant added: more than one fix is right, and
+# renaming the object is none.
+- name: Look for local administrators whose password nobody manages
+  hosts: windows:!dc
+  gather_facts: false
+  ignore_unreachable: true
+  tasks:
+    - name: Read the member's local administrators and its restriction on them
+      ansible.windows.win_powershell:
+        depth: 4 # part, check, answer
+        parameters:
+          Member: "{{ inventory_hostname }}"
+          FinishedAt: "{{ adlab_finished_at }}"
+        script: |
+          param([string]$Member, [string]$FinishedAt)
+          $Ansible.Changed = $false
+          $finished = [DateTime]::Parse($FinishedAt, [Globalization.CultureInfo]::InvariantCulture, 'RoundtripKind').ToLocalTime()
+          # LAPS manages the built-in account, whose identifier ends in 500.
+          $administrators = @(Get-LocalGroupMember -SID S-1-5-32-544 -ErrorAction Stop).SID.Value
+          $accounts = @(Get-LocalUser | Where-Object {
+                  $_.Enabled -and $_.SID.Value -notlike '*-500' -and $administrators -contains $_.SID.Value
+              })
+          $kept = @($accounts | Where-Object { $_.PasswordLastSet -lt $finished })
+          $key = 'HKLM:\Software\Microsoft\Windows\CurrentVersion\Policies\System'
+          $problems = @()
+          if ($kept) { $problems += "$($kept.Name -join ', ') still administers it with the password it had" }
+          if ([int](Get-ItemProperty $key -ErrorAction SilentlyContinue).LocalAccountTokenFilterPolicy -eq 1) {
+              $problems += 'the network restriction on local accounts is still lifted'
+          }
+          if ($problems) {
+              $passed = $false
+              $evidence = $problems -join '; '
+          } elseif ($accounts) {
+              $passed = $null
+              $evidence = "$($accounts.Name -join ', ') administers it with a new password; the lab cannot tell whether another computer has the same"
+          } else {
+              $passed = $true
+              $evidence = 'no local account administers it but the one LAPS manages'
+          }
+          @{ exposure = @{ "exposure-$Member" = @{ passed = $passed; evidence = $evidence } } }
+      register: retest_ad03_read
+      failed_when: false
+
+- name: Write the answers down
+  hosts: localhost
+  connection: local
+  gather_facts: false
+  vars:
+    retest_ad03_unknown: { passed: null, evidence: nobody answered }
+  tasks:
+    - name: Write gate-scenario.json
+      ansible.builtin.copy:
+        content: |
+          {% set answers = {'services': {}, 'curriculum': {}, 'exposure': {}} %}
+          {% for host in groups['windows'] | difference(groups['dc']) %}
+          {% set _ = answers.exposure.update({'exposure-' ~ host: retest_ad03_unknown}) %}
+          {% for part in (hostvars[host].retest_ad03_read | default({})).output | default([]) %}
+          {% set _ = answers.exposure.update(part.exposure) %}
+          {% endfor %}
+          {% endfor %}
+          {{ answers | to_json }}
+        dest: "{{ adlab_run_dir }}/gate-scenario.json"
+        mode: "0600"

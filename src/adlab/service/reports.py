@@ -20,7 +20,9 @@ from adlab.engine.runs import RunRegistry
 from adlab.engine.states import RunState
 from adlab.errors import AdlabError, ReportError, RunError
 from adlab.models import Report
+from adlab.preflight import Verdict
 from adlab.scoring.facts import Fact, Observations, judge_report
+from adlab.service.access import admin_path
 from adlab.service.backends import build_backend
 from adlab.service.definitions import load_definition
 from adlab.service.files import write_private
@@ -66,12 +68,35 @@ KEY_DIGITS = re.compile(r"[0-9a-f]{32}", re.IGNORECASE)
 UNKNOWN_KEYS = frozenset({"extra_forbidden", "invalid_key"})  # errors whose place ends in the key
 
 
+class Retest(BaseModel):
+    """What the run says about the fix its student applied.
+
+    Attributes:
+        opened_at: When the student came back to apply it.
+        is_account_deleted: Whether their administrative account is gone. If not, it is of no use:
+            the access is closed, and the account expires by itself.
+    """
+
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    opened_at: AwareDatetime
+    retested_at: AwareDatetime
+    is_account_deleted: bool
+    facts: tuple[Fact, ...]
+
+    @property
+    def has_passed(self) -> bool:
+        """Whether the exposure is gone and everything the company uses still works."""
+        return all(fact.verdict is Verdict.PASS for fact in self.facts)
+
+
 class FactSheet(BaseModel):
     """What ``facts.json`` holds: what the run says about the last report it was compared with.
 
     Attributes:
         report_sha256: Digest of the report, to tell which one it was.
         minutes_allowed: How long the engagement could last.
+        retest: What the last retest said; ``None`` if there was none.
     """
 
     model_config = ConfigDict(extra="forbid", frozen=True)
@@ -84,6 +109,7 @@ class FactSheet(BaseModel):
     closed_at: AwareDatetime
     minutes_allowed: int
     facts: tuple[Fact, ...]
+    retest: Retest | None = None
 
 
 def submit_report(
@@ -138,6 +164,29 @@ def submit_report(
         return sheet
 
 
+def load_sheet(run_dir: Path) -> FactSheet:
+    """Read what a run said about its report.
+
+    Args:
+        run_dir: The run's directory.
+
+    Returns:
+        The facts.
+
+    Raises:
+        RunError: If no report was accepted, or the file cannot be used.
+    """
+    path = run_dir / FACTS_FILE
+    try:
+        return FactSheet.model_validate_json(path.read_bytes())
+    except FileNotFoundError as exc:
+        msg = f"run '{run_dir.name}' has no report yet; hand it in with: adlab report"
+        raise RunError(msg) from exc
+    except (OSError, ValidationError) as exc:
+        msg = f"cannot read the run's facts, {path}"
+        raise RunError(msg) from exc
+
+
 @dataclass(frozen=True)
 class _Ended:
     """An engagement that is over: its run, and when the student could be in."""
@@ -151,7 +200,7 @@ def _describe_engagement(record: RunRecord) -> _Ended:
     if record.state is not RunState.FINISHED:
         msg = (
             f"run '{record.run_id}' is {record.state.value}; a report is taken when the engagement "
-            "is over (adlab finish) and before the run is destroyed"
+            "is over (adlab finish), before the fix or the end of the run"
         )
         raise RunError(msg)
     if record.activated_at is None:
@@ -167,13 +216,10 @@ def _observe(engagement: _Ended, run_dir: Path, backend: Backend, log: Log) -> O
     configurator, gateway = backend.configurator, backend.gateway
     playbook, variables = name_gate_playbook(record.scenario), {"adlab_variant": record.variant}
     documents = read_answers(run_dir, backend.instructor).artifact_ids
-    try:
-        gateway.open_admin_path()
-        activity = _ask(log, lambda: configurator.collect_activity(run_dir, *window, log))
-        answers = _ask(log, lambda: configurator.collect_answers(playbook, run_dir, variables, log))
-    finally:
-        gateway.close_admin_path()
-    blocked = _ask(log, lambda: gateway.list_blocked(*window))
+    with admin_path(gateway):
+        activity = ask(log, lambda: configurator.collect_activity(run_dir, *window, log))
+        answers = ask(log, lambda: configurator.collect_answers(playbook, run_dir, variables, log))
+    blocked = ask(log, lambda: gateway.list_blocked(*window))
     services = check_scenario(answers) if answers else ()
     return Observations(
         scope=load_definition(run_dir).scope,
@@ -188,7 +234,16 @@ def _observe(engagement: _Ended, run_dir: Path, backend: Backend, log: Log) -> O
     )
 
 
-def _ask(log: Log, question: Callable[[], T]) -> T | None:
+def ask(log: Log, question: Callable[[], T]) -> T | None:
+    """Ask a run something, and go on without the answer if there is none.
+
+    Args:
+        log: Where the reason goes.
+        question: What to call.
+
+    Returns:
+        The answer; ``None`` if nobody could tell.
+    """
     try:
         return question()
     except (AdlabError, OSError) as exc:

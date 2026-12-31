@@ -60,9 +60,9 @@ The student writes the report from [the template](./templates/report.md). The la
 A fact is PASS, FAIL, UNKNOWN when nobody could tell, or WARN when only a person can judge it: a report that cites no
 document may be the right answer to a hardened variant. UNKNOWN and WARN are not points against the student.
 
-After `finish`, the optional `REMEDIATING` state lets the student apply the fix they
-recommended; `adlab retest` then checks that the risk condition is gone and that the
-legitimate service still works.
+After the report, `adlab remediate` lets the student back in to apply the fix they recommended, and `adlab retest`
+checks that the exposure is gone and that the services still work
+([ADR-0047](./adr/0047-the-student-applies-the-fix-they-recommended.md)). It is optional and it is not scored.
 
 ## AI-assisted review (ADR-0022)
 

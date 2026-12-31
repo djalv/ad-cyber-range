@@ -280,7 +280,8 @@ adlab finish <run-id>                                        # ends it now
 - The end is a systemd timer on the controller, `adlab-finish-<run-id>.timer`. If it cannot be set, no access opens.
   If the controller was off when the window closed, the run is finished as soon as it is back; until then the student
   may still be in, and the lab is as closed to everything else as ever.
-- `FINISHED` means that the gateway has confirmed that the student is out. No access opens after it.
+- `FINISHED` means that the gateway has confirmed that the student is out. Only
+  [the fix](#the-fix-and-its-retest) reopens it.
 - `adlab vpn revoke` only shuts the student out for now: the window goes on, and a new export lets them in again.
 
 In Blind and Exam modes the contract does not say what the exercise is about, and a variant you do not choose is drawn
@@ -315,6 +316,26 @@ one fact per line:
   [the call that counts what it blocked](../../networking/opnsense/README.md#the-engines-api-user).
   `adlab logs <run-id> report` says why. Hand the report in again once it is solved.
 - The report and `facts.json` stay after `adlab destroy`. A new report replaces both.
+
+## The fix, and its retest
+
+```bash
+adlab remediate <run-id> --public-key '<key>' > wg-adlab.conf   # after the report; 45 minutes
+adlab retest <run-id>                                          # --json for scripts
+adlab destroy <run-id>
+```
+
+`remediate` tries the containment boundary again before it opens anything, which takes a few minutes. It prints the
+password of `adm-assessor`, an administrator of the run's domain that exists only for this. If the boundary leaks, the
+run is quarantined.
+
+`retest` shuts the student out, deletes that account and checks two things: that the exposure is gone, and that what the
+company uses still works. If one of them fails and there is time left, `adlab remediate` opens the run again: the end
+does not move.
+
+- `UNKNOWN` can also mean that the account is still there with a new password: only a person can say if it is a good one.
+- The verdict goes to `facts.json`, and the report cannot be handed in again.
+- When the 45 minutes are over the access closes by itself, and `retest` still works.
 
 ## When a deployment stops
 

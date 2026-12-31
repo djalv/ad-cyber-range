@@ -1,0 +1,48 @@
+---
+# The administrative account the client lends its external assessor to apply the fix (ADR-0047).
+# `adlab remediate` creates it with an end of its own, in UTC, and `adlab retest` deletes it:
+#   ansible/run-playbook.sh RUN_ID playbooks/remediation.yml -e adlab_remediation_account=adm-assessor \
+#     -e adlab_remediation_until=2026-12-31T15:00:00Z      (empty to delete it)
+- name: Lend the assessor an administrative account, or take it back
+  hosts: dc[0]
+  gather_facts: false
+  tasks:
+    - name: The account for the fix
+      microsoft.ad.user:
+        name: "{{ adlab_remediation_account }}"
+        sam_account_name: "{{ adlab_remediation_account }}"
+        upn: "{{ adlab_remediation_account }}@{{ adlab_domain }}"
+        description: Lent to the external assessor to apply the fix
+        password: "{{ adlab_remediation_passwords[adlab_remediation_account] }}"
+        update_password: on_create
+        enabled: true
+        groups:
+          add:
+            - Domain Admins
+      when: adlab_remediation_until | length > 0
+
+    # It ends in the directory too: nobody has to reach the domain controller to take it back.
+    - name: Its end
+      ansible.windows.win_powershell:
+        error_action: stop
+        parameters:
+          Account: "{{ adlab_remediation_account }}"
+          Until: "{{ adlab_remediation_until }}"
+        script: |
+          param([string]$Account, [string]$Until)
+          $end = [DateTime]::Parse($Until, [Globalization.CultureInfo]::InvariantCulture, 'RoundtripKind').ToLocalTime()
+          $Ansible.Changed = (Get-ADUser $Account -Properties AccountExpirationDate).AccountExpirationDate -ne $end
+          Set-ADAccountExpiration $Account -DateTime $end
+      when: adlab_remediation_until | length > 0
+
+    - name: Nobody's account any more
+      ansible.windows.win_powershell:
+        error_action: stop
+        parameters:
+          Account: "{{ adlab_remediation_account }}"
+        script: |
+          param([string]$Account)
+          $found = Get-ADUser -Filter "SamAccountName -eq '$Account'"
+          $Ansible.Changed = [bool]$found
+          if ($found) { Remove-ADUser $found -Confirm:$false }
+      when: adlab_remediation_until | length == 0

@@ -18,6 +18,8 @@ SAM_MAX = 20  # sAMAccountName's limit for users
 # The account the client gives the student (ADR-0035). No person's name can produce it.
 ASSESSOR = "assessor"
 ASSESSOR_GROUP = "SG-EXTERNAL"
+# The administrator the client lends them to apply the fix (ADR-0047).
+ASSESSOR_ADMIN = f"adm-{ASSESSOR}"
 
 
 @dataclass(frozen=True)

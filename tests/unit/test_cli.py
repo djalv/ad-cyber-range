@@ -19,6 +19,7 @@ from adlab.engine.states import RunState
 from adlab.errors import (
     CapacityError,
     CatalogError,
+    ContainmentError,
     DeploymentError,
     DestructionError,
     ProviderError,
@@ -38,7 +39,8 @@ from adlab.service import (
     StudentAccount,
     find_run_status,
 )
-from adlab.service.reports import FactSheet
+from adlab.service.remediation import Remediation
+from adlab.service.reports import FactSheet, Retest
 from adlab.validation.gates import Gate, GateResult
 from tests.helpers import flat
 
@@ -352,15 +354,21 @@ def test_logs_shows_a_phase_as_it_was_written(logged):
     assert result.output == f"[ad_ds] {'said ' * 40}\n"
 
 
-def test_finish_says_that_nothing_is_open(monkeypatch):
+@pytest.mark.parametrize("state", [RunState.FINISHED, RunState.REMEDIATING])
+def test_finish_says_that_nothing_is_open(monkeypatch, state):
     finished = []
-    monkeypatch.setattr("adlab.cli.main.service.finish_run", finished.append)
+
+    def _finish(run_id):
+        finished.append(run_id)
+        return state
+
+    monkeypatch.setattr("adlab.cli.main.service.finish_run", _finish)
 
     result = runner.invoke(app, ["finish", "lab-local-01-0001"])
 
     assert result.exit_code == 0
     assert finished == ["lab-local-01-0001"]
-    assert "FINISHED" in result.output
+    assert f"{state.value}, nothing is left open" in result.output
 
 
 def test_finish_that_is_not_certain_fails(monkeypatch):
@@ -440,6 +448,82 @@ def test_refused_report_is_an_error(monkeypatch, tmp_path):
 
     assert result.exit_code == EXIT_ERROR
     assert "Q3 has no answer" in result.output
+
+
+def test_remediate_keeps_the_configuration_apart_from_the_password(monkeypatch):
+    account = StudentAccount("adm-assessor", "polaris.test", "Lent-Hunter2")
+    closes_at = datetime(2026, 12, 31, 15, tzinfo=UTC)
+
+    def _open(run_id, public_key, on_step):
+        assert public_key == "a-key"
+        on_step(run_id, "remediation")
+        return Remediation("[Interface]\n", account, closes_at)
+
+    monkeypatch.setattr("adlab.cli.main.service.open_remediation", _open)
+
+    result = runner.invoke(app, ["remediate", "lab-local-01-0001", "--public-key", "a-key"])
+
+    assert result.exit_code == 0
+    assert result.stdout == "[Interface]\n"
+    assert "Lent-Hunter2" in result.stderr
+    assert "2026-12-31 15:00 UTC" in flat(result.stderr)
+    assert "adlab retest lab-local-01-0001" in flat(result.stderr)
+
+
+def test_boundary_that_leaks_has_its_own_exit_code(monkeypatch):
+    def _leak(*_args, **_options):
+        raise ContainmentError("G2 egress FAIL")
+
+    monkeypatch.setattr("adlab.cli.main.service.open_remediation", _leak)
+
+    result = runner.invoke(app, ["remediate", "lab-local-01-0001", "--public-key", "a-key"])
+
+    assert result.exit_code == EXIT_FAILED
+    assert "G2 egress FAIL" in result.output
+
+
+@pytest.fixture
+def retest(monkeypatch):
+    """Check the fix of an imaginary run; the verdict of its services is the one given."""
+
+    def _retest(verdict, *options, is_account_deleted=True):
+        now = datetime(2026, 12, 31, 12, tzinfo=UTC)
+        works = Fact(dimension="retest", id="services", verdict=verdict, evidence="HTTP 503")
+        result = Retest(
+            opened_at=now, retested_at=now, is_account_deleted=is_account_deleted, facts=(works,)
+        )
+
+        def _run(run_id, on_step):
+            if on_step is not None:
+                on_step(run_id, "retest")
+            return result
+
+        monkeypatch.setattr("adlab.cli.main.service.retest_run", _run)
+        return runner.invoke(app, ["retest", "lab-local-01-0001", *options])
+
+    return _retest
+
+
+def test_retest_says_whether_the_fix_works(retest):
+    works, breaks = retest(Verdict.PASS), retest(Verdict.FAIL)
+
+    assert works.exit_code == breaks.exit_code == 0  # the check itself went well
+    assert "The fix works" in flat(works.output)
+    assert "not confirmed" in flat(breaks.output)
+    assert "HTTP 503" in breaks.output
+    assert "adlab destroy lab-local-01-0001" in flat(works.output)
+
+
+def test_retest_says_that_the_account_is_still_there(retest):
+    result = retest(Verdict.PASS, is_account_deleted=False)
+
+    assert "adlab logs lab-local-01-0001 retest" in flat(result.output)
+
+
+def test_retest_as_json_holds_its_facts(retest):
+    result = retest(Verdict.PASS, "--json")
+
+    assert json.loads(result.stdout)["facts"][0]["id"] == "services"
 
 
 def test_logs_of_a_hidden_family_need_an_explicit_choice(logged):
@@ -745,7 +829,6 @@ def test_plan_that_cannot_be_made_exits_with_error_code(args):
 @pytest.mark.parametrize(
     "args",
     [
-        ["retest", "run-1"],
         ["review", "run-1"],
         ["assistant", "setup"],
         ["assistant", "status"],

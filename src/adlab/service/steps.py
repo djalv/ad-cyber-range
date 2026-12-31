@@ -26,6 +26,8 @@ GATES_STEP = "gates"
 QUARANTINE_STEP = "quarantine"
 DESTRUCTION_STEP = "destruction"
 REPORT_STEP = "report"
+REMEDIATION_STEP = "remediation"
+RETEST_STEP = "retest"
 # Every run has these; the name of any other step gives the family's theme away.
 COMMON_STEPS = frozenset(
     {
@@ -36,6 +38,8 @@ COMMON_STEPS = frozenset(
         QUARANTINE_STEP,
         DESTRUCTION_STEP,
         REPORT_STEP,
+        REMEDIATION_STEP,
+        RETEST_STEP,
     }
 )
 

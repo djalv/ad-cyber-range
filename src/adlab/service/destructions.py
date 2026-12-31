@@ -7,7 +7,7 @@ from typing import TYPE_CHECKING
 
 from adlab.engine.ownership import find_leftovers
 from adlab.engine.runs import RunRegistry
-from adlab.engine.states import ACCESS_OPEN_STATES, RunState
+from adlab.engine.states import ENGAGEMENT_STATES, RunState
 from adlab.errors import AdlabError, DestructionError, ProviderError, RunError
 from adlab.service.backends import build_backend
 from adlab.service.containment import destroy_own_vms, remove_probes
@@ -80,7 +80,7 @@ def _enter_destroying(record: RunRecord, writer: RunWriter) -> None:
     if record.state in {RunState.PROVISIONING, RunState.CONFIGURING}:
         # Its process died without a word: say so before going on.
         writer.transition(record.run_id, RunState.FAILED, "interrupted")
-    if record.state in ACCESS_OPEN_STATES:
+    if record.state in ENGAGEMENT_STATES:
         writer.transition(record.run_id, RunState.FINISHED, "destroyed before it was finished")
     if record.state is not RunState.DESTROYING:
         writer.transition(record.run_id, RunState.DESTROYING)
