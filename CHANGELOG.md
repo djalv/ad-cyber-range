@@ -14,7 +14,9 @@ uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - Specification v1.3: section 6.5 with the track, and chapter 16 on lean labs, a cheap cloud, the controlled
   egress, the lab's Entra ID tenant and Defender for Endpoint. New gate G2g and criteria C-02, C-03 and HY-01 to
   HY-04.
-- ADR-0037: home first, and EC2 Spot instances for what does not fit, under a ceiling per run and per month.
+- ADR-0040 (proposed): a third node, the i7-4790 desktop with 16 GB, and three votes for pve01. Plan days 370 to
+  372, before the capacity decision. With it, only AD-31 and AD-32 do not fit at home on paper.
+- ADR-0037: home first, and EC2 Spot instances for what does not fit, within US$ 20 a month for every cloud bill.
   ADR-0039 (proposed): the only way out of the lab, for the two families that need Microsoft's services.
 - `adlab gateway` makes the gateway converge to its policy, from an approved plan and with the lab closed until
   the result has been read back (plan day 52, ADR-0036). It takes an encrypted backup first, never corrects an

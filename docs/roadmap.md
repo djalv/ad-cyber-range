@@ -46,8 +46,8 @@ that PC, and the station is first needed for the day 28 training session.
 | Milestone | Delivery |
 |---|---|
 | M1 (MVP) | Standalone Proxmox, OPNsense, WireGuard; install/reset/destroy approved |
-| M2 | A single multi-node cluster and multiple clusters; placement, inter-site routes. First step: a second Proxmox node for capacity ([ADR-0024](./adr/0024-second-node-capacity-cluster.md), plan days 87–92) |
-| M3 | AWS EC2 backend: private VPC, images, IAM, cost and TTL controls, two pilot scenarios. It takes only what does not fit at home, on Spot instances and under two ceilings ([ADR-0037](./adr/0037-home-first-and-a-cheap-cloud.md)). It waits for the capacity decision at the end of the Intermediate level, and for the maintainer to open the account |
+| M2 | A single multi-node cluster and multiple clusters; placement, inter-site routes. First step: a second Proxmox node for capacity ([ADR-0024](./adr/0024-second-node-capacity-cluster.md), plan days 87–92), then a third ([ADR-0040](./adr/0040-a-third-node.md), days 370–372) |
+| M3 | AWS EC2 backend: private VPC, images, IAM, cost and TTL controls, two pilot scenarios. It takes only what does not fit at home, on Spot instances and within US$ 20 a month ([ADR-0037](./adr/0037-home-first-and-a-cheap-cloud.md)). It waits for the capacity decision at the end of the Intermediate level, and for the maintainer to open the account |
 | M4 | Tailscale, then Headscale; compatibility, revocation, isolation and failure tested |
 
 ## AI integration (optional, after M1)

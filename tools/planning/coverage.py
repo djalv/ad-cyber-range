@@ -104,6 +104,8 @@ SECTIONS = [
             "node-inventory",
             "node-cluster",
             "node-trunk",
+            "third-node-base",
+            "third-node-trunk",
             "targets-contract",
             "targets-distributed",
             "blue-green-switch",
@@ -174,7 +176,7 @@ SECTIONS = [
     Requirement(
         "§7.1",
         "Capacity per node and per pool, with the worst case reserved",
-        (18, 33, "admission", "node-capacity", "capacity-decision"),
+        (18, 33, "admission", "node-capacity", "third-node-capacity", "capacity-decision"),
     ),
     Requirement(
         "§7.2",
@@ -227,6 +229,7 @@ SECTIONS = [
         "Proxmox targets: single, distributed, blue-green and several runs",
         (
             "node-templates",
+            "third-node-capacity",
             "targets-contract",
             "targets-state",
             "targets-images",
@@ -359,7 +362,11 @@ SECTIONS = [
     Requirement(
         "§16.6", "Defender for Endpoint, real or approximated", ("mde-sensor", "AD-41-lab")
     ),
-    Requirement("§16.7", "ADRs 0037 to 0039", ("capacity-decision", "crte-level", "entra-tenant")),
+    Requirement(
+        "§16.7",
+        "ADRs 0037 to 0040",
+        ("third-node-capacity", "capacity-decision", "crte-level", "entra-tenant"),
+    ),
     Requirement(
         "§16.8", "Cloud and hybrid criteria", ("aws-pilots", "cloud-egress-gate", "mde-sensor")
     ),

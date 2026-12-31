@@ -35,7 +35,7 @@ The format is inspired by [MADR](https://adr.github.io/madr/). To add a decision
 | [0021](./0021-engagement-mode-realistic-evidence.md) | Engagement mode: realistic objectives and evidence instead of flags | Accepted |
 | [0022](./0022-post-engagement-ai-reviewer.md) | Post-engagement AI reviewer (assisted review) | Accepted |
 | [0023](./0023-opnsense-automation-scripts-and-api.md) | Automating OPNsense: scripts on the gateway for the base, the API for each run | Accepted |
-| [0024](./0024-second-node-capacity-cluster.md) | A second Proxmox node, for capacity only | Proposed |
+| [0024](./0024-second-node-capacity-cluster.md) | A second Proxmox node, for capacity only | Proposed; a third node in 0040 |
 | [0025](./0025-exercise-variants-in-the-repository.md) | Exercise variants live in the repository, with an optional private override | Accepted |
 | [0026](./0026-deployment-checkpoints-and-host-takeover.md) | A deployment checkpoints each phase, and takes its hosts over from cloud-init | Accepted |
 | [0027](./0027-destroy-by-state-prove-by-tag.md) | A run is destroyed through its state and proven gone by its tag | Accepted |
@@ -51,3 +51,4 @@ The format is inspired by [MADR](https://adr.github.io/madr/). To add a decision
 | [0037](./0037-home-first-and-a-cheap-cloud.md) | Home first, and a cheap cloud for what does not fit | Accepted |
 | [0038](./0038-the-crte-track.md) | A CRTE track after the four levels, and a run's own keys | Accepted |
 | [0039](./0039-controlled-egress-tenant-and-sensor.md) | One controlled egress, the lab's own Entra ID tenant, and the real Defender sensor | Proposed |
+| [0040](./0040-a-third-node.md) | A third node, and three votes for pve01 | Proposed |

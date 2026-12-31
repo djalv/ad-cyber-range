@@ -91,9 +91,12 @@ def chapters(version_heading: Paragraph) -> list[Flowable]:
         h2("16.3 Home first, and a cheap cloud for the rest"),
         p(
             "The home hosts run everything that fits in them, including the whole track except the tenant of "
-            "AD-42. The cloud takes what does not fit, for the hours of an engagement, at the lowest price that "
-            "keeps the containment of chapter 12. It is never the default, and a home installation without a "
-            "cloud account stays complete for every family that fits."
+            "AD-42. The reference lab has three: 16 GB with the gateway and the controller, a laptop of 8 GB and "
+            "a desktop of 16 GB. They hold about 27 GB of machines, and by the current estimates every "
+            "family fits except AD-31 (29 GB) and AD-32 (30.5 GB). The cloud takes what does not fit, for "
+            "the hours of an engagement, at the lowest price that keeps the containment of chapter 12. It is "
+            "never the default, and a home installation without a cloud account stays complete for every family "
+            "that fits."
         ),
     ]
     s += two_col(
@@ -109,7 +112,7 @@ def chapters(version_heading: Paragraph) -> list[Flowable]:
             ],
             [
                 "Two ceilings",
-                "One per run and one per month, chosen by the maintainer (proposed: US$ 25 and US$ 60). Above either, the engine refuses. Quotas in the account are no larger than the biggest planned run.",
+                "US$ 20 a month for every cloud bill together, taxes included, and one per run (proposed: US$ 15). Above either, the engine refuses: one large engagement a month is the most it allows. Quotas in the account are no larger than the biggest planned run.",
             ],
             [
                 "Pay only while training",
@@ -126,25 +129,25 @@ def chapters(version_heading: Paragraph) -> list[Flowable]:
     s += table(
         ["Run", "Per hour, Spot", "Per hour, On-Demand", "Whole family, Spot", "On-Demand"],
         [
-            ["3 machines (a pilot of 8 h)", "US$ 0.15", "US$ 0.21", "US$ 1", "US$ 2"],
-            ["8 machines, 24 h on", "US$ 0.35", "US$ 0.52", "US$ 13", "US$ 17"],
-            ["12 machines, 28 h on", "US$ 0.51", "US$ 0.76", "US$ 22", "US$ 29"],
+            ["3 machines (a pilot of 8 h)", "US$ 0.12", "US$ 0.21", "US$ 1", "US$ 2"],
+            ["8 machines, 24 h on", "US$ 0.27", "US$ 0.52", "US$ 11", "US$ 17"],
+            ["12 machines, 24 h on", "US$ 0.40", "US$ 0.76", "US$ 16", "US$ 25"],
         ],
         [150, 72, 82, FULL - 374, 70],
     )
     s += [
         note(
             "Planning estimate with prices read on 31 December 2026: Windows t3a.medium (2 vCPU, 4 GB) at US$ "
-            "0.035 on Spot and US$ 0.056 On-Demand in us-east-1, 50 GB of gp3 per machine at US$ 0.08 per "
-            "GB-month, and an On-Demand gateway with one public address at US$ 0.025. A whole family includes "
-            "its disks for the four or five days between sessions. It excludes taxes, traffic and surplus CPU "
-            "credits, which the pilots measure."
+            "0.0254 on Spot in us-east-2 and US$ 0.056 On-Demand in us-east-1, 50 GB of gp3 per machine at US$ "
+            "0.08 per GB-month, and an On-Demand gateway with one public address at US$ 0.025. A whole family "
+            "includes its disks for five days. It excludes taxes, traffic and surplus CPU credits, which the "
+            "pilots measure."
         ),
         p(
-            "Spot saves less on a whole family than on an hour, because the disks cost the same. When more than "
-            "about four large families need the cloud in one month, the alternative is a rented bare-metal host "
-            "with Proxmox for that month: it reuses the home backend as another target, and its price does not "
-            "depend on the hours. The capacity decision compares both with the prices of that day."
+            "The disks cost the same on Spot and On-Demand and are half of a large family's bill, so a family done "
+            "in fewer days costs less. More memory at home is the alternative: with 32 GB in the desktop, every "
+            "family fits on the three hosts. The capacity decision compares both with the prices of that day, and "
+            "decides whether the cloud backend is needed yet."
         ),
         h2("16.4 The controlled egress"),
         p(
@@ -267,7 +270,7 @@ def chapters(version_heading: Paragraph) -> list[Flowable]:
         [
             [
                 "037",
-                "Home first, and a cheap cloud for what does not fit, under two ceilings. Accepted; the capacity decision confirms the numbers.",
+                "Home first, and a cheap cloud for what does not fit, within US$ 20 a month. Accepted; the capacity decision confirms the numbers.",
             ],
             [
                 "038",
@@ -276,6 +279,10 @@ def chapters(version_heading: Paragraph) -> list[Flowable]:
             [
                 "039",
                 "The controlled egress, the lab's own tenant and the real endpoint sensor. Proposed until they are built.",
+            ],
+            [
+                "040",
+                "A third home host for capacity: three of five votes for the first one, a second lab cable, and a run packed over the three. Proposed until it is measured.",
             ],
         ],
         first=60,
@@ -330,9 +337,8 @@ def chapters(version_heading: Paragraph) -> list[Flowable]:
                 "§1.2: a production tenant is out of scope, and hybrid identity is limited to AD-42.",
                 "§6.5: the ten families of the track.",
                 "§7 and §12.3: sizing of the track.",
-                "§10 and §13.9: milestone M3-C and ADRs 037 to 039.",
-                "§12.5: the cloud runs on Spot, for what does not fit at home.",
-                "§12.7: gate G2g.",
+                "§10 and §13.9: milestone M3-C and ADRs 037 to 040.",
+                "§12.5 and §12.7: the cloud runs on Spot, for what does not fit at home; gate G2g.",
             ]
         ),
         h2("16.10 References"),
@@ -397,7 +403,7 @@ def chapters(version_heading: Paragraph) -> list[Flowable]:
             [
                 "1.3",
                 "December 2026",
-                "Section 6.5 and chapter 16: the CRTE track (AD-33 to AD-42), a cheap cloud for what does not fit at home, the controlled egress, the lab's own tenant and the endpoint sensor (ADR-037 to ADR-039). New gate G2g and criteria C-02, C-03 and HY-01 to HY-04. The first 32 families and the earlier requirements are unchanged, except for §1.2 as listed in §16.9.",
+                "Section 6.5 and chapter 16: the CRTE track (AD-33 to AD-42), a cheap cloud for what does not fit at home, the controlled egress, the lab's own tenant, the endpoint sensor and a third home host (ADR-037 to ADR-040). New gate G2g and criteria C-02, C-03 and HY-01 to HY-04. The first 32 families and the earlier requirements are unchanged, except for §1.2 as listed in §16.9.",
             ],
         ],
         [50, 95, FULL - 145],
