@@ -58,6 +58,7 @@ from adlab.service.operator_secrets import (
 )
 from adlab.service.options import ACCESS_WAYS, FIREWALL_MODES, TOPOLOGIES, Option
 from adlab.service.plans import plan_run
+from adlab.service.reports import FactSheet, submit_report
 from adlab.service.requests import DeploymentRequest
 from adlab.service.run_logs import RunLog, list_run_logs, read_run_log
 from adlab.service.runs import (
@@ -100,6 +101,7 @@ __all__ = [
     "DeployedRun",
     "DeploymentRequest",
     "DestroyedRun",
+    "FactSheet",
     "Fit",
     "GateResult",
     "GatewayTools",
@@ -171,6 +173,7 @@ __all__ = [
     "revoke_access",
     "save_configuration",
     "store_secrets",
+    "submit_report",
     "suggest_answers",
     "validate_manifests",
     "write_identities",

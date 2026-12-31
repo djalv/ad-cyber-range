@@ -28,11 +28,22 @@ if TYPE_CHECKING:
 
 SEALED_FILE = "confidential.age"
 AGREEMENT_FILE = "engagement.md"  # the run's contract, as the student got it
+REPORT_FILE = "report.md"  # the student's report, once it was accepted
+FACTS_FILE = "facts.json"  # what the run says about it
 PROVIDER_DATA = ".terraform"  # programs and the path of the state, nothing about the run
 # What anybody who can read the directory may read, and what stays of a destroyed run. Whatever
 # else an operation or a role leaves there is confidential until somebody adds it here.
 RETAINED = frozenset(
-    {RECORD_FILE, EVENTS_FILE, GATES_FILE, LOGS_DIR, AGREEMENT_FILE, INSTRUCTOR_FILE}
+    {
+        RECORD_FILE,
+        EVENTS_FILE,
+        GATES_FILE,
+        LOGS_DIR,
+        AGREEMENT_FILE,
+        INSTRUCTOR_FILE,
+        REPORT_FILE,
+        FACTS_FILE,
+    }
 )
 PROBE = b"adlab"
 

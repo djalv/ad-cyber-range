@@ -55,6 +55,10 @@ class ImageError(CompileError):
     """A template is missing, altered or expired, or the image catalog cannot be used."""
 
 
+class ReportError(AdlabError):
+    """A student's report cannot be read or is refused."""
+
+
 class ProviderError(AdlabError):
     """An infrastructure tool or API is missing, refused a request or failed."""
 

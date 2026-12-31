@@ -255,6 +255,7 @@
   hosts: localhost
   connection: local
   gather_facts: false
+  vars_files: [../roles/scenario_ad03/defaults/main.yml]
   vars:
     gate_ad03_unknown: { passed: null, evidence: nobody answered }
     gate_ad03_servers: "{{ groups['file_server'] + groups['ledger_server'] }}"
@@ -265,7 +266,7 @@
     - name: Write gate-scenario.json
       ansible.builtin.copy:
         content: |
-          {% set answers = {'services': {}, 'curriculum': {}} %}
+          {% set answers = {'services': {}, 'curriculum': {}, 'look_alikes': [scenario_ad03_scan_account]} %}
           {% for host in gate_ad03_members %}
           {% set services = ['help-desk'] + (['document'] if host in gate_ad03_servers else []) %}
           {% set curriculum = ['administrators', 'managed-password', 'target']

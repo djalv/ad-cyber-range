@@ -8,9 +8,9 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING, Literal
 
-from pydantic import BaseModel, ConfigDict
+from pydantic import BaseModel, ConfigDict, ValidationError
 
-from adlab.errors import ProviderError
+from adlab.errors import ProviderError, RunError
 from adlab.service.files import write_private_bytes
 
 if TYPE_CHECKING:
@@ -68,3 +68,25 @@ def write_answers(run_dir: Path, answers: AnswerKey, sealer: Sealer) -> None:
     """
     sealed = sealer.seal(answers.model_dump_json(indent=2).encode())
     write_private_bytes(run_dir / INSTRUCTOR_FILE, sealed)
+
+
+def read_answers(run_dir: Path, sealer: Sealer) -> AnswerKey:
+    """Open a run's answer key; only for a run whose engagement is over.
+
+    Args:
+        run_dir: The run's directory.
+        sealer: The instructor's key.
+
+    Returns:
+        The answer key.
+
+    Raises:
+        RunError: If the run has none, or it is not one.
+        ProviderError: If it cannot be opened.
+    """
+    path = run_dir / INSTRUCTOR_FILE
+    try:
+        return AnswerKey.model_validate_json(sealer.unseal(path.read_bytes()))
+    except (OSError, ValidationError) as exc:
+        msg = f"run '{run_dir.name}' has no usable answer key, {path}"
+        raise RunError(msg) from exc

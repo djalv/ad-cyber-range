@@ -29,6 +29,7 @@ if TYPE_CHECKING:
         Check,
         CompiledRun,
         DeployedRun,
+        FactSheet,
         Fit,
         GateResult,
         InstallationPlan,
@@ -460,6 +461,33 @@ def _print_gates(results: tuple[GateResult, ...]) -> None:
         evidence = escape(result.evidence)
         table.add_row(result.gate.value, result.id, f"[{style}]{verdict}[/]", evidence)
     console.print(table)
+
+
+def print_facts(sheet: FactSheet) -> None:
+    """Print what a run says about its student's report.
+
+    Args:
+        sheet: The facts.
+    """
+    table = Table(title="What the run says about the report")
+    for column in ("Dimension", "Fact", "Verdict", "Evidence"):
+        table.add_column(column)
+    for fact in sheet.facts:
+        style = VERDICT_STYLE[fact.verdict.value]
+        table.add_row(
+            fact.dimension.replace("_", " "),
+            fact.id.replace("_", " "),
+            f"[{style}]{fact.verdict.value}[/]",
+            escape(fact.evidence),
+        )
+    console.print(table)
+    if any(fact.verdict.value == "UNKNOWN" for fact in sheet.facts):
+        console.print(
+            f"UNKNOWN: nobody could tell. Read why with adlab logs {sheet.run_id} report, and hand "
+            "the report in again once it is solved.",
+            soft_wrap=True,
+        )
+    console.print("The facts are not a score: a person judges the report.")
 
 
 def display_path(path: Path) -> str:

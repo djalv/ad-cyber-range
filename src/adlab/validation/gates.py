@@ -8,9 +8,9 @@ from __future__ import annotations
 
 from enum import Enum
 from functools import partial
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Annotated
 
-from pydantic import BaseModel, ConfigDict, field_validator
+from pydantic import AfterValidator, BaseModel, ConfigDict
 
 from adlab.engine.identities import ASSESSOR_GROUP
 from adlab.preflight import BLOCKING, Verdict
@@ -44,6 +44,15 @@ class Gate(str, Enum):
     G5 = "G5"
 
 
+def _keep_one_printable_line(value: str) -> str:
+    # Part of it comes from the hosts, and it ends up on the operator's terminal.
+    line = " ".join("".join(c if c.isprintable() else " " for c in value).split())
+    return line if len(line) <= MAX_EVIDENCE else f"{line[: MAX_EVIDENCE - 1]}…"
+
+
+EvidenceLine = Annotated[str, AfterValidator(_keep_one_printable_line)]
+
+
 class GateResult(BaseModel):
     """What one check of a gate concluded.
 
@@ -57,14 +66,7 @@ class GateResult(BaseModel):
     gate: Gate
     id: str
     verdict: Verdict
-    evidence: str
-
-    @field_validator("evidence")
-    @classmethod
-    def _keep_one_printable_line(cls, value: str) -> str:
-        # Part of it comes from the hosts, and it ends up on the operator's terminal.
-        line = " ".join("".join(c if c.isprintable() else " " for c in value).split())
-        return line if len(line) <= MAX_EVIDENCE else f"{line[: MAX_EVIDENCE - 1]}…"
+    evidence: EvidenceLine
 
 
 def find_blockers(results: Iterable[GateResult]) -> tuple[GateResult, ...]:

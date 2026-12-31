@@ -25,6 +25,7 @@ BOOTSTRAP_PHASE = "bootstrap"  # before a family's own phases, in every run
 GATES_STEP = "gates"
 QUARANTINE_STEP = "quarantine"
 DESTRUCTION_STEP = "destruction"
+REPORT_STEP = "report"
 # Every run has these; the name of any other step gives the family's theme away.
 COMMON_STEPS = frozenset(
     {
@@ -34,6 +35,7 @@ COMMON_STEPS = frozenset(
         GATES_STEP,
         QUARANTINE_STEP,
         DESTRUCTION_STEP,
+        REPORT_STEP,
     }
 )
 

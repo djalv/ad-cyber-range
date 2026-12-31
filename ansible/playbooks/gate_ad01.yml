@@ -164,6 +164,7 @@
   hosts: localhost
   connection: local
   gather_facts: false
+  vars_files: [../roles/service_accounts/defaults/main.yml]
   vars:
     gate_ad01_unknown: { passed: null, evidence: nobody answered }
   tasks:
@@ -173,6 +174,7 @@
           {% set answers = {
             'services': dict.fromkeys(['application', 'share', 'identity'], gate_ad01_unknown),
             'curriculum': dict.fromkeys(['target', 'distractors', 'artifact'], gate_ad01_unknown),
+            'look_alikes': [service_accounts_app_gmsa],
           } %}
           {% for host in groups['windows'] %}
           {% for part in (hostvars[host].gate_ad01_read | default({})).output | default([]) %}

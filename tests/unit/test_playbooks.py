@@ -64,6 +64,17 @@ def test_family_has_its_own_gate_playbook_and_it_applies_no_role(family):
 
     assert [play["name"] for play in plays if "roles" in play] == []
     assert "gate-scenario.json" in str(plays[-1])
+    # `adlab report` needs them to tell a false positive (EG-05).
+    assert "'look_alikes': [" in str(plays[-1])
+
+
+def test_playbook_about_the_activity_changes_nothing():
+    text = (PLAYBOOKS / "activity.yml").read_text(encoding="utf-8")
+    plays = yaml.safe_load(text)
+
+    assert [play["name"] for play in plays if "roles" in play] == []
+    assert "$Ansible.Changed = $false" in text
+    assert "activity.json" in str(plays[-1])
 
 
 @each_family

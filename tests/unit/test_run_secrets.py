@@ -11,6 +11,7 @@ from adlab.errors import RunError
 from adlab.service.run_secrets import (
     CREDENTIALS_FILE,
     SYMBOLS,
+    list_secrets,
     load_or_create_artifact_ids,
     load_or_create_passwords,
     write_credentials,
@@ -110,3 +111,21 @@ def test_damaged_artifact_file_is_reported_without_quoting_it(tmp_path):
         load_or_create_artifact_ids(tmp_path, ["app01"])
 
     assert "Hunter2" not in str(caught.value)
+
+
+def test_secrets_of_every_role_are_listed_and_nothing_else(tmp_path):
+    secrets = tmp_path / SECRETS_DIR
+    drawn = load_or_create_passwords(secrets / "admin-passwords.yml", VARIABLE, ["dc01"])
+    load_or_create_artifact_ids(tmp_path, ["app01"])  # what a report has to cite
+    (secrets / "domain-managed.yml").write_text("hosts: [file01]\n", encoding="utf-8")
+    (secrets / "help-desk").mkdir()
+    (secrets / "help-desk/ADM-Servers").write_text("Lookup-Hunter2 salt=abc\n", encoding="utf-8")
+    (secrets / "extra.yml").write_text("list: [Listed-Hunter2, 7]\nnone:\n", encoding="utf-8")
+    (tmp_path / "ad-01-secrets.yml").write_text("a_password: Role-Hunter2\n", encoding="utf-8")
+
+    assert set(list_secrets(tmp_path)) == {
+        drawn["dc01"],
+        "Lookup-Hunter2",
+        "Listed-Hunter2",
+        "Role-Hunter2",
+    }

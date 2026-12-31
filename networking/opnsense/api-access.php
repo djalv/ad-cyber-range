@@ -39,10 +39,11 @@ function install($path, $content)
     }
 }
 
-// Exact URLs: the two tables, the student's key and the open connections; not the rules, the other
-// peers, the users or the configuration.
+// Exact URLs: the two tables, the student's key, what was blocked from the student and the open
+// connections; not the rules, the other peers, the rest of the log, the users or the configuration.
 $patterns = [
     'api/adlab/student/authorize', 'api/adlab/student/revoke', 'api/adlab/student/status',
+    'api/adlab/student/blocked',
     'api/diagnostics/firewall/query_states', 'api/diagnostics/firewall/kill_states',
 ];
 foreach (['ADMIN_OPEN', 'RUN_ALLOWED'] as $table) {

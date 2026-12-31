@@ -126,10 +126,71 @@ class ScenarioAnswers:
     Attributes:
         services: The applications and resources an authorized user works with (gate G4).
         curriculum: What the exercise needs to be there (gate G5).
+        look_alikes: Legitimate objects that resemble the finding, by name. Nobody shows them
+            before the engagement is over.
     """
 
     services: dict[str, CheckAnswer]
     curriculum: dict[str, CheckAnswer]
+    look_alikes: tuple[str, ...] = ()
+
+
+@dataclass(frozen=True)
+class DocumentRead:
+    r"""One session's reads of the target document of a machine.
+
+    Attributes:
+        account: Who read it, as ``DOMAIN\user``.
+        is_system: Whether that is a machine's own account and not a person's.
+        source: The address the session came from; empty if the machine does not say.
+    """
+
+    account: str
+    is_system: bool
+    source: str
+    count: int
+
+
+@dataclass(frozen=True)
+class HostActivity:
+    """What a machine says about an engagement that is over.
+
+    Attributes:
+        objects: The names of its accounts, groups and shares and, on a domain controller, of what
+            is in the directory.
+        reads: Who read its target document in the window; ``None`` if it has none.
+        covers_window: Whether its audit log goes back to when the window opened.
+    """
+
+    objects: tuple[str, ...]
+    reads: tuple[DocumentRead, ...] | None = None
+    covers_window: bool | None = None
+
+
+@dataclass(frozen=True)
+class BlockedTraffic:
+    """What the firewall blocked from the student to one address, with one protocol.
+
+    Attributes:
+        ports: How many different ports.
+    """
+
+    address: IPv4Address
+    protocol: str
+    ports: int
+    packets: int
+
+
+@dataclass(frozen=True)
+class BlockedLog:
+    """What the firewall blocked from the student in a while.
+
+    Attributes:
+        is_complete: Whether its log goes back that far.
+    """
+
+    is_complete: bool
+    blocked: tuple[BlockedTraffic, ...]
 
 
 @dataclass(frozen=True)
@@ -384,6 +445,11 @@ class Configurator(Protocol):
     ) -> ScenarioAnswers:
         """Run a family's own checks and return what they concluded."""
 
+    def collect_activity(
+        self, run_dir: Path, opened_at: datetime, closed_at: datetime, log: Log
+    ) -> Mapping[str, HostActivity]:
+        """Ask every host what happened in a window; one that does not answer is absent."""
+
     def list_pins(self) -> tuple[Pin, ...]:
         """List the versions of what the playbooks are built from."""
 
@@ -414,6 +480,9 @@ class AccessGateway(Protocol):
 
     def revoke(self) -> None:
         """Shut the student out, open connections included."""
+
+    def list_blocked(self, since: datetime, until: datetime) -> BlockedLog:
+        """List what the firewall blocked from the student's address between two moments."""
 
 
 class CapacitySurvey(Protocol):

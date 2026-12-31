@@ -8,6 +8,11 @@ uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 ## [Unreleased]
 
 ### Added
+- **`adlab report` compares a student's report with the run** (plan day 62, ADR-0046): whether the cited identifiers are
+  the run's, who read the documents within the window, whether the objects exist, false positives, attempts outside
+  the scope, and whether the services still work. The student starts from `docs/templates/report.md`, and the facts go to
+  `facts.json`. They are not a score. **On the gateway, install `StudentController.php` again with `api-access.php`**
+  (`networking/opnsense/README.md`); until then the scope is UNKNOWN.
 - **An engagement has a contract and an end** (plan day 61, ADR-0045). `adlab vpn export` writes the run's contract with
   its machines, networks and deadline, and sets a timer that ends the window even if the controller was off then.
   `adlab finish` ends it by hand. In Blind and Exam modes the contract does not name the theme, and the variant is

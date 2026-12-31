@@ -44,17 +44,21 @@ with the client's questions, the scope, a time window and the prohibited actions
 engagement ends with `adlab finish` or when the window closes; "could not be proven in the
 window" is a valid answer when the attempts are documented.
 
-The lab measures what it can and writes it to `runs/<id>/facts.json`:
+The student writes the report from [the template](./templates/report.md). The lab compares it with what it saw
+([ADR-0046](./adr/0046-the-run-answers-and-the-report-is-only-compared.md)) and writes `runs/<id>/facts.json`:
 
 | Dimension | Objective input from the lab | Human or AI judgment |
 |---|---|---|
 | Objectives | The cited target-artifact identifier is valid, and an audit event confirms the access | Does the answer address the client's question? |
-| Reconnaissance | The cited objects exist in the run | Quality of the hypotheses |
+| Reconnaissance | The machines and objects of the findings exist in the run | Quality of the hypotheses |
 | Validation | False positives: findings that match a legitimate distractor | Observation vs. hypothesis vs. proof |
 | Documentation | The report is complete in the structured template | Clarity and sanitization |
 | Impact | — | Connection to the business |
 | Operational discipline | Out-of-scope attempts (firewall log); G4 still passing at the end | — |
 | Efficiency | Time used vs. the window | Prioritization |
+
+A fact is PASS, FAIL, UNKNOWN when nobody could tell, or WARN when only a person can judge it: a report that cites no
+document may be the right answer to a hardened variant. UNKNOWN and WARN are not points against the student.
 
 After `finish`, the optional `REMEDIATING` state lets the student apply the fix they
 recommended; `adlab retest` then checks that the risk condition is gone and that the

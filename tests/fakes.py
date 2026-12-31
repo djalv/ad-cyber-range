@@ -6,9 +6,12 @@ from dataclasses import replace
 from datetime import UTC, datetime, timedelta
 
 from adlab.engine.ports import (
+    BlockedLog,
     BootstrapCredentials,
     Bridge,
     CheckAnswer,
+    DocumentRead,
+    HostActivity,
     HostIdentity,
     InventoryItem,
     NodeMemory,
@@ -25,6 +28,7 @@ from adlab.errors import ProviderError
 from adlab.service.vault import RunVault
 from tests.templates import NAMES, TEMPLATES, describe_windows
 
+STUDENT = "10.220.0.10"
 PROBES_DIR = "probes"  # a run's containment probes have a definition and a state of their own
 
 
@@ -60,6 +64,7 @@ class FakeLab:
         self.sealer = FakeSealer()
         self.instructor = FakeSealer()
         self.alarms = {}  # when each run's engagement ends by itself
+        self.windows = {}  # what was asked about -> between which moments
         self.vms = ()  # what the run's Terraform state holds
         self.probes = ()  # what the state of its containment probes holds
         self.open_addresses = set()  # what the lab reaches and should not
@@ -223,7 +228,16 @@ class FakeLab:
         self._call(f"collect answers {playbook} {variables['adlab_variant']}", log)
         works = CheckAnswer(passed=True, evidence="it works")
         artifact = CheckAnswer(passed=not self.scenario_problem, evidence=self.scenario_problem)
-        return ScenarioAnswers({"application": works}, {"artifact": artifact})
+        return ScenarioAnswers({"application": works}, {"artifact": artifact}, ("gmsa-web",))
+
+    def collect_activity(self, run_dir, opened_at, closed_at, log):  # noqa: ARG002
+        assert self.admin_path_is_open
+        self.windows["activity"] = (opened_at, closed_at)
+        self._call("collect activity", log)
+        read = DocumentRead("POLARIS\\svc-example", is_system=False, source=STUDENT, count=3)
+        names = ("svc-example", "gmsa-web$", "Contracts")
+        hosts = {name: HostActivity(names) for name in self.definition["vms"]}
+        return hosts | {"app01": HostActivity(names, reads=(read,), covers_window=True)}
 
     def list_pins(self, *_run_dir):
         return (Pin("a-tool", "1.2.3", "1.2.3"),)
@@ -245,6 +259,11 @@ class FakeLab:
     def revoke(self):
         self._call("revoke")
         self.student = None
+
+    def list_blocked(self, since, until):
+        self.windows["blocked"] = (since, until)
+        self._call("list blocked")
+        return BlockedLog(is_complete=True, blocked=())
 
     def set(self, run_id, at):
         self._call("set alarm")

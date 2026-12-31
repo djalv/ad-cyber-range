@@ -23,7 +23,7 @@ rebuilt by a run. Built on plan day 8; its addresses follow
 | Lab rules | Default deny on the `LAB` group (VLANs 10, 20, 30), day 9: [policy.reference.md](./policy.reference.md) |
 | WireGuard | Instance `adlab` (`wg0`), 10.220.0.1/24, peers `admin-controller` and `student`, day 10: [networking/wireguard](../wireguard/README.md) |
 | Tunnel rules | On the `wireguard` group; both ways in are closed until the engine opens one ([ADR-0029](../../docs/adr/0029-the-engine-opens-access-through-two-tables.md)) |
-| API | User `adlab-engine`, no password, eleven URLs ([`api-access.php`](./api-access.php)) |
+| API | User `adlab-engine`, no password, twelve URLs ([`api-access.php`](./api-access.php)) |
 | Outbound NAT | Manual, with no rules |
 | DNS and DHCP | None: Unbound and dnsmasq are off; the gateway resolves through the home router |
 | NTP | `ntpd` syncs from the OPNsense pool and serves the lab gateways |
@@ -192,6 +192,9 @@ openssl x509 -in /root/.config/adlab/opnsense.pem -noout -fingerprint -sha256 -e
 OPNSENSE_URL=https://192.168.1.241
 OPNSENSE_CERTIFICATE=/root/.config/adlab/opnsense.pem
 ```
+
+A gateway installed before plan day 62 lacks the call that counts what was blocked from the student, and
+`adlab report` then says that the scope is UNKNOWN. Copy the files and run the script again.
 
 Run the script again to replace the key. To take the access away, delete the user in *System › Access
 › Users*. An upgrade of OPNsense keeps both files, which belong to no package; if a deployment cannot
