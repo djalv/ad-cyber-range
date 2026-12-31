@@ -165,6 +165,8 @@ def backend(lab):
         gateway=lab,
         survey=lab,
         sealer=lab.sealer,
+        instructor=lab.instructor,
+        alarm=lab,
         versions=lambda: {"adlab": "0.0.0", "terraform": "1.9.5"},
         secrets=("api-Hunter2",),
     )

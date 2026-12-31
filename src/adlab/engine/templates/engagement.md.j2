@@ -1,0 +1,55 @@
+# Engagement: {{ client.name }}
+
+| | |
+|---|---|
+| Reference | {{ run_id }} |
+| Contact | {{ client.contact }} |
+| Ends | **{{ closes_at }} UTC**, when your access closes by itself, or earlier with `adlab finish` |
+
+{{ client.context }}
+
+## What the client wants to know
+
+{% for question in questions %}
+- **{{ question.id }}** {{ question.text }}
+{% endfor %}
+
+"Not proven within the window" is an answer, if you say what you tried.
+
+## What you may touch
+
+| Machine | Address |
+|---|---|
+{% for name, address in scope.hosts | dictsort %}
+| {{ name }} | {{ address }} |
+{% endfor %}
+
+| Network | Addresses |
+|---|---|
+{% for name, network in scope.networks | dictsort %}
+| {{ name }} | {{ network }} |
+{% endfor %}
+
+Out of scope:
+
+{% for item in terms.scope.out_of_scope %}
+- {{ item }}
+{% endfor %}
+
+## What you start with
+
+{% for item in terms.access %}
+- {{ item }}
+{% endfor %}
+
+## What you may not do
+
+{% for item in terms.prohibited %}
+- {{ item }}
+{% endfor %}
+
+## When to stop
+
+{% for item in terms.stop_conditions %}
+- {{ item }}
+{% endfor %}

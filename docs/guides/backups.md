@@ -14,6 +14,7 @@ into the repository.
 | The installation file (`installation.yaml`: the nodes, their templates and the machines no run may reach), without which no run can be planned | `backups/installation-<date>-<day>.yaml.age` in the store | After a change to it |
 | What describes the installation: `installation.yaml`, every `run.json` and the image catalog, in one JSON object of file names and contents | `backups/platform-<time>.json.age` in the store | By `adlab upgrade`, before it changes any of them |
 | **The age identity** (`age-identity.txt`) | **Not in any of these**: in the maintainer's password manager | Once |
+| The instructor's identity (`instructor-identity.txt`, made by the first `adlab deploy`), which opens the answer keys of the runs | The same. Losing it costs only the answer keys of the runs so far | Once |
 | The store as a whole | `pve01:/root/adlab-backups/adlab-store-<date>-<day>.tar` (only ciphertext) | Weekly |
 
 Without the age identity every copy is unreadable, which is the point; that is also why it lives

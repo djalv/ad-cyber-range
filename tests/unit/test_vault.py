@@ -15,7 +15,7 @@ from adlab.service.vault import SEALED_FILE, RunVault, list_readable_runs
 from tests.fakes import FakeLab, FakeSealer
 
 RUN_ID = FakeLab.RUN_ID
-PUBLIC = {"run.json", "events.jsonl", "gates.json", "logs", SEALED_FILE}
+PUBLIC = {"run.json", "events.jsonl", "gates.json", "logs", SEALED_FILE, "instructor.age"}
 KEY = b64encode(b"student-" * 4).decode()
 
 

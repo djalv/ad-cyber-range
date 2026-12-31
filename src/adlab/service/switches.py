@@ -30,7 +30,7 @@ TRAINABLE = frozenset({FamilyStatus.experimental, FamilyStatus.validated})
 
 def next_run(
     mode: Mode,
-    variant: str = HARDENED_VARIANT,
+    variant: str | None = None,
     destroy: str | None = None,
     backend: Backend | None = None,
     on_step: StepListener | None = None,
@@ -42,7 +42,8 @@ def next_run(
 
     Args:
         mode: Disclosure level of the new run.
-        variant: The exercise variant; the safe one unless another is chosen (ADR-0025).
+        variant: The exercise variant; ``None`` is the safe one, or a drawn one in the modes that
+            hide the family.
         destroy: The active run, to allow destroying it although it is not FINISHED.
         backend: The adapters; the installation's own if ``None``.
         on_step: Called with a run's id and the name of each step that starts.
@@ -73,7 +74,9 @@ def next_run(
     return deploy_run(request, backend, on_step)
 
 
-def _choose(mode: Mode, variant: str, registry: RunRegistry, backend: Backend) -> DeploymentRequest:
+def _choose(
+    mode: Mode, variant: str | None, registry: RunRegistry, backend: Backend
+) -> DeploymentRequest:
     room = Room(load_installation(installation_path()), backend.survey, registry.find_active())
     trained = {run.scenario for run in registry.list_runs() if run.activated_at is not None}
     requests = [
@@ -103,7 +106,8 @@ def _choose(mode: Mode, variant: str, registry: RunRegistry, backend: Backend) -
         error = type(next(iter(refused.values())))
         raise error("; ".join(f"{scenario}: {exc}" for scenario, exc in refused.items()))
     msg = (
-        f"every family with a lab and a variant {variant!r} was trained; repeat one with "
+        f"every family with a lab and a variant {variant or HARDENED_VARIANT!r} was trained; "
+        "repeat one with "
         "adlab deploy"
     )
     raise CatalogError(msg)

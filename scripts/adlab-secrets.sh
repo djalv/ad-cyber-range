@@ -4,8 +4,9 @@
 #   adlab-secrets set NAME     read the value from stdin, never from the command line
 #   adlab-secrets list         names only
 #   adlab-secrets backup NAME  encrypt stdin as backups/NAME.age; print the SHA-256 it decrypts to
-#   adlab-secrets seal         encrypt stdin to stdout, for the files a run leaves on the disk
-#   adlab-secrets unseal       decrypt what seal made, from stdin to stdout
+#   adlab-secrets seal [instructor]    encrypt stdin to stdout, for the files a run leaves on the disk
+#   adlab-secrets unseal [instructor]  decrypt what seal made, from stdin to stdout
+#     `instructor` is a key of its own, for the answer keys; the first seal makes it
 #   adlab-secrets env          print `export NAME='value'` lines: eval "$(adlab-secrets env)"
 set -euo pipefail
 dir=/root/.config/adlab
@@ -13,6 +14,13 @@ identity=$dir/age-identity.txt
 store=$dir/secrets.env.age
 recipient=$(age-keygen -y "$identity")
 decrypt() { if [[ -f $store ]]; then age -d -i "$identity" "$store"; fi; }
+key_of() {
+  case "$1" in
+    '') echo "$identity" ;;
+    instructor) echo "$dir/instructor-identity.txt" ;;
+    *) echo "unknown key: $1" >&2; exit 2 ;;
+  esac
+}
 case "${1:-}" in
   set)
     name=${2:?usage: adlab-secrets set NAME}
@@ -31,9 +39,14 @@ case "${1:-}" in
     umask 077 && mkdir -p "$dir/backups"
     age -r "$recipient" -o "$copy"
     age -d -i "$identity" "$copy" | sha256sum | cut -d' ' -f1 ;;
-  seal)   age -r "$recipient" ;;
-  unseal) age -d -i "$identity" ;;
+  seal)
+    key=$(key_of "${2:-}")
+    [[ -f $key ]] || (umask 077 && age-keygen -o "$key" 2>/dev/null)
+    age -r "$(age-keygen -y "$key")" ;;
+  unseal)
+    key=$(key_of "${2:-}")
+    age -d -i "$key" ;;
   list) decrypt | cut -d= -f1 ;;
   env)  decrypt | while IFS='=' read -r name value; do printf "export %s='%s'\n" "$name" "${value//\'/\'\\\'\'}"; done ;;
-  *) echo "usage: adlab-secrets set NAME | list | backup NAME | seal | unseal | env" >&2; exit 2 ;;
+  *) echo "usage: adlab-secrets set NAME | list | backup NAME | seal [instructor] | unseal [instructor] | env" >&2; exit 2 ;;
 esac

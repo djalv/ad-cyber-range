@@ -580,6 +580,16 @@ class Sealer(Protocol):
         """Decrypt what ``seal`` made."""
 
 
+class Alarm(Protocol):
+    """Ends an engagement when its window closes, whether or not adlab is running (EG-01)."""
+
+    def set(self, run_id: str, at: datetime) -> None:
+        """Set, or move, the end of a run's engagement."""
+
+    def cancel(self, run_id: str) -> None:
+        """Forget the end of a run's engagement, if it has one."""
+
+
 class ControllerSurvey(Protocol):
     """Describes the controller: its network and its tools."""
 

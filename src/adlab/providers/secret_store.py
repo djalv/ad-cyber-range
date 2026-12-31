@@ -11,8 +11,19 @@ COMMAND = "adlab-secrets"
 TIMEOUT_SECONDS = 30
 
 
+INSTRUCTOR_KEY = "instructor"  # answer keys have one of their own, which opens nothing else
+
+
 class AgeSecretStore:
-    """Adds to the store and seals files with its key; it has no use for the values."""
+    """Adds to the store and seals files; it has no use for the values."""
+
+    def __init__(self, key: str = "") -> None:
+        """Choose the key that seals.
+
+        Args:
+            key: Its name; empty for the store's own.
+        """
+        self._key = (key,) if key else ()
 
     def list_names(self) -> frozenset[str]:
         """List what the store holds.
@@ -53,7 +64,7 @@ class AgeSecretStore:
             raise ProviderError(msg)
 
     def seal(self, content: bytes) -> bytes:
-        """Encrypt something with the controller's key.
+        """Encrypt something.
 
         Args:
             content: What to encrypt; it goes through a pipe.
@@ -64,7 +75,7 @@ class AgeSecretStore:
         Raises:
             ProviderError: If there is no key.
         """
-        return _pipe("seal", content=content)
+        return _pipe("seal", *self._key, content=content)
 
     def unseal(self, sealed: bytes) -> bytes:
         """Decrypt what :meth:`seal` made.
@@ -78,7 +89,7 @@ class AgeSecretStore:
         Raises:
             ProviderError: If it was altered, or was made for another key.
         """
-        return _pipe("unseal", content=sealed)
+        return _pipe("unseal", *self._key, content=sealed)
 
 
 def _run(*arguments: str, text: str = "") -> str:

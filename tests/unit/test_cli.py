@@ -7,6 +7,7 @@ import signal
 import time
 from dataclasses import replace
 from datetime import UTC, datetime
+from pathlib import Path
 
 import pytest
 import yaml
@@ -348,6 +349,29 @@ def test_logs_shows_a_phase_as_it_was_written(logged):
     assert result.output == f"[ad_ds] {'said ' * 40}\n"
 
 
+def test_finish_says_that_nothing_is_open(monkeypatch):
+    finished = []
+    monkeypatch.setattr("adlab.cli.main.service.finish_run", finished.append)
+
+    result = runner.invoke(app, ["finish", "lab-local-01-0001"])
+
+    assert result.exit_code == 0
+    assert finished == ["lab-local-01-0001"]
+    assert "FINISHED" in result.output
+
+
+def test_finish_that_is_not_certain_fails(monkeypatch):
+    def _finish(_run_id):
+        raise ProviderError("RUN_ALLOWED is still open on the gateway")
+
+    monkeypatch.setattr("adlab.cli.main.service.finish_run", _finish)
+
+    result = runner.invoke(app, ["finish", "lab-local-01-0001"])
+
+    assert result.exit_code == 2
+    assert "still open" in flat(result.output)
+
+
 def test_logs_of_a_hidden_family_need_an_explicit_choice(logged):
     logged("exam")
 
@@ -651,7 +675,6 @@ def test_plan_that_cannot_be_made_exits_with_error_code(args):
 @pytest.mark.parametrize(
     "args",
     [
-        ["finish", "run-1"],
         ["report", "run-1"],
         ["retest", "run-1"],
         ["review", "run-1"],
@@ -797,7 +820,7 @@ def test_next_leaves_the_choice_of_family_to_the_engine(deployments):
     result = runner.invoke(app, ["next"])
 
     assert result.exit_code == 0
-    assert deployments == [("next", Mode.blind, "hardened", None)]
+    assert deployments == [("next", Mode.blind, None, None)]
     assert "READY" in result.output
 
 
@@ -911,14 +934,16 @@ def test_vpn_export_keeps_the_file_to_save_apart_from_the_account(monkeypatch):
     account = StudentAccount(user="assessor", domain="polaris.test", password="a#fake+Passw0rd")  # noqa: S106
     monkeypatch.setattr(
         "adlab.service.export_access",
-        lambda run_id, key: Handover(f"{config}# {run_id} {key}\n", account),
+        lambda run_id, key: Handover(
+            f"{config}# {run_id} {key}\n", account, "# Engagement", Path("runs/run-1/engagement.md")
+        ),
     )
 
     result = runner.invoke(app, ["vpn", "export", "run-1", "--public-key", "a-public-key"])
 
     assert result.exit_code == 0
     assert result.stdout == f"{config}# run-1 a-public-key\n"
-    for text in ("assessor", "polaris.test", "a#fake+Passw0rd"):
+    for text in ("assessor", "polaris.test", "a#fake+Passw0rd", "runs/run-1/engagement.md"):
         assert text in result.stderr
 
 

@@ -14,7 +14,11 @@ topology**:
 | **Red Team** | Business objectives and operational discipline come first |
 | **Purple Team** | Events and countermeasures can be studied (shared telemetry) |
 
-In Blind and Exam modes the operator sees only the instance's public identifier; a separate
+In Blind and Exam modes the student gets the contract and not the briefing, which names the theme. The contract has
+its own words for them (`blind` in `engagement.yaml`), and a variant nobody chose is drawn without saying which
+([ADR-0045](./adr/0045-an-engagement-ends-by-itself.md)).
+
+In those modes the operator sees only the instance's public identifier; a separate
 service keeps the **instructor manifest**.
 
 ## Rubric (100 points)

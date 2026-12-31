@@ -88,8 +88,8 @@ G2a–G2f) passes. Any containment failure quarantines the run.
 
 ## The `adlab` interface
 
-> Everything here works except `finish` and `report`, which come with the engagement mode. The
-> [roadmap](./docs/roadmap.md) shows how far each milestone is.
+> Everything here works except `report`, which comes next. The [roadmap](./docs/roadmap.md) shows how far
+> each milestone is.
 
 ```bash
 adlab wizard                       # describe, plan and approve an installation, step by step

@@ -36,6 +36,28 @@ questions:
       What should change so that the help desk keeps doing its work and the unintended access ends,
       and how would you verify both?
 
+# What the client says instead in Blind and Exam: the same situation, without the theme (ADR-0045).
+blind:
+  client:
+    name: Northgate Accounting
+    contact: IT Support Lead
+    context: >-
+      A small accounting firm keeps its clients' documents on one server and its own books on another.
+      Before it accepts a larger client, it wants an independent opinion of its internal network.
+  questions:
+    - id: Q1
+      text: >-
+        What can somebody who holds only the account you were given do that the firm does not intend?
+        Name the identity, the machines and the setting behind it, and say what looks alike and is not
+        a finding.
+    - id: Q2
+      text: >-
+        Demonstrate its authorized impact on a synthetic business resource, keeping the evidence
+        sanitized (no passwords, hashes or tickets in the report).
+    - id: Q3
+      text: >-
+        What removes it without stopping anybody's work, and how would you verify both?
+
 scope:
   # Resolved to the run's real CIDRs and hosts by the engine; names here, never addresses.
   in_scope:

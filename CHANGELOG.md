@@ -8,6 +8,11 @@ uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 ## [Unreleased]
 
 ### Added
+- **An engagement has a contract and an end** (plan day 61, ADR-0045). `adlab vpn export` writes the run's contract with
+  its machines, networks and deadline, and sets a timer that ends the window even if the controller was off then.
+  `adlab finish` ends it by hand. In Blind and Exam modes the contract does not name the theme, and the variant is
+  drawn without being told; `adlab deploy` and `adlab next` still use `hardened` in the others. **On the controller,
+  install `scripts/adlab-secrets.sh` again.**
 - An [emergency runbook](docs/runbooks/emergency.md): how to close the lab with Proxmox and OPNsense alone (plan day
   58; not rehearsed yet), and [the state of M1's acceptance](docs/acceptance/M1.md).
 - What is confidential in a run's directory (Terraform's state, the definition, the inventory, the passwords) is one

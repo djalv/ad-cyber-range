@@ -66,6 +66,7 @@ def destroy_run(
         unseen: tuple[str, ...] = ()
         if record.state is not RunState.PLANNED:  # a planned run never reached the provider
             backend = backend or build_backend()
+            backend.alarm.cancel(run_id)
             _enter_destroying(record, writer)
             with RunVault(backend.sealer).opened(run_dir):
                 unseen = _remove_resources(record, writer, run_dir, backend, on_step)

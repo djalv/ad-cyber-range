@@ -349,10 +349,20 @@ def test_gate_that_checked_nothing_is_unknown(answers, gate):
 
 
 CONTRACT = """
+schema_version: 1
 family: AD-01
+client: {name: A company, contact: Somebody, context: They ask.}
 questions: [{id: Q1, text: Which one}, {id: Q2, text: How}]
+blind:
+  client: {name: A company, contact: Somebody, context: They ask.}
+  questions: [{id: Q1, text: What}, {id: Q2, text: Why}, {id: Q3, text: And now}]
 scope:
   in_scope: {networks: [LAB-IDENTITY, LAB-SERVER, LAB-CLIENT], hosts: [dc01, app01, ws01]}
+  out_of_scope: [the rest]
+access: [an account]
+window: {duration_minutes: 150}
+prohibited: [damage]
+stop_conditions: [damage]
 """
 
 
@@ -402,8 +412,9 @@ def test_text_that_looks_like_a_secret_fails(run, text):
         (", ws01]", "]", "ws01 is in the run and not in scope"),
         ("LAB-SERVER, ", "", "LAB-SERVER is in the run and not in scope"),
         (", {id: Q2, text: How}", "", "it asks 1 question, not 2 to 4"),
+        (", {id: Q2, text: Why}, {id: Q3, text: And now}", "", "it asks 1 question, not 2 to 4"),
     ],
-    ids=["family", "extra-host", "missing-host", "missing-network", "questions"],
+    ids=["family", "extra-host", "missing-host", "missing-network", "questions", "blind"],
 )
 def test_contract_about_another_run_fails(run, before, after, evidence):
     result = find(check_texts(run, contract=CONTRACT.replace(before, after)), "contract")

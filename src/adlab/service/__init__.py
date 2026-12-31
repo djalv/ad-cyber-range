@@ -25,6 +25,7 @@ from adlab.service.configuration import (
 )
 from adlab.service.deployments import DeployedRun, deploy_run, reset_run, resume_run
 from adlab.service.destructions import DestroyedRun, destroy_run
+from adlab.service.engagements import finish_run
 from adlab.service.environment import check_environment, environment_ready
 from adlab.service.gateway import (
     GatewayTools,
@@ -144,6 +145,7 @@ __all__ = [
     "environment_ready",
     "export_access",
     "find_run_status",
+    "finish_run",
     "get_removable_image",
     "install_configuration",
     "list_families",
