@@ -13,7 +13,7 @@ from adlab.engine.contract import find_retention_end
 from adlab.engine.runs import RunRegistry
 from adlab.errors import ReportError, RunError
 from adlab.service.files import read_file, write_private
-from adlab.service.reports import load_sheet, looks_secret
+from adlab.service.reports import load_accepted, looks_secret
 from adlab.service.scenarios import load_engagement
 from adlab.service.vault import AGREEMENT_FILE, FACTS_FILE, REPORT_FILE
 from adlab.settings import runs_dir
@@ -71,12 +71,9 @@ def export_evidence(run_id: str, directory: Path, now: datetime | None = None) -
     registry = RunRegistry(runs_dir())
     record = registry.get(run_id)
     run_dir = registry.root / run_id
-    sheet = load_sheet(run_dir)
+    _, sheet = load_accepted(run_dir)
     texts = {name: read_file(run_dir / name, RunError) for name in EXPORTED}
     digests = {name: hashlib.sha256(text.encode()).hexdigest() for name, text in texts.items()}
-    if digests[REPORT_FILE] != sheet.report_sha256:
-        msg = f"{run_dir / REPORT_FILE} is not the report that was accepted; hand it in again"
-        raise ReportError(msg)
     _require_clean(texts)
     terms = load_engagement(record.scenario)
     manifest = ExportManifest(

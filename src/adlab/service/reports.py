@@ -27,7 +27,7 @@ from adlab.service.access import admin_path
 from adlab.service.backends import build_backend
 from adlab.service.definitions import load_definition
 from adlab.service.engagements import find_report_due
-from adlab.service.files import write_private
+from adlab.service.files import read_file, write_private
 from adlab.service.gates import name_gate_playbook
 from adlab.service.identities import list_stations
 from adlab.service.instructor import read_answers
@@ -150,7 +150,7 @@ def submit_report(
         digest = hashlib.sha256(text.encode()).hexdigest()
         run_dir = registry.root / run_id
         _require_in_time(record, run_dir, digest, now or datetime.now(UTC))
-        report = _parse(text)
+        report = parse_report(text)
         _require_answers(report, record)
         require_settled_platform()
         backend = backend or build_backend()
@@ -196,6 +196,28 @@ def load_sheet(run_dir: Path) -> FactSheet:
     except (OSError, ValidationError) as exc:
         msg = f"cannot read the run's facts, {path}"
         raise RunError(msg) from exc
+
+
+def load_accepted(run_dir: Path) -> tuple[str, FactSheet]:
+    """Read the report a run's facts are about.
+
+    Args:
+        run_dir: The run's directory.
+
+    Returns:
+        The report's text and the facts.
+
+    Raises:
+        RunError: If no report was accepted, or a file cannot be read.
+        ReportError: If the report changed since it was accepted.
+    """
+    sheet = load_sheet(run_dir)
+    path = run_dir / REPORT_FILE
+    text = read_file(path, RunError)
+    if hashlib.sha256(text.encode()).hexdigest() != sheet.report_sha256:
+        msg = f"{path} is not the report that was accepted; hand it in again"
+        raise ReportError(msg)
+    return text, sheet
 
 
 @dataclass(frozen=True)
@@ -291,8 +313,18 @@ def _read_text(path: Path) -> str:
         raise ReportError(msg) from exc
 
 
-def _parse(text: str) -> Report:
-    """Read the front matter, which is all that is ever read from a report."""
+def parse_report(text: str) -> Report:
+    """Read a report's front matter, which is all that a program ever reads from one.
+
+    Args:
+        text: The whole report.
+
+    Returns:
+        The front matter.
+
+    Raises:
+        ReportError: If it does not follow the template. The error does not quote it.
+    """
     header, end, _ = text.removeprefix(FENCE).partition(f"\n{FENCE}")
     if not text.startswith(FENCE) or not end:
         msg = "the report has no front matter between two lines of ---; start from the template"

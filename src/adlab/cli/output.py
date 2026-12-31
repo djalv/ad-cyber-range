@@ -39,6 +39,7 @@ if TYPE_CHECKING:
         ManifestResult,
         PastRun,
         Retest,
+        ReviewSheet,
         RunLog,
         RunStatus,
         Step,
@@ -520,6 +521,38 @@ def print_retest(run_id: str, retest: Retest) -> None:
             soft_wrap=True,
         )
     console.print(f"When you are done: adlab destroy {run_id}", soft_wrap=True)
+
+
+def print_review(sheet: ReviewSheet) -> None:
+    """Print a model's opinion on a report, and what the facts left of it.
+
+    Args:
+        sheet: The review.
+    """
+    table = Table(title="What the reviewer says about the report")
+    for column in ("Dimension", "Points", "Why"):
+        table.add_column(column)
+    for one in sheet.assessments:
+        lines = [escape(one.justification)]
+        if one.quote:
+            found = "" if one.is_quoted else " [yellow](the report has no such passage)[/]"
+            lines.append(f"[dim]“{escape(one.quote)}”[/]{found}")
+        if one.limited_by:
+            lines.append(
+                f"[yellow]The facts allow no more[/] than {one.points} of the "
+                f"{one.proposed_points} it gave: {escape(one.limited_by)}"
+            )
+        name = one.dimension.replace("_", " ")
+        table.add_row(name, f"{one.points}/{one.maximum}", "\n".join(lines))
+    console.print(table)
+    for suggestion in sheet.suggestions:
+        console.print(f"- {escape(suggestion)}", soft_wrap=True)
+    console.print(
+        f"Total: {sheet.total} of 100, by {escape(sheet.model)}; its confidence is "
+        f"{sheet.confidence.value}. This is advice, and a person decides: nobody has compared this "
+        "reviewer with reports graded by hand yet.",
+        soft_wrap=True,
+    )
 
 
 def display_path(path: Path) -> str:

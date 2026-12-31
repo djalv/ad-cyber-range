@@ -56,6 +56,37 @@ def test_probe_template_is_a_release_too(valid_installation):
         Installation.model_validate(valid_installation)
 
 
+def test_reviewer_is_optional(valid_installation):
+    schema = load_schema_validator(SCHEMAS_DIR / "installation.schema.json")
+    assert Installation.model_validate(valid_installation).reviewer is None
+
+    valid_installation["reviewer"] = {"provider": "ollama", "model": "gpt-oss:20b"}
+
+    assert not list(schema.iter_errors(valid_installation))
+    chosen = Installation.model_validate(valid_installation).reviewer
+    assert chosen.url == "http://127.0.0.1:11434"
+
+
+@pytest.mark.parametrize(
+    "change",
+    [
+        {"provider": "somebody"},
+        {"model": "a model"},
+        {"provider": "claude", "url": "http://127.0.0.1:11434"},
+        {"url": "http://user:password@127.0.0.1"},
+        {"url": "http://127.0.0.1:11434/api"},
+        {"key": "a-pasted-token"},
+    ],
+)
+def test_reviewer_that_cannot_be_used_is_rejected(valid_installation, change):
+    valid_installation["reviewer"] = {"provider": "ollama", "model": "gpt-oss:20b"} | change
+
+    with pytest.raises(ValidationError) as rejected:
+        Installation.model_validate(valid_installation)
+
+    assert "a-pasted-token" not in str(rejected.value)
+
+
 def test_error_never_quotes_the_document(valid_installation):
     valid_installation["resources"]["nodes"][0]["ram_gb"] = "a-pasted-token"
 

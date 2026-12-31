@@ -59,6 +59,10 @@ class ReportError(AdlabError):
     """A student's report cannot be read or is refused."""
 
 
+class ReviewError(AdlabError):
+    """A report cannot be reviewed: there is no reviewer, or its answer is no review."""
+
+
 class ProviderError(AdlabError):
     """An infrastructure tool or API is missing, refused a request or failed."""
 
