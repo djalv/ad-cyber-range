@@ -6,6 +6,7 @@ import secrets
 from typing import TYPE_CHECKING
 
 from adlab.engine.compiler import compile_run
+from adlab.engine.disclosure import hides_family
 from adlab.engine.runs import RunRegistry
 from adlab.engine.states import RunState
 from adlab.errors import CapacityError, CatalogError, CompileError, ImageError, RunError
@@ -14,8 +15,7 @@ from adlab.service.admission import Room
 from adlab.service.backends import build_backend
 from adlab.service.deployments import deploy_run
 from adlab.service.destructions import destroy_run
-from adlab.service.gates import HIDDEN_FAMILY_MODES
-from adlab.service.requests import DeploymentRequest, load_request
+from adlab.service.requests import DeploymentRequest, load_request, require_open
 from adlab.service.scenarios import load_families, load_installation
 from adlab.settings import installation_path, runs_dir
 
@@ -56,6 +56,7 @@ def next_run(
         DestructionError: If the old run could not be destroyed; nothing was deployed.
         DeploymentError: If the deployment stopped half-way; the new run is FAILED.
     """
+    require_open(mode)
     registry = RunRegistry(runs_dir())
     active = registry.find_active()
     if destroy is not None and (active is None or active.run_id != destroy):
@@ -101,7 +102,7 @@ def _choose(
             choices.append(request)
     if choices:
         # The catalog is public, so its order would give a hidden family away.
-        return secrets.choice(choices) if mode in HIDDEN_FAMILY_MODES else choices[0]
+        return secrets.choice(choices) if hides_family(mode) else choices[0]
     if refused:
         error = type(next(iter(refused.values())))
         raise error("; ".join(f"{scenario}: {exc}" for scenario, exc in refused.items()))

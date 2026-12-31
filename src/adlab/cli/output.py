@@ -330,12 +330,11 @@ def print_status(run: RunStatus) -> None:
     console.print(f"Mode:   {run.mode.value}")
     console.print(f"State:  [bold]{run.state.value}[/]")
     console.print(f"Access: {_describe_access(run)}")
+    if run.report_due_at is not None:
+        due = f"{run.report_due_at.astimezone(UTC):%Y-%m-%d %H:%M} UTC"
+        console.print(f"Report: due by {due}, and the first one counts")
     if run.failure:
-        console.print(f"[red]Stopped:[/] {escape(run.failure)}")
-        console.print(f"  read why:  adlab logs {run.run_id}{'' if run.scenario else ' --reveal'}")
-        if run.resumable:
-            console.print(f"  go on:     adlab deploy --resume {run.run_id}")
-        console.print(f"  or remove: adlab destroy {run.run_id}")
+        _print_failure(run)
     table = Table(title="Phases")
     for column in ("State", "Entered at (UTC)"):
         table.add_column(column)
@@ -353,6 +352,14 @@ def print_status(run: RunStatus) -> None:
             console.print(f"{name}: {', '.join(f'{key} {value}' for key, value in facts.items())}")
     if run.used_resources:
         console.print(f"Resources it owned: {', '.join(run.used_resources)}")
+
+
+def _print_failure(run: RunStatus) -> None:
+    console.print(f"[red]Stopped:[/] {escape(run.failure)}")
+    console.print(f"  read why:  adlab logs {run.run_id}{'' if run.scenario else ' --reveal'}")
+    if run.resumable:
+        console.print(f"  go on:     adlab deploy --resume {run.run_id}")
+    console.print(f"  or remove: adlab destroy {run.run_id}")
 
 
 def _print_steps(steps: Sequence[StepRun]) -> None:

@@ -8,6 +8,7 @@ from __future__ import annotations
 
 from collections import Counter
 from enum import StrEnum
+from ipaddress import IPv4Network
 from typing import Annotated, Literal
 
 from pydantic import AwareDatetime, BaseModel, ConfigDict, Field, model_validator
@@ -18,6 +19,7 @@ MAX_ENTRIES = 50
 Text = Annotated[str, Field(min_length=1, max_length=MAX_TEXT)]
 Name = Annotated[str, Field(min_length=1, max_length=256)]
 QuestionId = Annotated[str, Field(pattern=r"^Q[1-9]$")]
+AssetId = Annotated[str, Field(pattern=r"^A-[0-9]{2}$")]
 EvidenceId = Annotated[str, Field(pattern=r"^E-[0-9]{2}$")]
 FindingId = Annotated[str, Field(pattern=r"^F-[0-9]{2}$")]
 
@@ -88,6 +90,37 @@ class Finding(_Section):
     evidence: tuple[EvidenceId, ...] = Field(min_length=1, max_length=MAX_ENTRIES)
 
 
+class ScopeRegister(_Section):
+    """What the student may touch, copied from the contract before the first step."""
+
+    machines: tuple[Name, ...] = Field(min_length=1, max_length=MAX_ENTRIES)
+    networks: tuple[IPv4Network, ...] = Field(min_length=1, max_length=MAX_ENTRIES)
+
+
+class AssetKind(StrEnum):
+    """What an entry of the asset register is."""
+
+    MACHINE = "machine"
+    ACCOUNT = "account"
+    GROUP = "group"
+    SHARE = "share"
+    POLICY = "policy"
+
+
+class Asset(_Section):
+    """One entry of the asset register: something the student came across.
+
+    Attributes:
+        name: Its name in the system.
+        seen: What was observed about it. What the student makes of it belongs in the text.
+    """
+
+    id: AssetId
+    kind: AssetKind
+    name: Name
+    seen: Text
+
+
 class Evidence(_Section):
     """One entry of the evidence ledger.
 
@@ -109,6 +142,8 @@ class Report(_Section):
 
     schema_version: Literal[1]
     run_id: Name
+    scope: ScopeRegister
+    assets: tuple[Asset, ...] = Field(min_length=1, max_length=MAX_ENTRIES)
     answers: tuple[Answer, ...] = Field(min_length=1, max_length=MAX_ENTRIES)
     findings: tuple[Finding, ...] = Field(default=(), max_length=MAX_ENTRIES)
     evidence: tuple[Evidence, ...] = Field(default=(), max_length=MAX_ENTRIES)
@@ -116,6 +151,7 @@ class Report(_Section):
     @model_validator(mode="after")
     def _hold_together(self) -> Report:
         named = [answer.question for answer in self.answers]
+        named += [asset.id for asset in self.assets]
         named += [finding.id for finding in self.findings]
         named += [entry.id for entry in self.evidence]
         twice = sorted(name for name, count in Counter(named).items() if count > 1)

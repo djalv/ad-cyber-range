@@ -18,6 +18,19 @@ RUBRIC = MappingProxyType(
     }
 )
 
+# What good performance looks like, in the words of the student's contract.
+CRITERIA = MappingProxyType(
+    {
+        "objectives": "The specific objective is proven, within scope",
+        "reconnaissance": "A consistent inventory and well-founded hypotheses",
+        "validation": "Observation, hypothesis and proof are kept apart",
+        "documentation": "Traceable, relevant and sanitized evidence",
+        "impact": "The finding is tied to the boundary and to the business",
+        "operational_discipline": "Limits are respected and availability is preserved",
+        "efficiency": "The investigation is prioritized without losing rigor",
+    }
+)
+
 MAX_SCORE = sum(RUBRIC.values())
 
 

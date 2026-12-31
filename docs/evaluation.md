@@ -10,12 +10,17 @@ topology**:
 | **Guided** | The technical theme and references |
 | **Standard** | The context and the goal |
 | **Blind** | Neither the theme nor where the weak configuration is |
-| **Exam** | Adds deadline and reporting rules |
-| **Red Team** | Business objectives and operational discipline come first |
-| **Purple Team** | Events and countermeasures can be studied (shared telemetry) |
+| **Exam** | The same as Blind. The report is due 24 hours after the engagement, and the first one counts |
+| **Red Team** | The context and the goal, with the business objectives and the operational discipline first |
+| **Purple Team** | Events and countermeasures can be studied (shared telemetry). Not open yet: it needs AD-30 |
 
-In Blind and Exam modes the student gets the contract and not the briefing, which names the theme. The contract has
-its own words for them (`blind` in `engagement.yaml`), and a variant nobody chose is drawn without saying which
+`src/adlab/engine/disclosure.py` is that table as the commands read it
+([ADR-0049](./adr/0049-one-table-says-what-each-mode-tells.md)). Whatever the mode, the contract of the run is its briefing:
+the questions, the scope, the starting point, what is prohibited, the limits on logons, when to stop, how the report is
+graded and what is kept.
+
+Only in Guided mode does the student also get the family's `briefing.md`, which names the theme. In Blind and Exam the
+contract has its own words (`blind` in `engagement.yaml`), and a variant nobody chose is drawn without saying which
 ([ADR-0045](./adr/0045-an-engagement-ends-by-itself.md)).
 
 In those modes the operator sees only the instance's public identifier; a separate
@@ -50,11 +55,11 @@ The student writes the report from [the template](./templates/report.md). The la
 | Dimension | Objective input from the lab | Human or AI judgment |
 |---|---|---|
 | Objectives | The cited target-artifact identifier is valid, and an audit event confirms the access | Does the answer address the client's question? |
-| Reconnaissance | The machines and objects of the findings exist in the run | Quality of the hypotheses |
+| Reconnaissance | The entries of the asset register, and the machines and objects of the findings, exist in the run | Quality of the hypotheses |
 | Validation | False positives: findings that match a legitimate distractor | Observation vs. hypothesis vs. proof |
 | Documentation | The report is complete in the structured template | Clarity and sanitization |
 | Impact | — | Connection to the business |
-| Operational discipline | Out-of-scope attempts (firewall log); G4 still passing at the end | — |
+| Operational discipline | The scope register is the contract's scope; out-of-scope attempts (firewall log); G4 still passing at the end | — |
 | Efficiency | Time used vs. the window | Prioritization |
 
 A fact is PASS, FAIL, UNKNOWN when nobody could tell, or WARN when only a person can judge it: a report that cites no
@@ -87,11 +92,12 @@ design never means reusing operational credentials.
 
 ## Evidence and telemetry
 
-The recommended artifacts are a **scope register**, an **asset register**, an **evidence
-ledger** and the technical report. Each evidence entry records the `run_id`, the date and
-time, the fictitious host, the observed identity, a description and a reference to the
-sanitized file. **Passwords, hashes, tickets, tokens and keys never appear** in captures or in
-logs meant for the student. Retention is defined in the session contract.
+The **scope register**, the **asset register** and the **evidence ledger** are sections of the
+[report's template](./templates/report.md), and `adlab report` reads them. Each evidence entry has the date and time,
+the fictitious host, the observed identity, a description and a reference to the sanitized file, which stays with the
+student. **Passwords, hashes, tickets, tokens and keys never appear** in captures or in
+logs meant for the student. Retention is defined in the session contract: `adlab report <run> --export <directory>` copies the
+contract, the report and the facts, with the last day they may be kept.
 
 In Purple Team mode the activity can be replayed on a hardened variant to see which events and
 outcomes changed, which shows whether the recommendation actually fixes the problem without

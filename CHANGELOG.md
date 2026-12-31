@@ -8,6 +8,14 @@ uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 ## [Unreleased]
 
 ### Added
+- **The six training modes** (plan day 65, ADR-0049): one table says what each tells, and every command reads it. Guided gives
+  the theme and what to read; in Exam the report is due 24 hours after the end and the first one counts; Red Team puts the
+  business objectives and the operational discipline first; Purple Team waits for AD-30. The contract of a run now has
+  the limits on logons, how the report is graded and what is kept.
+- `adlab report` also compares the scope register and the asset register, which are now sections of
+  `docs/templates/report.md`. **A report made from the older template is refused.**
+- `adlab report <run-id> --export <directory>` copies the contract, the report and the facts out of the installation, with
+  the last day they may be kept.
 - **The company moves while the student works** (plan day 64, ADR-0048): three shared devices log on, open files on a
   `Common` share and use the intranet at times drawn from the seed, one or two disabled accounts were never deleted, and the
   files look like nobody tidies them. No other virtual machine is needed, and `adlab report` never takes the devices for

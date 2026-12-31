@@ -56,6 +56,19 @@ class EngagementWindow(_Section):
         return timedelta(minutes=self.duration_minutes)
 
 
+class Guidance(_Section):
+    """What the Guided mode adds: what the exercise is about, and what to read."""
+
+    theme: Text
+    references: tuple[Text, ...] = Field(min_length=1)
+
+
+class EvidenceTerms(_Section):
+    """How long the client lets the contract, the report and the facts be kept."""
+
+    retention_days: int = Field(gt=0, le=365)
+
+
 class BlindTerms(_Section):
     """What the client says instead in the modes that hide the family: nothing names its theme."""
 
@@ -70,9 +83,12 @@ class Engagement(_Section):
     family: str = Field(pattern=SCENARIO_ID_PATTERN)
     client: Client
     questions: tuple[Question, ...]
+    guidance: Guidance
     blind: BlindTerms | None = None
     scope: EngagementScope
     access: tuple[Text, ...] = Field(min_length=1)
     window: EngagementWindow
     prohibited: tuple[Text, ...] = Field(min_length=1)
+    authentication: tuple[Text, ...] = Field(min_length=1)
     stop_conditions: tuple[Text, ...] = Field(min_length=1)
+    evidence: EvidenceTerms

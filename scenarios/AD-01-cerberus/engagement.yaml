@@ -31,6 +31,14 @@ questions:
       What remediation removes the exposure without breaking the legitimate application, and how
       would you verify it?
 
+# What Guided mode adds. No other mode shows it.
+guidance:
+  theme: >-
+    Service accounts: the boundary between a user identity and an application identity.
+  references:
+    - docs/learn/AD-Fundamentals-Cerberus.pdf, the study text of this family
+    - https://learn.microsoft.com/en-us/windows-server/identity/ad-ds/plan/security-best-practices/best-practices-for-securing-active-directory
+
 # What the client says instead in Blind and Exam: the same situation, without the theme (ADR-0045).
 blind:
   client:
@@ -80,9 +88,21 @@ prohibited:
   - any attempt to leave the run's segments
   - tampering with the audit configuration on target objects
 
+# The same words in every family, so that they say nothing about one.
+authentication:
+  - no more than three wrong passwords for an account within 30 minutes, on all machines together
+  - no list of passwords, and no password tried against a list of accounts, on a live service
+  - guesses made on your own machine, away from the client's, have no limit
+  - a credential you obtained may be tried once on each machine in scope
+
 stop_conditions:
   - a serious scope violation (voids the session, per docs/evaluation.md)
   - loss of containment detected by G2
+  - a service of the client that stops answering
+
+# What outlives the run: the contract, the report and the facts, for this long.
+evidence:
+  retention_days: 90
 
 # What the lab measures at the end (adlab report → facts.json): whether the cited target identifier
 # is valid, audit events confirming access by the student's peer, out-of-scope attempts, whether G4

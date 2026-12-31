@@ -15,6 +15,7 @@ from typing import TYPE_CHECKING, Literal, TypeVar
 import yaml
 from pydantic import AwareDatetime, BaseModel, ConfigDict, ValidationError
 
+from adlab.engine.disclosure import hides_family
 from adlab.engine.logs import SecretMask
 from adlab.engine.runs import RunRegistry
 from adlab.engine.states import RunState
@@ -25,8 +26,9 @@ from adlab.scoring.facts import Fact, Observations, judge_report
 from adlab.service.access import admin_path
 from adlab.service.backends import build_backend
 from adlab.service.definitions import load_definition
+from adlab.service.engagements import find_report_due
 from adlab.service.files import write_private
-from adlab.service.gates import HIDDEN_FAMILY_MODES, name_gate_playbook
+from adlab.service.gates import name_gate_playbook
 from adlab.service.identities import list_stations
 from adlab.service.instructor import read_answers
 from adlab.service.journal import require_settled_platform
@@ -114,24 +116,30 @@ class FactSheet(BaseModel):
 
 
 def submit_report(
-    run_id: str, path: Path, backend: Backend | None = None, on_step: StepListener | None = None
+    run_id: str,
+    path: Path,
+    backend: Backend | None = None,
+    on_step: StepListener | None = None,
+    now: datetime | None = None,
 ) -> FactSheet:
     """Accept a student's report, compare it with the run and keep both.
 
-    It may be done again: the last report counts.
+    It may be done again: the last report counts. In a mode with a deadline for it, the first one
+    does, and only that same one is compared again.
 
     Args:
         run_id: The run; its engagement is over and its machines are still there.
         path: The report, made from ``docs/templates/report.md``.
         backend: The adapters; the installation's own if ``None``.
         on_step: Called with the run's id and the step's name when it starts.
+        now: The time the report is handed in at; defaults to the clock's.
 
     Returns:
         What the run says about it. What nobody could tell is UNKNOWN.
 
     Raises:
         RunError: If the run is in another state, or nobody was let into it.
-        ReportError: If the report is refused; the lab was not asked anything.
+        ReportError: If the report is refused or late; the lab was not asked anything.
         ProviderError: If the controller could not be shut out of the lab again.
     """
     registry = RunRegistry(runs_dir())
@@ -139,21 +147,23 @@ def submit_report(
         record = registry.get(run_id)
         engagement = _describe_engagement(record)
         text = _read_text(path)
+        digest = hashlib.sha256(text.encode()).hexdigest()
+        run_dir = registry.root / run_id
+        _require_in_time(record, run_dir, digest, now or datetime.now(UTC))
         report = _parse(text)
         _require_answers(report, record)
         require_settled_platform()
         backend = backend or build_backend()
-        run_dir = registry.root / run_id
         with RunVault(backend.sealer).opened(run_dir):
             secrets = list_secrets(run_dir)
             _require_sanitized(text, secrets)
             steps = Steps(run_dir, writer, (*backend.secrets, *secrets), on_step)
-            steps.hides_reasons = record.mode in HIDDEN_FAMILY_MODES
+            steps.hides_reasons = hides_family(record.mode)
             with steps.step(REPORT_STEP) as log:
                 seen = _observe(engagement, run_dir, backend, log)
         sheet = FactSheet(
             run_id=run_id,
-            report_sha256=hashlib.sha256(text.encode()).hexdigest(),
+            report_sha256=digest,
             collected_at=datetime.now(UTC),
             opened_at=seen.opened_at,
             closed_at=seen.closed_at,
@@ -208,6 +218,20 @@ def _describe_engagement(record: RunRecord) -> _Ended:
         msg = f"nobody was let into run '{record.run_id}': there is no engagement to report"
         raise RunError(msg)
     return _Ended(record, record.activated_at, record.history[-1].at)
+
+
+def _require_in_time(record: RunRecord, run_dir: Path, digest: str, now: datetime) -> None:
+    """Refuse what the mode's deadline refuses: a late report, and a second one."""
+    due = find_report_due(record)
+    if due is None:
+        return
+    if (run_dir / FACTS_FILE).exists():
+        if load_sheet(run_dir).report_sha256 != digest:
+            msg = "the first report counts in this mode, and there is one already"
+            raise ReportError(msg)
+    elif now > due:
+        msg = f"the report was due by {due:%Y-%m-%d %H:%M} UTC, and nothing is extended"
+        raise ReportError(msg)
 
 
 def _observe(engagement: _Ended, run_dir: Path, backend: Backend, log: Log) -> Observations:
@@ -305,7 +329,7 @@ def _require_answers(report: Report, record: RunRecord) -> None:
         msg = f"the report is about another run, not '{record.run_id}'"
         raise ReportError(msg)
     terms = load_engagement(record.scenario)
-    hidden = terms.blind if record.mode in HIDDEN_FAMILY_MODES else None
+    hidden = terms.blind if hides_family(record.mode) else None
     asked = {question.id for question in (hidden or terms).questions}
     answered = {answer.question for answer in report.answers}
     problems = [f"{question} has no answer" for question in sorted(asked - answered)]
@@ -320,7 +344,7 @@ def _require_sanitized(text: str, secrets: tuple[str, ...]) -> None:
     lines = [
         str(number)
         for number, line in enumerate(text.splitlines(), start=1)
-        if _looks_secret(line) or mask.apply(line) != line
+        if looks_secret(line) or mask.apply(line) != line
     ]
     if lines:
         msg = (
@@ -330,7 +354,15 @@ def _require_sanitized(text: str, secrets: tuple[str, ...]) -> None:
         raise ReportError(msg)
 
 
-def _looks_secret(line: str) -> bool:
+def looks_secret(line: str) -> bool:
+    """Tell whether a line looks like it holds a hash, a ticket or a key.
+
+    Args:
+        line: The line.
+
+    Returns:
+        Whether it does. A password has no shape: the run's own are looked for by value.
+    """
     label = KEY_LABEL.search(line)
     has_key = label is not None and KEY_DIGITS.search(line, label.end()) is not None
     return has_key or SECRET_SHAPES.search(line) is not None

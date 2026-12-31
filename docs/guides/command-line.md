@@ -284,6 +284,19 @@ adlab finish <run-id>                                        # ends it now
   [the fix](#the-fix-and-its-retest) reopens it.
 - `adlab vpn revoke` only shuts the student out for now: the window goes on, and a new export lets them in again.
 
+The contract is the briefing of the run, in every mode: the questions, what may be touched, the limits, how the report is
+graded and what is kept. `--mode` changes what it tells and never the lab
+([ADR-0049](../adr/0049-one-table-says-what-each-mode-tells.md)):
+
+| Mode | What changes |
+|---|---|
+| `guided` | the contract also says what the exercise is about, and what to read |
+| `standard` | nothing else |
+| `blind` | no command names the family |
+| `exam` | as `blind`; the report is due 24 hours after the end, and only the first one counts |
+| `red_team` | the business objectives and the operational discipline come first |
+| `purple_team` | not open yet: it needs the telemetry of AD-30 |
+
 In Blind and Exam modes the contract does not say what the exercise is about, and a variant you do not choose is drawn
 among the family's exercises. No command tells you which
 ([ADR-0045](../adr/0045-an-engagement-ends-by-itself.md)).
@@ -291,9 +304,10 @@ among the family's exercises. No command tells you which
 ## The report, and what the run says about it
 
 ```bash
-cp docs/templates/report.md report.md      # the student fills it in
+cp docs/templates/report.md report.md      # the student fills it in, from the first minute
 adlab finish <run-id>                      # if the window has not closed yet
 adlab report <run-id> report.md            # before the run is destroyed; --json for scripts
+adlab report <run-id> --export kept        # a copy of what the contract lets you keep
 ```
 
 The comments of the template explain each field. The command refuses a report that leaves a question without an answer,
@@ -304,9 +318,11 @@ one fact per line:
 |---|---|
 | `identifiers` | the references the report cites are those of this run's documents |
 | `access` | the audit log shows who read those documents within the window |
+| `inventory` | every entry of the asset register exists. `WARN`: a machine of the scope is not in it |
 | `objects` | the machines and objects of the findings exist |
 | `false positives` | no finding is about a legitimate object that only looks wrong |
 | `complete` | always: it counts what the report holds |
+| `scope register` | the machines and networks the report names are the contract's |
 | `scope` | the firewall blocked nothing from the student outside the run's networks |
 | `services` | what the company uses still works |
 | `time` | always: the minutes used, and those the window had |
@@ -315,7 +331,9 @@ one fact per line:
 - `UNKNOWN` means that nobody could tell: a machine that is off, or a gateway without
   [the call that counts what it blocked](../../networking/opnsense/README.md#the-engines-api-user).
   `adlab logs <run-id> report` says why. Hand the report in again once it is solved.
-- The report and `facts.json` stay after `adlab destroy`. A new report replaces both.
+- The report and `facts.json` stay after `adlab destroy`. A new report replaces both, except in Exam mode.
+- `--export` writes the contract, the report, the facts and their digests in a new directory, also after
+  `adlab destroy`. `export.json` has the last day the contract lets you keep them; deleting them then is up to you.
 
 ## The fix, and its retest
 

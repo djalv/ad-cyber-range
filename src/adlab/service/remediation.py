@@ -13,6 +13,7 @@ from typing import TYPE_CHECKING
 
 from adlab.engine.compiler import compile_run
 from adlab.engine.contract import REMEDIATION_WINDOW
+from adlab.engine.disclosure import hides_family
 from adlab.engine.identities import ASSESSOR_ADMIN
 from adlab.engine.runs import SECRETS_DIR, RunRegistry
 from adlab.engine.states import RunState
@@ -31,7 +32,6 @@ from adlab.service.definitions import load_definition, require_same_definition
 from adlab.service.engagements import find_window
 from adlab.service.files import write_private
 from adlab.service.gates import (
-    HIDDEN_FAMILY_MODES,
     GateKeeper,
     name_gate_playbook,
     name_retest_playbook,
@@ -171,7 +171,7 @@ def retest_run(
         shut_out(record, writer, backend)
         with RunVault(backend.sealer).opened(run_dir):
             steps = Steps(run_dir, writer, (*backend.secrets, *list_secrets(run_dir)), on_step)
-            steps.hides_reasons = record.mode in HIDDEN_FAMILY_MODES
+            steps.hides_reasons = hides_family(record.mode)
             with steps.step(RETEST_STEP) as log:
                 is_deleted, facts = _check(record, finished_at, run_dir, backend, log)
         retest = Retest(
@@ -224,7 +224,7 @@ def _prepare(  # noqa: PLR0913, PLR0917  # one operation's own state, split off 
     path = run_dir / SECRETS_DIR / PASSWORDS_FILE
     password = load_or_create_passwords(path, PASSWORDS_VARIABLE, [ASSESSOR_ADMIN])[ASSESSOR_ADMIN]
     steps.mask.add([password])
-    steps.hides_reasons = record.mode in HIDDEN_FAMILY_MODES
+    steps.hides_reasons = hides_family(record.mode)
     try:
         with steps.step(REMEDIATION_STEP) as log, admin_path(backend.gateway):
             gates = GateKeeper(run, run_dir, backend, steps.mask)

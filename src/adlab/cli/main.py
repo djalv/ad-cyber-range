@@ -645,16 +645,43 @@ def finish(run_id: str = typer.Argument(..., help="Run id.")) -> None:
 @app.command()
 def report(
     run_id: str = typer.Argument(..., help="Run id."),
-    file: Path = typer.Argument(..., help="The report, made from docs/templates/report.md."),
+    file: Path | None = typer.Argument(
+        None, help="The report, made from docs/templates/report.md."
+    ),
+    export: Path | None = typer.Option(
+        None,
+        help="New directory for a copy of the contract, the accepted report and the facts.",
+    ),
     as_json: bool = JSON_OPTION,
 ) -> None:
-    """Compare the student's report with what the run says, and keep both."""
+    """Compare the student's report with what the run says and keep both, or export them."""
+    if export is not None and file is None:
+        _export_evidence(run_id, export, as_json=as_json)
+        return
+    if file is None or export is not None:
+        errors.print("[red]error:[/] give either the report or --export")
+        raise typer.Exit(code=EXIT_ERROR)
     with _changing_a_run():
         sheet = service.submit_report(run_id, file, on_step=None if as_json else _print_step)
     if as_json:
         print_json(sheet)
     else:
         print_facts(sheet)
+
+
+def _export_evidence(run_id: str, directory: Path, *, as_json: bool) -> None:
+    try:
+        done = service.export_evidence(run_id, directory)
+    except AdlabError as exc:
+        _abort(exc)
+    if as_json:
+        print_json(done)
+        return
+    console.print(
+        f"{', '.join(done.manifest.files)} are in {display_path(done.directory)}. The contract "
+        f"lets you keep them until {done.manifest.retained_until}.",
+        soft_wrap=True,
+    )
 
 
 @app.command()

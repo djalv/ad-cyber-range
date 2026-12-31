@@ -6,9 +6,10 @@ import secrets
 from dataclasses import dataclass
 from typing import TYPE_CHECKING
 
+from adlab.engine.disclosure import DISCLOSURES, hides_family
 from adlab.errors import CompileError
 from adlab.models import HARDENED_VARIANT
-from adlab.service.gates import HIDDEN_FAMILY_MODES, name_gate_playbook
+from adlab.service.gates import name_gate_playbook
 from adlab.service.scenarios import load_engagement, load_installation, load_scenario
 from adlab.service.steps import BOOTSTRAP_PHASE
 from adlab.settings import ANSIBLE_DIR, installation_path
@@ -58,12 +59,28 @@ def load_request(
     """
     manifest, family = load_scenario(request.scenario)
     manifest = apply_choices(manifest, request)
+    require_open(manifest.mode)
     if request.variant is not None:
         _require_variant(family, request.variant)
-    if manifest.mode in HIDDEN_FAMILY_MODES:
+    if hides_family(manifest.mode):
         _require_blind_terms(request.scenario)
     require_playbooks(family)
     return manifest, family, load_installation(installation_path())
+
+
+def require_open(mode: Mode) -> None:
+    """Refuse a mode that needs something that is not built yet.
+
+    Args:
+        mode: The disclosure level of a new run.
+
+    Raises:
+        CompileError: If no run can start in it.
+    """
+    missing = DISCLOSURES[mode].waits_for
+    if missing:
+        msg = f"the {mode.value} mode is not open yet: it needs {missing}"
+        raise CompileError(msg)
 
 
 def repeat_request(record: RunRecord) -> DeploymentRequest:
@@ -126,7 +143,7 @@ def choose_variant(request: DeploymentRequest, family: FamilyDefinition, mode: M
     if request.variant is not None:
         return request.variant
     exercises = [name for name in family.variants if name != HARDENED_VARIANT]
-    if mode in HIDDEN_FAMILY_MODES and exercises:
+    if hides_family(mode) and exercises:
         return secrets.choice(exercises)
     return HARDENED_VARIANT
 
