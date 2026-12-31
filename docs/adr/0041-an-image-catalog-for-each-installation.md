@@ -64,6 +64,9 @@ build it, from media they downloaded.
 - (−) After this version is installed, runs are refused until `adlab install` has recorded the templates.
 - (−) The first two Windows releases were built before the check inside the image existed. Their build password
   was replaced in every clone's first boot, which was tested then, but nobody looked for other leftovers.
+- (−) Proxmox forgets an administrator's session after two idle hours, and one Packer build may take longer. The
+  build is then kept but not recorded, and running `adlab install` again adopts it, without its commit and the
+  time the terms were accepted. An administrator's API token (`--user`) has no such limit.
 - (−) Whoever can write the controller's files can write the catalog. It protects from mistakes and drift, not
   from an administrator.
 - (−) The Linux probe is still built by a script, as root on the node: Proxmox allows nobody else to import a

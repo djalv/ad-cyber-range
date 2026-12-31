@@ -249,6 +249,16 @@ def test_recent_base_is_not_built_again(workshop, declare, fake):
     assert "build windows-client release" in fake.calls
 
 
+def test_release_is_not_built_without_its_base(workshop, declare, fake):
+    declare(win11_ent=9012)
+    fake.loses_the_base = True
+
+    with pytest.raises(ImageError, match="9010 is not the base that was just built"):
+        make(workshop)
+
+    assert "build windows-client release" not in fake.calls
+
+
 def test_every_medium_is_verified_before_the_first_build(workshop, declare, fake):
     declare(ws2022_core=9002, win11_ent=9012)
 

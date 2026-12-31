@@ -226,12 +226,21 @@ class ImageWorkshop:
         directory = images_dir() / "logs"
         directory.mkdir(mode=PRIVATE_DIR, parents=True, exist_ok=True)
         logs = PhaseLogs(directory, SecretMask(self.builder.list_secrets()))
-        has_base = not needs_new_base(image.base, self.now())
-        for stage in (Stage.RELEASE,) if has_base else (Stage.BASE, Stage.RELEASE):
+
+        def run(stage: Stage) -> None:
             name = f"{image.release}-{stage}"
             say(image.release, f"building the {stage}, see {directory / name}.log")
             with logs.open(name) as log:
                 self.builder.build(ImageBuild(image.definition.directory, stage, variables), log)
+
+        if needs_new_base(image.base, self.now()):
+            run(Stage.BASE)
+            base_id = image.definition.base_vm_id
+            # Asking now also keeps the administrator's session, which ends after two idle hours.
+            if needs_new_base(self._find(base_id), self.now()):
+                msg = f"{base_id} is not the base that was just built"
+                raise ImageError(msg)
+        run(Stage.RELEASE)
 
     def _record(self, image: DeclaredImage, *, is_new: bool) -> None:
         template = self._find(image.vm_id)

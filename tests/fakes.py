@@ -276,6 +276,7 @@ class FakeImages:
         self.obstacles = ()
         self.errors = {}  # the call -> the error it raises
         self.leftover = {}  # what a release build forgets in the template
+        self.loses_the_base = False
 
     def _call(self, name):
         self.calls.append(name)
@@ -318,6 +319,8 @@ class FakeImages:
         log.write("the password is Build-Hunter2")
         self._call(f"build {build.directory} {build.stage}")
         is_base = build.stage is Stage.BASE
+        if is_base and self.loses_the_base:
+            return
         vm_id = int(build.variables["base_vm_id" if is_base else "vm_id"])
         image = NAMES[vm_id - vm_id % 10 + 1]
         name = f"tpl-{image}-{'base' if is_base else build.variables['image_revision']}"
