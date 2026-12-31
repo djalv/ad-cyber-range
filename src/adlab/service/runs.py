@@ -9,8 +9,8 @@ from typing import TYPE_CHECKING
 
 from adlab.engine.runs import RunRegistry
 from adlab.engine.states import RunState
+from adlab.service.engagements import find_window
 from adlab.service.gates import HIDDEN_FAMILY_MODES, load_gate_results
-from adlab.service.scenarios import load_engagement
 from adlab.service.steps import COMMON_STEPS
 from adlab.settings import runs_dir
 
@@ -28,8 +28,8 @@ class StudentAccess:
 
     Attributes:
         is_open: Whether they may be able to get in.
-        opened_at: When they first got in, which starts the engagement; ``None`` if never.
-        minutes_left: What is left of the engagement while the access is open, negative once it is
+        opened_at: When they first got in, or back in for the fix; ``None`` if never.
+        minutes_left: What is left of that window while the access is open, negative once it is
             over; ``None`` while it is closed.
     """
 
@@ -218,6 +218,6 @@ def _describe_access(record: RunRecord, now: datetime) -> StudentAccess:
     opened_at = record.activated_at
     if not record.access_open or opened_at is None:
         return StudentAccess(record.access_open, opened_at, minutes_left=None)
-    window = load_engagement(record.scenario).window
-    minutes_left = (opened_at + window.duration - now) // timedelta(minutes=1)
-    return StudentAccess(is_open=True, opened_at=opened_at, minutes_left=minutes_left)
+    window = find_window(record)
+    minutes_left = (window.closes_at - now) // timedelta(minutes=1)
+    return StudentAccess(is_open=True, opened_at=window.opened_at, minutes_left=minutes_left)

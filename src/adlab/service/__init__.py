@@ -10,6 +10,7 @@ from adlab.engine.compiler import CompiledRun
 from adlab.engine.installer import Change
 from adlab.engine.runs import StepRun
 from adlab.preflight import Check
+from adlab.scoring.facts import Fact
 from adlab.service.access import Handover, StudentAccount, export_access, revoke_access
 from adlab.service.admission import Fit, check_room
 from adlab.service.catalog import check_fit, list_families
@@ -58,7 +59,8 @@ from adlab.service.operator_secrets import (
 )
 from adlab.service.options import ACCESS_WAYS, FIREWALL_MODES, TOPOLOGIES, Option
 from adlab.service.plans import plan_run
-from adlab.service.reports import FactSheet, submit_report
+from adlab.service.remediation import Remediation, open_remediation, retest_run
+from adlab.service.reports import FactSheet, Retest, submit_report
 from adlab.service.requests import DeploymentRequest
 from adlab.service.run_logs import RunLog, list_run_logs, read_run_log
 from adlab.service.runs import (
@@ -101,6 +103,7 @@ __all__ = [
     "DeployedRun",
     "DeploymentRequest",
     "DestroyedRun",
+    "Fact",
     "FactSheet",
     "Fit",
     "GateResult",
@@ -119,6 +122,8 @@ __all__ = [
     "PastRun",
     "Proposal",
     "ProtectedMachine",
+    "Remediation",
+    "Retest",
     "RunLog",
     "RunStatus",
     "Step",
@@ -158,6 +163,7 @@ __all__ = [
     "next_run",
     "open_gateway",
     "open_installer",
+    "open_remediation",
     "plan_gateway",
     "plan_installation",
     "plan_run",
@@ -170,6 +176,7 @@ __all__ = [
     "reset_run",
     "restore_gateway",
     "resume_run",
+    "retest_run",
     "revoke_access",
     "save_configuration",
     "store_secrets",

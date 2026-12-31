@@ -21,9 +21,9 @@ def test_happy_path_transitions():
         assert can_transition(src, dst), f"{src} -> {dst} should be allowed"
 
 
-def test_access_only_in_ready_and_active():
+def test_access_only_in_the_engagement_and_in_the_fix():
     for state in RunState:
-        expected = state in (RunState.READY, RunState.ACTIVE)
+        expected = state in (RunState.READY, RunState.ACTIVE, RunState.REMEDIATING)
         assert access_allowed(state) is expected
 
 
@@ -33,6 +33,14 @@ def test_cannot_skip_validation_to_ready():
 
 def test_validating_can_quarantine():
     assert can_transition(RunState.VALIDATING, RunState.QUARANTINED)
+
+
+def test_fix_comes_after_the_engagement_and_before_the_end():
+    before = {state for state in RunState if can_transition(state, RunState.REMEDIATING)}
+    after = {state for state in RunState if can_transition(RunState.REMEDIATING, state)}
+
+    assert before == {RunState.FINISHED}
+    assert after == {RunState.DESTROYING, RunState.QUARANTINED}
 
 
 def test_destroyed_is_terminal():

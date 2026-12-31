@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
+from datetime import timedelta
 from typing import TYPE_CHECKING
 
 from adlab.engine.render import templates
@@ -15,6 +16,7 @@ if TYPE_CHECKING:
     from adlab.models import Engagement
 
 CONTRACT_TEMPLATE = "engagement.md.j2"
+REMEDIATION_WINDOW = timedelta(minutes=45)  # for the fix, in every family
 
 
 @dataclass(frozen=True)

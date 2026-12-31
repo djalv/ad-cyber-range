@@ -8,7 +8,7 @@ from typing import TYPE_CHECKING, Literal
 
 from pydantic import AwareDatetime, BaseModel, ConfigDict, ValidationError
 
-from adlab.errors import AdlabError, RunError
+from adlab.errors import AdlabError, ContainmentError, GateError, RunError
 from adlab.models import Mode
 from adlab.preflight import Verdict
 from adlab.service.containment import judge_containment
@@ -102,6 +102,20 @@ class GateKeeper:
             self._record(results, log)
         return results
 
+    def judge_boundary_again(self, log: Log) -> tuple[GateResult, ...]:
+        """Judge gate G2 alone, from the student's segment, once the run is built.
+
+        Args:
+            log: Where the tools' output and the verdicts go.
+
+        Returns:
+            The verdicts; what is recorded stays what the run was opened with.
+        """
+        results = self._judge(Gate.G2, lambda: self._judge_containment(self._run.probes[:1], log))
+        for result in results:
+            log.write(describe_result(result))
+        return results
+
     def _record(self, results: tuple[GateResult, ...], log: Log) -> None:
         for result in results:
             log.write(describe_result(result))
@@ -172,6 +186,37 @@ def name_gate_playbook(scenario: str) -> str:
         The playbook, without ``.yml``: ``gate_ad01``.
     """
     return f"gate_{scenario.lower().replace('-', '')}"
+
+
+def name_retest_playbook(scenario: str) -> str:
+    """Name the playbook that tells whether a family's risk condition is gone.
+
+    Args:
+        scenario: The family's identifier, such as ``AD-01``.
+
+    Returns:
+        The playbook, without ``.yml``: ``retest_ad01``.
+    """
+    return name_gate_playbook(scenario).replace("gate", "retest", 1)
+
+
+def require_pass(results: tuple[GateResult, ...], mode: Mode) -> None:
+    """Stop unless every verdict lets the run open.
+
+    Args:
+        results: The verdicts.
+        mode: The run's disclosure level, which may hide their evidence.
+
+    Raises:
+        ContainmentError: If the lab reaches something outside itself.
+        GateError: If another check failed or nobody could tell.
+    """
+    blockers = find_blockers(results)
+    if not blockers:
+        return
+    message = "; ".join(map(describe_result, hide_evidence(blockers, mode)))
+    leaks = any(result.gate is Gate.G2 and result.verdict is Verdict.FAIL for result in blockers)
+    raise ContainmentError(message) if leaks else GateError(message)
 
 
 def load_gate_results(run_dir: Path, mode: Mode) -> tuple[GateResult, ...]:

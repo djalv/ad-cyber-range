@@ -11,7 +11,7 @@ from typing import TYPE_CHECKING
 from adlab.engine.contract import render_contract
 from adlab.engine.identities import ASSESSOR
 from adlab.engine.runs import SECRETS_DIR, RunRegistry
-from adlab.engine.states import RunState, access_allowed
+from adlab.engine.states import ENGAGEMENT_STATES, RunState
 from adlab.errors import RunError
 from adlab.networking.wireguard import render_student_config
 from adlab.service.backends import build_backend
@@ -30,6 +30,7 @@ if TYPE_CHECKING:
     from pathlib import Path
 
     from adlab.engine.contract import RunScope
+    from adlab.engine.ports import AccessGateway
     from adlab.engine.runs import RunRecord, RunWriter
     from adlab.service.backends import Backend
 
@@ -88,12 +89,10 @@ def export_access(
     registry = RunRegistry(runs_dir())
     with registry.writing() as writer:
         record = registry.get(run_id)
-        if not access_allowed(record.state):
+        if record.state not in ENGAGEMENT_STATES:
             msg = f"run '{run_id}' is {record.state.value}; access opens only after its gates pass"
             raise RunError(msg)
-        if not PUBLIC_KEY.fullmatch(public_key):
-            msg = "that is not a WireGuard public key (44 characters, from `wg pubkey`)"
-            raise RunError(msg)
+        require_public_key(public_key)
         now = now or datetime.now(UTC)
         terms = load_engagement(record.scenario)
         closes_at = (record.activated_at or now) + terms.window.duration
@@ -110,7 +109,7 @@ def export_access(
         write_private(run_dir / AGREEMENT_FILE, contract)
         networks = tuple(sorted(scope.networks.values()))
         backend.gateway.close_admin_path()  # the student and the controller are never in together
-        with _ending_at(closes_at, record, writer, backend):
+        with ending_at(closes_at, record, writer, backend):
             endpoint = backend.gateway.authorize(public_key, networks)
         if record.state is RunState.READY:
             writer.transition(run_id, RunState.ACTIVE, "access opened")
@@ -136,11 +135,69 @@ def revoke_access(run_id: str, backend: Backend | None = None) -> None:
         writer.record_access(run_id, is_open=False)
 
 
+def require_public_key(public_key: str) -> None:
+    """Refuse what is not a WireGuard public key.
+
+    Args:
+        public_key: What the student gave.
+
+    Raises:
+        RunError: If it is not one.
+    """
+    if not PUBLIC_KEY.fullmatch(public_key):
+        msg = "that is not a WireGuard public key (44 characters, from `wg pubkey`)"
+        raise RunError(msg)
+
+
+def shut_out(record: RunRecord, writer: RunWriter, backend: Backend) -> None:
+    """Shut the student out before their time is over, and forget its end.
+
+    Args:
+        record: The run.
+        writer: The registry's writer, with the lock held.
+        backend: The adapters.
+
+    Raises:
+        ProviderError: If the gateway did not confirm it: the access may still be open, and the
+            alarm still rings.
+    """
+    backend.gateway.revoke()
+    writer.record_access(record.run_id, is_open=False)
+    backend.alarm.cancel(record.run_id)
+
+
 @contextmanager
-def _ending_at(
+def admin_path(gateway: AccessGateway) -> Iterator[None]:
+    """Let the controller into the lab for one operation, and shut it out whatever happens.
+
+    Args:
+        gateway: The gateway.
+
+    Raises:
+        ProviderError: If it could not go in, or may still be in.
+    """
+    try:
+        gateway.open_admin_path()
+        yield
+    finally:
+        gateway.close_admin_path()
+
+
+@contextmanager
+def ending_at(
     closes_at: datetime, record: RunRecord, writer: RunWriter, backend: Backend
 ) -> Iterator[None]:
-    """Set the end of the engagement before its access opens, and close what opened half-way."""
+    """Set the end of a window before its access opens, and close what opened half-way.
+
+    Args:
+        closes_at: When the access closes by itself.
+        record: The run.
+        writer: The registry's writer, with the lock held.
+        backend: The adapters.
+
+    Raises:
+        ProviderError: If nothing would end the window, or the access did not open.
+    """
     backend.alarm.set(record.run_id, closes_at)
     writer.record_access(record.run_id, is_open=True)  # first: a killed process may leave it open
     try:

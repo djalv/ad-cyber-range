@@ -35,6 +35,7 @@ from adlab.cli.output import (
     print_json,
     print_logs,
     print_plan,
+    print_retest,
     print_runs,
     print_status,
     print_validation,
@@ -45,6 +46,7 @@ from adlab.errors import (
     CapacityError,
     DeploymentError,
     DestructionError,
+    GateError,
     ProviderError,
 )
 from adlab.models import HARDENED_VARIANT, Mode, Placement, TrainingLevel
@@ -597,14 +599,8 @@ def vpn_export(
         _abort(exc)
     # Apart, so that the configuration can be saved with > and holds no secret.
     typer.echo(handover.config, nl=False)
-    typer.echo(
-        "\nThe client's account for you, in this run only:\n"
-        f"  user      {handover.account.user}\n"
-        f"  domain    {handover.account.domain}\n"
-        f"  password  {handover.account.password}\n"
-        f"The contract, which starts now: {handover.contract_path}",
-        err=True,
-    )
+    _print_account("The client's account for you, in this run only", handover.account)
+    typer.echo(f"The contract, which starts now: {handover.contract_path}", err=True)
 
 
 @vpn_app.command("revoke")
@@ -640,10 +636,10 @@ def identities(
 def finish(run_id: str = typer.Argument(..., help="Run id.")) -> None:
     """End the engagement: shut the student out for good and check it. A timer does it too."""
     try:
-        service.finish_run(run_id)
+        state = service.finish_run(run_id)
     except AdlabError as exc:
         _abort(exc)
-    console.print(f"{run_id}: [bold]FINISHED[/], nothing is left open")
+    console.print(f"{run_id}: [bold]{state.value}[/], nothing is left open")
 
 
 @app.command()
@@ -661,13 +657,39 @@ def report(
         print_facts(sheet)
 
 
-# ── interface stubs: arguments are the specified contract; behavior lands per milestone ──
+@app.command()
+def remediate(
+    run_id: str = typer.Argument(..., help="Run id."),
+    public_key: str = typer.Option(..., help="The student's WireGuard public key."),
+) -> None:
+    """Reopen a finished run for a short time, to apply the fix the report recommends."""
+
+    def _tell(run_id: str, step: str) -> None:
+        errors.print(f"{run_id}: {step}", soft_wrap=True)
+
+    with _changing_a_run():
+        opened = service.open_remediation(run_id, public_key, on_step=_tell)
+    typer.echo(opened.config, nl=False)  # on stdout alone, as in `adlab vpn export`
+    _print_account("An administrator of the client's domain, for this fix only", opened.account)
+    typer.echo(
+        f"The access closes by itself at {opened.closes_at:%Y-%m-%d %H:%M} UTC. When the fix is "
+        f"in place: adlab retest {run_id}",
+        err=True,
+    )
 
 
 @app.command()
-def retest(run_id: str = typer.Argument(..., help="Run id.")) -> None:
-    """After remediation, check that the risk condition is gone and the service still works."""
-    _not_implemented("M1-C")
+def retest(run_id: str = typer.Argument(..., help="Run id."), as_json: bool = JSON_OPTION) -> None:
+    """Shut the student out and check the fix: the exposure is gone, the services still work."""
+    with _changing_a_run():
+        result = service.retest_run(run_id, on_step=None if as_json else _print_step)
+    if as_json:
+        print_json(result)
+    else:
+        print_retest(run_id, result)
+
+
+# ── interface stubs: arguments are the specified contract; behavior lands per milestone ──
 
 
 @app.command()
@@ -711,6 +733,16 @@ def _refuse_deploy_options() -> NoReturn:
     raise typer.Exit(code=EXIT_ERROR)
 
 
+def _print_account(title: str, account: service.StudentAccount) -> None:
+    typer.echo(
+        f"\n{title}:\n"
+        f"  user      {account.user}\n"
+        f"  domain    {account.domain}\n"
+        f"  password  {account.password}",
+        err=True,
+    )
+
+
 def _print_step(run_id: str, step: str) -> None:
     console.print(f"{run_id}: {step}", soft_wrap=True)  # a path in it can be copied
 
@@ -721,7 +753,7 @@ def _changing_a_run() -> Iterator[None]:
     try:
         with _interrupted_by_signals():
             yield
-    except (CapacityError, DeploymentError, DestructionError) as exc:
+    except (CapacityError, DeploymentError, DestructionError, GateError) as exc:
         message = "\n".join([str(exc), *getattr(exc, "__notes__", ())])
         errors.print(f"[red]failed:[/] {escape(message)}", soft_wrap=True)
         raise typer.Exit(code=EXIT_FAILED) from exc

@@ -34,7 +34,8 @@ done
 # comes after credentials.yml. The synthetic users' passwords come from `adlab identities`. The
 # last one names the hosts whose password Windows LAPS manages (ADR-0031).
 extra=(-e "@$dir/secrets/credentials.yml")
-for f in admin-passwords.yml identity-passwords.yml target-artifact.yml domain-managed.yml; do
+for f in admin-passwords.yml identity-passwords.yml target-artifact.yml domain-managed.yml \
+    remediation-passwords.yml; do
     [ -f "$dir/secrets/$f" ] && extra+=(-e "@$dir/secrets/$f")
 done
 

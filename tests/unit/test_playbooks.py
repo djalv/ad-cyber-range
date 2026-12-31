@@ -6,7 +6,7 @@ import pytest
 import yaml
 
 from adlab.engine.naming import COMPANY_WORDS
-from adlab.service.gates import name_gate_playbook
+from adlab.service.gates import name_gate_playbook, name_retest_playbook
 from adlab.settings import REPO_ROOT, SCENARIOS_DIR
 
 PLAYBOOKS = REPO_ROOT / "ansible" / "playbooks"
@@ -66,6 +66,30 @@ def test_family_has_its_own_gate_playbook_and_it_applies_no_role(family):
     assert "gate-scenario.json" in str(plays[-1])
     # `adlab report` needs them to tell a false positive (EG-05).
     assert "'look_alikes': [" in str(plays[-1])
+
+
+@each_family
+def test_family_has_its_own_retest_and_it_changes_nothing(family):
+    if phases_of(family) == baseline():
+        pytest.skip("its lab is not written yet, and the engine refuses to deploy it")
+    scenario = yaml.safe_load(family.read_text(encoding="utf-8"))["family"]
+    text = (PLAYBOOKS / f"{name_retest_playbook(scenario)}.yml").read_text(encoding="utf-8")
+    plays = yaml.safe_load(text)
+
+    assert [play["name"] for play in plays if "roles" in play] == []
+    assert "$Ansible.Changed = $false" in text
+    assert "adlab_finished_at" in text  # a password that was changed is not the one it had
+    assert "'exposure': " in str(plays[-1])
+    assert "gate-scenario.json" in str(plays[-1])
+
+
+def test_account_for_the_fix_always_has_an_end():
+    text = (PLAYBOOKS / "remediation.yml").read_text(encoding="utf-8")
+    created, ended, deleted = yaml.safe_load(text)[0]["tasks"]
+
+    assert created["when"] == ended["when"] == "adlab_remediation_until | length > 0"
+    assert "Set-ADAccountExpiration" in str(ended)
+    assert deleted["when"] == "adlab_remediation_until | length == 0"
 
 
 def test_playbook_about_the_activity_changes_nothing():

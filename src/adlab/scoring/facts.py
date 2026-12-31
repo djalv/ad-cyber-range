@@ -16,6 +16,7 @@ from pydantic import BaseModel, ConfigDict
 from adlab.engine.addressing import SEGMENT_VLANS, get_gateway
 from adlab.models.report import AnswerStatus
 from adlab.preflight import Verdict
+from adlab.validation.curriculum import VERDICTS
 from adlab.validation.gates import EvidenceLine
 
 if TYPE_CHECKING:
@@ -23,10 +24,11 @@ if TYPE_CHECKING:
     from datetime import datetime
 
     from adlab.engine.contract import RunScope
-    from adlab.engine.ports import BlockedLog, BlockedTraffic, HostActivity
+    from adlab.engine.ports import BlockedLog, BlockedTraffic, CheckAnswer, HostActivity
     from adlab.models.report import Finding, Report
     from adlab.validation.gates import GateResult
 
+RETEST = "retest"  # in place of a dimension: the fix is not scored
 MAX_NAMED = 5  # addresses a fact names before it only counts them
 
 
@@ -34,7 +36,7 @@ class Fact(BaseModel):
     """What the run says about one point of a report.
 
     Attributes:
-        dimension: The dimension of the rubric it belongs to.
+        dimension: The dimension of the rubric it belongs to, or ``retest``.
         id: The fact's stable name.
         evidence: One printable line that says why; never a secret.
     """
@@ -92,6 +94,27 @@ def judge_report(report: Report, seen: Observations) -> tuple[Fact, ...]:
         _judge_services(seen.services),
         _describe_time(seen),
     )
+
+
+def judge_retest(
+    exposure: Mapping[str, CheckAnswer], services: tuple[GateResult, ...]
+) -> tuple[Fact, ...]:
+    """Tell whether a fix works: the exposure is gone, and what the company uses is not.
+
+    Args:
+        exposure: What the family's own retest says of each part of its risk condition.
+        services: The verdicts of gate G4 after the fix.
+
+    Returns:
+        One fact per part, and one for the services.
+    """
+    parts = [
+        Fact(dimension=RETEST, id=name, verdict=VERDICTS[answer.passed], evidence=answer.evidence)
+        for name, answer in exposure.items()
+    ]
+    nobody = _conclude(RETEST, "exposure", "", unknowns=["nobody looked for it"])
+    works = _judge_services(services).model_copy(update={"dimension": RETEST})
+    return (*(parts or [nobody]), works)
 
 
 def _judge_identifiers(cited: int, reached: list[str]) -> Fact:

@@ -1,0 +1,55 @@
+---
+# Whether AD-01's exposure is gone, for `adlab retest` (ADR-0047). It changes nothing: the last play
+# writes the answer to gate-scenario.json in the run's directory, where `adlab` reads it.
+#   ansible/run-playbook.sh RUN_ID playbooks/retest_ad01.yml -e adlab_finished_at=2026-12-31T12:30:00Z
+#
+# It looks for the exposure and not for the object the variant added: more than one fix is right, and
+# renaming the object is none.
+- name: Look for services that a person's password protects
+  hosts: dc
+  gather_facts: false
+  ignore_unreachable: true
+  tasks:
+    - name: Read the user accounts that have a service name
+      ansible.windows.win_powershell:
+        depth: 4 # part, check, answer
+        parameters:
+          FinishedAt: "{{ adlab_finished_at }}"
+        script: |
+          param([string]$FinishedAt)
+          $Ansible.Changed = $false
+          $finished = [DateTime]::Parse($FinishedAt, [Globalization.CultureInfo]::InvariantCulture, 'RoundtripKind').ToLocalTime()
+          # A managed account is of another class, and krbtgt is disabled.
+          $accounts = @(Get-ADUser -Filter 'servicePrincipalName -like "*" -and Enabled -eq $true' -Properties PasswordLastSet)
+          $kept = @($accounts | Where-Object { $_.PasswordLastSet -lt $finished })
+          if ($kept) {
+              $passed = $false
+              $evidence = "$($kept.SamAccountName -join ', ') still has a service name and the password it had"
+          } elseif ($accounts) {
+              $passed = $null
+              $evidence = "$($accounts.SamAccountName -join ', ') has a service name and a new password; the lab cannot tell whether it can be guessed"
+          } else {
+              $passed = $true
+              $evidence = 'no user account has a service name'
+          }
+          @{ exposure = @{ exposure = @{ passed = $passed; evidence = $evidence } } }
+      register: retest_ad01_read
+      failed_when: false
+
+- name: Write the answer down
+  hosts: localhost
+  connection: local
+  gather_facts: false
+  vars:
+    retest_ad01_unknown: { passed: null, evidence: nobody answered }
+  tasks:
+    - name: Write gate-scenario.json
+      ansible.builtin.copy:
+        content: |
+          {% set answers = {'services': {}, 'curriculum': {}, 'exposure': {'exposure': retest_ad01_unknown}} %}
+          {% for part in (hostvars[groups['dc'][0]].retest_ad01_read | default({})).output | default([]) %}
+          {% set _ = answers.exposure.update(part.exposure) %}
+          {% endfor %}
+          {{ answers | to_json }}
+        dest: "{{ adlab_run_dir }}/gate-scenario.json"
+        mode: "0600"

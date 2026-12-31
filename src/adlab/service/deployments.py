@@ -20,27 +20,26 @@ from adlab.errors import (
     AdlabError,
     ContainmentError,
     DeploymentError,
-    GateError,
     HostsUnreachableError,
     ProviderError,
     RunError,
 )
-from adlab.preflight import Verdict
 from adlab.service.admission import Room
 from adlab.service.backends import build_backend
+from adlab.service.definitions import require_same_definition
 from adlab.service.destructions import destroy_run
 from adlab.service.files import write_private
 from adlab.service.gates import (
     GATES_FILE,
     HIDDEN_FAMILY_MODES,
     GateKeeper,
-    describe_result,
-    hide_evidence,
     load_gate_results,
+    require_pass,
 )
 from adlab.service.identities import create_identities
 from adlab.service.instructor import AnswerKey, require_key, write_answers
 from adlab.service.journal import require_settled_platform
+from adlab.service.quarantine import quarantine_run
 from adlab.service.requests import (
     apply_choices,
     choose_variant,
@@ -59,12 +58,10 @@ from adlab.service.steps import (
     CONTAINMENT_STEP,
     GATES_STEP,
     PROVISIONING_STEP,
-    QUARANTINE_STEP,
     Steps,
 )
 from adlab.service.vault import RunVault
 from adlab.settings import installation_path, runs_dir
-from adlab.validation.gates import Gate, find_blockers
 
 if TYPE_CHECKING:
     from collections.abc import Iterable, Iterator, Mapping
@@ -177,7 +174,7 @@ def resume_run(
         backend = backend or build_backend()
         run_dir = registry.root / run_id
         with RunVault(backend.sealer).opened(run_dir):
-            _require_same_definition(run, run_dir)
+            require_same_definition(run, run_dir)
             Room(installation, backend.survey, record).reserve(run)
             if record.state in {RunState.PROVISIONING, RunState.CONFIGURING}:
                 # Its process died without a word: say so before starting over.
@@ -267,7 +264,7 @@ class _Deployment:
         with self._steps.step(CONTAINMENT_STEP) as log:
             self._record_build(self._backend.versions(), self._backend.configurator.list_pins())
             self._backend.gateway.open_admin_path()
-            _require_pass(self._gates.judge_boundary(log), record.mode)
+            require_pass(self._gates.judge_boundary(log), record.mode)
         self._provision(done)
         self._writer.transition(self._run.run_id, RunState.CONFIGURING)
         self._bootstrap(done, manifest)
@@ -277,7 +274,7 @@ class _Deployment:
                 self._configure(phase, record.variant)
         self._writer.transition(self._run.run_id, RunState.VALIDATING)
         with self._steps.step(GATES_STEP) as log:
-            _require_pass(self._gates.judge(record.variant, log), record.mode)
+            require_pass(self._gates.judge(record.variant, log), record.mode)
             self._backend.gateway.close_admin_path()
         return self._writer.transition(self._run.run_id, RunState.READY)
 
@@ -379,41 +376,12 @@ class _Deployment:
         detail = self._steps.describe_failure(cause)
         run_id = self._run.run_id
         if isinstance(cause, ContainmentError):
-            self._writer.transition(run_id, RunState.QUARANTINED, detail)
-            advice = f"{self._isolate()}\nclose the boundary, then: adlab destroy {run_id}"
+            provisioner = self._backend.provisioner
+            advice = quarantine_run(run_id, detail, self._writer, self._steps, provisioner)
         else:
             self._writer.transition(run_id, RunState.FAILED, detail)
             advice = f"continue with: adlab deploy --resume {run_id}"
         return DeploymentError(f"{detail}\nread why: {self._steps.log_command}\n{advice}")
-
-    def _isolate(self) -> str:
-        """Power the run off: it can only be destroyed now, and something outside is exposed."""
-        try:
-            with self._steps.step(QUARANTINE_STEP) as log:
-                self._backend.provisioner.power_off(self._run.run_id, log)
-        except (AdlabError, OSError) as exc:
-            reason = self._steps.mask.apply(str(exc))
-            return f"QUARANTINED, but its VMs could not be powered off: {reason}"
-        return "QUARANTINED, with its VMs powered off"
-
-
-def _require_pass(results: tuple[GateResult, ...], mode: Mode) -> None:
-    blockers = find_blockers(results)
-    if not blockers:
-        return
-    message = "; ".join(map(describe_result, hide_evidence(blockers, mode)))
-    leaks = any(result.gate is Gate.G2 and result.verdict is Verdict.FAIL for result in blockers)
-    raise ContainmentError(message) if leaks else GateError(message)
-
-
-def _require_same_definition(run: CompiledRun, run_dir: Path) -> None:
-    path = run_dir / TFVARS_FILE
-    if path.exists() and path.read_text(encoding="utf-8") != render_tfvars(run):
-        msg = (
-            f"run '{run.run_id}': its definition has changed since it was deployed (the "
-            "repository or the installation file); destroy it and deploy it again"
-        )
-        raise RunError(msg)
 
 
 def _describe(record: RunRecord, root: Path) -> DeployedRun:

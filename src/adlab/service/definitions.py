@@ -9,11 +9,14 @@ from typing import TYPE_CHECKING
 
 from adlab.engine.addressing import SEGMENT_VLANS
 from adlab.engine.contract import RunScope
+from adlab.engine.render import render_tfvars
 from adlab.engine.runs import TFVARS_FILE
 from adlab.errors import RunError
 
 if TYPE_CHECKING:
     from pathlib import Path
+
+    from adlab.engine.compiler import CompiledRun
 
 
 @dataclass(frozen=True)
@@ -54,3 +57,22 @@ def load_definition(run_dir: Path) -> RunDefinition:
         },
     )
     return RunDefinition(scope, domain)
+
+
+def require_same_definition(run: CompiledRun, run_dir: Path) -> None:
+    """Refuse to go on with a run that would be compiled into something else today.
+
+    Args:
+        run: The run, compiled again.
+        run_dir: Its directory; its confidential files must be open.
+
+    Raises:
+        RunError: If the repository or the installation file changed what it is.
+    """
+    path = run_dir / TFVARS_FILE
+    if path.exists() and path.read_text(encoding="utf-8") != render_tfvars(run):
+        msg = (
+            f"run '{run.run_id}': its definition has changed since it was deployed (the "
+            "repository or the installation file); destroy it and deploy it again"
+        )
+        raise RunError(msg)

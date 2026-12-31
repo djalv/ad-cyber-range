@@ -137,7 +137,18 @@ class RunRecord(BaseModel):
     @property
     def activated_at(self) -> datetime | None:
         """When the student first got in, which starts the engagement; ``None`` if never."""
-        return next((entry.at for entry in self.history if entry.state is RunState.ACTIVE), None)
+        return self.entered_at(RunState.ACTIVE)
+
+    def entered_at(self, state: RunState) -> datetime | None:
+        """Find when the run first entered a state.
+
+        Args:
+            state: The state.
+
+        Returns:
+            The time, or ``None`` if it never did.
+        """
+        return next((entry.at for entry in self.history if entry.state is state), None)
 
 
 class RunEvent(BaseModel):

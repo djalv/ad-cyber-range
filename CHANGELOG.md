@@ -8,6 +8,10 @@ uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 ## [Unreleased]
 
 ### Added
+- **`adlab remediate` and `adlab retest`** (plan day 63, ADR-0047): after an accepted report, the student comes back for
+  45 minutes with an administrative account that expires by itself, applies the fix they recommended, and the lab says
+  whether the exposure is gone and the services still work (EG-06). The containment boundary is tried again before the
+  access reopens.
 - **`adlab report` compares a student's report with the run** (plan day 62, ADR-0046): whether the cited identifiers are
   the run's, who read the documents within the window, whether the objects exist, false positives, attempts outside
   the scope, and whether the services still work. The student starts from `docs/templates/report.md`, and the facts go to
