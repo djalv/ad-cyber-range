@@ -377,6 +377,9 @@ uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   copied per node with node-coded IDs (91xx on `pve02`), and the RAM budget is counted per node.
 
 ### Changed
+- [Getting started](docs/guides/getting-started.md) goes from an empty Proxmox host to the first exercise, and the
+  README says what works today (plan day 59). `.env.example` lists only the settings that something reads. A release
+  now ships `SHA256SUMS` next to its files.
 - `adlab plan` estimates the time up to READY, gates included, from this month's deployments: 35 minutes for
   AD-01 and 38 for AD-03 (plan day 43).
 - **The whole installation file is checked, and a choice this version does not support is refused**:

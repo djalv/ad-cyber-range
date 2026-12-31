@@ -8,7 +8,7 @@
 [![IaC Validate](https://github.com/djalv/ad-cyber-range/actions/workflows/iac-validate.yml/badge.svg)](https://github.com/djalv/ad-cyber-range/actions/workflows/iac-validate.yml)
 [![Schema](https://github.com/djalv/ad-cyber-range/actions/workflows/schema-validate.yml/badge.svg)](https://github.com/djalv/ad-cyber-range/actions/workflows/schema-validate.yml)
 [![License: Apache-2.0](https://img.shields.io/badge/License-Apache_2.0-blue.svg)](./LICENSE)
-[![Status: specification](https://img.shields.io/badge/status-specification%20%2F%20M0-orange.svg)](./docs/roadmap.md)
+[![Status: M1 in progress](https://img.shields.io/badge/status-M1%20in%20progress-orange.svg)](./docs/roadmap.md)
 
 ---
 
@@ -88,11 +88,17 @@ G2a–G2f) passes. Any containment failure quarantines the run.
 
 ## The `adlab` interface
 
-> These commands are an **interface specification**, not a finished product. The roadmap in
-> [`docs/roadmap.md`](./docs/roadmap.md) shows what exists today (milestone **M0**).
+> Everything here works except `finish` and `report`, which come with the engagement mode. The
+> [roadmap](./docs/roadmap.md) shows how far each milestone is.
 
 ```bash
-adlab init                         # describe the installation, by questions or --config FILE
+adlab wizard                       # describe, plan and approve an installation, step by step
+adlab init                         # only describe it, by questions or --config FILE
+adlab install                      # prepare the host and build the images, from an approved plan
+adlab gateway                      # the same for the containment policy and the tunnel
+adlab upgrade                      # bring an installation to the version of the code
+adlab uninstall                    # remove what the installer made from the host
+adlab images  list                 # the Windows images, and when their evaluation ends
 adlab doctor                       # check the software and the platform, changing nothing
 adlab catalog                      # list the 42 families, their status and compatibility
 adlab validate                     # validate scenario manifests against the contract
@@ -103,6 +109,7 @@ adlab runs                         # every run: how long it took and how it ende
 adlab logs    <run-id> [phase]     # what each phase said, with the secrets masked
 adlab next    --mode blind         # destroy the finished run and deploy an untrained family
 adlab vpn export  <run-id> --public-key <key>   # open a run to a student
+adlab vpn revoke  <run-id>         # close it and cut open connections
 adlab finish  <run-id>             # end the engagement window and revoke access
 adlab report  <run-id>             # verify the report against lab facts
 adlab reset   <run-id>             # deploy the same exercise again, as a new run
@@ -113,31 +120,21 @@ Exit codes, `--json` and what to do after a failure: [the command line](./docs/g
 
 ## Quick start
 
-What works in the repository **today**:
+**To train**, you need a Proxmox host. [Getting started](./docs/guides/getting-started.md) goes from an empty one to
+the first exercise: the controller, the gateway, `adlab wizard`, and then
+
+```bash
+adlab doctor                       # ready?
+adlab deploy AD-01                 # about 40 minutes, gates G0 to G5 included
+```
+
+**To work on the code**, you need neither Proxmox nor Windows:
 
 ```bash
 make setup          # virtualenv, the CLI in editable mode and pre-commit hooks
 make lint           # strict ruff, mypy --strict, architecture contracts, yamllint, ansible-lint
 make validate       # validate every manifest and family definition (adlab validate)
 make test           # tests with a 90% coverage floor
-adlab catalog       # print the catalog from scenarios/catalog.yaml
-adlab init          # describe your nodes in ~/.config/adlab/installation.yaml
-adlab doctor        # check the software and the platform, changing nothing
-adlab plan AD-01    # what a run needs
-```
-
-On the controller, `adlab deploy AD-01` also builds and configures a run, and judges gates G0 to G5.
-Once milestone M1 lands, a lab run will look like this:
-
-```bash
-# 1. Prerequisites: docs/guides/getting-started.md and docs/support-matrix.md
-# 2. Install the CLI on the control machine, NEVER on a vulnerable VM
-pipx install .
-# 3. Check the environment before provisioning anything
-adlab doctor
-# 4. Plan and deploy the MVP scenario
-adlab plan   AD-01 --placement single
-adlab deploy AD-01 --mode guided
 ```
 
 ## Repository layout
@@ -212,8 +209,8 @@ assessment needs human review. Details in [`docs/evaluation.md`](./docs/evaluati
 
 | Milestone | Delivery |
 |---|---|
-| **M0 — Foundation** *(current)* | Schemas, `adlab init/doctor/plan`, pilot lab, version matrix |
-| M1 — MVP | Standalone Proxmox, OPNsense + WireGuard, **AD-01** and **AD-03** with approved deploy/reset/destroy |
+| **M0 — Foundation** *(done)* | Schemas, `adlab init/doctor/plan`, pilot lab, version matrix |
+| **M1 — MVP** *(current)* | Standalone Proxmox, OPNsense + WireGuard, **AD-01** and **AD-03** with approved deploy/reset/destroy |
 | M1-C / M1-D | Engagement mode and the post-engagement AI reviewer |
 | M2 — Services | AD-06, AD-09, AD-14; reusable identity, file and application roles |
 | M3 — Advanced identity | AD-17, AD-24: PKI/AD CS and multiple domains; inter-site tests |

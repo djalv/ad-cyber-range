@@ -1,99 +1,170 @@
 # Getting started
 
-> **Read first:** the [security policy](../../SECURITY.md) and the
-> [support matrix](../support-matrix.md). Nothing in this project may be provisioned on a
-> production network.
+> **Read first:** the [security policy](../../SECURITY.md) and the [support matrix](../support-matrix.md). Nothing in
+> this project may be provisioned on a production network.
 
-This guide covers what **works today** (milestone **M0**): the control CLI, manifest validation
-and the catalog. Real lab provisioning arrives with **M1** (see the [roadmap](../roadmap.md)).
+- [Install the lab](#install-the-lab) on a Proxmox host of your own, and [run an exercise](#run-an-exercise).
+- [Work on the code](#work-on-the-code) needs neither Proxmox nor Windows.
 
-## 1. Prerequisites
+> The installation has been tried on the reference host, which was prepared step by step, and against an imitation of a
+> clean one. A clean host is the last test before v0.1.0 ([M1](../acceptance/M1.md)). If a step fails for you, it is
+> a defect of this page: please report it.
 
-- Python ≥ 3.11 on the **controller**: a trusted machine, **never** a vulnerable VM.
-- Optional, to check infrastructure code locally: `terraform`, `ansible-lint`, `packer`.
-- For M1: a supported Proxmox VE host with a narrowly scoped automation account.
+## Install the lab
 
-## 2. Install the CLI
+Plan an afternoon. Most of it is Windows Update inside the image builds, which needs nobody.
 
-```bash
-git clone https://github.com/djalv/ad-cyber-range.git
-cd ad-cyber-range
-make setup          # virtualenv, the CLI in editable mode and pre-commit hooks
-# or, without make:
-python -m venv .venv && . .venv/bin/activate
-pip install -e ".[dev]"
-```
+| Part | What it is | Where |
+|---|---|---|
+| Host | Proxmox VE 9 on a machine with 16 GB of RAM or more, 4 cores and a 250 GB SSD | yours |
+| Controller | A small Debian container with `adlab`, Terraform, Ansible and the secrets. **Never a lab machine** | on the host |
+| Gateway | An OPNsense VM: the only way in or out of the lab | on the host |
+| Student's machine | A Kali with WireGuard. It holds no secret of the lab | another computer, or a VM on one |
 
-## 3. Explore
+The addresses below are the reference installation's. Yours differ in the management network; the lab itself is
+always `10.29.0.0/16`, and the tunnel `10.220.0.0/24` ([network plan](../network-plan.md)). Neither may exist in your
+network.
 
-```bash
-adlab version
-adlab doctor                  # checks the software and the platform, changing nothing
-adlab catalog                 # lists the 42 families, and which fit this installation
-adlab catalog --level advanced
-adlab validate                # validates every manifest.yaml and family.yaml (same as make validate)
-make test                     # tests with the coverage floor
-```
+### 1. The host
 
-Without an installation file `adlab doctor` checks only the software, says so and exits with 1. That is
-the expected result on a machine that only develops.
+1. Install Proxmox VE with a static address, and make SSH accept keys only
+   ([the host](./proxmox-host.md)).
+2. Load WireGuard at boot, because the container uses the host's kernel:
+   `echo wireguard > /etc/modules-load.d/wireguard.conf && modprobe wireguard`.
+3. Add the lab's bridge with `scripts/lab-bridge.sh` ([how](./proxmox-host.md#the-lab-bridge)). It has no network card
+   and gives the host no address: that is what keeps the lab inside.
+4. Put the Windows Server 2022, Windows 11 Enterprise and virtio-win ISOs in the storage `local`. The names and SHA-256 are in
+   [`packer/images.yaml`](../../packer/images.yaml). Microsoft offers the first two as evaluations.
 
-### Plan a run
+### 2. The controller
 
-`adlab plan` shows the VMs, memory, disk, networks and time a scenario needs, and says what is
-missing when it does not fit. It creates nothing. Describe your nodes first:
+On the host, with a Debian 13 template downloaded in the storage `local`:
 
 ```bash
-adlab init                    # looks at the host, asks what it cannot know, then writes the file
-adlab wizard                  # or step by step on the controller, up to an approved installation
-adlab plan AD-01 --placement single
-adlab plan AD-01 --out DIR    # also writes run.auto.tfvars.json and inventory.yml to DIR
+pct create 200 local:vztmpl/<the debian-13 template> --hostname adlab-ctl --unprivileged 1 \
+  --features nesting=1 --cores 1 --memory 512 --swap 512 --rootfs local-lvm:8 --onboot 1 \
+  --net0 name=eth0,bridge=vmbr0,firewall=1,ip=192.168.1.240/24,gw=192.168.1.1 \
+  --ssh-public-keys <your key.pub>
+pct start 200
 ```
 
-The file is `~/.config/adlab/installation.yaml`, or `ADLAB_INSTALLATION_FILE`. It holds no secret, and
-`adlab init --config FILE` installs one you wrote or versioned. Fill in
-`network.protected` with care: it lists the machines that no run may ever reach, and gate G2 tries
-exactly those.
+In the container, install the tools in the versions of the [support matrix](../support-matrix.md#image-templates).
+Terraform and Packer are zip files from HashiCorp; check their signatures.
+
+```bash
+apt install git make python3-venv pipx age wireguard-tools xorriso jq
+pipx install ansible-core==2.22.0 && pipx inject ansible-core pywinrm==0.5.0
+git clone https://github.com/djalv/ad-cyber-range.git && cd ad-cyber-range
+python3 -m venv .venv && .venv/bin/pip install -e ".[runner,tui]"
+ansible-galaxy collection install -r ansible/collections/requirements.yml
+```
+
+Then the secret store, once: the three commands of
+[its section](./proxmox-automation-account.md#the-secret-store). Keep a copy of the age identity in a password manager.
+Without it, neither the secrets nor the files of a run can ever be read again.
+
+Copy `.env.example` to `.env` and fill in the addresses. Let the container trust the host's certificate:
+`/etc/pve/pve-root-ca.pem` of the host goes to `/usr/local/share/ca-certificates/pve-root-ca.crt`, followed by
+`update-ca-certificates`.
+
+### 3. The gateway
+
+Follow [a new gateway from the image](../../networking/opnsense/README.md#a-new-gateway-from-the-image). It downloads
+the official image, checks its signature, and starts it with its cable unplugged until it has your configuration. Do
+not skip that: the image's own configuration is a DHCP server on 192.168.1.1.
+
+### 4. The installation
+
+On the controller, from an `ssh -A` session:
+
+```bash
+. .venv/bin/activate
+set -a; . ./.env; set +a; eval "$(adlab-secrets env)"
+adlab wizard              # describe the installation, see the plan, approve it; builds the images
+eval "$(adlab-secrets env)"      # again: the wizard has just stored the new tokens
+```
+
+Leave the key of the gateway's API user empty: it does not exist before the next step. The wizard also asks which
+machines no run may ever reach. Take your time there: gate G2 tries exactly those before every run.
+`adlab init` and `adlab install` do the same without the screens
+([the command line](./command-line.md#install-step-by-step)).
+
+### 5. The tunnel and the policy
+
+1. Make the controller's key and its tunnel ([WireGuard](../../networking/wireguard/README.md#the-controllers-tunnel)).
+2. `adlab gateway --controller-key "$(wg pubkey < /etc/wireguard/wg-adlab.key)"` shows the containment policy as a
+   plan and applies it when you approve it.
+3. Put the gateway's public key in the controller's tunnel and start it: `systemctl enable --now wg-quick@wg-adlab`.
+4. Create [the engine's API user](../../networking/opnsense/README.md#the-engines-api-user) on the gateway.
+
+### 6. Check it
+
+```bash
+adlab doctor              # every line PASS, and "ready"
+adlab install --plan      # nothing to change
+adlab gateway --plan      # nothing to change
+adlab plan AD-01          # what the first run needs, and whether it fits
+```
+
+Then take the first [backup](./backups.md), and read the [emergency runbook](../runbooks/emergency.md) once while
+nothing is wrong.
+
+## Run an exercise
 
 ### Deploy a run
 
-`adlab deploy` creates the run's VMs and configures them, on the controller only: it needs Terraform,
-Ansible, the environment and the secret store. Open the admin path first, from the laptop
-([networking/wireguard](../../networking/wireguard/README.md)): without it Ansible reaches no VM.
+On the controller, with the environment loaded in the shell:
 
 ```bash
-pip install -e ".[runner]"    # once: ansible-runner
-set -a; . ./.env; set +a; eval "$(adlab-secrets env)"
+. .venv/bin/activate; set -a; . ./.env; set +a; eval "$(adlab-secrets env)"
 adlab deploy AD-01                        # the hardened variant; add --variant default for the exercise
-adlab deploy --resume <run-id>            # after a failure: continue from the last finished phase
-adlab reset <run-id>                      # destroy it and deploy the same exercise as a new run
-adlab destroy <run-id>                    # delete its VMs, check that none is left, delete its secrets
+adlab status                              # where it is, every gate, and why it stopped if it did
 ```
 
-It starts by trying the lab's boundary from every segment, before any VM exists, and ends in
-READY after gates G0 to G5 pass (`adlab status` shows the verdicts). A boundary with a way out
-quarantines the run: close it, destroy the run and deploy again. `adlab logs <run-id>` shows what each
-phase said, and [the command line](./command-line.md#when-a-deployment-stops) explains what to do after
-a failure. `adlab destroy` works from any state and needs no admin
-path; what it reports and does not delete is explained in
+It tries the lab's boundary from every segment before any VM exists, and ends in READY after gates G0 to G5 pass, in
+about 40 minutes on the reference host. `adlab deploy --resume <run-id>` continues after a failure, from the last
+finished phase ([when a deployment stops](./command-line.md#when-a-deployment-stops)). A boundary with a way out
+quarantines the run: close it, destroy the run and deploy again.
+
+### Let the student in
+
+The student makes a key pair on their own machine ([WireGuard](../../networking/wireguard/README.md#the-students-tunnel))
+and gives you only the public key:
+
+```bash
+adlab vpn export <run-id> --public-key KEY > wg-adlab.conf
+```
+
+The file goes to the student. The account they start with appears on the terminal, not in the file. The run is ACTIVE
+from here on, and its briefing is `scenarios/<family>/briefing.md`.
+
+### End it
+
+```bash
+adlab vpn revoke <run-id>     # closes the access and cuts open connections
+adlab reset <run-id>          # the same exercise again, as a new run with new passwords
+adlab destroy <run-id>        # deletes its VMs, checks that none is left, deletes its secrets
+adlab runs                    # what stays: every run, and how it ended
+```
+
+`adlab destroy` works from any state. What it reports and does not delete is explained in
 [left-over VMs and disks](./proxmox-automation-account.md#left-over-vms-and-disks).
 
-## 4. Run a scenario (from M1)
+## Work on the code
 
 ```bash
-cp .env.example .env          # fill in the endpoints; NEVER commit .env
-adlab plan   AD-01 --placement single
-adlab deploy AD-01 --mode guided --seed 82914
-adlab status
-adlab vpn export <run-id> --public-key KEY > wg-adlab.conf   # opens the lab to that key; the
-                              # student's domain account appears on the terminal, not in the file
-# ... work through the engagement ...
-adlab finish  <run-id>        # close the window and revoke access
-adlab report  <run-id>
-adlab destroy <run-id>        # removes only this run
+git clone https://github.com/djalv/ad-cyber-range.git && cd ad-cyber-range
+make setup                    # virtualenv, the CLI in editable mode and pre-commit hooks
+. .venv/bin/activate
+adlab catalog                 # the 42 families
+adlab validate                # every manifest.yaml and family.yaml
+make lint validate test       # what CI runs
 ```
 
-## 5. Create or edit a scenario
+Without an installation file `adlab doctor` checks only the software, says so and exits with 1. That is the expected
+result on a machine that only develops. To try `adlab plan`, write a file with `adlab init`.
+
+### Create or edit a scenario
 
 1. Copy `scenarios/_template/manifest.yaml` to `scenarios/AD-XX-<codename>/manifest.yaml`, and
    describe the VMs, roles and segments in `family.yaml` beside it
@@ -111,6 +182,9 @@ adlab destroy <run-id>        # removes only this run
 
 | Symptom | Fix |
 |---|---|
-| `adlab: command not found` | Activate the virtualenv (`. .venv/bin/activate`) or use the `make` targets |
-| CI reports invalid manifests | Run `adlab validate` locally and fix the errors it lists |
-| `adlab doctor` reports a missing module | `pip install -e ".[dev,tui,runner]"` |
+| `adlab: command not found` | Activate the virtualenv: `. .venv/bin/activate` |
+| `adlab doctor` reports a missing module | On the controller `pip install -e ".[runner,tui]"`; to develop, `make setup` |
+| `adlab doctor` says UNKNOWN about Proxmox or the gateway | Load the environment again: a new shell has none of it |
+| `platform changes` fails in `adlab doctor` | Run again the command it names ([why](./command-line.md#when-a-change-of-the-platform-stops)) |
+| `adlab-secrets` prints its usage during a deployment | Install `scripts/adlab-secrets.sh` again: the code is newer than the script |
+| CI reports invalid manifests | Run `adlab validate` and fix the errors it lists |
