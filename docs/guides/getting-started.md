@@ -45,6 +45,7 @@ missing when it does not fit. It creates nothing. Describe your nodes first:
 
 ```bash
 adlab init                    # looks at the host, asks what it cannot know, then writes the file
+adlab wizard                  # or step by step on the controller, up to an approved installation
 adlab plan AD-01 --placement single
 adlab plan AD-01 --out DIR    # also writes run.auto.tfvars.json and inventory.yml to DIR
 ```
