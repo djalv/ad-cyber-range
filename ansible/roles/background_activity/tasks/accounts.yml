@@ -1,0 +1,85 @@
+---
+- name: An OU of their own
+  microsoft.ad.ou:
+    name: Shared Devices
+    path: "DC={{ adlab_domain.split('.') | join(',DC=') }}"
+  register: background_activity_ou
+
+- name: The group of the devices
+  microsoft.ad.group:
+    name: "{{ background_activity_group }}"
+    scope: global
+    category: security
+    description: Shared devices (front desk, meeting rooms, lobby)
+    path: "{{ background_activity_ou.distinguished_name }}"
+
+- name: An account for each device
+  microsoft.ad.user:
+    name: "{{ background_activity_station.display_name }}"
+    sam_account_name: "{{ background_activity_station.sam }}"
+    upn: "{{ background_activity_station.upn }}"
+    display_name: "{{ background_activity_station.display_name }}"
+    path: "{{ background_activity_ou.distinguished_name }}"
+    password: "{{ background_activity_passwords[background_activity_station.sam] }}"
+    update_password: on_create
+    enabled: true
+    groups:
+      add:
+        - "{{ background_activity_group }}"
+  loop: "{{ background_activity_stations }}"
+  loop_control:
+    loop_var: background_activity_station
+    label: "{{ background_activity_station.sam }}"
+  no_log: true
+
+- name: The devices are not staff
+  ansible.builtin.include_role:
+    name: synthetic_identities
+    tasks_from: outsider.yml
+  vars:
+    synthetic_identities_outsider: "{{ background_activity_station.sam }}"
+    synthetic_identities_outsider_group: "{{ background_activity_group }}"
+  loop: "{{ background_activity_stations }}"
+  loop_control:
+    loop_var: background_activity_station
+    label: "{{ background_activity_station.sam }}"
+
+# Disabled, and with a password nobody knows: untidy, and no way in.
+- name: The accounts nobody remembered to delete
+  microsoft.ad.user:
+    name: "{{ background_activity_account.display_name }}"
+    sam_account_name: "{{ background_activity_account.sam }}"
+    upn: "{{ background_activity_account.upn }}"
+    display_name: "{{ background_activity_account.display_name }}"
+    path: "{{ background_activity_ou.distinguished_name }}"
+    password: "{{ background_activity_passwords[background_activity_account.sam] }}"
+    update_password: on_create
+    enabled: false
+  loop: "{{ background_activity_forgotten }}"
+  loop_control:
+    loop_var: background_activity_account
+    label: "{{ background_activity_account.sam }}"
+  no_log: true
+
+# The exercise's documents are given to staff groups. In no other group than its own, a device cannot
+# open one, so what it does never shows among what the student did.
+- name: Read what each device belongs to
+  ansible.windows.win_powershell:
+    error_action: stop
+    parameters:
+      Accounts: "{{ background_activity_stations | map(attribute='sam') | list }}"
+      Group: "{{ background_activity_group }}"
+    script: |
+      param([string[]]$Accounts, [string]$Group)
+      $Ansible.Changed = $false
+      foreach ($account in $Accounts) {
+          $others = @(Get-ADPrincipalGroupMembership $account | Where-Object Name -ne $Group).Name
+          if ($others) { "$account is in $($others -join ', ')" }
+      }
+  register: background_activity_membership
+
+- name: The devices belong to nothing else
+  ansible.builtin.assert:
+    that: background_activity_membership.output | length == 0
+    fail_msg: "{{ background_activity_membership.output | join('; ') }}"
+    success_msg: Each device is only in its own group.

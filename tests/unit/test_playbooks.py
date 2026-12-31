@@ -102,6 +102,38 @@ def test_playbook_about_the_activity_changes_nothing():
 
 
 @each_family
+def test_company_moves_before_its_variant_is_applied(family):
+    if phases_of(family) == baseline():
+        pytest.skip("its lab is not written yet, and the engine refuses to deploy it")
+
+    assert phases_of(family)[-2] == "background_activity"
+
+
+def test_background_activity_leaves_the_target_objects_alone():
+    role = ROLES / "background_activity"
+    texts = {path: path.read_text(encoding="utf-8") for path in role.rglob("*.yml")}
+    documents = yaml.safe_load(
+        (ROLES / "target_artifact/defaults/main.yml").read_text(encoding="utf-8")
+    )["target_artifact_documents"]
+    targets = [
+        value for document in documents.values() for value in (document["share"], document["file"])
+    ]
+
+    found = [(path.name, name) for path, text in texts.items() for name in targets if name in text]
+
+    assert found == []
+    assert "target_artifact" not in "".join(texts.values())
+
+
+def test_forgotten_accounts_are_disabled():
+    path = ROLES / "background_activity/tasks/accounts.yml"
+    tasks = yaml.safe_load(path.read_text(encoding="utf-8"))
+    created = [task for task in tasks if "forgotten" in str(task.get("loop"))]
+
+    assert [task["microsoft.ad.user"]["enabled"] for task in created] == [False]
+
+
+@each_family
 def test_every_variant_a_run_may_select_is_written(family):
     # A missing one would only show in the last phase, half an hour into the deployment.
     definition = yaml.safe_load(family.read_text(encoding="utf-8"))

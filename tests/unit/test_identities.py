@@ -65,6 +65,30 @@ def test_students_account_belongs_to_nobody_in_the_company():
     assert "SG-EXTERNAL" not in [department["group"] for department in org["departments"]]
 
 
+def test_accounts_of_the_stations_are_nobodys_and_of_no_department():
+    org = generate(82914, 200, "polaris.test")
+    background = org["background"]
+    names = [account["sam"] for account in (*background["stations"], *background["forgotten"])]
+
+    assert background["group"] not in [department["group"] for department in org["departments"]]
+    assert background["group"] != org["assessor"]["group"]
+    assert not set(names) & {*(user["sam"] for user in org["users"]), org["assessor"]["sam"]}
+    assert len(names) == len(set(names))
+    assert all(len(name) <= SAM_MAX for name in names)
+    assert len(background["forgotten"]) in {1, 2}
+
+
+def test_stations_work_at_times_of_their_seed():
+    def times(seed):
+        stations = generate(seed, 5, "polaris.test")["background"]["stations"]
+        return [(station["first_minute"], station["every_minutes"]) for station in stations]
+
+    assert times(82914) == times(82914)
+    assert len({tuple(times(seed)) for seed in range(20)}) == 20
+    # Often enough to be seen in an engagement, and never so often that it costs something.
+    assert all(7 <= every <= 29 and first < every for first, every in times(82914))
+
+
 def test_more_users_than_names_still_get_unique_names():
     users = generate(5, 2500, "polaris.test")["users"]
     assert len({(u["given_name"], u["surname"]) for u in users}) == 2500
@@ -82,7 +106,9 @@ def test_write_identities_keeps_passwords_across_reruns(tmp_path, write_manifest
     passwords = first.passwords_path.read_text()
     second = write_identities(manifest, tmp_path)
 
-    assert first.new_passwords == first.users + 1  # the student's account too
+    background = json.loads(first.identities_path.read_text())["background"]
+    others = [*background["stations"], *background["forgotten"], "the student's"]
+    assert first.new_passwords == first.users + len(others)
     assert second.new_passwords == 0
     assert first.passwords_path == tmp_path / SECRETS_DIR / PASSWORDS_FILE
     assert first.passwords_path.read_text() == passwords

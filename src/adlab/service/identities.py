@@ -14,7 +14,7 @@ from typing import TYPE_CHECKING
 from adlab.engine.identities import ASSESSOR, generate
 from adlab.engine.naming import domain_name
 from adlab.engine.runs import SECRETS_DIR
-from adlab.errors import ManifestError
+from adlab.errors import ManifestError, RunError
 from adlab.models import ScenarioManifest
 from adlab.service.files import load_document, write_private
 from adlab.service.run_secrets import load_or_create_passwords, load_passwords
@@ -74,13 +74,38 @@ def create_identities(manifest: ScenarioManifest, run_dir: Path) -> Mapping[str,
         run_dir: The run's directory; it must exist.
 
     Returns:
-        The passwords of the users and of the student's account, by account name.
+        Every account's password, by its name: the users', the student's and those of the
+        background activity.
 
     Raises:
         RunError: If the run's password file cannot be read.
     """
     identities = generate(manifest.seed, manifest.identity.user_count, domain_name(manifest.seed))
     write_private(run_dir / IDENTITIES_FILE, json.dumps(identities, indent=2) + "\n")
-    users = [str(user["sam"]) for user in identities["users"]]  # type: ignore[attr-defined]
+    background: dict[str, list[dict[str, str]]] = identities["background"]  # type: ignore[assignment]
+    # A disabled account gets one too: without it, the directory says that it needs none.
+    accounts = [*identities["users"], *background["stations"], *background["forgotten"]]  # type: ignore[misc]
+    names = [str(account["sam"]) for account in accounts]
     path = run_dir / SECRETS_DIR / PASSWORDS_FILE
-    return load_or_create_passwords(path, PASSWORDS_VARIABLE, [*users, ASSESSOR])
+    return load_or_create_passwords(path, PASSWORDS_VARIABLE, [*names, ASSESSOR])
+
+
+def list_stations(run_dir: Path) -> tuple[str, ...]:
+    """List the accounts of the devices that work by themselves in a run.
+
+    Args:
+        run_dir: The run's directory; its confidential files must be open.
+
+    Returns:
+        Their names; none in a run deployed before it had any.
+
+    Raises:
+        RunError: If the run's identities cannot be read.
+    """
+    path = run_dir / IDENTITIES_FILE
+    try:
+        background = json.loads(path.read_text(encoding="utf-8")).get("background", {})
+        return tuple(str(station["sam"]) for station in background.get("stations", ()))
+    except (OSError, ValueError, KeyError) as exc:
+        msg = f"cannot read the run's identities, {path}"
+        raise RunError(msg) from exc

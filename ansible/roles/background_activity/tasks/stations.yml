@@ -1,0 +1,54 @@
+---
+- name: The devices may log on without anybody in front of them
+  ansible.windows.win_user_right:
+    name: SeBatchLogonRight
+    users: >-
+      {{ [background_activity_prefix] | product(background_activity_stations | map(attribute='sam'))
+      | map('join') | list }}
+    action: add
+  vars:
+    background_activity_prefix: '{{ background_activity_netbios }}\'
+
+# A command and not a script: what runs every few minutes has to cost next to nothing. Its time does
+# not depend on when the run was deployed, so a rerun changes nothing.
+- name: What each device does by itself
+  ansible.windows.win_powershell:
+    error_action: stop
+    parameters:
+      Name: "{{ background_activity_station.display_name }}"
+      File: '\\{{ background_activity_server }}.{{ adlab_domain }}\{{ background_activity_share }}\{{ background_activity_station.document }}'
+      Site: "{{ background_activity_intranet }}"
+      FirstMinute: "{{ background_activity_station.first_minute }}"
+      EveryMinutes: "{{ background_activity_station.every_minutes }}"
+    sensitive_parameters:
+      - name: Account
+        username: "{{ background_activity_netbios }}\\{{ background_activity_station.sam }}"
+        password: "{{ background_activity_passwords[background_activity_station.sam] }}"
+    script: |
+      param([string]$Name, [string]$File, [string]$Site, [int]$FirstMinute, [int]$EveryMinutes, [PSCredential]$Account)
+      $command = "type `"$File`" > nul"
+      if ($Site) { $command += " & curl.exe -s -o nul --max-time 30 --negotiate -u : $Site" }
+      $arguments = "/d /s /c `"$command`""
+      $start = [DateTime]::new(2026, 1, 1).AddMinutes($FirstMinute)
+      $task = Get-ScheduledTask -TaskName $Name -TaskPath '\' -ErrorAction SilentlyContinue
+      if ($task -and $task.Actions[0].Arguments -eq $arguments -and
+          $task.Principal.UserId.Split('\')[-1] -eq $Account.UserName.Split('\')[-1] -and
+          $task.Triggers[0].Repetition.Interval -eq "PT${EveryMinutes}M" -and
+          [DateTime]$task.Triggers[0].StartBoundary -eq $start) {
+          $Ansible.Changed = $false
+          return
+      }
+      $new = @{
+          TaskName = $Name
+          TaskPath = '\'
+          Action = New-ScheduledTaskAction -Execute "$env:SystemRoot\System32\cmd.exe" -Argument $arguments
+          Trigger = New-ScheduledTaskTrigger -Once -At $start -RepetitionInterval (New-TimeSpan -Minutes $EveryMinutes)
+          Settings = New-ScheduledTaskSettingsSet -ExecutionTimeLimit (New-TimeSpan -Minutes 2) -AllowStartIfOnBatteries
+          User = $Account.UserName
+          Password = $Account.GetNetworkCredential().Password
+      }
+      $null = Register-ScheduledTask @new -Force
+  loop: "{{ background_activity_stations }}"
+  loop_control:
+    loop_var: background_activity_station
+    label: "{{ background_activity_station.sam }}"

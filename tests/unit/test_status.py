@@ -196,7 +196,7 @@ def test_failure_names_neither_the_phase_nor_a_machine_in_the_modes_that_hide_th
         service.deploy_run(DeploymentRequest("AD-01", mode=mode), backend)
 
     for text in (str(caught.value), service.find_run_status(RUN_ID).failure):
-        assert text.startswith("phase 5 of 8: failed")
+        assert text.startswith("phase 5 of 9: failed")
         assert "service_accounts" not in text
         assert "app01" not in text
     assert f"adlab logs {RUN_ID} --reveal" in str(caught.value)
@@ -205,7 +205,7 @@ def test_failure_names_neither_the_phase_nor_a_machine_in_the_modes_that_hide_th
 def test_interruption_is_told_from_a_failure_in_every_mode(lab, backend):
     lab.errors["service_accounts"] = [KeyboardInterrupt()]
 
-    with pytest.raises(DeploymentError, match="phase 5 of 8: interrupted"):
+    with pytest.raises(DeploymentError, match="phase 5 of 9: interrupted"):
         service.deploy_run(DeploymentRequest("AD-01", mode=Mode.blind), backend)
 
 

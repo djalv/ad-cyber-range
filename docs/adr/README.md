@@ -59,3 +59,4 @@ The format is inspired by [MADR](https://adr.github.io/madr/). To add a decision
 | [0045](./0045-an-engagement-ends-by-itself.md) | An engagement ends by itself, and what it was is not told before that | Accepted |
 | [0046](./0046-the-run-answers-and-the-report-is-only-compared.md) | The run answers, and the report is only compared with it | Accepted |
 | [0047](./0047-the-student-applies-the-fix-they-recommended.md) | The student applies the fix they recommended, and the lab checks it | Accepted |
+| [0048](./0048-the-company-moves-without-reaching-the-exercise.md) | The company moves by itself, and never reaches the exercise | Accepted |

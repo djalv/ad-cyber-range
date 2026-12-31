@@ -1,0 +1,45 @@
+---
+- name: The directory of the common files
+  ansible.windows.win_file:
+    path: "{{ background_activity_dir }}"
+    state: directory
+
+- name: It inherits nothing
+  ansible.windows.win_acl_inheritance:
+    path: "{{ background_activity_dir }}"
+    state: absent
+    reorganize: false
+
+- name: The staff and the devices read it, and nobody else
+  ansible.windows.win_acl:
+    path: "{{ background_activity_dir }}"
+    user: "{{ background_activity_entry.user }}"
+    rights: "{{ background_activity_entry.rights }}"
+    type: allow
+    inherit: ContainerInherit, ObjectInherit
+  loop:
+    - { user: 'BUILTIN\Administrators', rights: FullControl }
+    - { user: 'NT AUTHORITY\SYSTEM', rights: FullControl }
+    - { user: '{{ background_activity_netbios }}\Domain Users', rights: ReadAndExecute }
+    - { user: '{{ background_activity_netbios }}\{{ background_activity_group }}', rights: ReadAndExecute }
+  loop_control:
+    loop_var: background_activity_entry
+    label: "{{ background_activity_entry.user }}"
+
+- name: The files
+  ansible.windows.win_copy:
+    dest: "{{ background_activity_dir }}\\{{ background_activity_document.key }}"
+    content: "{{ background_activity_document.value }}"
+  loop: "{{ background_activity_documents | dict2items }}"
+  loop_control:
+    loop_var: background_activity_document
+    label: "{{ background_activity_document.key }}"
+
+- name: Their share
+  ansible.windows.win_share:
+    name: "{{ background_activity_share }}"
+    path: "{{ background_activity_dir }}"
+    description: Common files
+    list: false
+    full: Administrators
+    read: "{{ background_activity_netbios }}\\Domain Users,{{ background_activity_netbios }}\\{{ background_activity_group }}"

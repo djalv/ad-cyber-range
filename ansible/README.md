@@ -168,6 +168,7 @@ After the baseline (the phases of `site.yml`), AD-01 has a phase, a playbook and
 | `service_accounts` | `dc[0]` | a KDS root key and a group managed service account (gMSA) for the application: the honest, well-managed baseline |
 | `app_iis` | `app` | IIS on Server Core with a small internal site; the application pool runs as the gMSA (no password) with an HTTP SPN; only domain users get in, by integrated authentication |
 | `target_artifact` | `app` | a fictitious contracts register stamped with an identifier of its own, with object-access auditing (SACL) on |
+| `background_activity` | `dc[0]`, `app`, `ws01` | shared devices that log on, open files on the `Common` share and use the intranet ([ADR-0048](../docs/adr/0048-the-company-moves-without-reaching-the-exercise.md)) |
 | `scenario_ad01` | `app` | AD-01's exercise variants, committed in the role: `default` (a legacy service account with a human password, the deliberate weakness) and `hardened` (the default; the gMSA baseline stands) |
 
 The reusable roles are **secure by default**: an SPN on a gMSA is normal. Only the `scenario_ad01`
@@ -190,6 +191,7 @@ After the same baseline, AD-03 has these phases:
 | `local_administration` | `dc[0]` | a separate administrative account (`adm-*`) for the technician of each kind of computer, the groups `ADM-Servers` and `ADM-Workstations`, an OU for each kind, and its two policies: one puts the group in the computers' `Administrators`, the other turns Windows LAPS on |
 | `laps_member` | `windows:!dc` | makes each member process the policies, and waits until its password is one that LAPS generated and the directory holds |
 | `target_artifact` | the two servers | one register on each, for one department: `files01` has the clients' letters (`SG-OPS`), `ledger01` the firm's books (`SG-FIN`) |
+| `background_activity` | `dc[0]`, `files01`, `ws01` | the same shared devices as in AD-01; this family has no intranet |
 | `scenario_ad03` | `windows:!dc` | the accounts that look alike, and the variant. Only `hardened` exists; the maintainer writes `default` ([its README](./roles/scenario_ad03/README.md)) |
 
 LAPS makes the password the run drew for each member worthless, so from `local_administration` on the

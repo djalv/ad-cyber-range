@@ -282,7 +282,7 @@ def test_status_of_a_quarantined_run_only_offers_to_destroy_it(deploy_run, tmp_p
 def test_status_of_a_stopped_run_warns_about_logs_that_give_the_family_away(deploy_run, tmp_path):
     deploy_run("blind")
     with RunRegistry(tmp_path).writing() as writer:
-        writer.transition("run-0001", RunState.FAILED, "phase 5 of 8: failed")
+        writer.transition("run-0001", RunState.FAILED, "phase 5 of 9: failed")
 
     assert "adlab logs run-0001 --reveal" in flat(runner.invoke(app, ["status"]).output)
 

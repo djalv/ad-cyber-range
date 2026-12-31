@@ -1,0 +1,14 @@
+---
+galaxy_info:
+  role_name: background_activity
+  namespace: adlab
+  author: AD Cyber Range maintainers
+  description: >-
+    Makes the company move while nobody works: shared devices log on, open files and use the intranet
+    at times drawn from the run's seed, with accounts that cannot reach the exercise's documents.
+  license: Apache-2.0
+  min_ansible_version: "2.17"
+  platforms:
+    - name: Windows
+      versions: [all]
+dependencies: []

@@ -1,0 +1,9 @@
+---
+# The company moves while the student works: shared devices log on, open files and use the intranet
+# (plan day 64). Its accounts cannot open the documents of the exercise:
+#   ansible/run-playbook.sh RUN_ID playbooks/background_activity.yml
+- name: Give the company some life of its own
+  hosts: windows
+  gather_facts: false
+  roles:
+    - role: background_activity
