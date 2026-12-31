@@ -32,6 +32,15 @@ class _Pool(BaseModel):
     comment: str = ""
 
 
+class _Member(BaseModel):
+    id: str
+    name: str = ""
+
+
+class _PoolContent(BaseModel):
+    members: list[_Member] = []
+
+
 class _Role(BaseModel):
     roleid: str
     privs: str = ""
@@ -117,6 +126,25 @@ class ProxmoxAdministrator:
             *self._list_grants(),
         )
 
+    def list_guests(self, pool: str) -> dict[str, str]:
+        """List what is in a pool.
+
+        Args:
+            pool: The pool's name.
+
+        Returns:
+            The name of each VM, container or storage by its reference, e.g. ``qemu/9001``; nothing
+            if there is no such pool.
+
+        Raises:
+            ProviderError: If the API cannot be reached or refuses.
+        """
+        pools = self._read(TypeAdapter(list[_Pool]), "/pools")
+        if pool not in {item.poolid for item in pools}:
+            return {}
+        content = self._read(TypeAdapter(list[_PoolContent]), f"/pools?poolid={pool}")
+        return {member.id: member.name or member.id for item in content for member in item.members}
+
     def apply(self, change: Change) -> str | None:
         """Make one change of an approved plan.
 
@@ -130,6 +158,9 @@ class ProxmoxAdministrator:
             ProviderError: If the API cannot be reached or refuses.
         """
         item = change.wanted
+        if change.action is Action.REMOVE:
+            self._remove(item)
+            return None
         is_new = change.action is Action.CREATE
         if item.kind is Kind.TOKEN:
             return self._apply_token(change)
@@ -146,6 +177,15 @@ class ProxmoxAdministrator:
         else:
             self._grant(item)
         return None
+
+    def _remove(self, item: Item) -> None:
+        user, _, token = item.name.partition("!")
+        paths = {
+            Kind.TOKEN: f"/access/users/{user}/token/{token}",
+            Kind.USER: f"/access/users/{user}",
+            Kind.POOL: f"/pools?poolid={item.name}",
+        }
+        self._api.remove(paths[item.kind])
 
     def _save(self, path: str, key: str, item: Item, form: Form, *, is_new: bool) -> None:
         if is_new:

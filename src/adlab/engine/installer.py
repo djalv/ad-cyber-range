@@ -35,6 +35,7 @@ class Kind(StrEnum):
     BRIDGE = "bridge"
     GRANT = "grant"
     IMAGE = "image"  # a release template (ADR-0041)
+    RECORD = "record"  # what adlab wrote about the installation
     # On the gateway (ADR-0036).
     SETTING = "setting"
     INTERFACE = "interface"
@@ -185,6 +186,19 @@ def compare(wanted: Iterable[Item], found: Iterable[Item], installation_id: str)
     return Comparison(tuple(changes), tuple(blockers), notes)
 
 
+def get_owner(item: Item) -> str:
+    """Tell which installation an object belongs to, by its mark.
+
+    Args:
+        item: The object.
+
+    Returns:
+        The installation; empty if it has no mark.
+    """
+    mark = MARK.search(item.comment)
+    return mark["owner"] if mark else ""
+
+
 def make_grant(role: str, path: str, user: str, holders: Iterable[str]) -> Item:
     """Describe a role that somebody has on a path.
 
@@ -241,9 +255,9 @@ def _grant(role: str, path: str, token: str) -> Item:
 def _find_blocker(item: Item, old: Item | None, installation_id: str) -> str:
     if old is None:
         return ""
-    owner = MARK.search(old.comment)
-    if owner and owner["owner"] != installation_id:
-        return f"{item.kind} {item.name} belongs to the installation {owner['owner']}"
+    owner = get_owner(old)
+    if owner not in {"", installation_id}:
+        return f"{item.kind} {item.name} belongs to the installation {owner}"
     if item.kind in FIXED and _differs(item, old):
         settings = ", ".join(f"{key}: {old.values[key] or 'none'}" for key in sorted(item.values))
         return f"{item.kind} {item.name} exists with other settings ({settings})"

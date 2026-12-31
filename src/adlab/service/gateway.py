@@ -28,20 +28,13 @@ from adlab.engine.gateway_state import (
 )
 from adlab.engine.installer import Action, Change, Item, Kind, mark_item
 from adlab.engine.runs import RunRegistry
-from adlab.errors import AdlabError, InstallationError, ProviderError
+from adlab.errors import InstallationError, ProviderError
 from adlab.networking.gateway_ssh import SshGateway
 from adlab.networking.opnsense import get_gateway_host
 from adlab.providers.secret_store import AgeSecretStore
 from adlab.service.access import PUBLIC_KEY
-from adlab.service.gateway_journal import (
-    Entry,
-    Outcome,
-    Phase,
-    find_unfinished,
-    make_entry,
-    record,
-)
 from adlab.service.installer import InstallationPlan, make_plan, require_approved
+from adlab.service.journal import GATEWAY, Phase, make_entry
 from adlab.service.scenarios import load_installation
 from adlab.settings import GATEWAY_PROGRAM, installation_path, runs_dir
 
@@ -131,12 +124,13 @@ def restore_gateway(tools: GatewayTools) -> None:
         RunLockedError: If another operation is under way.
     """
     with RunRegistry(runs_dir()).writing():
-        unfinished = find_unfinished()
+        unfinished = GATEWAY.find_unfinished()
         if not unfinished:
             msg = "the last change of the gateway ended: there is nothing to undo"
             raise InstallationError(msg)
         first = unfinished[0]
-        with _record_phase(make_entry(first.plan_id, Phase.RESTORE, first.revision)):
+        entry = make_entry(first.plan_id, Phase.RESTORE, revision=first.revision)
+        with GATEWAY.phase(entry):
             tools.gateway.restore(first.revision)
             ways = list_open_ways(tools.gateway.read())
             if ways:
@@ -168,7 +162,7 @@ class _Transaction:
         changes = ", ".join(map(_name_change, self._plan.changes))
         with self._phase(Phase.PROTECTION, f"OPNsense {state.version}: {changes}"):
             stamp = datetime.now(UTC).strftime("%Y%m%dT%H%M%SZ")
-            self._store.back_up(f"opnsense-config-{stamp}", self._gateway.fetch_config())
+            self._store.back_up(f"opnsense-config-{stamp}.xml", self._gateway.fetch_config())
             savepoint = self._gateway.apply(self._list_closing_changes(state))
         with self._phase(Phase.CONFIGURATION):
             for batch in self._list_batches(closed):
@@ -186,8 +180,8 @@ class _Transaction:
 
     @contextmanager
     def _phase(self, phase: Phase, detail: str = "") -> Iterator[None]:
-        entry = make_entry(self._plan.plan_id, phase, self._revision)
-        with _record_phase(entry.model_copy(update={"detail": detail})):
+        entry = make_entry(self._plan.plan_id, phase, revision=self._revision)
+        with GATEWAY.phase(entry.model_copy(update={"detail": detail})):
             yield
 
     def _list_closing_changes(self, state: GatewayState) -> list[Change]:
@@ -265,23 +259,6 @@ def _make_plan(
     )
 
 
-@contextmanager
-def _record_phase(entry: Entry) -> Iterator[None]:
-    record(entry)
-    try:
-        yield
-    except AdlabError as exc:
-        failed = {"at": datetime.now(UTC), "outcome": Outcome.FAILED, "detail": str(exc)}
-        record(entry.model_copy(update=failed))
-        msg = (
-            f"stopped in {entry.phase.value}: {exc}\n"
-            "The engine lets nobody into the lab until this is settled: run `adlab gateway` again "
-            "to finish it, or `adlab gateway --restore` to undo it"
-        )
-        raise InstallationError(msg) from exc
-    record(entry.model_copy(update={"at": datetime.now(UTC), "outcome": Outcome.DONE}))
-
-
 def _write_policy(
     installation: Installation, state: GatewayState, controller_key: str
 ) -> tuple[Item, ...]:
@@ -305,7 +282,8 @@ def _list_unsaved_changes(
 ) -> Iterator[Change]:
     """Say what a plan has to do beyond the saved objects: finish, or load what is saved."""
     reasons = [
-        f"the last change stopped in {entry.phase.value}" for entry in find_unfinished()[-1:]
+        f"the last change stopped in {entry.phase.value}"
+        for entry in GATEWAY.find_unfinished()[-1:]
     ]
     if all(change.action is Action.ADOPT for change in changes):
         reasons += list_drift(policy, state)  # with other changes to load, it says nothing new

@@ -12,6 +12,7 @@ into the repository.
 | OPNsense `config.xml` (the gateway's whole configuration, its WireGuard key included) | `backups/opnsense-config-<date>-<day>.xml.age` in the store | By `adlab gateway` before each change it makes (`opnsense-config-<time>`); by hand after any other change |
 | The host's own configuration: `/etc/network/interfaces`, `/etc/hosts`, the Proxmox firewall, storages, users, roles and ACLs (`user.cfg`: no token secrets, those are in `priv/`), the SSH hardening, the module list, and the configs of LXC 200 and VMs 201, 208 and 209 | `backups/pve01-host-config-<date>-<day>.tar.age` in the store | Weekly, and after a change to the host |
 | The installation file (`installation.yaml`: the nodes, their templates and the machines no run may reach), without which no run can be planned | `backups/installation-<date>-<day>.yaml.age` in the store | After a change to it |
+| What describes the installation: `installation.yaml`, every `run.json` and the image catalog, in one JSON object of file names and contents | `backups/platform-<time>.json.age` in the store | By `adlab upgrade`, before it changes any of them |
 | **The age identity** (`age-identity.txt`) | **Not in any of these**: in the maintainer's password manager | Once |
 | The store as a whole | `pve01:/root/adlab-backups/adlab-store-<date>-<day>.tar` (only ciphertext) | Weekly |
 
@@ -78,6 +79,9 @@ that the copies are whole, not that the services come up from them; that is the 
 rebuild below.
 
 ## Restoring
+
+- **After an upgrade that went wrong**: go back to the code you had, decrypt the last `platform-<time>.json.age`,
+  and write each file back. `installation.yaml` goes to `~/.config/adlab/`, and the rest to `~/.local/share/adlab/`.
 
 - **The gateway**: *System › Configuration › Backups › Restore* with the decrypted `config.xml`, or
   copy it to `/conf/config.xml` from the console and reboot. Then check the policy (`pfctl -sr`)

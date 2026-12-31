@@ -223,6 +223,17 @@ class ProxmoxApi:
         """
         return self._request(method, path, form)
 
+    def remove(self, path: str) -> None:
+        """Delete a resource, whatever it is: only the uninstaller has a use for it.
+
+        Args:
+            path: The resource, with its options after a question mark: Proxmox refuses a body.
+
+        Raises:
+            ProviderError: If the API cannot be reached or refuses.
+        """
+        self._request("DELETE", path)
+
     def get_time(self) -> datetime:
         """Read the host's clock, which every answer carries.
 

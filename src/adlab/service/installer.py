@@ -29,12 +29,14 @@ from adlab.providers.proxmox_api import ProxmoxApi
 from adlab.providers.proxmox_images import ProxmoxImages
 from adlab.providers.secret_store import AgeSecretStore
 from adlab.service.images import ImageWorkshop
+from adlab.service.journal import PLATFORM, Entry, Outcome, Phase, make_entry
 from adlab.service.scenarios import load_installation
 from adlab.service.wizard import choose_node, choose_provider, choose_resources
 from adlab.settings import PACKER_DIR, installation_path, runs_dir
 
 if TYPE_CHECKING:
     from collections.abc import Iterable
+    from contextlib import AbstractContextManager
 
     from adlab.engine.ports import (
         ControllerSurvey,
@@ -49,6 +51,7 @@ if TYPE_CHECKING:
     from adlab.service.steps import StepListener
 
 PLAN_ID_LENGTH = 12
+NOTHING = Comparison((), (), ())
 BRIDGE_GUIDE = "docs/guides/proxmox-host.md, The lab bridge"
 # Without these there is no host to install on; the rest is only told, or is what the plan makes.
 REQUIRED_CHECKS = frozenset({"topology", "node", "storage"})
@@ -223,10 +226,27 @@ def plan_installation(tools: InstallerTools) -> InstallationPlan:
         InstallationError: If there is no valid installation file.
         ProviderError: If the host or the secret store cannot be read.
     """
-    return _compare_host(tools, has_new_token=False)
+    return compare_host(tools, Comparison(list_unfinished_work(), (), ()))
 
 
-def _compare_host(tools: InstallerTools, *, has_new_token: bool) -> InstallationPlan:
+def compare_host(
+    tools: InstallerTools, others: Comparison = NOTHING, *, has_new_token: bool = False
+) -> InstallationPlan:
+    """Make the plan of an installation; change nothing.
+
+    Args:
+        tools: What to read the host with.
+        others: What the same plan does before it touches the host, and what is against it.
+        has_new_token: Whether the builder's token got a secret that this process does not have.
+
+    Returns:
+        The plan.
+
+    Raises:
+        ImageError: If the image catalog cannot be read.
+        InstallationError: If there is no valid installation file.
+        ProviderError: If the host or the secret store cannot be read.
+    """
     installation = load_installation(installation_path())
     target = installation.deployment.targets[0]
     host = tools.discovery.describe_host()
@@ -244,7 +264,7 @@ def _compare_host(tools: InstallerTools, *, has_new_token: bool) -> Installation
     if step.choice and step.choice.name != target.node:
         blockers.append(f"the installation is on {target.node}, and this is {step.choice.name}")
     wanted = list_wanted(target.node, target.storage)
-    found = _list_found(wanted, tools, step.choice)
+    found = list_found(wanted, tools, step.choice)
     result = compare(wanted, found, installation.installation_id)
     workshop = _open_workshop(installation, tools)
     has_new_token = has_new_token or _renews_builder_token(result.changes)
@@ -253,8 +273,8 @@ def _compare_host(tools: InstallerTools, *, has_new_token: bool) -> Installation
     )
     result = replace(
         result,
-        changes=(*result.changes, *images),
-        blockers=(*blockers, *result.blockers),
+        changes=(*others.changes, *result.changes, *images),
+        blockers=(*others.blockers, *blockers, *result.blockers),
         notes=(*result.notes, *notes),
     )
     return make_plan(installation.installation_id, host.endpoint, result, checks)
@@ -279,29 +299,108 @@ def apply_installation(
         What is left: what has to be done by hand, and an image that nothing holds up any more.
 
     Raises:
-        ImageError: If a template that was built may not be released.
-        InstallationError: If the plan is another one now, or something forbids it.
-        ProviderError: If the host or the store refuses a change. What was done stays, and the next
-            plan holds only the rest.
+        InstallationError: If the plan is another one now, something forbids it, or it stopped
+            half-way. What was done stays, the next plan holds only the rest, and nobody is let
+            into the lab until one ends.
+        ProviderError: If the host cannot be read.
         RunLockedError: If another operation is under way.
     """
     with RunRegistry(runs_dir()).writing():
         plan = plan_installation(tools)
         require_approved(plan, plan_id, "adlab install")
-        if plan.licenses and not accepts_licenses:
-            msg = f"the license terms were not accepted: {'; '.join(plan.licenses)}"
-            raise InstallationError(msg)
+        require_licenses(plan, is_accepted=accepts_licenses)
+        return prepare_host(plan, tools, "install", on_step)
+
+
+def require_licenses(plan: InstallationPlan, *, is_accepted: bool) -> None:
+    """Refuse to go on unless the terms of a plan's media were accepted.
+
+    Args:
+        plan: The plan.
+        is_accepted: Whether the operator accepted them.
+
+    Raises:
+        InstallationError: If a build needs terms that nobody accepted.
+    """
+    if plan.licenses and not is_accepted:
+        msg = f"the license terms were not accepted: {'; '.join(plan.licenses)}"
+        raise InstallationError(msg)
+
+
+def list_run_blockers() -> tuple[str, ...]:
+    """Say why the platform may not change under its runs.
+
+    Returns:
+        The run to destroy first; nothing if there is none.
+
+    Raises:
+        RunError: If a run's record is unusable.
+    """
+    active = RunRegistry(runs_dir()).find_active()
+    return () if active is None else (f"destroy the run {active.run_id} first",)
+
+
+def list_unfinished_work() -> tuple[Change, ...]:
+    """Say whether the last change of the provider ended, as a line of the next plan.
+
+    Whoever approves a plan with it has the whole host verified, even if nothing else is missing.
+
+    Returns:
+        The line; nothing if the last change ended.
+
+    Raises:
+        ProviderError: If the record of the changes cannot be read.
+    """
+    unfinished = PLATFORM.find_unfinished()
+    if not unfinished:
+        return ()
+    last = unfinished[-1]
+    wanted = Item(Kind.RECORD, f"adlab {last.command}", {"state": "verified"})
+    found = replace(wanted, values={"state": f"stopped in {last.phase.value}"})
+    return (Change(Action.CHANGE, wanted, found),)
+
+
+def prepare_host(
+    plan: InstallationPlan,
+    tools: InstallerTools,
+    command: str,
+    on_step: StepListener | None = None,
+) -> InstallationPlan:
+    """Do what an approved plan says on the host, phase by phase, and read it back.
+
+    Args:
+        plan: The plan; the caller holds the installation lock.
+        tools: What to change the host with.
+        command: The command that applies it, for the record.
+        on_step: Called with a release and the name of each step of its build that starts.
+
+    Returns:
+        What is left.
+
+    Raises:
+        InstallationError: If a phase failed. Nobody is let into the lab until another plan ends.
+    """
+
+    def phase(step: Phase) -> AbstractContextManager[None]:
+        return PLATFORM.phase(make_entry(plan.plan_id, step, command=command))
+
+    with phase(Phase.HOST):
         for change in plan.changes:
-            if change.action is not Action.BY_HAND and change.wanted.kind is not Kind.IMAGE:
-                _apply(change, tools)
+            if change.action is not Action.BY_HAND and change.wanted.kind not in {
+                Kind.IMAGE,
+                Kind.RECORD,
+            }:
+                _apply(change, tools, make_entry(plan.plan_id, Phase.SECRET, command=command))
+    with phase(Phase.IMAGES):
         installation = load_installation(installation_path())
         _open_workshop(installation, tools).make(plan.changes, on_step)
-        left = _compare_host(tools, has_new_token=_renews_builder_token(plan.changes))
-    planned = {c.wanted.name for c in plan.changes if c.action is not Action.BY_HAND}
-    names = [c.wanted.name for c in left.changes if c.wanted.name in planned]
-    if names:
-        msg = f"the host accepted every change, but these are still missing: {', '.join(names)}"
-        raise ProviderError(msg)
+    with phase(Phase.VERIFICATION):
+        left = compare_host(tools, has_new_token=_renews_builder_token(plan.changes))
+        planned = {c.wanted.name for c in plan.changes if c.action is not Action.BY_HAND}
+        names = [c.wanted.name for c in left.changes if c.wanted.name in planned]
+        if names:
+            msg = f"the host accepted every change, but these are still missing: {', '.join(names)}"
+            raise ProviderError(msg)
     return left
 
 
@@ -313,18 +412,46 @@ def _open_workshop(installation: Installation, tools: InstallerTools) -> ImageWo
     return ImageWorkshop(installation, tools.image_host, tools.image_builder, tools.controller)
 
 
-def _apply(change: Change, tools: InstallerTools) -> None:
+def _apply(change: Change, tools: InstallerTools, entry: Entry) -> None:
+    if not change.is_new_secret:
+        tools.administrator.apply(change)
+        return
+    # The old secret stops working when the host answers, and only this process knows the new one.
+    name = change.wanted.values["secret"]
+    entry = entry.model_copy(update={"detail": name})
+    PLATFORM.record(entry)
     secret = tools.administrator.apply(change)
-    if secret is not None:
-        name = change.wanted.values["secret"]
-        value = SECRET_FORMATS[name].format(token=change.wanted.name, secret=secret)
-        tools.store.save(name, value)
+    tools.store.save(name, SECRET_FORMATS[name].format(token=change.wanted.name, secret=secret))
+    PLATFORM.record(entry.model_copy(update={"outcome": Outcome.DONE}))
 
 
-def _list_found(
+def _list_lost_secrets() -> set[str]:
+    """List the secrets that a token got and the store may not have: it may still show the old."""
+    last = {
+        entry.detail: entry.outcome
+        for entry in PLATFORM.find_unfinished()
+        if entry.phase is Phase.SECRET
+    }
+    return {name for name, outcome in last.items() if outcome is not Outcome.DONE}
+
+
+def list_found(
     wanted: Iterable[Item], tools: InstallerTools, node: HostNode | None
 ) -> tuple[Item, ...]:
-    stored = tools.store.list_names()
+    """Describe what a host has of the things an installation needs, whoever they belong to.
+
+    Args:
+        wanted: What an installation needs.
+        tools: What to read the host and the store with.
+        node: The node as it was discovered; ``None`` if it was not.
+
+    Returns:
+        The items; a token says under which name the store has its secret.
+
+    Raises:
+        ProviderError: If the host, the store or the record of the changes cannot be read.
+    """
+    stored = tools.store.list_names() - _list_lost_secrets()
     secrets = {
         item.name: item.values["secret"]
         for item in wanted

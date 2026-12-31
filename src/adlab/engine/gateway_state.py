@@ -19,13 +19,13 @@ from adlab.engine.gateway_policy import (
 )
 from adlab.engine.installer import (
     FIXED,
-    MARK,
     MARKED,
     Action,
     Change,
     Comparison,
     Item,
     Kind,
+    get_owner,
     mark_item,
 )
 from adlab.errors import InstallationError
@@ -140,7 +140,7 @@ def compare_policy(policy: Iterable[Item], state: GatewayState, installation_id:
             changes.append(change)
     others = [old for old in state.items if (old.kind, old.ref) not in kept]
     order = list(Kind)
-    leftovers = [old for old in others if _get_owner(old) == installation_id]
+    leftovers = [old for old in others if get_owner(old) == installation_id]
     leftovers.sort(key=lambda old: order.index(old.kind), reverse=True)  # users before the used
     changes += [Change(Action.REMOVE, old, old) for old in leftovers]
     notes = tuple(
@@ -220,19 +220,14 @@ def list_open_ways(state: GatewayState) -> tuple[str, ...]:
 def _find(item: Item, state: GatewayState, installation_id: str) -> Item | None:
     """Find the object that goes by an item's name, the installation's own if there are two."""
     same = [old for old in state.items if (old.kind, old.name) == (item.kind, item.name)]
-    return min(same, key=lambda old: _get_owner(old) != installation_id, default=None)
-
-
-def _get_owner(item: Item) -> str:
-    mark = MARK.search(item.comment)
-    return mark["owner"] if mark else ""
+    return min(same, key=lambda old: get_owner(old) != installation_id, default=None)
 
 
 def _find_blocker(item: Item, old: Item | None, installation_id: str) -> str:
     name = f"{item.kind} {item.name}"
     if old is None:
         return _find_absence(item)
-    owner = _get_owner(old)
+    owner = get_owner(old)
     if owner not in {"", installation_id}:
         return f"{name} belongs to the installation {owner}"
     different = _list_differences(item, old)

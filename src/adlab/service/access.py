@@ -14,8 +14,8 @@ from adlab.engine.states import RunState, access_allowed
 from adlab.errors import RunError
 from adlab.networking.wireguard import render_student_config
 from adlab.service.backends import build_backend
-from adlab.service.gateway_journal import require_settled_gateway
 from adlab.service.identities import PASSWORDS_FILE, PASSWORDS_VARIABLE
+from adlab.service.journal import require_settled_platform
 from adlab.service.run_secrets import load_passwords
 from adlab.settings import runs_dir
 
@@ -72,7 +72,7 @@ def export_access(run_id: str, public_key: str, backend: Backend | None = None) 
         if not PUBLIC_KEY.fullmatch(public_key):
             msg = "that is not a WireGuard public key (44 characters, from `wg pubkey`)"
             raise RunError(msg)
-        require_settled_gateway()
+        require_settled_platform()
         networks, account = _read_start(registry.root / run_id)
         gateway = (backend or build_backend()).gateway
         gateway.close_admin_path()  # the student and the controller are never in at the same time

@@ -7,7 +7,14 @@ from typing import TYPE_CHECKING
 import yaml
 
 from adlab.engine.catalog import find_family, load_catalog
-from adlab.errors import CatalogError, CompileError, InstallationError, ManifestError
+from adlab.engine.migrations import INSTALLATION_STEPS, migrate, needs_migration
+from adlab.errors import (
+    CatalogError,
+    CompileError,
+    InstallationError,
+    ManifestError,
+    VersionError,
+)
 from adlab.models import Engagement, FamilyDefinition, Installation, ScenarioManifest
 from adlab.service.files import load_document, read_file
 from adlab.settings import CATALOG_PATH, SCENARIOS_DIR, SCHEMAS_DIR
@@ -94,6 +101,32 @@ def load_window(scenario: str) -> int:
     return load_document(path, Engagement, ManifestError).window.duration_minutes
 
 
+def read_installation(path: Path) -> str:
+    """Read the installation file as this version of adlab writes it.
+
+    Args:
+        path: The file.
+
+    Returns:
+        Its text: as it is, or migrated if an older version wrote it. It may still be invalid.
+
+    Raises:
+        InstallationError: If the file cannot be read, or a newer version wrote it.
+    """
+    text = read_file(path, InstallationError)
+    try:
+        document = yaml.safe_load(text)
+        if not isinstance(document, dict) or not needs_migration(document, INSTALLATION_STEPS):
+            return text
+        migrated = migrate(document, INSTALLATION_STEPS)
+    except yaml.YAMLError:
+        return text  # whoever validates it says where
+    except VersionError as exc:
+        msg = f"{path}: {exc}"
+        raise InstallationError(msg) from exc
+    return yaml.safe_dump(migrated, sort_keys=False, allow_unicode=True)
+
+
 def load_installation(path: Path) -> Installation:
     """Load the installation file.
 
@@ -110,7 +143,7 @@ def load_installation(path: Path) -> Installation:
     if not path.exists():
         msg = f"{path} does not exist; adlab init writes it"
         raise InstallationError(msg)
-    text = read_file(path, InstallationError)
+    text = read_installation(path)
     errors = find_installation_errors(text, load_schema_validator(INSTALLATION_SCHEMA))
     if errors:
         msg = f"{path}: {'; '.join(errors)}"

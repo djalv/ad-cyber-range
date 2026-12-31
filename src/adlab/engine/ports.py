@@ -520,6 +520,9 @@ class HostAdministrator(Protocol):
     def list_items(self, users: Collection[str]) -> tuple[Item, ...]:
         """Describe what exists; of the tokens, only those of ``users``."""
 
+    def list_guests(self, pool: str) -> Mapping[str, str]:
+        """List what is in a pool: the name of each thing by its reference."""
+
     def apply(self, change: Change) -> str | None:
         """Make one change of an approved plan; return a token's new secret, if it has one."""
 

@@ -8,6 +8,14 @@ uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 ## [Unreleased]
 
 ### Added
+- `adlab upgrade` brings an installation to the version of the code, from one plan: it keeps an encrypted backup,
+  migrates the files an older version wrote, and does what `adlab install` would (plan day 56, ADR-0043). **Run it
+  after every update of the controller.** Install `scripts/adlab-secrets.sh` there again first: a backup is now
+  called `NAME.age`, and the caller chooses the extension before it.
+- `adlab uninstall` removes from the host only what carries the installation's mark and the templates that its
+  catalog recorded, and says why everything else stays. It asks for the installation's name.
+- `install`, `upgrade` and `uninstall` write down each phase. While one is unfinished, `adlab doctor` fails and
+  nobody is let into the lab. The same command finishes it from what is on the host.
 - `adlab wizard` describes, plans and approves an installation in nine steps, in the terminal (plan day 55,
   ADR-0042). It writes the same file and makes the same plan as `adlab init` and `adlab install`. What this version
   does not support is on the list with its status and cannot be chosen. It needs the `tui` extra, now pinned to

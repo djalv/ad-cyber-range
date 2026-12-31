@@ -12,11 +12,12 @@ its holder dies, so a crash never leaves a stale lock behind.
 from __future__ import annotations
 
 import fcntl
+import json
 import os
 import re
 from contextlib import contextmanager
 from datetime import UTC, datetime
-from typing import TYPE_CHECKING, Literal
+from typing import TYPE_CHECKING, Any, Literal
 
 from pydantic import (
     AwareDatetime,
@@ -28,8 +29,9 @@ from pydantic import (
 )
 
 from adlab.engine.capacity import Reservation
-from adlab.engine.states import RESUMABLE_STATES, RunState, access_allowed, can_transition
-from adlab.errors import InvalidTransitionError, RunError, RunLockedError
+from adlab.engine.migrations import RUN_STEPS, VERSION, migrate, needs_migration
+from adlab.engine.states import RESUMABLE_STATES, RunState, can_transition
+from adlab.errors import InvalidTransitionError, RunError, RunLockedError, VersionError
 from adlab.models import Mode, Placement
 from adlab.models.family import HARDENED_VARIANT
 
@@ -77,7 +79,7 @@ class RunRecord(BaseModel):
     # Validation errors reach the operator's screen; quoting the record would show the seed.
     model_config = ConfigDict(extra="forbid", frozen=True, hide_input_in_errors=True)
 
-    schema_version: Literal[1] = 1
+    schema_version: Literal[2] = 2
     run_id: str
     scenario: str
     revision: int
@@ -89,8 +91,8 @@ class RunRecord(BaseModel):
     history: tuple[PhaseEntry, ...] = Field(min_length=1)
     resources: tuple[str, ...] = ()
     completed_phases: tuple[str, ...] = ()
-    access_open: bool = False
-    reservations: tuple[Reservation, ...] = ()
+    access_open: bool
+    reservations: tuple[Reservation, ...]
 
     @model_validator(mode="after")
     def _state_ends_history(self) -> RunRecord:
@@ -150,18 +152,16 @@ class RunRegistry:
         """
         path = _run_dir(self.root, run_id) / RECORD_FILE
         try:
-            record = RunRecord.model_validate_json(path.read_bytes())
+            record = _read_record(path)
         except FileNotFoundError as exc:
             msg = f"no run '{run_id}' in {self.root}"
             raise RunError(msg) from exc
-        except (OSError, ValueError) as exc:
+        except (OSError, ValueError, VersionError) as exc:
             msg = f"{path}: cannot read the run's record: {exc}"
             raise RunError(msg) from exc
         if record.run_id != run_id:
             msg = f"{path}: the record belongs to run '{record.run_id}'"
             raise RunError(msg)
-        if "access_open" not in record.model_fields_set:
-            return record.model_copy(update={"access_open": _may_be_open(record)})
         return record
 
     def find_active(self) -> RunRecord | None:
@@ -188,6 +188,24 @@ class RunRegistry:
         """
         paths = sorted(self.root.glob(f"*/{RECORD_FILE}"))
         return tuple(self.get(path.parent.name) for path in paths)
+
+    def list_outdated(self) -> dict[str, int]:
+        """List the runs whose records an older version of adlab wrote.
+
+        Returns:
+            The version of each record, by the run's id.
+
+        Raises:
+            RunError: If a record is unusable.
+        """
+        documents = {
+            run.run_id: _load(self.root / run.run_id / RECORD_FILE) for run in self.list_runs()
+        }
+        return {
+            run_id: document[VERSION]
+            for run_id, document in documents.items()
+            if needs_migration(document, RUN_STEPS)
+        }
 
     def explain_stop(self, record: RunRecord) -> str:
         """Say why a run is FAILED or QUARANTINED, from its event log.
@@ -296,6 +314,7 @@ class RunWriter:
             variant=variant,
             state=entry.state,
             history=(entry,),
+            access_open=False,
             reservations=reservations,
         )
         held = [
@@ -389,6 +408,20 @@ class RunWriter:
         detail = f"access {'open' if is_open else 'closed'}"
         return self._annotate(run_id, {"access_open": is_open}, detail)
 
+    def migrate(self, run_id: str) -> RunRecord:
+        """Rewrite a record that an older version of adlab wrote.
+
+        Args:
+            run_id: The run's identifier.
+
+        Returns:
+            The persisted record.
+
+        Raises:
+            RunError: If the run is unknown, its record is unusable or the write fails.
+        """
+        return self._annotate(run_id, {}, f"record migrated to version {1 + len(RUN_STEPS)}")
+
     def _annotate(self, run_id: str, update: Mapping[str, object], detail: str) -> RunRecord:
         current = self._registry.get(run_id)
         record = current.model_copy(update=update)
@@ -397,10 +430,21 @@ class RunWriter:
         return record
 
 
-def _may_be_open(record: RunRecord) -> bool:
-    # fail-closed (ADR-0012): a record from before the engine wrote the access down says nothing.
-    entered = access_allowed(record.state) or record.activated_at is not None
-    return entered and record.state is not RunState.DESTROYED
+def _load(path: Path) -> dict[str, Any]:
+    document = json.loads(path.read_bytes())
+    if not isinstance(document, dict):
+        msg = "it is not an object"
+        raise ValueError(msg)  # noqa: TRY004  # every unusable record is one error for the callers
+    return document
+
+
+def _read_record(path: Path) -> RunRecord:
+    try:
+        document = migrate(_load(path), RUN_STEPS)
+    except (KeyError, TypeError) as exc:  # a step looked for something that is not there
+        msg = f"it is not a record of its version: {type(exc).__name__}"
+        raise ValueError(msg) from exc
+    return RunRecord.model_validate_json(json.dumps(document))
 
 
 def _run_dir(root: Path, run_id: str) -> Path:

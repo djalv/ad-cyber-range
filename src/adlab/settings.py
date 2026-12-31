@@ -45,6 +45,15 @@ def gateway_journal_path() -> Path:
     return runs_dir().parent / "gateway/changes.jsonl"
 
 
+def platform_journal_path() -> Path:
+    """The record of every change to the provider, next to the runs.
+
+    Returns:
+        The file, one JSON object per line.
+    """
+    return runs_dir().parent / "platform/changes.jsonl"
+
+
 def images_dir() -> Path:
     """The image catalog, next to the runs: the record of every release this installation built.
 
