@@ -6,7 +6,7 @@ from ipaddress import IPv4Network
 
 import pytest
 
-from adlab.engine.ports import ApiFacts, NodeMemory, Route, StorageSpace, TemplateFacts
+from adlab.engine.ports import ApiFacts, NodeMemory, Route, StorageSpace
 from adlab.models import Installation
 from adlab.preflight import Verdict
 from adlab.preflight.platform import (
@@ -16,7 +16,6 @@ from adlab.preflight.platform import (
     check_rights,
     check_routes,
     check_storage,
-    check_templates,
     check_tunnel,
 )
 
@@ -44,11 +43,6 @@ RIGHTS = {
     "/storage/local-lvm": frozenset({"Datastore.AllocateSpace", "Datastore.Audit"}),
     "/sdn/zones/localnetwork/vmbr1": frozenset({"SDN.Audit", "SDN.Use"}),
     "/nodes/pve01": frozenset({"Sys.Audit"}),
-}
-TEMPLATES = {
-    9001: TemplateFacts("tpl-ws2022-core-r001", "pve01"),
-    9011: TemplateFacts("tpl-win11-ent-r001", "pve01"),
-    9021: TemplateFacts("tpl-probe-debian-r001", "pve01"),
 }
 ROUTES = (
     Route(IPv4Network("0.0.0.0/0"), "eth0"),
@@ -182,36 +176,6 @@ def test_storage_obeys_the_installations_own_limit(target):
 @pytest.mark.parametrize("space", [None, StorageSpace(130, 70, accepts_disks=False)])
 def test_storage_that_holds_no_disks_fails(target, space):
     assert check_storage(target, space, 20).verdict is Verdict.FAIL
-
-
-def test_release_templates_pass_by_id_and_revision(node):
-    finding = check_templates(node, TEMPLATES)
-
-    assert finding.verdict is Verdict.PASS
-    assert finding.detail == (
-        "tpl-ws2022-core-r001 (9001), tpl-win11-ent-r001 (9011), tpl-probe-debian-r001 (9021)"
-    )
-
-
-@pytest.mark.parametrize(
-    ("vm_id", "facts", "problem"),
-    [
-        (9001, None, "9001 (ws2022-core) is not a template"),
-        (9021, None, "9021 (probe-debian) is not a template"),
-        (9001, TemplateFacts("tpl-win11-ent-r001", "pve01"), "9001 is tpl-win11-ent-r001"),
-        (9011, TemplateFacts("tpl-win11-ent-base", "pve01"), "9011 is tpl-win11-ent-base"),
-        (9001, TemplateFacts("tpl-ws2022-core-r001", "pve02"), "9001 (ws2022-core) is not"),
-    ],
-)
-def test_wrong_or_missing_template_fails(node, vm_id, facts, problem):
-    found = {**TEMPLATES, vm_id: facts}
-    if facts is None:
-        del found[vm_id]
-
-    finding = check_templates(node, found)
-
-    assert finding.verdict is Verdict.FAIL
-    assert problem in finding.detail
 
 
 def test_gateway_that_answers_passes_and_says_what_is_open():

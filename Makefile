@@ -61,6 +61,10 @@ spec: $(VENV) ## Rebuild the specification PDF (needs the Liberation fonts)
 textbook: $(VENV) ## Rebuild the study texts (needs Chromium on PATH)
 	$(BIN)/python -m tools.textbook.build
 
+.PHONY: builds
+builds: $(VENV) ## Rebuild packer/BUILDS.md from the records in packer/builds/
+	$(BIN)/python -m tools.builds
+
 .PHONY: catalog
 catalog: $(VENV) ## Print the scenario catalog
 	$(BIN)/adlab catalog

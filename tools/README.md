@@ -11,6 +11,7 @@ of the `adlab` package and never run on lab machines.
 | `python -m tools.planning project` | `tools/planning/project.py` + `plan.py` | The "AD Cyber Range" GitHub Project: fields, views, items |
 | `python -m tools.spec.build` (`make spec`) | `tools/spec/part1.py` … `part6.py` | `docs/spec/AD-Cyber-Range_Technical-Specification_v1.3.pdf` |
 | `python -m tools.textbook.build` (`make textbook`) | every `docs/learn/ad-*/` with a `book.yaml` | the PDF its `book.yaml` names, in `docs/learn/` |
+| `python -m tools.builds` (`make builds`) | `packer/builds/*.yaml`, one record per released image | `packer/BUILDS.md` |
 | — | `.github/rulesets/protect-main.json` | The "Protect main" ruleset (applied with `gh api`, below) |
 
 Install the dependencies with `make setup` (the `tools` extra pins openpyxl, reportlab, markdown

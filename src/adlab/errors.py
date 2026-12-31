@@ -47,6 +47,10 @@ class CapacityError(CompileError):
     """The installation lacks the RAM the run needs."""
 
 
+class ImageError(CompileError):
+    """A template is missing, altered or expired, or the image catalog cannot be used."""
+
+
 class ProviderError(AdlabError):
     """An infrastructure tool or API is missing, refused a request or failed."""
 

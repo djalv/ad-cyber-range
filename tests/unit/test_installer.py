@@ -4,6 +4,7 @@ import json
 import re
 from collections import Counter
 from datetime import UTC, datetime
+from ipaddress import IPv4Address
 from pathlib import Path
 from urllib.parse import parse_qsl
 
@@ -14,6 +15,7 @@ from adlab import service
 from adlab.cli.main import EXIT_ERROR, EXIT_FAILED, app
 from adlab.discovery.proxmox import ProxmoxDiscovery
 from adlab.engine.installer import Action, Kind, list_wanted
+from adlab.engine.ports import Uplink
 from adlab.engine.runs import RunRegistry
 from adlab.errors import InstallationError, ProviderError, RunLockedError
 from adlab.preflight import Verdict
@@ -23,6 +25,7 @@ from adlab.providers.proxmox_api import ProxmoxApi
 from adlab.providers.secret_store import AgeSecretStore
 from adlab.service.scenarios import load_installation
 from adlab.settings import REPO_ROOT, installation_path, runs_dir
+from tests.fakes import FakeImages
 from tests.helpers import flat
 
 FIXTURES = Path(__file__).parents[1] / "fixtures"
@@ -147,9 +150,13 @@ class FakeStore:
 
 class FakeController:
     tools = TESTED_TOOLS
+    uplink = Uplink(IPv4Address("192.168.1.240"), IPv4Address("192.168.1.1"))
 
     def list_tools(self, names):
         return {name: self.tools[name] for name in names}
+
+    def get_uplink(self):
+        return self.uplink
 
 
 CLEAN = {
@@ -179,7 +186,13 @@ def store():
 
 
 @pytest.fixture
-def tools(lab, store):  # noqa: ARG001  # its installation file
+def images():
+    """The templates of a node that the catalog has recorded."""
+    return FakeImages()
+
+
+@pytest.fixture
+def tools(lab, store, images):  # noqa: ARG001  # its installation file
     """Build what an installation uses, signed in to a host."""
 
     def _build(host, user="root@pam", secret=PASSWORD):
@@ -189,6 +202,8 @@ def tools(lab, store):  # noqa: ARG001  # its installation file
             discovery=ProxmoxDiscovery(api, now=lambda: NOON),
             controller=FakeController(),
             store=store,
+            image_host=images,
+            image_builder=images,
         )
 
     return _build
@@ -561,6 +576,111 @@ def test_engines_account_ends_with_exactly_what_the_doctor_asks_for(clean, tools
     assert check_rights(target, rights).verdict is Verdict.PASS
 
 
+# ── the images ──────────────────────────────────────────────────────────────────────────
+
+TERMS = "Microsoft's evaluation license terms for Windows 11 Enterprise"
+
+
+@pytest.fixture
+def new_image(lab, store):  # noqa: ARG001  # its installation file
+    """Declare a release that nobody built, on a host whose tokens are in the store."""
+    store.secrets = {"PROXMOX_VE_API_TOKEN": "x", "PROXMOX_TOKEN": "y"}
+    path = installation_path()
+    path.write_text(path.read_text(encoding="utf-8").replace("9011", "9012"), encoding="utf-8")
+
+
+@pytest.mark.usefixtures("new_image")
+def test_image_is_built_after_the_host_is_ready(adopted, tools, images):
+    installer, told = tools(adopted), []
+    plan = service.plan_installation(installer)
+
+    left = service.apply_installation(
+        plan.plan_id, installer, accepts_licenses=True, on_step=lambda *step: told.append(step)
+    )
+
+    assert [change.wanted.kind for change in plan.changes][-1] is Kind.IMAGE
+    assert left.changes == ()
+    assert 9012 in images.templates
+    assert told[-1] == ("win11-ent-r002", "checking and recording")
+
+
+@pytest.mark.usefixtures("new_image")
+def test_nothing_is_done_before_the_license_terms_are_accepted(adopted, tools, images):
+    installer = tools(adopted)
+    plan = service.plan_installation(installer)
+
+    with pytest.raises(InstallationError, match=re.escape(TERMS)):
+        service.apply_installation(plan.plan_id, installer)
+
+    assert (len(plan.licenses), adopted.changes, images.calls) == (1, [], [])
+
+
+@pytest.mark.usefixtures("new_image")
+def test_image_left_to_the_operator_does_not_hold_the_rest(clean, tools):
+    """A clean host gets its tokens first; the images come with the next plan."""
+    left = install(tools(clean))
+
+    assert clean.changes
+    assert [(c.action, c.wanted.name) for c in left.changes] == [(Action.BY_HAND, "win11-ent-r002")]
+    assert left.licenses == ()
+
+
+@pytest.mark.usefixtures("new_image")
+def test_image_that_fits_only_now_is_left_for_the_next_plan(adopted, tools, images):
+    """Nobody approved its build, and a base that turned out smaller is not an error."""
+    path = installation_path()
+    path.write_text(path.read_text(encoding="utf-8").replace("9001", "9002"), encoding="utf-8")
+    installer = tools(adopted)
+    plan = service.plan_installation(installer)
+
+    left = service.apply_installation(plan.plan_id, installer, accepts_licenses=True)
+
+    planned = {c.wanted.name: c.action for c in plan.changes if c.wanted.kind is Kind.IMAGE}
+    assert planned == {"ws2022-core-r002": Action.CREATE, "win11-ent-r002": Action.BY_HAND}
+    assert [change.wanted.name for change in left.changes] == ["win11-ent-r002"]
+    assert 9012 not in images.templates
+
+
+@pytest.mark.usefixtures("new_image")
+def test_images_wait_for_a_host_that_can_hold_them(clean, tools):
+    clean.state["/nodes/pve01/storage"] = []
+
+    plan = service.plan_installation(tools(clean))
+
+    assert Kind.IMAGE not in {change.wanted.kind for change in plan.changes}
+
+
+@pytest.mark.usefixtures("new_image")
+def test_command_shows_what_a_build_uses_and_asks_about_the_terms(ready_command, images):
+    result = ready_command(lines=(PASSWORD, "y", "y"))
+
+    assert result.exit_code == 0, result.output
+    text = flat(result.output)
+    assert "create image win11-ent-r002" in text
+    assert "Win11_26H2_Enterprise_Eval_en-us.iso" in text
+    assert f"Do you accept {TERMS}" in text
+    assert "win11-ent-r002: checking and recording" in text
+    assert "/images/logs/win11-ent-r002-base.log\n" in result.output  # whole, to be copied
+    assert 9012 in images.templates
+
+
+@pytest.mark.usefixtures("new_image")
+def test_command_builds_nothing_if_the_terms_are_not_accepted(ready_command, adopted, images):
+    assert ready_command(lines=(PASSWORD, "n")).exit_code == EXIT_FAILED
+    assert (adopted.changes, images.calls) == ([], [])
+
+
+@pytest.mark.usefixtures("new_image")
+@pytest.mark.parametrize(("option", "code"), [([], EXIT_ERROR), (["--accept-licenses"], 0)])
+def test_approved_plan_needs_the_terms_accepted_in_words(ready_command, images, option, code):
+    plan_id = json.loads(ready_command("--plan", "--json").stdout)["plan_id"]
+
+    result = ready_command("--approve", plan_id, *option)
+
+    assert result.exit_code == code, result.output
+    assert (9012 in images.templates) is (code == 0)
+
+
 # ── the secret store ────────────────────────────────────────────────────────────────────
 
 FAKE_SECRETS = """#!/bin/sh
@@ -617,11 +737,21 @@ runner = CliRunner()
 
 @pytest.fixture
 def command(clean, tools, monkeypatch):
+    return _build_command(clean, tools, monkeypatch)
+
+
+@pytest.fixture
+def ready_command(adopted, tools, monkeypatch):
+    """The same command, on a host that has everything but an image."""
+    return _build_command(adopted, tools, monkeypatch)
+
+
+def _build_command(host, tools, monkeypatch):
     asked = []
 
     def _open(user, secret):
         asked.append((user, secret))
-        return tools(clean, user, secret)
+        return tools(host, user, secret)
 
     monkeypatch.setattr("adlab.service.open_installer", _open)
 

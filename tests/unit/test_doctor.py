@@ -7,11 +7,13 @@ import pytest
 import yaml
 
 from adlab import service
-from adlab.engine.ports import ApiFacts, NodeMemory, Route, StorageSpace, TemplateFacts
+from adlab.engine.ports import ApiFacts, NodeMemory, Route, StorageSpace
 from adlab.errors import ProviderError
 from adlab.preflight import Verdict
 from adlab.preflight.platform import BRIDGE_RIGHTS, POOL_RIGHTS, STORAGE_RIGHTS, TESTED_TOOLS
 from adlab.service.environment import Platform
+from adlab.settings import images_dir
+from tests.templates import TEMPLATES
 
 PLATFORM_CHECKS = [
     "installation",
@@ -60,10 +62,8 @@ class FakePlatform:
         assert (node, storage) == ("pve01", "local-lvm")
         return self._ask("storage", StorageSpace(130, 70, accepts_disks=True))
 
-    def list_templates(self):
-        names = {9001: "ws2022-core", 9011: "win11-ent", 9021: "probe-debian"}
-        templates = {i: TemplateFacts(f"tpl-{name}-r001", "pve01") for i, name in names.items()}
-        return self._ask("templates", templates)
+    def find_template(self, node, vm_id):
+        return self._ask("templates", TEMPLATES.get(vm_id) if node == "pve01" else None)
 
     def list_open_ways(self):
         return self._ask("gateway", ())
@@ -150,6 +150,16 @@ def test_api_that_does_not_answer_is_asked_only_once(platform, fake):
     assert checks["proxmox api"].detail == "cannot reach the Proxmox API"
     assert not {"rights", "memory", "storage", "templates"} & set(fake.asked)
     assert checks["gateway api"].verdict is Verdict.PASS
+
+
+@pytest.mark.usefixtures("lab")
+def test_catalog_nobody_can_read_is_unknown_too(platform):
+    (images_dir() / "win11-ent-r001-9011.yaml").write_text("release: [")
+
+    found = check(platform)["templates of pve01"]
+
+    assert found.verdict is Verdict.UNKNOWN
+    assert "win11-ent-r001-9011.yaml" in found.detail
 
 
 @pytest.mark.usefixtures("lab")

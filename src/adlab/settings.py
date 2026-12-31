@@ -21,6 +21,8 @@ CATALOG_PATH = SCENARIOS_DIR / "catalog.yaml"
 SCHEMAS_DIR = REPO_ROOT / "schemas"
 ANSIBLE_DIR = REPO_ROOT / "ansible"
 RUN_STACK_DIR = REPO_ROOT / "terraform/stacks/run"
+PACKER_DIR = REPO_ROOT / "packer"
+IMAGES_PATH = PACKER_DIR / "images.yaml"
 GATEWAY_PROGRAM = REPO_ROOT / "networking/opnsense/gateway.php"
 
 
@@ -41,6 +43,15 @@ def gateway_journal_path() -> Path:
         The file, one JSON object per line.
     """
     return runs_dir().parent / "gateway/changes.jsonl"
+
+
+def images_dir() -> Path:
+    """The image catalog, next to the runs: the record of every release this installation built.
+
+    Returns:
+        The directory, with one YAML file per release and the logs of the builds.
+    """
+    return runs_dir().parent / "images"
 
 
 def installation_path() -> Path:

@@ -13,6 +13,8 @@ from adlab.engine.runs import RunRegistry
 from adlab.engine.states import RunState
 from adlab.errors import CapacityError, DeploymentError, ProviderError, RunError
 from adlab.models import Installation, Mode
+from adlab.preflight import Verdict
+from adlab.preflight.platform import Finding
 from adlab.service import DeploymentRequest
 from adlab.service.admission import Room
 from tests.fakes import FakeLab
@@ -70,9 +72,21 @@ def test_reservation_is_recorded_with_what_was_free_before(deployed):
     assert json.loads(events[0])["detail"] == "reserved 8704 MiB and 27 GiB on pve01"
 
 
-def test_each_node_is_judged_by_its_own_vms(planned, valid_installation):
+def test_each_node_is_judged_by_its_own_vms(planned, valid_installation, monkeypatch):
     """Placement on several nodes is not built yet, but the room of one never counts for another."""
-    away = replace(planned.vms[2], node="pve02")
+    asked = {}
+    monkeypatch.setattr(
+        "adlab.service.admission.check_images",
+        lambda images, node, _survey: asked.update({node: images}) or Finding(Verdict.PASS, ""),
+    )
+    first = valid_installation["resources"]["nodes"][0]
+    second = {
+        "name": "pve02",
+        "templates": {"ws2022-core": 9002, "win11-ent": 9012},
+        "probe_template": 9022,
+    }
+    valid_installation["resources"]["nodes"].append({**first, **second})
+    away = replace(planned.vms[2], node="pve02", template_vm_id=9012)
     loads = (NodeLoad("pve01", 4608, 10393), NodeLoad("pve02", 4096, 6000))
     run = replace(planned, vms=(*planned.vms[:2], away), loads=loads)
     free = {"pve01": 12046, "pve02": 4500}
@@ -89,6 +103,8 @@ def test_each_node_is_judged_by_its_own_vms(planned, valid_installation):
 
     assert str(refused.value).startswith("pve02: not enough memory now")
     assert [held.disk_gb for held in reservations] == [18, 9]
+    assert asked["pve02"] == {"win11-ent": 9012, "probe-debian": 9022}
+    assert set(asked["pve01"].values()) == {9001, 9021}
 
 
 def test_active_run_is_named_instead_of_the_room_it_takes(deployed, backend):

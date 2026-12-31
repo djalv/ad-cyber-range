@@ -6,7 +6,6 @@ it UNKNOWN, which blocks like FAIL.
 
 from __future__ import annotations
 
-import re
 from datetime import timedelta
 from ipaddress import IPv4Network
 from typing import TYPE_CHECKING, NamedTuple
@@ -19,7 +18,7 @@ if TYPE_CHECKING:
     from collections.abc import Collection, Mapping
     from datetime import datetime
 
-    from adlab.engine.ports import ApiFacts, NodeMemory, Route, StorageSpace, TemplateFacts
+    from adlab.engine.ports import ApiFacts, NodeMemory, Route, StorageSpace
     from adlab.models.installation import Node, Target
 
 CERTIFICATE_NOTICE = timedelta(days=21)
@@ -162,31 +161,6 @@ def check_storage(target: Target, space: StorageSpace | None, min_free_percent: 
         return Finding(Verdict.WARN, detail)
     detail = f"{target.storage} has {space.free_gb:.1f} of {space.total_gb:.1f} GiB free"
     return Finding(Verdict.PASS, detail)
-
-
-def check_templates(node: Node, templates: Mapping[int, TemplateFacts]) -> Finding:
-    """Judge a node's templates: the declared ids exist there, as releases of the right image.
-
-    Args:
-        node: The node, as declared.
-        templates: The templates that exist, by VM ID.
-
-    Returns:
-        The verdict.
-    """
-    images = {image.value: vm_id for image, vm_id in node.templates.items()}
-    names, problems = [], []
-    for image, vm_id in {**images, PROBE_IMAGE: node.probe_template}.items():
-        template = templates.get(vm_id)
-        if template is None or template.node != node.name:
-            problems.append(f"{vm_id} ({image}) is not a template on {node.name}")
-        elif not re.fullmatch(rf"tpl-{image}-r\d{{3}}", template.name):
-            problems.append(f"{vm_id} is {template.name}, not a release of {image}")
-        else:
-            names.append(f"{template.name} ({vm_id})")
-    if problems:
-        return Finding(Verdict.FAIL, "; ".join(problems))
-    return Finding(Verdict.PASS, ", ".join(names))
 
 
 def check_gateway(open_ways: Collection[str]) -> Finding:

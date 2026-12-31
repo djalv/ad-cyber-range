@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass, field
+from enum import StrEnum
 from typing import TYPE_CHECKING, Literal, Protocol
 
 if TYPE_CHECKING:
@@ -14,6 +15,7 @@ if TYPE_CHECKING:
     from adlab.engine.compiler import CompiledVm
     from adlab.engine.gateway_state import GatewayState
     from adlab.engine.installer import Change, Item
+    from adlab.models.image import Source
 
 
 @dataclass(frozen=True)
@@ -424,7 +426,71 @@ class CapacitySurvey(Protocol):
         """Measure a storage; ``None`` if the node has none by that name."""
 
 
-class ProviderSurvey(CapacitySurvey, Protocol):
+class TemplateSurvey(Protocol):
+    """Reads the templates runs are made from."""
+
+    def find_template(self, node: str, vm_id: int) -> Mapping[str, str] | None:
+        """Read every setting of a VM; ``None`` if there is no such VM on the node."""
+
+
+class RunSurvey(CapacitySurvey, TemplateSurvey, Protocol):
+    """Everything a run is admitted by."""
+
+
+class Stage(StrEnum):
+    """The two builds of an image."""
+
+    BASE = "base"  # the system and its updates, which takes an hour and is used for some days
+    RELEASE = "release"  # a clone of the base, generalized
+
+
+@dataclass(frozen=True)
+class ImageBuild:
+    """One Packer build.
+
+    Attributes:
+        directory: The definition's, below ``packer/``.
+        variables: What it is given; none of them is a secret.
+    """
+
+    directory: str
+    stage: Stage
+    variables: Mapping[str, str]
+
+
+class ImageBuilder(Protocol):
+    """Builds images from their definitions."""
+
+    def list_obstacles(self) -> tuple[str, ...]:
+        """Say what it lacks on this machine to build anything."""
+
+    def list_secrets(self) -> tuple[str, ...]:
+        """List its credentials, which no log may show."""
+
+    def get_commit(self) -> str:
+        """Name the commit of the definitions; empty if nobody knows."""
+
+    def build(self, build: ImageBuild, log: Log) -> None:
+        """Build an image; only a base replaces the one there is."""
+
+
+class ImageHost(TemplateSurvey, Protocol):
+    """Keeps the media and the templates of a node, with an administrator's credentials."""
+
+    def list_media(self, node: str) -> frozenset[str]:
+        """List the ISO images on the node, by name."""
+
+    def verify_medium(self, node: str, medium: Source) -> None:
+        """Compare an ISO image on the node with its digest."""
+
+    def attach_to_lab(self, node: str, vm_id: int) -> None:
+        """Move a template's network card to the lab's bridge, with its link down."""
+
+    def destroy_template(self, node: str, vm_id: int) -> None:
+        """Destroy a template and its disks."""
+
+
+class ProviderSurvey(RunSurvey, Protocol):
     """Describes the provider without changing it (``adlab doctor``)."""
 
     def get_api(self) -> ApiFacts:
@@ -432,9 +498,6 @@ class ProviderSurvey(CapacitySurvey, Protocol):
 
     def list_rights(self) -> Mapping[str, frozenset[str]]:
         """List what the credentials may do, by the path of what they may do it on."""
-
-    def list_templates(self) -> Mapping[int, TemplateFacts]:
-        """List the templates that exist, by VM ID."""
 
 
 class GatewaySurvey(Protocol):

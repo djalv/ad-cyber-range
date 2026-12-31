@@ -1,0 +1,51 @@
+# How each image is made (ADR-0041): what `adlab install` builds when the installation file declares a
+# release that does not exist yet. A release's VM ID is base_vm_id plus its revision: 9012 is
+# win11-ent-r002. Nothing here is a secret, and no file named here is redistributed: the operator
+# downloads each one from its page and puts it on the node's storage `local`, under this name.
+schema_version: 1
+images:
+  ws2022-core:
+    title: Windows Server 2022 Standard Core (evaluation)
+    base_vm_id: 9000
+    directory: windows-server
+    size_gb: 19
+    license:
+      name: Microsoft's evaluation license terms for Windows Server 2022
+      page: https://www.microsoft.com/en-us/evalcenter/evaluate-windows-server-2022
+    # No evaluation_days: a clone is never activated and starts its own 10 days of grace.
+    media:
+      - name: SERVER_EVAL_x64FRE_en-us_ws2022.iso
+        digest: sha256:3e4fa6d8507b554856fc9ca6079cc402df11a8b79344871669f0251535255325
+        page: https://www.microsoft.com/en-us/evalcenter/download-windows-server-2022
+        variable: windows_iso
+      - &virtio
+        name: virtio-win-0.1.285.iso
+        digest: sha256:e14cf2b94492c3e925f0070ba7fdfedeb2048c91eea9c5a5afb30232a3976331
+        page: https://fedorapeople.org/groups/virt/virtio-win/direct-downloads/archive-virtio/virtio-win-0.1.285-1/
+        variable: virtio_iso
+  win11-ent:
+    title: Windows 11 Enterprise (evaluation)
+    base_vm_id: 9010
+    directory: windows-client
+    size_gb: 33
+    license:
+      name: Microsoft's evaluation license terms for Windows 11 Enterprise
+      page: https://www.microsoft.com/en-us/evalcenter/evaluate-windows-11-enterprise
+    # The base activates while it is installed, and every clone goes on counting from there.
+    evaluation_days: 90
+    media:
+      - name: Win11_26H2_Enterprise_Eval_en-us.iso
+        digest: sha256:bc3f24086ebadc94489066b5ad78089e2cf5c3491e90e790bb81a2b199c10e38
+        page: https://www.microsoft.com/en-us/evalcenter/download-windows-11-enterprise
+        variable: windows_iso
+      - *virtio
+  probe-debian:
+    title: Linux probe, Debian 13 genericcloud
+    base_vm_id: 9020
+    # Importing a cloud image is reserved to root on the node, so Packer cannot make this one.
+    script: scripts/build-probe-template.sh
+    size_gb: 3
+    media:
+      - name: debian-13-genericcloud-amd64-20261123-2671.qcow2
+        digest: sha512:76488ba3bea2349cc595fedad7748b8ba98d6b36da398eaf2bbbae3db896ba1017d4ff41cd277926784cef2c1c11145a0d600f9b4afde9b8f174d698db0cda03
+        page: https://cloud.debian.org/images/cloud/trixie/20261123-2671/

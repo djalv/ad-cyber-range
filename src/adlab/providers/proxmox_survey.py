@@ -4,7 +4,8 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING
 
-from adlab.engine.ports import ApiFacts, NodeMemory, StorageSpace, TemplateFacts
+from adlab.engine.ports import ApiFacts, NodeMemory, StorageSpace
+from adlab.providers.proxmox_images import ProxmoxImages
 
 if TYPE_CHECKING:
     from adlab.providers.proxmox_api import ProxmoxApi
@@ -77,14 +78,17 @@ class ProxmoxSurvey:
         total, free = found.total / BYTES_PER_GIB, found.avail / BYTES_PER_GIB
         return StorageSpace(total, free, accepts_disks=accepts_disks)
 
-    def list_templates(self) -> dict[int, TemplateFacts]:
-        """List the templates the token can see.
+    def find_template(self, node: str, vm_id: int) -> dict[str, str] | None:
+        """Read every setting of a template.
+
+        Args:
+            node: The node's name.
+            vm_id: The template's VM ID.
 
         Returns:
-            The templates, by VM ID.
+            Its settings; ``None`` if the token sees no such VM on the node.
 
         Raises:
             ProviderError: If the API cannot be reached or refuses.
         """
-        vms = self._api.list_vms()
-        return {vm.vm_id: TemplateFacts(vm.name, vm.node) for vm in vms if vm.template}
+        return ProxmoxImages(self._api).find_template(node, vm_id)

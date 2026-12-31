@@ -8,6 +8,19 @@ uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 ## [Unreleased]
 
 ### Added
+- `adlab install` builds the images that the installation file declares and the host lacks (plan day 54,
+  ADR-0041): it compares the media with their digests, asks for the license terms, runs Packer, checks the
+  template for secrets and records it in the installation's image catalog. Templates that already exist are
+  adopted. **After updating the controller, run `adlab install` once:** until the templates are recorded,
+  `adlab doctor` fails and no run starts.
+- `adlab images list` shows each release, when its evaluation ends and which families use its image.
+  `adlab images remove` destroys one that nothing needs.
+- `deploy`, `reset` and `next` refuse a template that is missing, altered, expired or not recorded, the
+  containment probe's included, before they create or destroy anything. `adlab doctor` says the same, and warns
+  21 days before an evaluation ends.
+- Windows builds run `check-secrets.ps1` right before sysprep. The releases that exist were built without it.
+- `packer/images.yaml` defines the images, and `packer/BUILDS.md` is generated from `packer/builds/` by
+  `make builds`.
 - The CRTE track (ADR-0038): families AD-33 to AD-42 in the catalog, all planned, and a new level `crte`. The
   plan gains 43 tasks, numbered after the last one so that no open issue changes its number, and v1.0.0 moves to
   2027-03-15. `docs/crte-track.md` maps each learning objective to the families that practise it.

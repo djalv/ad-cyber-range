@@ -22,7 +22,8 @@ MACHINES = (
     (STUDENT_TUNNEL.name, STUDENT_TUNNEL.port),
 )
 DEFAULT_RESERVED_GB = 3.8  # Proxmox 1.8, OPNsense 1.5 and the controller 0.5 (ADR-0019)
-DEFAULT_TEMPLATES = {"ws2022-core": 9001, "win11-ent": 9011}  # packer/BUILDS.md
+# Every image's first release, which adlab install builds if the host has none.
+DEFAULT_TEMPLATES = {"ws2022-core": 9001, "win11-ent": 9011}
 DEFAULT_PROBE = 9021
 
 
@@ -30,14 +31,15 @@ def ask_installation(proposal: Proposal | None = None) -> InstallationAnswers:
     """Ask for the values of the installation file; none of them is a secret.
 
     Args:
-        proposal: What was discovered, which becomes the default answers. What it lacks has none.
+        proposal: What was discovered, which becomes the default answers. What it lacks has none,
+            except an image, which can still be built.
 
     Returns:
         The answers.
     """
     console.print("No password or token is asked for: they stay in the secret store.\n")
-    templates = proposal.templates if proposal else DEFAULT_TEMPLATES
-    probe = proposal.probe_template if proposal else DEFAULT_PROBE
+    templates = {**DEFAULT_TEMPLATES, **(proposal.templates if proposal else {})}
+    probe = proposal.probe_template if proposal else None
     return InstallationAnswers(
         installation_id=typer.prompt("Installation id", default="lab-local-01"),
         endpoint=typer.prompt(
@@ -56,12 +58,12 @@ def ask_installation(proposal: Proposal | None = None) -> InstallationAnswers:
         ),
         templates={
             image: typer.prompt(
-                f"VM ID of the {image} template", type=int, default=templates.get(image)
+                f"VM ID of the {image} template", type=int, default=templates[image]
             )
             for image in DEFAULT_TEMPLATES
         },
         probe_template=typer.prompt(
-            "VM ID of the containment probe's template", type=int, default=probe
+            "VM ID of the containment probe's template", type=int, default=probe or DEFAULT_PROBE
         ),
         protected=_ask_machines(proposal.protected if proposal else (STUDENT_TUNNEL,)),
     )

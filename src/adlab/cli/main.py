@@ -27,6 +27,7 @@ from adlab.cli.output import (
     print_checks,
     print_deployed,
     print_discovery,
+    print_images,
     print_installation,
     print_installation_plan,
     print_json,
@@ -60,10 +61,14 @@ app = typer.Typer(
     add_completion=False,
 )
 vpn_app = typer.Typer(help="Open a run to its student and close it.", no_args_is_help=True)
+images_app = typer.Typer(
+    help="The templates runs are made from (adlab install builds them).", no_args_is_help=True
+)
 assistant_app = typer.Typer(
     help="Optional MCP assistant (read-only by default).", no_args_is_help=True
 )
 app.add_typer(vpn_app, name="vpn")
+app.add_typer(images_app, name="images")
 app.add_typer(assistant_app, name="assistant")
 
 
@@ -169,9 +174,12 @@ def install(
     user: str = typer.Option(
         "root@pam", help="A Proxmox administrator, or one of its API tokens as USER@REALM!TOKEN."
     ),
+    accept_licenses: bool = typer.Option(
+        False, "--accept-licenses", help="Accept the license terms the plan names, without asking."
+    ),
     as_json: bool = JSON_OPTION,
 ) -> None:
-    """Prepare the Proxmox host: accounts, permissions, pool and storage, from an approved plan."""
+    """Prepare the Proxmox host from an approved plan: accounts, pool, storage and images."""
     if plan_only and approve:
         errors.print("[red]error:[/] --plan changes nothing, and --approve does")
         raise typer.Exit(code=EXIT_ERROR)
@@ -187,8 +195,15 @@ def install(
             print_installation_plan(plan)
         if not plan_only and (approve or plan.is_applicable):
             if not approve:
+                for terms in () if accept_licenses else plan.licenses:
+                    typer.confirm(f"Do you accept {terms}?", abort=True)
                 typer.confirm("Make these changes?", abort=True)
-            plan = service.apply_installation(approve or plan.plan_id, tools)
+            plan = service.apply_installation(
+                approve or plan.plan_id,
+                tools,
+                accepts_licenses=accept_licenses or not approve,
+                on_step=_print_step,
+            )
             console.print("\n[green]installed[/]; what is left:")
             print_installation_plan(plan)
     except AdlabError as exc:
@@ -412,6 +427,36 @@ def destroy(run_id: str = typer.Argument(..., help="Run id.")) -> None:
     )
 
 
+@images_app.command("list")
+def images_list(as_json: bool = JSON_OPTION) -> None:
+    """List every release this installation built, with the end of its evaluation."""
+    try:
+        images = service.list_images()
+    except AdlabError as exc:
+        _abort(exc)
+    if as_json:
+        print_json(images)
+    else:
+        print_images(images)
+
+
+@images_app.command("remove")
+def images_remove(release: str = typer.Argument(..., help="Release, e.g. win11-ent-r001.")) -> None:
+    """Destroy the template of a release that nothing needs; its record stays."""
+    try:
+        image = service.get_removable_image(release)
+        families = ", ".join(image.families) or "no family"
+        console.print(
+            f"{release} is VM {image.record.vm_id} on {image.record.node}. {families} use "
+            f"{image.record.image}, from the release that the installation file declares."
+        )
+        typer.confirm(f"Destroy VM {image.record.vm_id} and its disks?", abort=True)
+        service.remove_image(release)
+    except AdlabError as exc:
+        _abort(exc)
+    console.print(f"{release}: removed; its record stays in the catalog")
+
+
 @vpn_app.command("export")
 def vpn_export(
     run_id: str = typer.Argument(..., help="Run id."),
@@ -527,7 +572,7 @@ def _refuse_deploy_options() -> NoReturn:
 
 
 def _print_step(run_id: str, step: str) -> None:
-    console.print(f"{run_id}: {step}")
+    console.print(f"{run_id}: {step}", soft_wrap=True)  # a path in it can be copied
 
 
 @contextmanager

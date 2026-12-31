@@ -2,6 +2,7 @@
 
 import json
 from dataclasses import replace
+from datetime import UTC, datetime, timedelta
 
 from adlab.engine.ports import (
     BootstrapCredentials,
@@ -13,11 +14,13 @@ from adlab.engine.ports import (
     Pin,
     ProbeReport,
     ScenarioAnswers,
+    Stage,
     StorageSpace,
     TunnelEndpoint,
     VmFacts,
 )
 from adlab.engine.runs import RunRegistry
+from tests.templates import NAMES, TEMPLATES, describe_windows
 
 PROBES_DIR = "probes"  # a run's containment probes have a definition and a state of their own
 
@@ -37,6 +40,7 @@ class FakeLab:
         self.others = []  # what else exists at the provider
         self.unseen_disks = ()  # VMs whose disks the provider does not say it deleted
         self.owner = None  # the run its VMs are tagged with
+        self.templates = {vm_id: dict(settings) for vm_id, settings in TEMPLATES.items()}
         self.rebuilt = frozenset({"dc01", "app01", "ws01"})
         self.errors = {}  # the call -> the errors its next calls raise, in order
         self.changed_vms = {}  # VM name -> what differs from its definition
@@ -141,6 +145,9 @@ class FakeLab:
         assert (node, storage) == ("pve01", "local-lvm")
         free = 70.1 - self.used_by_others[1] - (13.2 if self.vms else 0)
         return StorageSpace(130.3, free, accepts_disks=self.storage_works)
+
+    def find_template(self, node, vm_id):
+        return self.templates.get(vm_id) if node == "pve01" else None
 
     def get_lab_bridge(self, node):
         assert node == "pve01"
@@ -247,3 +254,76 @@ class FakeLab:
     @property
     def record(self):
         return RunRegistry(self.root).get(self.RUN_ID)
+
+
+MEDIA = {
+    "SERVER_EVAL_x64FRE_en-us_ws2022.iso",
+    "Win11_26H2_Enterprise_Eval_en-us.iso",
+    "virtio-win-0.1.285.iso",
+}
+
+
+class FakeImages:
+    """A node's media and templates, and the Packer that makes them; it notes what it was asked."""
+
+    NOW = datetime(2026, 12, 31, 12, tzinfo=UTC)
+
+    def __init__(self):
+        self.templates = {vm_id: dict(settings) for vm_id, settings in TEMPLATES.items()}
+        self.media = set(MEDIA)
+        self.calls = []
+        self.builds = []
+        self.obstacles = ()
+        self.errors = {}  # the call -> the error it raises
+        self.leftover = {}  # what a release build forgets in the template
+
+    def _call(self, name):
+        self.calls.append(name)
+        if name in self.errors:
+            raise self.errors[name]
+
+    def find_template(self, node, vm_id):
+        return dict(self.templates[vm_id]) if node == "pve01" and vm_id in self.templates else None
+
+    def list_media(self, node):
+        assert node == "pve01"
+        return frozenset(self.media)
+
+    def verify_medium(self, node, medium):
+        assert node == "pve01"
+        self._call(f"verify {medium.name}")
+
+    def attach_to_lab(self, node, vm_id):
+        assert node == "pve01"
+        self._call(f"attach {vm_id}")
+        nic = self.templates[vm_id]["net0"].partition(",")[0]
+        self.templates[vm_id]["net0"] = f"{nic},bridge=vmbr1,firewall=0,link_down=1"
+
+    def destroy_template(self, node, vm_id):
+        assert node == "pve01"
+        self._call(f"destroy {vm_id}")
+        del self.templates[vm_id]
+
+    def list_obstacles(self):
+        return self.obstacles
+
+    def list_secrets(self):
+        return ("Build-Hunter2",)
+
+    def get_commit(self):
+        return "e3abf3b"
+
+    def build(self, build, log):
+        self.builds.append(build)
+        log.write("the password is Build-Hunter2")
+        self._call(f"build {build.directory} {build.stage}")
+        is_base = build.stage is Stage.BASE
+        vm_id = int(build.variables["base_vm_id" if is_base else "vm_id"])
+        image = NAMES[vm_id - vm_id % 10 + 1]
+        name = f"tpl-{image}-{'base' if is_base else build.variables['image_revision']}"
+        settings = describe_windows(vm_id, name, 64)
+        built = self.NOW if is_base else self.NOW + timedelta(hours=1)
+        settings["description"] = f"Built by Packer on {built:%Y-%m-%dT%H:%M:%SZ}"
+        nic = settings["net0"].partition(",")[0]
+        settings["net0"] = f"{nic},bridge=vmbr0,firewall=0"
+        self.templates[vm_id] = {**settings, **({} if is_base else self.leftover)}

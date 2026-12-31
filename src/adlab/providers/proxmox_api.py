@@ -12,7 +12,7 @@ import time
 from datetime import UTC, datetime
 from email.utils import parsedate_to_datetime
 from http.client import HTTPException, HTTPSConnection
-from typing import TYPE_CHECKING, TypeVar, cast
+from typing import TYPE_CHECKING, NamedTuple, TypeVar, cast
 from urllib.parse import quote, urlencode, urlsplit
 
 from pydantic import BaseModel, Field, TypeAdapter, ValidationError
@@ -30,6 +30,7 @@ REQUEST_TIMEOUT_SECONDS = 30
 SHUTDOWN_TIMEOUT_SECONDS = 180  # Windows may still be finishing its first boot
 TASK_TIMEOUT_SECONDS = 300
 TASK_POLL_SECONDS = 1
+SESSION_RENEWAL_SECONDS = 1800  # Proxmox forgets a ticket after two hours
 UNEXPECTED_ANSWER = "the Proxmox API gave an unexpected answer"
 
 VmConfig = dict[str, str | int | float]
@@ -124,6 +125,14 @@ class _Ticket(BaseModel):
     needs_second_factor: bool = Field(default=False, alias="NeedTFA")
 
 
+class _Session(NamedTuple):
+    """An administrator's ticket, which is the password of the next one."""
+
+    user: str
+    ticket: str
+    opened_at: float
+
+
 class _Node(BaseModel):
     node: str
 
@@ -151,6 +160,7 @@ class ProxmoxApi:
         self._host = host
         self.endpoint = f"https://{host}:{port}" if port else f"https://{host}"
         self._headers = {"Authorization": f"PVEAPIToken={token}"}
+        self._session: _Session | None = None
         self._connect = connect or (
             lambda: HTTPSConnection(host, port, timeout=REQUEST_TIMEOUT_SECONDS)
         )
@@ -168,8 +178,8 @@ class ProxmoxApi:
         Args:
             endpoint: The API's address.
             user: An account such as ``root@pam``, or an API token as ``USER@REALM!TOKEN``.
-            secret: Its password, or the token's secret. A password is exchanged for a ticket that
-                Proxmox forgets after two hours, and is not kept.
+            secret: Its password, or the token's secret. A password is exchanged for a ticket
+                and not kept; the ticket is renewed while the client is used.
             connect: Opens a connection; over HTTPS if omitted.
 
         Returns:
@@ -179,19 +189,8 @@ class ProxmoxApi:
             ProviderError: If the API cannot be reached or does not accept them.
         """
         api = cls(endpoint, f"{user}={secret}", connect)
-        if "!" in user:
-            return api
-        api._headers = {}
-        form = {"username": user, "password": secret}
-        data = api._request("POST", "/access/ticket", form)
-        ticket = _parse(TypeAdapter(_Ticket), data)
-        if ticket.needs_second_factor:
-            msg = f"{user} has a second factor: give an API token of an administrator instead"
-            raise ProviderError(msg)
-        api._headers = {
-            "Cookie": f"PVEAuthCookie={quote(ticket.ticket, safe='')}",
-            "CSRFPreventionToken": ticket.csrf_token,
-        }
+        if "!" not in user:
+            api._open_session(user, secret)
         return api
 
     def read(self, path: str) -> object:
@@ -462,17 +461,36 @@ class ProxmoxApi:
             TypeAdapter(str), self._request("POST", f"{_vm_path(node, vm_id)}/status/stop", {})
         )
 
-    def wait_for_task(self, node: str, task: str) -> None:
+    def destroy_vm(self, node: str, vm_id: int) -> str:
+        """Destroy a VM that is off, with every disk of it.
+
+        Args:
+            node: The VM's node.
+            vm_id: The VM's identifier.
+
+        Returns:
+            The task that does it.
+
+        Raises:
+            ProviderError: If the API cannot be reached or refuses.
+        """
+        path = f"{_vm_path(node, vm_id)}?purge=1&destroy-unreferenced-disks=1"
+        return _parse(TypeAdapter(str), self._request("DELETE", path))
+
+    def wait_for_task(
+        self, node: str, task: str, timeout_seconds: float = TASK_TIMEOUT_SECONDS
+    ) -> None:
         """Wait until a task ends.
 
         Args:
             node: The node that runs it.
             task: The task's identifier.
+            timeout_seconds: How long to wait.
 
         Raises:
             ProviderError: If the task fails or does not end in time.
         """
-        deadline = time.monotonic() + TASK_TIMEOUT_SECONDS
+        deadline = time.monotonic() + timeout_seconds
         while time.monotonic() < deadline:
             data = self._request("GET", f"/nodes/{node}/tasks/{task}/status")
             result = _parse(TypeAdapter(_Task), data)
@@ -482,10 +500,26 @@ class ProxmoxApi:
                 msg = f"Proxmox task failed: {result.exitstatus}"
                 raise ProviderError(msg)
             time.sleep(TASK_POLL_SECONDS)
-        msg = f"a Proxmox task did not end in {TASK_TIMEOUT_SECONDS} s"
+        msg = f"a Proxmox task did not end in {timeout_seconds:g} s"
         raise ProviderError(msg)
 
+    def _open_session(self, user: str, password: str) -> None:
+        self._headers, self._session = {}, None
+        form = {"username": user, "password": password}
+        ticket = _parse(TypeAdapter(_Ticket), self._request("POST", "/access/ticket", form))
+        if ticket.needs_second_factor:
+            msg = f"{user} has a second factor: give an API token of an administrator instead"
+            raise ProviderError(msg)
+        self._headers = {
+            "Cookie": f"PVEAuthCookie={quote(ticket.ticket, safe='')}",
+            "CSRFPreventionToken": ticket.csrf_token,
+        }
+        self._session = _Session(user, ticket.ticket, time.monotonic())
+
     def _request(self, method: str, path: str, form: dict[str, str] | None = None) -> object:
+        session = self._session
+        if session and time.monotonic() - session.opened_at > SESSION_RENEWAL_SECONDS:
+            self._open_session(session.user, session.ticket)
         headers = dict(self._headers)
         if form is not None:
             headers["Content-Type"] = "application/x-www-form-urlencoded"
