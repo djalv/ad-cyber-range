@@ -30,4 +30,4 @@ def test_the_specification_builds(tmp_path):
     except base.FontsNotFoundError:
         pytest.skip("Liberation fonts are not installed")
 
-    assert build_spec(tmp_path / "spec.pdf") == 50
+    assert build_spec(tmp_path / "spec.pdf") == 58

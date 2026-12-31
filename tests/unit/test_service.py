@@ -56,7 +56,7 @@ def find_checks(prefix, **options):
 def test_check_environment_loads_the_catalog():
     (check,) = find_checks("catalog")
 
-    assert check.detail == "32 families"
+    assert check.detail == "42 families"
 
 
 def test_check_environment_reports_a_broken_catalog(tmp_path):

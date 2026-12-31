@@ -11,9 +11,9 @@ from enum import Enum
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
-SCENARIO_ID_PATTERN = r"^AD-(0[1-9]|[12][0-9]|3[0-2])$"
+SCENARIO_ID_PATTERN = r"^AD-(0[1-9]|[123][0-9]|4[0-2])$"
 SCENARIO_ID_PREFIX = "AD-"
-FAMILIES_PER_LEVEL = 8  # spec §6: four levels of eight families each
+FAMILIES_PER_LEVEL = 8  # spec §6: four levels of eight families each, then the CRTE track
 
 MAX_FORESTS = 4
 MAX_DOMAINS = 8
@@ -41,15 +41,17 @@ class Placement(str, Enum):
 
 
 class TrainingLevel(str, Enum):
-    """Curriculum level; families AD-01..AD-32 map to levels in blocks of eight."""
+    """Curriculum level: AD-01 to AD-32 in blocks of eight, then the CRTE track (ADR-0038)."""
 
     fundamental = "fundamental"
     intermediate = "intermediate"
     advanced = "advanced"
     specialist = "specialist"
+    crte = "crte"
 
 
-# Ordered so that index (family_number - 1) // FAMILIES_PER_LEVEL yields the level.
+# Ordered so that index (family_number - 1) // FAMILIES_PER_LEVEL yields the level; the families
+# after the last block belong to the CRTE track.
 LEVEL_ORDER = (
     TrainingLevel.fundamental,
     TrainingLevel.intermediate,
@@ -83,13 +85,14 @@ def level_of(scenario_id: str) -> TrainingLevel:
     """Return the training level of a family from its identifier.
 
     Args:
-        scenario_id: A valid family identifier, ``AD-01`` through ``AD-32``.
+        scenario_id: A valid family identifier, ``AD-01`` through ``AD-42``.
 
     Returns:
         The level the family belongs to.
     """
     family_number = int(scenario_id.removeprefix(SCENARIO_ID_PREFIX))
-    return LEVEL_ORDER[(family_number - 1) // FAMILIES_PER_LEVEL]
+    block = (family_number - 1) // FAMILIES_PER_LEVEL
+    return LEVEL_ORDER[block] if block < len(LEVEL_ORDER) else TrainingLevel.crte
 
 
 class Topology(BaseModel):

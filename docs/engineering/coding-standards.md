@@ -97,7 +97,7 @@ facts = build_facts(run, firewall_log=OpnsenseFirewallLog(client))
 | Concept | Use | Never |
 |---|---|---|
 | One lab execution | `run`, `run_id` | lab, instance, exercise, session |
-| A family AD-01…AD-32 | `family` | template, level, challenge |
+| A family AD-01…AD-42 | `family` | template, level, challenge |
 | The `AD-XX` identifier | `scenario_id` | name, code |
 | The randomly drawn variant | `variant` | version, flavor |
 | A release check | `gate` → `check` → `verdict` | test, rule, status |

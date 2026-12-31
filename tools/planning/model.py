@@ -2,11 +2,12 @@
 
 The open part of the plan is a list of ``Task`` objects in the order they are done. A task names
 what it needs by key, never by number: ``schedule`` numbers the days, puts a review on every
-Sunday and turns the keys into day numbers. Adding a task to the plan is adding it to the list.
+Sunday and turns the keys into day numbers. Adding a task to the plan is adding it to the list, and
+to the tasks numbered last, so that the open issues keep their numbers.
 """
 
 import datetime as dt
-from collections.abc import Iterable, Mapping, Sequence
+from collections.abc import Container, Iterable, Mapping, Sequence
 from dataclasses import dataclass, replace
 from itertools import islice
 
@@ -34,10 +35,11 @@ F18 = "F18 · Tailscale and Headscale"
 F19 = "F19 · Specialist catalog"
 F20 = "F20 · Concurrent runs and metrics"
 F21 = "F21 · Stable release"
+F22 = "F22 · CRTE track"
 ROUTINE = "Routine (review/light)"
 PHASES = [
     *(F0, F1, F2, F3, F4, F5, F6, F7, F8, F9, F10),
-    *(F11, F12, F13, F14, F15, F16, F17, F18, F19, F20, F21),
+    *(F11, F12, F13, F14, F15, F16, F17, F18, F19, F20, F21, F22),
     ROUTINE,
 ]
 
@@ -176,10 +178,10 @@ class Pace:
     holidays: tuple[dt.date, ...] = ()
 
 
-def _numbers_of(task: Task, numbers: Mapping[str, int]) -> str:
+def _numbers_of(task: Task, numbers: Mapping[str, int], earlier: Container[str]) -> str:
     wanted = set()
     for need in task.needs:
-        if isinstance(need, str) and need not in numbers:
+        if isinstance(need, str) and need not in earlier:
             raise ValueError(f"{task.key!r} needs {need!r}, which no earlier task has as its key")
         wanted.add(numbers[need] if isinstance(need, str) else need)
     return ", ".join(str(number) for number in sorted(wanted)) or "—"
@@ -189,47 +191,66 @@ def _is_review_number(number: int) -> bool:
     return (START + dt.timedelta(days=number - 1)).weekday() == SUNDAY
 
 
-def schedule(tasks: Iterable[Task], first: int) -> tuple[list[Day], dict[str, int]]:
+def schedule(
+    tasks: Iterable[Task], first: int, added: Sequence[str] = ()
+) -> tuple[list[Day], dict[str, int]]:
     """Number the tasks from ``first`` on, keeping a number for a review after every six.
 
     The numbers date from a plan of one task a day, when every seventh fell on a Sunday. They are
     names now: a change of pace moves the dates (``calendar``) and never the numbers. A review's
     number stays empty until ``hold_reviews`` gives it a Sunday.
 
+    A task that joins the plan after its issues exist takes a number after the last one, wherever
+    its place in the work is, so that no issue changes its name.
+
     Args:
         tasks: The tasks, in the order they are done.
         first: The first task's number.
+        added: The keys of the tasks that are numbered after all the others, in this order: the
+            keys of a later addition go at the end.
 
     Returns:
-        The days, and each task's number by key.
+        The days by number, and each task's number by key, in the order the tasks are done.
 
     Raises:
         ValueError: When a key repeats, or a task needs one that comes later.
     """
-    days: list[Day] = []
+    work = list(tasks)
+    additions = {key: place for place, key in enumerate(added, start=1)}
     numbers: dict[str, int] = {}
-    for task in tasks:
+    named: list[Task | None] = []  # by number; None is a number kept for a review
+    for task in sorted(work, key=lambda task: additions.get(task.key, 0)):
         if task.key in numbers:
             raise ValueError(f"{task.key!r} is used twice")
-        if _is_review_number(first + len(days)):
-            days.append(Day(ROUTINE, "—", LIGHT, "No review", [], "—", 0, "—", "—"))
-        dep = _numbers_of(task, numbers)
-        numbers[task.key] = first + len(days)
-        days.append(
-            Day(
-                phase=task.phase,
-                milestone=task.milestone,
-                kind=task.kind,
-                task=task.task,
-                steps=task.steps,
-                done=task.done,
-                hours=task.hours,
-                dep=dep,
-                risks=task.risks,
-                areas=task.areas,
-            )
-        )
-    return days, numbers
+        if _is_review_number(first + len(named)):
+            named.append(None)
+        numbers[task.key] = first + len(named)
+        named.append(task)
+    needs: dict[str, str] = {}
+    for task in work:
+        needs[task.key] = _numbers_of(task, numbers, needs)
+    days = [
+        _day(task, needs[task.key])
+        if task
+        else Day(ROUTINE, "—", LIGHT, "No review", [], "—", 0, "—", "—")
+        for task in named
+    ]
+    return days, {task.key: numbers[task.key] for task in work}
+
+
+def _day(task: Task, dep: str) -> Day:
+    return Day(
+        phase=task.phase,
+        milestone=task.milestone,
+        kind=task.kind,
+        task=task.task,
+        steps=task.steps,
+        done=task.done,
+        hours=task.hours,
+        dep=dep,
+        risks=task.risks,
+        areas=task.areas,
+    )
 
 
 def parse_deps(dep: str) -> list[int]:

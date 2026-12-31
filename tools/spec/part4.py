@@ -47,6 +47,10 @@ RELEASE_GATES = [
         "G2f — Cleanup",
         "Routes, rules, keys, disks and ephemeral resources are reconciled after destroy.",
     ],
+    [
+        "G2g — Controlled egress",
+        "Only where a run declares it (section 16.4): the declared machine reaches the listed names, and nothing else changed.",
+    ],
 ]
 
 
@@ -117,7 +121,7 @@ def chapters() -> list[Flowable]:
         h2("12.1 What you need to get started"),
         p(
             "The minimum requirement corresponds to a small fundamental scenario, one student and a single "
-            "active instance. It does not mean that all 32 scenarios can run on that hardware. The recommended "
+            "active instance. It does not mean that all 42 scenarios can run on that hardware. The recommended "
             "values include headroom for the access and management services. The catalog never needs to be "
             "fully materialized on disk."
         ),
@@ -182,6 +186,7 @@ def chapters() -> list[Flowable]:
             ["Intermediate AD-09–16", "4–5", "14–24 GB", "32–48 GB", "400–600 GB"],
             ["Advanced AD-17–24", "5–7", "24–40 GB", "48–64 GB", "600 GB–1 TB"],
             ["Specialist AD-25–32", "7–12", "32–64+ GB", "96–128 GB", "1–2 TB"],
+            ["CRTE track AD-33–42", "2–4", "4–10 GB", "16 GB", "250 GB"],
         ],
         [130, 50, 90, 100, FULL - 370],
     )
@@ -276,14 +281,16 @@ def chapters() -> list[Flowable]:
             "produces the project's own AMIs when needed; Terraform creates the VPC, subnets, routes, security "
             "groups, instances and EBS volumes; Ansible keeps the same compatible configuration roles. The "
             "choice of backend does not change the curriculum contract. Scenarios that depend on features of "
-            "the local network need a validated cloud variant, or must be declared unavailable on this backend."
+            "the local network need a validated cloud variant, or must be declared unavailable on this backend. "
+            "The cloud is used for what does not fit at home, on the cheapest instances that keep containment; "
+            "section 16.3 sets that rule."
         ),
     ]
     s += table(
         ["Component", "Minimum / pilot profile", "Recommended profile"],
         [
             [
-                "EC2 Windows",
+                "EC2 Windows, on Spot",
                 "2 vCPU / 4 GB per domain controller or light member",
                 "2–4 vCPU / 4–8 GB; 8–16+ GB for heavy services",
             ],
@@ -514,7 +521,7 @@ def chapters() -> list[Flowable]:
             "This chapter sets out the reference implementation of the access plane and the installer. It is "
             "normative for the VPN, firewall, bootstrap and operation-interface components: where it differs "
             "from alternatives mentioned in earlier sections, the decisions recorded here prevail. The "
-            "curriculum requirements and the 32 scenario families are unchanged."
+            "curriculum requirements and the scenario families are unchanged."
         ),
         p(
             "The first public version must let someone with a single Proxmox server install the platform "
@@ -1047,6 +1054,10 @@ ad-cyber-range/
             ["013–014", "Disposable scenarios; a curriculum contract independent of the provider."],
             ["015–018", "AI assistance (chapter 14)."],
             ["021–022", "Engagement mode and the post-engagement AI reviewer (chapter 15)."],
+            [
+                "037–039",
+                "Home first and a cheap cloud, the CRTE track, and the controlled egress (chapter 16).",
+            ],
         ],
         first=80,
     )
@@ -1072,7 +1083,11 @@ ad-cyber-range/
                 "M4",
                 "Tailscale, then Headscale; compatibility, revocation, isolation and failure tested.",
             ],
-            ["M5", "Incremental growth of the catalog to 32 families, blue-green and telemetry."],
+            [
+                "M3-C",
+                "The CRTE track, the controlled egress and the hybrid families (chapter 16).",
+            ],
+            ["M5", "Incremental growth of the catalog to 42 families, blue-green and telemetry."],
             ["M6", "A stable self-hosted release, documentation, updates and a support policy."],
         ],
         first=90,

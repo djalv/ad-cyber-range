@@ -3,7 +3,7 @@
 # This PUBLIC manifest never contains secrets, the rubric, or the answer key.
 ---
 schema_version: 1
-scenario: AD-00            # AD-01 .. AD-32
+scenario: AD-00            # AD-01 .. AD-42
 revision: 1
 mode: blind               # guided | standard | blind | exam | red_team | purple_team
 seed: 0                   # reproducible logical content; infra secrets are generated separately

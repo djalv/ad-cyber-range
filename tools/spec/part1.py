@@ -27,7 +27,8 @@ def chapters() -> list[Flowable]:
             "were just compromised."
         ),
         p(
-            "The initial catalog has 32 families on four levels. A family defines the skills an exercise "
+            "The catalog has 42 families: 32 on four levels, and a track of ten that practises the CRTE's "
+            "learning objectives (section 6.5 and chapter 16). A family defines the skills an exercise "
             "builds and the conditions that never change; a concrete instance has its own names, addresses, "
             "directory objects and resources. Variety is only worth something when it changes the analytical "
             "problem: renaming accounts does not create a new security challenge."
@@ -69,9 +70,11 @@ def chapters() -> list[Flowable]:
             "The first release serves a single operator or a small group of trusted users. A public "
             "multi-tenant deployment, with self-service for third parties, would need additional "
             "authentication, authorization, quotas, isolation and incident-response controls. Internet access "
-            "from vulnerable systems, integration with a production AD and real credentials are all out of "
-            "scope. Hybrid identity and cloud security are left for a later expansion; AWS as a backend is "
-            "specified in chapter 12."
+            "from vulnerable systems, integration with a production AD or a production tenant, and real "
+            "credentials are all out of scope. Hybrid identity is limited to one family, AD-42, in a tenant "
+            "that belongs to the lab alone; its synchronization server and the endpoint sensors of AD-41 use "
+            "the only exception to the rule on Internet access, the controlled egress of section 16.4. AWS as "
+            "a backend is specified in chapter 12, and when it is used in section 16.3."
         ),
         p(
             "Third-party components are implementation references, not a guarantee that their current "
@@ -378,7 +381,7 @@ ad-cyber-range/
             "This layout is not a demand to implement every directory in the first commit. The first working "
             "flow, from an image to the VM's removal, must come before the complete engine. Keeping the "
             "modules separate lets a change to a file or telemetry role be tested in the families that use "
-            "it, without copying configuration logic into 32 directories."
+            "it, without copying configuration logic into 42 directories."
         ),
     ]
     # ── 5 ──────────────────────────────────────────────────────────────────────────────

@@ -1,4 +1,4 @@
-"""Chapter 6 of the English specification: the 32-family catalog."""
+"""Chapter 6 of the English specification: the 42-family catalog."""
 
 from reportlab.platypus import Flowable
 
@@ -6,9 +6,9 @@ from tools.spec.base import family, h1, h2, p
 
 
 def chapters() -> list[Flowable]:
-    """Chapter 6 of the specification: the 32-family catalog."""
+    """Chapter 6 of the specification: the 42-family catalog."""
     s = []
-    s += h1("6. Curriculum catalog: 32 environments")
+    s += h1("6. Curriculum catalog: 42 environments")
     s += [
         p(
             "The catalog's names are family codenames, not mandatory names for the generated domains. Each "
@@ -433,5 +433,127 @@ def chapters() -> list[Flowable]:
         "analysis of the rejected hypotheses. The student must explain impact, limitations and remediation "
         "priorities. The instructor compares the run with the private rubric and leads a debriefing that "
         "covers defense, recovery and validating the fixes.",
+    )
+    s += [
+        h2("6.5 CRTE track"),
+        p(
+            "Ten more families practise the learning objectives of the CRTE that the four levels only touch in "
+            "theory or leave out. Each one isolates a single technique on the smallest topology that holds it, "
+            "with one three-hour engagement and its report on the same day. They assume the Advanced level, and "
+            "they come after it. Every scenario is the project's own, built on public documentation; none copies "
+            "the course's laboratory. Chapter 16 maps the objectives to the families and sets the rules that "
+            "only this track needs."
+        ),
+    ]
+    s += family(
+        "AD-33 — Lineage — from a child domain to the forest root",
+        "3 VMs: two domain controllers, root and child, and one server of the root.",
+        "A group keeps a branch in a child domain, with its own administrators, and believes that this is a "
+        "limit. The client asks what one of those administrators can reach in the root, and the student "
+        "starts with that role by contract. The curriculum covers the trust inside a forest, its key, the "
+        "KRBTGT key and the additional identifiers a ticket can carry.",
+        "The result compares the two paths and names the key each one depends on, without showing it. The "
+        "defense is architectural: the forest, and not the domain, is the security boundary. The hardened "
+        "variant moves the branch to a forest of its own behind a filtered trust, where the shared service "
+        "works and the branch's administration ends at its boundary.",
+    )
+    s += family(
+        "AD-34 — Compass — a policy linked to a site",
+        "3 VMs: two domain controllers, root and child, and one server of the root.",
+        "Sites describe the network, so their policies ignore the limits of a domain. The student studies the "
+        "configuration partition, which controllers can write in it, and which computers and controllers a "
+        "site policy reaches. A policy linked to an empty site stays as a distractor.",
+        "The report lists every computer the policy reaches and the domain each one belongs to. The fix "
+        "returns the rights over sites to the forest's administrators and audits every change of a link, "
+        "while the legitimate site policy still applies. The replication topology is kept apart from the "
+        "right to replicate.",
+    )
+    s += family(
+        "AD-35 — Embassy — SID filtering and delegation across forests",
+        "4 VMs: two domain controllers, one per forest, and two member servers.",
+        "Two companies share a service through a forest trust that dates from a migration. The scenario "
+        "separates what the trust lets through from what a permission allows, and covers SID history, "
+        "resource-based constrained delegation between forests, and SMB and WinRM as two uses of one right.",
+        "The student states, for each identifier of the identity used, whether it crossed the trust and why. "
+        "The fix closes SID history and removes the delegation. Positive and negative tests from both forests "
+        "prove that the shared service is still reachable and that nothing else is.",
+    )
+    s += family(
+        "AD-36 — Notary — one certificate authority for two forests",
+        "4 VMs: two domain controllers, one per forest, an enterprise CA and one server.",
+        "One forest issues certificates for both. The curriculum covers enrollment across a trust, the PKI "
+        "objects each forest needs, the authorities a domain accepts for sign-in, and how each controller "
+        "maps a certificate to an account. The result depends on the update level of the controllers, which "
+        "the family records.",
+        "The conclusion says which forest accepted the certificate and through which mapping, with no key or "
+        "certificate attached. The defense asks first whether the two forests should share an authority at "
+        "all. After the fix, both forests still receive their legitimate certificates.",
+    )
+    s += family(
+        "AD-37 — Conduit — linked SQL Servers in two forests",
+        "4 VMs: two domain controllers, one per forest, and two SQL Servers.",
+        "A report needs data from the other company, and a linked server fetches it. The student follows the "
+        "identity from instance to instance, across a path that does not depend on the direction of any "
+        "trust. A second link that leads nowhere stays as a distractor.",
+        "The evidence is the chain of identities up to a marker resource, without copying data. The fix maps "
+        "the link to a read-only identity and turns off the remote procedures nobody uses; the report must "
+        "still be produced. The two instances run at their measured minimum, or one forest moves to a second "
+        "node.",
+    )
+    s += family(
+        "AD-38 — Detour — a domain with no direct trust",
+        "4 VMs: three domain controllers in three domains, and one server.",
+        "Two organizations believe they are unrelated, because no trust joins them; a third one trusts both. "
+        "The scenario covers forest and external trusts, where transitivity ends, and how a client finds a "
+        "path through referrals. The documentation also names a path that does not exist.",
+        "The student delivers a map with three layers: what the trusts allow, what the permissions allow and "
+        "what was proven. The fix retires the obsolete trust, or limits it with selective authentication, and "
+        "the direct partners keep working together.",
+    )
+    s += family(
+        "AD-39 — Sanctum — the administrative forest",
+        "3 VMs: two domain controllers, production and administrative forest, and one jump server.",
+        "Production is administered from another forest, through shadow principals and memberships that "
+        "expire. The student learns to recognize the privileged access management trust and to say who holds "
+        "production's privileges now, until when and by whose approval. Microsoft recommends this design only "
+        "for isolated environments, and the study text explains why.",
+        "The finding is a membership that no request explains, among approved and expired ones. The fix "
+        "allows memberships only through approved requests with an expiry, and audits their changes. The test "
+        "confirms that planned maintenance is still possible and that both forests agree on the time.",
+    )
+    s += family(
+        "AD-40 — Heir — delegated managed service accounts",
+        "2 VMs: a Windows Server 2025 domain controller and one server.",
+        "Windows Server 2025 lets a managed account succeed an old service account. The scenario studies that "
+        "migration, the links between the two accounts and the one the controller believes. The update for "
+        "CVE-2025-53779 changed the conditions, so the family records the update level it runs at and the "
+        "study text teaches both states.",
+        "The student draws the succession as the controller reads it, before and after the update, next to a "
+        "genuine migration in progress. The fix narrows a team's right over an organizational unit to its job "
+        "and brings the controller up to date. The genuine migration must still complete.",
+    )
+    s += family(
+        "AD-41 — Warden — application control and endpoint detection",
+        "3 VMs: domain controller, one server under application control and a workstation.",
+        "A managed account runs an application on a host that is watched. The curriculum covers application "
+        "control policies, PowerShell's language modes, AMSI, antivirus and an endpoint sensor. The servers "
+        "report to the real Microsoft Defender for Endpoint, or to the local approximation of section 16.6. "
+        "No control may be turned off, and a gate watches that.",
+        "For each action, the report says what stopped it, what recorded it and what nobody saw. The fix "
+        "restricts who can read the managed password, closes the policy's exception and raises the event "
+        "that went unseen as an alert. The application keeps running.",
+    )
+    s += family(
+        "AD-42 — Skybridge — hybrid identity with Microsoft Entra ID",
+        "2 VMs: a domain controller and a synchronization server with Desktop Experience; and the lab's own "
+        "tenant.",
+        "A company synchronizes its directory with Microsoft Entra ID through Entra Connect Sync and password "
+        "hash synchronization. The student studies the two directories, the identities of the synchronization "
+        "server on each side, and which one holds authority over the other. People and passwords are synthetic, "
+        "and the tenant holds nothing else.",
+        "The condition is on the lab's side: who administers the synchronization server does not match what it "
+        "is worth. The defense treats that server as tier 0 and keeps the tenant's administrators out of its "
+        "reach. The engagement stays inside Microsoft's rules for penetration tests, and removing the run "
+        "removes its people and its application from the tenant.",
     )
     return s

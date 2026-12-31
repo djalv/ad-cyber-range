@@ -10,7 +10,9 @@ A lab is released to a student only after the [containment gates](./docs/accepta
 pass. In particular:
 
 - **No egress by default.** Vulnerable machines get no public IP and no default route to the
-  Internet or to real networks.
+  Internet or to real networks. Two planned families need Microsoft's cloud; their single exception,
+  one machine to a short list of names, is [ADR-0039](./docs/adr/0039-controlled-egress-tenant-and-sensor.md)
+  and does not exist yet.
 - **Default-deny policy.** Only the CIDRs and services in the run's scope are allowed.
 - **A mandatory boundary.** Students reach the lab through a VPN (WireGuard) and an external
   firewall (OPNsense). The containment gateway is never part of the target set.

@@ -30,7 +30,7 @@ and Ludus.
 
 ## Why some configuration is insecure on purpose
 
-Each scenario family (AD-01 … AD-32) applies a known risk condition to the lab VMs (for
+Each scenario family (AD-01 … AD-42) applies a known risk condition to the lab VMs (for
 example, a service account with a weak password, a reused local administrator, an over-broad
 delegated permission) **and** a hardened variant that fixes it. The student investigates,
 documents sanitized evidence and recommends a fix; replaying the run on the hardened variant

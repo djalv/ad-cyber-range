@@ -1,4 +1,4 @@
-# Curriculum catalog — 32 families
+# Curriculum catalog — 42 families
 
 Codenames label families; they are not the names of the generated domains. In Blind mode the
 student never sees the line that names a family's technical theme. Topologies are minimum
@@ -66,6 +66,23 @@ Machine-readable index: [`scenarios/catalog.yaml`](../scenarios/catalog.yaml), w
 | AD-30 | Watchtower | 8 | A monitored environment; Sysmon, Defender, a collector (Purple Team) |
 | AD-31 | Fort Knox | 10 | Segregated administration; tiering, PAWs, jump servers |
 | AD-32 | Ragnarok | 12 | A full corporate simulation; multiple sites, executive and technical reporting |
+
+## CRTE track — one technique per lab; 1–3 domains; 2–4 VMs
+
+Done after the Advanced level. [crte-track.md](./crte-track.md) maps each learning objective to its families.
+
+| ID | Codename | VMs | Theme |
+|---|---|---|---|
+| AD-33 | Lineage | 3 | Child domains, trust keys and the forest root |
+| AD-34 | Compass | 3 | Sites, the configuration partition, a policy linked to a site |
+| AD-35 | Embassy | 4 | SID filtering and delegation across forests |
+| AD-36 | Notary | 4 | One certificate authority for two forests |
+| AD-37 | Conduit | 4 | SQL Server links across forests |
+| AD-38 | Detour | 4 | External trusts and transitivity |
+| AD-39 | Sanctum | 3 | Administrative forests, shadow principals, memberships that expire |
+| AD-40 | Heir | 2 | Delegated managed service accounts in Windows Server 2025 |
+| AD-41 | Warden | 3 | Application control and endpoint detection |
+| AD-42 | Skybridge | 2 | Hybrid identity with Microsoft Entra ID; needs the lab's own tenant |
 
 > **Domain Admin is not the universal goal.** Each family asks the student to prove a limited
 > exposure, find a misplaced trust boundary or show that a countermeasure works. A network with

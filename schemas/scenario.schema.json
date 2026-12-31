@@ -10,8 +10,8 @@
     "schema_version": { "type": "integer", "const": 1 },
     "scenario": {
       "type": "string",
-      "pattern": "^AD-(0[1-9]|[12][0-9]|3[0-2])$",
-      "description": "Family id, AD-01 through AD-32."
+      "pattern": "^AD-(0[1-9]|[123][0-9]|4[0-2])$",
+      "description": "Family id, AD-01 through AD-42."
     },
     "revision": { "type": "integer", "minimum": 1 },
     "mode": {

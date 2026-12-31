@@ -13,8 +13,8 @@ def families():
     return load_catalog(CATALOG_PATH)
 
 
-def test_catalog_lists_32_contiguous_families(families):
-    assert [family.id for family in families] == [f"AD-{n:02d}" for n in range(1, 33)]
+def test_catalog_lists_42_contiguous_families(families):
+    assert [family.id for family in families] == [f"AD-{n:02d}" for n in range(1, 43)]
 
 
 def test_each_family_level_matches_its_identifier(families):
@@ -22,8 +22,8 @@ def test_each_family_level_matches_its_identifier(families):
 
 
 @pytest.mark.parametrize("level", list(TrainingLevel))
-def test_filter_by_level_keeps_eight_families(families, level):
-    assert len(filter_by_level(families, level)) == 8
+def test_filter_by_level_keeps_its_families(families, level):
+    assert len(filter_by_level(families, level)) == (10 if level is TrainingLevel.crte else 8)
 
 
 def test_filter_without_level_keeps_every_family(families):

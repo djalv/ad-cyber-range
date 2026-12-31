@@ -9,7 +9,7 @@ of the `adlab` package and never run on lab machines.
 | `python -m tools.planning labels\|milestones\|issues` | `tools/planning/issues.py` + `plan.py` | Labels, milestones and one issue per non-light day |
 | `python -m tools.planning sync [DAY ...]` (`make plan-sync`) | `plan.py` | Rewrites issue titles and bodies that drifted from the plan |
 | `python -m tools.planning project` | `tools/planning/project.py` + `plan.py` | The "AD Cyber Range" GitHub Project: fields, views, items |
-| `python -m tools.spec.build` (`make spec`) | `tools/spec/part1.py` … `part5.py` | `docs/spec/AD-Cyber-Range_Technical-Specification_v1.2.pdf` |
+| `python -m tools.spec.build` (`make spec`) | `tools/spec/part1.py` … `part6.py` | `docs/spec/AD-Cyber-Range_Technical-Specification_v1.3.pdf` |
 | `python -m tools.textbook.build` (`make textbook`) | every `docs/learn/ad-*/` with a `book.yaml` | the PDF its `book.yaml` names, in `docs/learn/` |
 | — | `.github/rulesets/protect-main.json` | The "Protect main" ruleset (applied with `gh api`, below) |
 
@@ -26,9 +26,10 @@ instead of numbers; `model.py` numbers them, turns what each one needs into numb
 dates at the plan's pace, with a review on every Sunday. `coverage.py` ties the specification to the
 tasks, and the tests fail when a section, criterion, command or open task is missing from it.
 
-1. Edit the task, or add one where it belongs in the list, and point `coverage.py` to it. Adding or
-   moving a task renumbers the days after it: rename their issues before `sync` runs, since issues
-   are matched by the number in their title.
+1. Edit the task, or add one where it belongs in the list, and point `coverage.py` to it. Put the key
+   of a new task at the end of `ADDED`: it gets a number after the last one, so no issue is renamed,
+   and its place in the list still gives its date (ADR-0038). Moving a task that is not in `ADDED`
+   does renumber: rename the issues first, since they are matched by the number in their title.
 2. `make plan` regenerates the workbook; commit it with the change.
 3. `make plan-sync` lists the issues that now differ from the plan; `make plan-sync APPLY=1`
    updates them. Issues with ticked steps are never overwritten: the ticks are your progress

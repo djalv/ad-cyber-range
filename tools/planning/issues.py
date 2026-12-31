@@ -61,10 +61,11 @@ MILESTONES = {
     "M5 — Fundamental catalog": "AD-02 and AD-04…AD-08: study text, lab, then a blind engagement for each; approved variants; release v0.2.0.",
     "M2-N — Second node": "A second Proxmox node for capacity (ADR-0024): a hardened pve02, a cluster where pve01 keeps quorum, the lab trunk on a direct cable with G2 on both nodes, per-node templates and placement, and a per-node budget. Done when the node arrives.",
     "M1-A/B — AI assistant (MCP)": "An optional, local MCP server: read-only diagnostics and planning first, then operation requests approved outside the model. AI-01 to AI-08.",
-    "M2 — Several targets and the Intermediate catalog": "N targets behind one contract, a run spread over two sites, and AD-09 to AD-16 with their study texts; the capacity decision for the upper levels; release v0.3.0.",
-    "M3 — AWS and the Advanced catalog": "The EC2 backend (private VPC, gateway, cost limits, expiry, two certified pilots) and AD-17 to AD-24 with PKI and several domains; release v0.4.0.",
+    "M2 — Several targets and the Intermediate catalog": "N targets behind one contract, a run spread over two sites, and AD-09 to AD-16 with their study texts; the capacity decision for the upper levels, with the cloud's ceilings; release v0.3.0.",
+    "M3 — AWS and the Advanced catalog": "The EC2 backend for what does not fit at home (Spot instances, private VPC, gateway, a ceiling per run and per month, expiry, two certified pilots) and AD-17 to AD-24 with PKI and several domains; release v0.4.0.",
+    "M3-C — CRTE track": "AD-33 to AD-42, one technique per lab on lean topologies: child domains, sites, several forests, linked servers, administrative forests, dMSA, application control with Defender for Endpoint, and Entra ID; new variants of AD-07, AD-08, AD-13 and AD-17. Every learning objective of the CRTE practised.",
     "M4 — Observability and alternative VPNs": "Collector, agents, Purple Team mode and AD-30; Tailscale, Headscale and a remote training station behind the same access contract.",
-    "M5 — Specialist catalog": "Sites, a DMZ and organizations of up to a thousand identities; AD-25 to AD-32; release v0.5.0 with the 32 families.",
+    "M5 — Specialist catalog": "Sites, a DMZ and organizations of up to a thousand identities; AD-25 to AD-32; release v0.5.0 with the 42 families.",
     "M6 — Optimization and stable release": "Concurrent runs, blue-green, scheduler, coordinated snapshots and metrics; regression, guides, licenses, verifiable releases and v1.0.0.",
 }
 MILESTONE_BY_CODE = {
@@ -77,6 +78,7 @@ MILESTONE_BY_CODE = {
     "M2": "M2 — Several targets and the Intermediate catalog",
     "M2-N": "M2-N — Second node",
     "M3": "M3 — AWS and the Advanced catalog",
+    "M3-C": "M3-C — CRTE track",
     "M4": "M4 — Observability and alternative VPNs",
     "M5": "M5 — Specialist catalog",
     "M5 (Fund.)": "M5 — Fundamental catalog",

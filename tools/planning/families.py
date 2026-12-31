@@ -7,7 +7,7 @@ the functions below turn one into its days. AD-01 is not here: its days come bef
 
 from dataclasses import dataclass
 
-from tools.planning.model import BUILD, F10, F14, F16, F17, F19, TRAINING, Task
+from tools.planning.model import BUILD, F10, F14, F16, F17, F19, F22, TRAINING, Task
 
 
 @dataclass(frozen=True)
@@ -86,6 +86,9 @@ SPECIALIST = Level(
 FINAL = Level(
     "Specialist", F19, "M5", 16, 4, report_day=True, lab_days=2, ready=("level-specialist-data",)
 )
+
+# One technique per lab, on the smallest topology that holds it (ADR-0038).
+CRTE = Level("CRTE", F22, "M3-C", 3, 1, report_day=False, lab_days=1, ready=("crte-level",))
 
 ONLY_IN_THE_ROLE = (
     "The risk condition lives only in the `scenario_*` role, which has a README; the maintainer "
@@ -406,7 +409,7 @@ FUNDAMENTAL_FAMILIES = [
         code="AD-07",
         name="Legacy",
         text="Windows Services and Local Privilege",
-        concepts="the Service Control Manager, the identities services run as, access tokens, privileges and integrity levels, the permissions on a service, its files and its registry keys",
+        concepts="the Service Control Manager, the identities services run as, access tokens, privileges and integrity levels, the permissions on a service, its files and its registry keys, what a child process inherits from its parent",
         defense="how a legacy application accumulates privilege, service-configuration reviews, the events that record service changes, remediation that keeps the application available",
         lab="local privileges and services",
         machines="domain controller, Windows server, workstation",
@@ -422,7 +425,7 @@ VAULT = Family(
     code="AD-08",
     name="Vault",
     text="Stored Credentials and Data Protection",
-    concepts="user profiles, Credential Manager, the Data Protection API and its key hierarchy, the role of the domain in key recovery, what Credential Guard isolates",
+    concepts="user profiles, Credential Manager, the Data Protection API and its key hierarchy, the role of the domain in key recovery, how password managers and browsers build on it, what Credential Guard isolates",
     defense="why a stored credential inherits the exposure of the profile that holds it, reducing what is stored, separating identities, audit evidence, remediation that keeps legitimate workflows",
     lab="credential storage",
     machines="domain controller, two workstations as the capacity decision placed them, file server",
@@ -524,7 +527,7 @@ INTERMEDIATE_FAMILIES = [
         code="AD-13",
         name="Monarch",
         text="Group Policy and Who Controls It",
-        concepts="policy objects, links, precedence, security and WMI filtering, what applies where and when, editing, linking and creating as separate rights",
+        concepts="policy objects, links, precedence, security and WMI filtering, what applies where and when, WMI filters as objects with permissions of their own, Restricted Groups, editing, linking and creating as separate rights",
         defense="how a right over a policy becomes a right over the machines it reaches, separating administration by team, change control and backups of policies, the events a policy change leaves",
         lab="Group Policy administration",
         machines="domain controller, two members, workstation",
@@ -578,7 +581,7 @@ ADVANCED_FAMILIES = [
         code="AD-17",
         name="Crown",
         text="Certificates and Certificate Templates",
-        concepts="what a certificate proves, enterprise CAs, templates, purposes and issuance requirements, enrollment rights, how a certificate maps to an account and how that mapping changed",
+        concepts="what a certificate proves, enterprise CAs, templates, purposes and issuance requirements, enrollment rights, how a certificate maps to an account and how that mapping changed, the classes of weakness a review of AD CS looks for",
         defense="comparing a template with its business purpose, requirements and approvals, strong mapping, issuance auditing, corrections that keep legitimate enrollment",
         lab="AD CS certificate templates",
         machines="domain controller, enterprise CA, application server, two workstations",
@@ -875,3 +878,183 @@ RAGNAROK = Family(
         "AD-31-pilot",
     ),
 )
+
+# ───────────────────────── CRTE track ─────────────────────────
+OWN_KEYS = (
+    "The run's own keys are part of this exercise (ADR-0038): they die with the run, never leave it and "
+    "never enter a report."
+)
+# In the order they are done: inside one forest, then between forests, then the special ones.
+CRTE_FOREST_FAMILIES = [
+    Family(
+        code="AD-33",
+        name="Lineage",
+        text="Domains of One Forest and the Keys Between Them",
+        concepts="parent and child domains, the automatic trust between them and its key, how a referral crosses domains, additional SIDs and SID history in a ticket, what a whole forest shares",
+        defense="why the forest and not the domain is the security boundary, what a compromised child domain means for the root, protecting and rotating the KRBTGT and trust keys, the events of a ticket that carries SIDs of another domain, when a separate forest is the answer",
+        lab="from a child domain to the forest root",
+        machines="two domain controllers, root and child, and one server of the root",
+        build=(
+            "`ad_ds` builds the root and the child from data, one Server Core controller each.",
+            "Role `scenario_ad33` + README: the client asks what an administrator of the branch's domain can reach in the group's root; by contract, the student starts with that administration.",
+            f"{OWN_KEYS} G6 proves that nothing is kept.",
+        ),
+        hardened="the branch in a forest of its own behind a filtered trust: the shared service works, and the branch's administration stops at its boundary.",
+        deliverable="the two paths to the root compared, each with the key it depends on named and never shown",
+        needs=("AD-24-lab", "AD-23-lab"),
+    ),
+    Family(
+        code="AD-34",
+        name="Compass",
+        text="Sites, Site Policies and the Configuration Partition",
+        concepts="sites, subnets and links as objects, the configuration partition and which controllers can write in it, policies linked to a site, which computers and controllers a site policy reaches",
+        defense="why a site policy ignores the limits of a domain, who may link a policy to a site, auditing changes in the configuration partition, telling the replication topology from the right to replicate",
+        lab="a policy that reaches across domains through a site",
+        machines="two domain controllers, root and child, and one server of the root",
+        build=(
+            "Reuse AD-33's forest; `ad_ds` puts the controllers and their subnets in sites from data.",
+            "Role `scenario_ad34` + README: a right over a site that the branch's team does not need; a policy linked to an empty site, as a distractor.",
+            "A marker resource shows the policy's effect on the root's side without changing any other setting.",
+        ),
+        hardened="the rights over sites and their policies back with the forest's administrators and every link change audited, with the legitimate site policy still applied.",
+        deliverable="every computer the site policy reaches, and the domain each one belongs to",
+        needs=("AD-33-lab", "AD-13-lab"),
+    ),
+    Family(
+        code="AD-35",
+        name="Embassy",
+        text="SID Filtering and Delegation Across Forests",
+        concepts="what crosses a forest trust and what the filter removes, SID history after a migration, resource-based delegation between forests, SMB and WinRM as two uses of one right",
+        defense="choosing and verifying the filter, closing SID history when a migration ends, who can write the delegation attribute of a computer, selective authentication, events on both sides",
+        lab="SID filtering and delegation between two forests",
+        machines="two domain controllers, one per forest, and two member servers",
+        build=(
+            "`ad_trust` joins two forests; a migration that ended explains why SID history was once allowed.",
+            "Role `scenario_ad35` + README: two independent conditions, one on the trust and one on a computer of the other forest; a right that looks useful and is filtered, as a distractor.",
+            "G4 proves, from each forest, one access that must cross and one that must not, by SMB and by WinRM.",
+        ),
+        hardened="SID history closed and the delegation removed, with the shared service reachable from both sides.",
+        deliverable="for each SID of the identity used, whether it crossed the trust and why",
+        needs=("AD-24-lab", "AD-12-lab"),
+    ),
+    Family(
+        code="AD-38",
+        name="Detour",
+        text="External Trusts and Transitivity",
+        concepts="external and forest trusts, transitivity and where it ends, how a client finds a path through referrals, the ticket each domain issues on the way",
+        defense="mapping the trusts nobody remembers, telling what a trust stops from what a permission stops, retiring trusts, selective authentication, authentication events that arrive through a third domain",
+        lab="a domain with no direct trust",
+        machines="three domain controllers, three domains in two or three forests, and one server",
+        build=(
+            "Three small organizations on Server Core, joined by one forest trust and one external trust.",
+            "Role `scenario_ad38` + README: the client believes that two of them are unrelated because no trust joins them; the documentation names a path that does not exist, as a distractor.",
+            "G3 reads the attributes of every trust and compares them with the design.",
+        ),
+        hardened="the obsolete trust retired or limited by selective authentication, with the direct partners still working together.",
+        deliverable="a map of the paths: what the trusts allow, what the permissions allow and what was proven",
+        needs=("AD-24-lab",),
+    ),
+    Family(
+        code="AD-36",
+        name="Notary",
+        text="One Certificate Authority for Two Forests",
+        concepts="enrollment across a forest trust, the PKI objects each forest needs, which authorities a domain accepts for sign-in, how each controller maps a certificate and why its update level matters",
+        defense="deciding whether two forests should share an authority, enrollment rights for principals of the other forest, strong mapping on every controller, issuance logs both sides read",
+        lab="certificates across a forest trust",
+        machines="two domain controllers, one per forest, an enterprise CA and one server",
+        build=(
+            "`ad_cs` gains enrollment across a trust, with the PKI objects of both forests kept in step.",
+            "Role `scenario_ad36` + README: a template whose enrollment crosses the trust says more about identity than its purpose needs; correct templates as distractors.",
+            "Record the build and update level of both controllers: the mapping rules change with them.",
+        ),
+        hardened="the template corrected and its enrollment limited, with the legitimate certificates of both forests still issued.",
+        deliverable="which forest accepted the certificate, and through which mapping, with no key or certificate attached",
+        needs=("AD-17-lab", "AD-24-lab"),
+    ),
+    Family(
+        code="AD-37",
+        name="Conduit",
+        text="Linked Servers Between Two Forests",
+        concepts="linked servers, the ways a link maps identities, remote procedures, the service account behind an instance, why a link does not follow the direction of a trust",
+        defense="an inventory of links, least-privilege mappings, turning off what a link does not use, separate service accounts, auditing that follows a request across instances",
+        lab="SQL Server links across a forest",
+        machines="two domain controllers, one per forest, and two SQL Servers",
+        build=(
+            "Budget first: two instances at their measured minimum on pve01, or one forest on the second node.",
+            "The `mssql` role installs one instance per forest, joined by the link a fictitious report needs.",
+            "Role `scenario_ad37` + README: a mapping that grants more on the far side than the report needs; a second link that leads nowhere, as a distractor.",
+        ),
+        hardened="the link mapped to a read-only identity and its remote procedures off, with the report still produced.",
+        deliverable="the chain of identities, instance by instance, to the marker resource",
+        needs=("AD-14-lab", "AD-24-lab"),
+    ),
+    Family(
+        code="AD-39",
+        name="Sanctum",
+        text="Administrative Forests and Time-Limited Membership",
+        concepts="the administrative forest, the privileged access management trust, shadow principals, memberships with a time to live, the isolated environments Microsoft still recommends this design for",
+        defense="who approves a membership and who can write it, reviewing shadow principals next to the groups they stand for, clocks and expiry, what still protects production when the administrative forest is right",
+        lab="an administrative forest and its shadow principals",
+        machines="two domain controllers, production and administrative forest, and one jump server",
+        build=(
+            "`ad_trust` gains the privileged access management trust, with both forests at the functional level it needs.",
+            "Role `scenario_ad39` + README: one membership that no request explains, among approved and expired ones.",
+            "G3 checks the time to live of each membership and the clocks of both forests.",
+        ),
+        hardened="memberships only through approved requests that expire, and their changes audited, with planned maintenance still possible.",
+        deliverable="who holds production's privileges now, until when and approved by whom",
+        needs=("AD-24-lab",),
+    ),
+    Family(
+        code="AD-40",
+        name="Heir",
+        text="Delegated Managed Service Accounts",
+        concepts="why dMSA exists, the migration from an old service account step by step, the two links between the accounts and which one the controller believes, what the update for CVE-2025-53779 changed",
+        defense="who may create or write objects in an organizational unit and why it matters more now, the update level of every Windows Server 2025 controller, the events of a migration, finishing or cancelling one",
+        lab="service account succession in Windows Server 2025",
+        machines="a Windows Server 2025 domain controller and one server",
+        build=(
+            "Decide first which update level the exercise runs at, and record it: the update for CVE-2025-53779 (August 2025) changed what the condition needs. The text teaches both states.",
+            "Role `scenario_ad40` + README: a team's right over an organizational unit wider than its job; a genuine migration in progress, as a distractor.",
+            "G4 completes a legitimate migration end to end, and the application keeps running under the new account.",
+        ),
+        hardened="the right narrowed to the team's job and the controller at the current update level, with the genuine migration still completing.",
+        deliverable="the succession as the domain controller reads it, before and after the update",
+        needs=("image-ws2025", "AD-19-lab"),
+    ),
+]
+WARDEN = Family(
+    code="AD-41",
+    name="Warden",
+    text="Application Control and Endpoint Detection",
+    concepts="App Control for Business and what a policy lets run, PowerShell's language modes, AMSI and what it sees, signatures and behavior, what an endpoint sensor sends and to whom, a managed account on a protected host",
+    defense="auditing before enforcing, keeping a policy without holes, attack surface reduction rules, alerts a team can act on, telling a policy's refusal from an antivirus block and from an access denied",
+    lab="a managed account on a host that is watched",
+    machines="domain controller, one server under application control, workstation",
+    build=(
+        "Reusable role `app_control`: a policy in audit and then enforced, with the business application allowed by rule.",
+        "The two servers get the real Microsoft Defender for Endpoint sensor; without a tenant the run uses the local profile of `mde-sensor`'s day, and the run's record says which one it had.",
+        "Role `scenario_ad41` + README: a reader of a managed password that should not be one, on a host whose controls stay on; a gate watches that nobody turns them off.",
+    ),
+    hardened="the readers restricted, the policy's exception closed and the event nobody saw now raised as an alert, with the application running.",
+    deliverable="for each action, what stopped it, what recorded it and what nobody saw",
+    needs=("mde-sensor", "AD-19-lab"),
+)
+SKYBRIDGE = Family(
+    code="AD-42",
+    name="Skybridge",
+    text="Hybrid Identity with Microsoft Entra ID",
+    concepts="two directories and what synchronization copies, password hash synchronization, the synchronization server and its identities on each side, source of authority and matching, what the tenant may write back",
+    defense="the synchronization server as a tier 0 machine, cloud-only administrators, application-based authentication and its certificate, logs on both sides, recovering when either side is in doubt",
+    lab="a synchronized directory",
+    machines="domain controller, a synchronization server with Desktop Experience and the lab's own Entra ID tenant",
+    build=(
+        "Microsoft Entra Connect Sync, current version with application-based authentication, and password hash synchronization of one organizational unit of synthetic people. Microsoft asks for the full desktop and 6 GB: with the controller, 8 GB at home.",
+        "Role `scenario_ad42` + README: who administers the synchronization server does not match what it is worth. The condition is on the lab's side; nothing in the tenant is weakened.",
+        "Only that server crosses the controlled egress. `adlab destroy` removes the synchronized people and the application from the tenant, and proves it.",
+    ),
+    hardened="the server administered as tier 0 and the tenant's administrators out of its reach, with synchronization working.",
+    deliverable="which identity of each directory holds authority over the other, within Microsoft's rules of engagement",
+    needs=("entra-tenant", "cloud-egress-gate", "image-ws2025", "AD-22-lab"),
+)
+CRTE_FAMILIES = [*CRTE_FOREST_FAMILIES, WARDEN, SKYBRIDGE]
