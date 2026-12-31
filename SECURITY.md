@@ -17,7 +17,8 @@ pass. In particular:
 - **A mandatory boundary.** Students reach the lab through a VPN (WireGuard) and an external
   firewall (OPNsense). The containment gateway is never part of the target set.
 - **Kill switch.** If the controller, the VPN or the gateway fails, traffic stays blocked;
-  a failure never grants implicit access.
+  a failure never grants implicit access. The [emergency runbook](./docs/runbooks/emergency.md)
+  closes the lab by hand, without `adlab`.
 - **Separate planes.** Proxmox tokens, Terraform state and credentials stay **outside** the
   vulnerable networks and are never part of a student briefing.
 - **Fictitious data.** No real production data, real credentials or personal data ever enters
