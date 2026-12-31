@@ -2,6 +2,7 @@
 
 import copy
 import json
+import time
 from base64 import b64encode
 
 import pytest
@@ -222,6 +223,8 @@ def test_refusal_names_the_field_and_not_what_it_holds(finish, document, refuse)
         "$krb5tgs$23$*svc$",
         "aad3b435b51404eeaad3b435b51404ee",
         "aes256-cts-hmac-sha1-96:" + "ab" * 32,
+        "aes256_hmac       " + "ab" * 32,
+        "/aes256:" + "AB" * 32,
         "doIF" + "Ab1+" * 12,
     ],
 )
@@ -246,6 +249,15 @@ def test_password_a_role_drew_is_known_too(finish, document, refuse, lab):
     finish()
 
     assert "line" in refuse(document(), "\nIts password is Winter-Hunter2.\n")
+
+
+def test_line_made_to_be_slow_is_searched_in_no_time(finish, document, submit):
+    finish()
+    started = time.monotonic()
+
+    submit(document(), "\n" + "aes256-cts-" * 15_000 + "\n")
+
+    assert time.monotonic() - started < 5
 
 
 def test_digest_of_an_evidence_file_is_no_secret(finish, document, submit):

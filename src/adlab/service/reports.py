@@ -56,7 +56,7 @@ FENCE = "---\n"
 SECRET_SHAPES = re.compile(
     r"-----BEGIN [A-Z0-9 ]*PRIVATE KEY"
     r"|\$krb5"
-    r"|aes(?:128|256)-cts[\w-]*\W+[0-9a-f]{32}"
+    r"|aes[-_ ]?(?:128|256)[\w-]{0,40}[^\w-]{1,20}[0-9a-f]{32}"  # bounded: the text is hostile
     r"|(?-i:\bdo[G-L][A-Za-z0-9+/]{40})"  # a ticket file (KRB-CRED) in base64
     r"|(?<![0-9a-f])[0-9a-f]{32}(?![0-9a-f])",
     re.IGNORECASE,
