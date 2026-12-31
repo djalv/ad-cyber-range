@@ -2,18 +2,18 @@
 
 from __future__ import annotations
 
-import shutil
 from dataclasses import dataclass
 from typing import TYPE_CHECKING
 
 from adlab.engine.ownership import find_leftovers
-from adlab.engine.runs import INVENTORY_FILE, SECRETS_DIR, RunRegistry
+from adlab.engine.runs import RunRegistry
 from adlab.engine.states import ACCESS_OPEN_STATES, RunState
 from adlab.errors import AdlabError, DestructionError, ProviderError, RunError
 from adlab.service.backends import build_backend
 from adlab.service.containment import destroy_own_vms, remove_probes
 from adlab.service.gates import HIDDEN_FAMILY_MODES
-from adlab.service.steps import Steps
+from adlab.service.steps import DESTRUCTION_STEP, Steps
+from adlab.service.vault import RunVault, discard_confidential
 from adlab.settings import runs_dir
 
 if TYPE_CHECKING:
@@ -22,9 +22,6 @@ if TYPE_CHECKING:
     from adlab.engine.runs import RunRecord, RunWriter
     from adlab.service.backends import Backend
     from adlab.service.steps import StepListener
-
-DESTRUCTION_STEP = "destruction"
-SCENARIO_SECRETS = "*-secrets.yml"  # what a scenario's role draws for the run
 
 
 @dataclass(frozen=True)
@@ -42,9 +39,10 @@ class DestroyedRun:
 def destroy_run(
     run_id: str, backend: Backend | None = None, on_step: StepListener | None = None
 ) -> DestroyedRun:
-    """Destroy a run's VMs, check that nothing of it is left, and delete its secrets.
+    """Destroy a run's VMs, check that nothing of it is left, and delete its confidential files.
 
-    The record, the events and the logs stay. A destruction that stopped can be run again.
+    The record, the events, the verdicts of the gates and the logs stay. A destruction that stopped
+    can be run again.
 
     Args:
         run_id: The run to destroy.
@@ -69,8 +67,9 @@ def destroy_run(
         if record.state is not RunState.PLANNED:  # a planned run never reached the provider
             backend = backend or build_backend()
             _enter_destroying(record, writer)
-            unseen = _remove_resources(record, writer, run_dir, backend, on_step)
-        _delete_secrets(run_dir)
+            with RunVault(backend.sealer).opened(run_dir):
+                unseen = _remove_resources(record, writer, run_dir, backend, on_step)
+        discard_confidential(run_dir)  # nothing of the run is left that it could describe
         detail = f"deletion of the disks of {', '.join(unseen)} not confirmed" if unseen else ""
         writer.transition(run_id, RunState.DESTROYED, detail)
         return DestroyedRun(run_id, unseen)
@@ -95,7 +94,7 @@ def _remove_resources(
 ) -> tuple[str, ...]:
     run_id = record.run_id
     provisioner = backend.provisioner
-    steps = Steps(run_dir, backend.secrets, on_step)
+    steps = Steps(run_dir, writer, backend.secrets, on_step)
     steps.hides_reasons = record.mode in HIDDEN_FAMILY_MODES
     try:
         with steps.step(DESTRUCTION_STEP) as log:
@@ -118,14 +117,3 @@ def _remove_resources(
         msg = f"{detail}\nread why: {steps.log_command}\nthen run again: adlab destroy {run_id}"
         raise DestructionError(msg) from exc
     return unseen
-
-
-def _delete_secrets(run_dir: Path) -> None:
-    try:
-        if (run_dir / SECRETS_DIR).exists():
-            shutil.rmtree(run_dir / SECRETS_DIR)
-        for path in (run_dir / INVENTORY_FILE, *run_dir.glob(SCENARIO_SECRETS)):
-            path.unlink(missing_ok=True)
-    except OSError as exc:
-        msg = f"cannot delete the run's secrets in {run_dir}: {exc}"
-        raise RunError(msg) from exc

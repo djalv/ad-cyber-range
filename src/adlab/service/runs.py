@@ -1,21 +1,23 @@
-"""Use case: report where a run is in its lifecycle (``adlab status``)."""
+"""Use cases: where a run is (``adlab status``), and every run there was (``adlab runs``)."""
 
 from __future__ import annotations
 
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
+from enum import StrEnum
 from typing import TYPE_CHECKING
 
 from adlab.engine.runs import RunRegistry
+from adlab.engine.states import RunState
 from adlab.service.gates import HIDDEN_FAMILY_MODES, load_gate_results
 from adlab.service.scenarios import load_window
+from adlab.service.steps import COMMON_STEPS
 from adlab.settings import runs_dir
 
 if TYPE_CHECKING:
     from pathlib import Path
 
-    from adlab.engine.runs import PhaseEntry, RunRecord
-    from adlab.engine.states import RunState
+    from adlab.engine.runs import PhaseEntry, RunRecord, StepRun
     from adlab.models import Mode
     from adlab.validation.gates import GateResult
 
@@ -50,6 +52,10 @@ class RunStatus:
         resumable: Whether its deployment can continue from where it stopped.
         history: Every state the run entered, oldest first.
         gates: The recorded verdicts, without their evidence when the mode hides the family.
+        steps: How each step went; a hidden family's own phases have numbers for names.
+        images: The template each image was cloned from; none when the mode hides the family.
+        tools: Version of the code and of each tool that built it.
+        used_resources: Provider references of all it ever owned.
     """
 
     run_id: str
@@ -61,6 +67,65 @@ class RunStatus:
     resumable: bool
     history: tuple[PhaseEntry, ...]
     gates: tuple[GateResult, ...]
+    steps: tuple[StepRun, ...]
+    images: dict[str, int]
+    tools: dict[str, str]
+    used_resources: tuple[str, ...]
+
+
+class Outcome(StrEnum):
+    """How a run ended."""
+
+    OPEN = "not destroyed yet"
+    USED = "used"  # a student got in
+    NOT_USED = "never used"  # it was ready, and nobody got in
+    FAILED = "never ready"
+    QUARANTINED = "quarantined"
+
+
+@dataclass(frozen=True)
+class PastRun:
+    """One line of the list of runs: never the seed, and the family only if the mode allows.
+
+    Attributes:
+        scenario: The family's identifier; ``None`` when the mode hides it.
+        variant: The exercise variant; ``None`` when the mode hides the family.
+        minutes_to_ready: From its creation to the first time it was READY; ``None`` if never.
+        minutes: From its creation to its destruction, or to now.
+    """
+
+    run_id: str
+    mode: Mode
+    scenario: str | None
+    variant: str | None
+    state: RunState
+    outcome: Outcome
+    started_at: datetime
+    minutes_to_ready: int | None
+    minutes: int
+
+    @property
+    def is_open(self) -> bool:
+        """Whether it still holds resources, or may."""
+        return self.outcome is Outcome.OPEN
+
+
+def list_past_runs(root: Path | None = None, now: datetime | None = None) -> tuple[PastRun, ...]:
+    """List every run there was, the active one included.
+
+    Args:
+        root: Directory that holds the runs; defaults to the installation's.
+        now: The time to count an active run's duration to; defaults to the clock's.
+
+    Returns:
+        The runs, the newest first.
+
+    Raises:
+        RunError: If a record is unusable.
+    """
+    records = RunRegistry(root or runs_dir()).list_runs()
+    runs = [_summarize(record, now or datetime.now(UTC)) for record in records]
+    return tuple(sorted(runs, key=lambda run: run.started_at, reverse=True))
 
 
 def find_run_status(
@@ -83,17 +148,70 @@ def find_run_status(
     record = registry.find_active() if run_id is None else registry.get(run_id)
     if record is None:
         return None
+    hidden = record.mode in HIDDEN_FAMILY_MODES
     return RunStatus(
         run_id=record.run_id,
         mode=record.mode,
-        scenario=None if record.mode in HIDDEN_FAMILY_MODES else record.scenario,
+        scenario=None if hidden else record.scenario,
         state=record.state,
         access=_describe_access(record, now or datetime.now(UTC)),
         failure=registry.explain_stop(record),
         resumable=record.is_resumable,
         history=record.history,
         gates=load_gate_results(registry.root / record.run_id, record.mode),
+        steps=_hide_steps(record.steps) if hidden else record.steps,
+        images={} if hidden else record.images,
+        tools=record.tools,
+        used_resources=record.used_resources,
     )
+
+
+def _hide_steps(steps: tuple[StepRun, ...]) -> tuple[StepRun, ...]:
+    """Number the family's own phases, and leave the reasons, which name its machines, out."""
+    phases = dict.fromkeys(step.name for step in steps if step.name not in COMMON_STEPS)
+    numbers = {name: f"phase {number}" for number, name in enumerate(phases, start=1)}
+    return tuple(
+        step.model_copy(
+            update={
+                "name": numbers.get(step.name, step.name),
+                "failure": "failed" if step.failure else "",
+            }
+        )
+        for step in steps
+    )
+
+
+def _summarize(record: RunRecord, now: datetime) -> PastRun:
+    hidden = record.mode in HIDDEN_FAMILY_MODES
+    entered = {entry.state: entry.at for entry in reversed(record.history)}  # the first time
+    started_at = record.history[0].at
+    ready_at = entered.get(RunState.READY)
+    ended_at = entered.get(RunState.DESTROYED, now)
+    return PastRun(
+        run_id=record.run_id,
+        mode=record.mode,
+        scenario=None if hidden else record.scenario,
+        variant=None if hidden else record.variant,
+        state=record.state,
+        outcome=_judge(frozenset(entered)),
+        started_at=started_at,
+        minutes_to_ready=None if ready_at is None else _count_minutes(started_at, ready_at),
+        minutes=_count_minutes(started_at, ended_at),
+    )
+
+
+def _judge(entered: frozenset[RunState]) -> Outcome:
+    if RunState.DESTROYED not in entered:
+        return Outcome.OPEN
+    if RunState.QUARANTINED in entered:
+        return Outcome.QUARANTINED
+    if RunState.ACTIVE in entered:
+        return Outcome.USED
+    return Outcome.NOT_USED if RunState.READY in entered else Outcome.FAILED
+
+
+def _count_minutes(start: datetime, end: datetime) -> int:
+    return (end - start) // timedelta(minutes=1)
 
 
 def _describe_access(record: RunRecord, now: datetime) -> StudentAccess:

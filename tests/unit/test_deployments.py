@@ -2,7 +2,6 @@
 
 import json
 import re
-import stat
 
 import pytest
 import yaml
@@ -57,10 +56,8 @@ PHASES = [
 
 
 def read_artifact_ids(lab, run_id=RUN_ID):
-    path = lab.root / run_id / "secrets" / "target-artifact.yml"
-    return yaml.safe_load(path.read_text(encoding="utf-8").replace("!unsafe ", ""))[
-        "target_artifact_ids"
-    ]
+    text = lab.read_confidential("secrets/target-artifact.yml", run_id)
+    return yaml.safe_load(text.replace("!unsafe ", ""))["target_artifact_ids"]
 
 
 def deploy(backend, **options):
@@ -257,15 +254,13 @@ def test_secrets_are_owner_only_and_ready_before_the_first_playbook(lab, backend
     with pytest.raises(DeploymentError):
         deploy(backend)
 
-    secrets = lab.root / RUN_ID / "secrets"
-    assert lab.secret_files == [
-        "admin-passwords.yml",
-        "credentials.yml",
-        "identity-passwords.yml",
-        "target-artifact.yml",
-    ]
-    assert stat.S_IMODE(secrets.stat().st_mode) == 0o700
-    assert {stat.S_IMODE(path.stat().st_mode) for path in secrets.iterdir()} == {0o600}
+    assert lab.secret_files == {
+        "admin-passwords.yml": 0o600,
+        "credentials.yml": 0o600,
+        "identity-passwords.yml": 0o600,
+        "target-artifact.yml": 0o600,
+    }
+    assert lab.secret_directory == 0o700
 
 
 def test_two_runs_of_one_seed_never_share_a_password(tmp_path, monkeypatch, lab, backend):
@@ -276,7 +271,7 @@ def test_two_runs_of_one_seed_never_share_a_password(tmp_path, monkeypatch, lab,
 
     for name in ("admin-passwords.yml", "identity-passwords.yml"):
         first, second = (
-            (root / RUN_ID / "secrets" / name).read_text(encoding="utf-8")
+            lab.read_confidential(f"secrets/{name}", root=root)
             for root in (lab.root, tmp_path / "other")
         )
         assert first != second
@@ -396,13 +391,14 @@ def test_resumed_deployment_skips_the_phases_already_applied(failed, backend):
 
 
 def test_resumed_deployment_keeps_the_seed_and_the_passwords(failed, backend):
-    secrets = failed.root / RUN_ID / "secrets"
-    before = {path.name: path.read_text(encoding="utf-8") for path in secrets.iterdir()}
+    names = [f"secrets/{name}" for name in failed.secret_files]
+    before = [failed.read_confidential(name) for name in names]
 
     run = service.resume_run(RUN_ID, backend)
 
     assert run.seed == 82914
-    assert {path.name: path.read_text(encoding="utf-8") for path in secrets.iterdir()} == before
+    assert None not in before
+    assert [failed.read_confidential(name) for name in names] == before
 
 
 def test_deployment_killed_half_way_can_be_resumed(failed, backend):

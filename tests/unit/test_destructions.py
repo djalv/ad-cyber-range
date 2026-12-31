@@ -160,7 +160,8 @@ def test_leftover_is_reported_and_blocks_the_run(deployed, backend, leftover):
     assert deployed.state is RunState.FAILED
     assert deployed.record.resources == (leftover.ref,)
     assert RunRegistry(deployed.root).find_active() is not None
-    assert (deployed.root / RUN_ID / "secrets").exists()  # still needed to look inside it
+    # Still needed to look inside it.
+    assert deployed.read_confidential("secrets/admin-passwords.yml") is not None
 
 
 def test_run_is_released_once_its_leftover_is_gone(deployed, backend):
@@ -265,11 +266,11 @@ def test_reset_deploys_the_same_exercise_as_a_new_run(deployed, backend):
 
 def test_reset_draws_new_passwords(deployed, backend):
     path = "secrets/admin-passwords.yml"
-    old = (deployed.root / RUN_ID / path).read_text(encoding="utf-8")
+    old = deployed.read_confidential(path)
 
     service.reset_run(RUN_ID, backend)
 
-    assert (deployed.root / "lab-local-01-0002" / path).read_text(encoding="utf-8") != old
+    assert deployed.read_confidential(path, "lab-local-01-0002") not in {old, None}
 
 
 def test_reset_of_a_destroyed_run_only_deploys(deployed, backend):

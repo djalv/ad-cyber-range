@@ -230,7 +230,7 @@ def test_upgrade_brings_the_records_and_the_host_up_to_date(tools, store, adopte
     plan = service.plan_upgrade(tools(adopted))
 
     assert plan.changes[0].wanted.name == "1 run record"
-    assert service.describe_change(plan.changes[0]) == ("schema version: 1 -> 2",)
+    assert service.describe_change(plan.changes[0]) == ("schema version: 1 -> 3",)
     assert len(plan.changes) > 1  # what adlab install would do, in the same plan
     assert path.read_text(encoding="utf-8") == before
     assert store.backups == {}
@@ -238,7 +238,7 @@ def test_upgrade_brings_the_records_and_the_host_up_to_date(tools, store, adopte
     left = service.apply_upgrade(plan.plan_id, tools(adopted))
 
     assert left.changes == ()
-    assert json.loads(path.read_text(encoding="utf-8"))["schema_version"] == 2
+    assert json.loads(path.read_text(encoding="utf-8"))["schema_version"] == 3
     ((name, content),) = store.backups.items()
     assert name.startswith("platform-")
     assert name.endswith(".json")
@@ -251,6 +251,22 @@ def test_upgrade_brings_the_records_and_the_host_up_to_date(tools, store, adopte
         "images",
         "verification",
     ]
+
+
+def test_upgrade_deletes_what_older_versions_left_of_destroyed_runs(tools, adopted, old_run):
+    run_dir = old_run().parent
+    for name in ("terraform.tfstate", "identities.json", "events.jsonl"):
+        (run_dir / name).write_text("{}", encoding="utf-8")
+    not_a_run = run_dir.parent / "made-by-hand/terraform.tfstate"
+    not_a_run.parent.mkdir()
+    not_a_run.write_text("{}", encoding="utf-8")
+    names = [change.wanted.name for change in service.plan_upgrade(tools(adopted)).changes]
+    assert "confidential files of 1 destroyed run" in names
+
+    assert upgrade(tools(adopted)).changes == ()
+
+    assert {path.name for path in run_dir.iterdir()} == {"run.json", "events.jsonl"}
+    assert not_a_run.exists()
 
 
 def test_upgrade_with_nothing_to_do_writes_nothing(tools, store, adopted):
@@ -516,7 +532,7 @@ def test_upgrade_command_asks_and_says_what_is_left(command, adopted, old_run):
 
     assert result.exit_code == 0, result.output
     text = flat(result.output)
-    assert "change record 1 run record schema version: 1 -> 2" in text
+    assert "change record 1 run record schema version: 1 -> 3" in text
     assert "upgraded; what is left:" in text
     assert PASSWORD not in result.output
 

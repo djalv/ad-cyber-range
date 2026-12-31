@@ -29,6 +29,7 @@ from adlab.providers.proxmox_survey import ProxmoxSurvey
 from adlab.service.checks import (
     ACCOUNT_GUIDE,
     CHANGES_GUIDE,
+    FILES_GUIDE,
     GATEWAY_GUIDE,
     IMAGES_GUIDE,
     TOOLS_GUIDE,
@@ -38,7 +39,8 @@ from adlab.service.checks import (
 from adlab.service.image_catalog import check_images
 from adlab.service.journal import require_settled_platform
 from adlab.service.scenarios import load_installation
-from adlab.settings import CATALOG_PATH, installation_path
+from adlab.service.vault import list_readable_runs
+from adlab.settings import CATALOG_PATH, installation_path, runs_dir
 
 if TYPE_CHECKING:
     from collections.abc import Callable, Iterable
@@ -97,6 +99,7 @@ def check_environment(
     return [
         *checks,
         _check_changes(),
+        _check_run_files(),
         *_check_provider(installation, platform),
         *_check_network(platform),
     ]
@@ -136,6 +139,14 @@ def _check_changes() -> Check:
     except ProviderError as exc:
         return Check("platform changes", Verdict.FAIL, str(exc), fix=CHANGES_GUIDE)
     return Check("platform changes", Verdict.PASS, "none is unfinished")
+
+
+def _check_run_files() -> Check:
+    readable = list_readable_runs(runs_dir())
+    if readable:
+        detail = f"confidential files of {', '.join(readable)} are not encrypted"
+        return Check("files of the runs", Verdict.WARN, detail, fix=FILES_GUIDE)
+    return Check("files of the runs", Verdict.PASS, "nothing confidential is readable")
 
 
 def _check_provider(installation: Installation, platform: Platform) -> list[Check]:

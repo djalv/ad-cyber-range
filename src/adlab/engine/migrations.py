@@ -30,7 +30,13 @@ def _write_the_access_down(record: Document) -> Document:
     return {"access_open": may_be_open and not is_gone, "reservations": [], **record}
 
 
-RUN_STEPS: tuple[Step, ...] = (_write_the_access_down,)
+def _keep_what_the_run_was(record: Document) -> Document:
+    """Version 3 says with what a run was built and how each step went; version 2 did not know."""
+    unknown: Document = {"images": {}, "tools": {}, "steps": []}
+    return {**unknown, "used_resources": record.get("resources", []), **record}
+
+
+RUN_STEPS: tuple[Step, ...] = (_write_the_access_down, _keep_what_the_run_was)
 INSTALLATION_STEPS: tuple[Step, ...] = ()  # installation.yaml is still in its first version
 
 

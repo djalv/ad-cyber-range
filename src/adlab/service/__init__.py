@@ -8,6 +8,7 @@ import-linter, see ``pyproject.toml``).
 
 from adlab.engine.compiler import CompiledRun
 from adlab.engine.installer import Change
+from adlab.engine.runs import StepRun
 from adlab.preflight import Check
 from adlab.service.access import Handover, StudentAccount, export_access, revoke_access
 from adlab.service.admission import Fit, check_room
@@ -58,7 +59,14 @@ from adlab.service.options import ACCESS_WAYS, FIREWALL_MODES, TOPOLOGIES, Optio
 from adlab.service.plans import plan_run
 from adlab.service.requests import DeploymentRequest
 from adlab.service.run_logs import RunLog, list_run_logs, read_run_log
-from adlab.service.runs import RunStatus, StudentAccess, find_run_status
+from adlab.service.runs import (
+    Outcome,
+    PastRun,
+    RunStatus,
+    StudentAccess,
+    find_run_status,
+    list_past_runs,
+)
 from adlab.service.switches import next_run
 from adlab.service.uninstall import apply_uninstallation, plan_uninstallation
 from adlab.service.upgrade import apply_upgrade, plan_upgrade
@@ -104,11 +112,14 @@ __all__ = [
     "ManifestResult",
     "OperatorSecret",
     "Option",
+    "Outcome",
+    "PastRun",
     "Proposal",
     "ProtectedMachine",
     "RunLog",
     "RunStatus",
     "Step",
+    "StepRun",
     "StudentAccess",
     "StudentAccount",
     "SuggestedMachine",
@@ -138,6 +149,7 @@ __all__ = [
     "list_families",
     "list_images",
     "list_missing_secrets",
+    "list_past_runs",
     "list_run_logs",
     "next_run",
     "open_gateway",

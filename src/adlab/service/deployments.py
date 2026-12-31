@@ -41,7 +41,6 @@ from adlab.service.gates import (
 from adlab.service.identities import create_identities
 from adlab.service.journal import require_settled_platform
 from adlab.service.requests import (
-    BOOTSTRAP_PHASE,
     apply_choices,
     load_request,
     repeat_request,
@@ -53,16 +52,24 @@ from adlab.service.run_secrets import (
     write_credentials,
 )
 from adlab.service.scenarios import load_installation, load_scenario
-from adlab.service.steps import Steps
+from adlab.service.steps import (
+    BOOTSTRAP_PHASE,
+    CONTAINMENT_STEP,
+    GATES_STEP,
+    PROVISIONING_STEP,
+    QUARANTINE_STEP,
+    Steps,
+)
+from adlab.service.vault import RunVault
 from adlab.settings import installation_path, runs_dir
 from adlab.validation.gates import Gate, find_blockers
 
 if TYPE_CHECKING:
-    from collections.abc import Iterator
+    from collections.abc import Iterable, Iterator, Mapping
     from pathlib import Path
 
     from adlab.engine.compiler import CompiledRun
-    from adlab.engine.ports import Log
+    from adlab.engine.ports import Log, Pin
     from adlab.engine.runs import RunRecord, RunWriter
     from adlab.models import Mode, ScenarioManifest
     from adlab.service.backends import Backend
@@ -70,10 +77,6 @@ if TYPE_CHECKING:
     from adlab.service.steps import StepListener
     from adlab.validation.gates import GateResult
 
-CONTAINMENT_STEP = "containment"
-PROVISIONING_STEP = "provisioning"
-GATES_STEP = "gates"
-QUARANTINE_STEP = "quarantine"
 ADMIN_PASSWORDS_FILE = "admin-passwords.yml"
 
 # A Windows clone answers about two minutes after it starts, Windows 11 after one more restart.
@@ -123,14 +126,19 @@ def deploy_run(
     manifest, family, installation = load_request(request)
     backend = backend or build_backend()
     registry = RunRegistry(runs_dir())
+    vault = RunVault(backend.sealer)
     with registry.writing() as writer:
         require_settled_platform()
+        vault.require_key()
         run_id = registry.next_run_id(installation.installation_id)
         run = compile_run(run_id, manifest, family, installation, manifest.topology.placement)
         room = Room(installation, backend.survey, registry.find_active())
         record = writer.create(run_id, manifest, request.variant, room.reserve(run))
-        deployment = _Deployment(run, writer, registry.root / run_id, backend, on_step)
-        return _describe(deployment.execute(record, manifest, family.phases), registry.root)
+        run_dir = registry.root / run_id
+        deployment = _Deployment(run, writer, run_dir, backend, on_step)
+        with vault.opened(run_dir):
+            record = deployment.execute(record, manifest, family.phases)
+        return _describe(record, registry.root)
 
 
 def resume_run(
@@ -162,14 +170,17 @@ def resume_run(
         require_playbooks(family)
         installation = load_installation(installation_path())
         run = compile_run(run_id, manifest, family, installation, record.placement)
-        _require_same_definition(run, registry.root / run_id)
         backend = backend or build_backend()
-        Room(installation, backend.survey, record).reserve(run)
-        if record.state in {RunState.PROVISIONING, RunState.CONFIGURING}:
-            # Its process died without a word: say so before starting over.
-            record = writer.transition(run_id, RunState.FAILED, "interrupted")
-        deployment = _Deployment(run, writer, registry.root / run_id, backend, on_step)
-        return _describe(deployment.execute(record, manifest, family.phases), registry.root)
+        run_dir = registry.root / run_id
+        with RunVault(backend.sealer).opened(run_dir):
+            _require_same_definition(run, run_dir)
+            Room(installation, backend.survey, record).reserve(run)
+            if record.state in {RunState.PROVISIONING, RunState.CONFIGURING}:
+                # Its process died without a word: say so before starting over.
+                record = writer.transition(run_id, RunState.FAILED, "interrupted")
+            deployment = _Deployment(run, writer, run_dir, backend, on_step)
+            record = deployment.execute(record, manifest, family.phases)
+        return _describe(record, registry.root)
 
 
 def reset_run(
@@ -219,7 +230,7 @@ class _Deployment:
         self._writer = writer
         self._run_dir = run_dir
         self._backend = backend
-        self._steps = Steps(run_dir, backend.secrets, on_step)
+        self._steps = Steps(run_dir, writer, backend.secrets, on_step)
         self._gates = GateKeeper(run, run_dir, backend, self._steps.mask)
 
     def execute(
@@ -250,6 +261,7 @@ class _Deployment:
     ) -> RunRecord:
         self._writer.transition(self._run.run_id, RunState.PROVISIONING)
         with self._steps.step(CONTAINMENT_STEP) as log:
+            self._record_build(self._backend.versions(), self._backend.configurator.list_pins())
             self._backend.gateway.open_admin_path()
             _require_pass(self._gates.judge_boundary(log), record.mode)
         self._provision(done)
@@ -291,6 +303,12 @@ class _Deployment:
                 provisioner.apply(self._run_dir, log)
             finally:
                 self._record_resources()
+            self._record_build({}, provisioner.list_pins(self._run_dir))
+
+    def _record_build(self, versions: Mapping[str, str], pins: Iterable[Pin]) -> None:
+        images = {vm.template.value: vm.template_vm_id for vm in self._run.vms}
+        tools = {**versions, **{pin.name: pin.installed or "not installed" for pin in pins}}
+        self._writer.record_build(self._run.run_id, images, tools)
 
     def _record_resources(self) -> None:
         vms = self._backend.provisioner.list_vms(self._run_dir)

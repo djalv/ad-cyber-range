@@ -35,9 +35,11 @@ if TYPE_CHECKING:
         InstallationResult,
         ListedImage,
         ManifestResult,
+        PastRun,
         RunLog,
         RunStatus,
         Step,
+        StepRun,
     )
 
 STATUS_STYLE = {
@@ -337,10 +339,63 @@ def print_status(run: RunStatus) -> None:
     for entry in run.history:
         table.add_row(entry.state.value, f"{entry.at.astimezone(UTC):%Y-%m-%d %H:%M:%S}")
     console.print(table)
+    if run.steps:
+        _print_steps(run.steps)
     if run.gates:
         _print_gates(run.gates)
     else:
         console.print("Gates: no result recorded")
+    for name, facts in (("Images", run.images), ("Tools", run.tools)):
+        if facts:
+            console.print(f"{name}: {', '.join(f'{key} {value}' for key, value in facts.items())}")
+    if run.used_resources:
+        console.print(f"Resources it owned: {', '.join(run.used_resources)}")
+
+
+def _print_steps(steps: Sequence[StepRun]) -> None:
+    table = Table(title="Steps")
+    for column in ("Step", "Started at (UTC)", "Took", "Stopped by"):
+        table.add_column(column)
+    for step in steps:
+        took = "-"
+        if step.ended_at is not None:
+            seconds = int((step.ended_at - step.started_at).total_seconds())
+            took = f"{seconds // 60} min {seconds % 60:02} s"
+        started_at = f"{step.started_at.astimezone(UTC):%Y-%m-%d %H:%M:%S}"
+        table.add_row(step.name, started_at, took, escape(step.failure))
+    console.print(table)
+
+
+def print_runs(runs: Sequence[PastRun]) -> None:
+    """Print every run there was.
+
+    Args:
+        runs: The runs, the newest first.
+    """
+    if not runs:
+        console.print("no runs yet")
+        return
+    table = Table()
+    for column in ("Run", "Family", "Variant", "Mode", "Started (UTC)", "Ready in", "Lasted"):
+        table.add_column(column)
+    table.add_column("Outcome")
+    for run in runs:
+        ready_in = "-" if run.minutes_to_ready is None else _describe_minutes(run.minutes_to_ready)
+        table.add_row(
+            run.run_id,
+            run.scenario or "[dim]hidden[/]",
+            run.variant or "[dim]hidden[/]",
+            run.mode.value,
+            f"{run.started_at.astimezone(UTC):%Y-%m-%d %H:%M}",
+            ready_in,
+            _describe_minutes(run.minutes),
+            f"{run.outcome.value}, {run.state.value}" if run.is_open else run.outcome.value,
+        )
+    console.print(table)
+
+
+def _describe_minutes(minutes: int) -> str:
+    return "{} h {:02} min".format(*divmod(minutes, MINUTES_PER_HOUR))
 
 
 def _describe_access(run: RunStatus) -> str:
@@ -350,8 +405,7 @@ def _describe_access(run: RunStatus) -> str:
     if access.opened_at is None or access.minutes_left is None:
         return "open"
     since = f"open since {access.opened_at.astimezone(UTC):%H:%M} UTC"
-    hours, minutes = divmod(abs(access.minutes_left), MINUTES_PER_HOUR)
-    time = f"{hours} h {minutes:02} min"
+    time = _describe_minutes(abs(access.minutes_left))
     if access.minutes_left >= 0:
         return f"{since}, {time} left"
     return (

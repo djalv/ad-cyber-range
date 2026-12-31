@@ -10,13 +10,13 @@ from adlab.errors import CompileError
 from adlab.models import HARDENED_VARIANT
 from adlab.service.gates import name_gate_playbook
 from adlab.service.scenarios import load_installation, load_scenario
+from adlab.service.steps import BOOTSTRAP_PHASE
 from adlab.settings import ANSIBLE_DIR, installation_path
 
 if TYPE_CHECKING:
     from adlab.engine.runs import RunRecord
     from adlab.models import FamilyDefinition, Installation, Mode, Placement, ScenarioManifest
 
-BOOTSTRAP_PHASE = "bootstrap"  # before a family's own phases, in every run
 RANDOM_SEEDS = 1_000_000_000
 
 

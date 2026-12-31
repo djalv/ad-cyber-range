@@ -34,6 +34,7 @@ from adlab.cli.output import (
     print_json,
     print_logs,
     print_plan,
+    print_runs,
     print_status,
     print_validation,
 )
@@ -432,6 +433,19 @@ def status(
         console.print("no active run")
     else:
         print_status(run)
+
+
+@app.command("runs")
+def list_runs(as_json: bool = JSON_OPTION) -> None:
+    """List every run there was: how long it took, how long it lasted and how it ended."""
+    try:
+        runs = service.list_past_runs()
+    except AdlabError as exc:
+        _abort(exc)
+    if as_json:
+        print_json({"runs": runs})
+    else:
+        print_runs(runs)
 
 
 @app.command()

@@ -12,7 +12,7 @@ TIMEOUT_SECONDS = 30
 
 
 class AgeSecretStore:
-    """Lists the names in the store and adds to it; it has no use for the values."""
+    """Adds to the store and seals files with its key; it has no use for the values."""
 
     def list_names(self) -> frozenset[str]:
         """List what the store holds.
@@ -52,14 +52,45 @@ class AgeSecretStore:
             msg = f"the backup {name} does not decrypt to what was sent"
             raise ProviderError(msg)
 
+    def seal(self, content: bytes) -> bytes:
+        """Encrypt something with the controller's key.
+
+        Args:
+            content: What to encrypt; it goes through a pipe.
+
+        Returns:
+            The ciphertext, for a file.
+
+        Raises:
+            ProviderError: If there is no key.
+        """
+        return _pipe("seal", content=content)
+
+    def unseal(self, sealed: bytes) -> bytes:
+        """Decrypt what :meth:`seal` made.
+
+        Args:
+            sealed: The ciphertext.
+
+        Returns:
+            The content.
+
+        Raises:
+            ProviderError: If it was altered, or was made for another key.
+        """
+        return _pipe("unseal", content=sealed)
+
 
 def _run(*arguments: str, text: str = "") -> str:
+    return _pipe(*arguments, content=text.encode()).decode()
+
+
+def _pipe(*arguments: str, content: bytes) -> bytes:
     try:
         result = subprocess.run(  # noqa: S603  # fixed arguments, no shell
             [COMMAND, *arguments],
-            input=text,
+            input=content,
             capture_output=True,
-            text=True,
             check=False,
             timeout=TIMEOUT_SECONDS,
         )
@@ -67,6 +98,6 @@ def _run(*arguments: str, text: str = "") -> str:
         msg = f"cannot run {COMMAND} {arguments[0]}: {type(exc).__name__}"
         raise ProviderError(msg) from None  # the exception may quote what was sent
     if result.returncode:
-        msg = f"{COMMAND} {arguments[0]} failed: {result.stderr.strip()}"
+        msg = f"{COMMAND} {arguments[0]} failed: {result.stderr.decode(errors='replace').strip()}"
         raise ProviderError(msg)
     return result.stdout

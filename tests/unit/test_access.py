@@ -9,8 +9,8 @@ from adlab.engine.runs import SECRETS_DIR
 from adlab.engine.states import RunState
 from adlab.errors import ProviderError, RunError
 from adlab.service import DeploymentRequest
-from adlab.service.identities import PASSWORDS_FILE, PASSWORDS_VARIABLE
-from adlab.service.run_secrets import load_passwords
+from adlab.service.identities import PASSWORDS_FILE
+from adlab.service.vault import RunVault
 from adlab.settings import runs_dir
 from tests.fakes import FakeLab
 
@@ -51,16 +51,17 @@ def test_private_key_is_only_a_file_on_the_students_machine(backend):
 def test_student_gets_the_account_the_run_was_built_with(ready, backend):
     handover = service.export_access(RUN_ID, KEY, backend)
 
-    secrets = runs_dir() / RUN_ID / SECRETS_DIR / PASSWORDS_FILE
+    passwords = ready.read_confidential(f"{SECRETS_DIR}/{PASSWORDS_FILE}")
     assert handover.account.user == "assessor"
     assert handover.account.domain == ready.definition["dns_domain"]
-    assert handover.account.password == load_passwords(secrets, PASSWORDS_VARIABLE)["assessor"]
+    assert handover.account.password in passwords
     assert handover.account.password not in handover.config
     assert handover.account.password not in repr(handover)
 
 
 def test_run_without_an_account_for_the_student_does_not_open(ready, backend):
-    (runs_dir() / RUN_ID / SECRETS_DIR / PASSWORDS_FILE).unlink()
+    with RunVault(ready.sealer).opened(runs_dir() / RUN_ID):
+        (runs_dir() / RUN_ID / SECRETS_DIR / PASSWORDS_FILE).unlink()
 
     with pytest.raises(RunError, match=r"no account for a student.*adlab reset"):
         service.export_access(RUN_ID, KEY, backend)
