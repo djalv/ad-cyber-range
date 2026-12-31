@@ -18,6 +18,25 @@ in [the support matrix](../support-matrix.md#tested-versions).
 Upgrade with `apt update && apt full-upgrade`, then reboot when `/run/reboot-required` exists and
 check `uname -r` against `proxmox-boot-tool kernel list`.
 
+## Turning the host off
+
+Ask it to stop, and cut the power only when it has:
+
+```bash
+adlab status              # on the controller: no operation under way
+ssh adlab-pve poweroff    # or press the power button once, without holding it
+```
+
+Proxmox then stops its guests, the gateway last because it starts first, and may wait up to three minutes for each. The
+host is off when its light goes out. After the next start, this says whether the last stop was a clean one:
+
+```bash
+journalctl -b -1 -n 1     # "Journal stopped", or whatever the host was doing when the power went away
+```
+
+A cut can lose what the last seconds wrote: Terraform's state in the middle of a deployment, the gateway's
+configuration, or the thin pool that holds every disk. If the power goes out by itself, the host needs a UPS.
+
 ## Changing access remotely without locking yourself out
 
 Every change that can cut off SSH or the web UI is applied with a **rollback timer armed first**,
