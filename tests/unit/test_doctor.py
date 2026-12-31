@@ -12,11 +12,13 @@ from adlab.errors import ProviderError
 from adlab.preflight import Verdict
 from adlab.preflight.platform import BRIDGE_RIGHTS, POOL_RIGHTS, STORAGE_RIGHTS, TESTED_TOOLS
 from adlab.service.environment import Platform
+from adlab.service.journal import PLATFORM, Phase, make_entry
 from adlab.settings import images_dir
 from tests.templates import TEMPLATES
 
 PLATFORM_CHECKS = [
     "installation",
+    "platform changes",
     "proxmox api",
     "proxmox rights",
     "memory of pve01",
@@ -99,6 +101,17 @@ def test_healthy_platform_is_ready(platform):
     assert [check.name for check in checks][-len(PLATFORM_CHECKS) :] == PLATFORM_CHECKS
     assert {check.verdict for check in checks} == {Verdict.PASS}
     assert service.environment_ready(checks)
+
+
+@pytest.mark.usefixtures("lab")
+def test_change_that_stopped_makes_the_platform_unfit(platform):
+    entry = make_entry("x", Phase.IMAGES, command="install")
+    PLATFORM.record(entry)
+
+    found = check(platform)["platform changes"]
+
+    assert found.verdict is Verdict.FAIL
+    assert "adlab install stopped in images: run `adlab install` again" in found.detail
 
 
 def test_machine_without_an_installation_is_not_ready(monkeypatch, tmp_path, platform, fake):

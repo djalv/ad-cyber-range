@@ -28,6 +28,7 @@ errors go to the standard error, so the two never mix.
 | `adlab install --plan` | `plan_id`, `installation_id`, `endpoint`, `changes[]`: `action`, `wanted`, `found`; `blockers[]`, `notes[]`, `checks[]` |
 | `adlab images list` | a list: `record` (`release`, `node`, `vm_id`, `storage`, `built_at`, `evaluation_end`, `sources[]`, `fingerprint`, …), `is_declared`, `families[]` |
 | `adlab gateway --plan` | the same keys, for the gateway; `checks[]` is empty |
+| `adlab upgrade --plan`, `adlab uninstall --plan` | the same keys as `adlab install --plan`; for `uninstall`, `checks[]` is empty |
 | `adlab validate` | `valid`, `files[]`: `path`, `errors[]` |
 | `adlab plan` | `run_id`, `scenario`, `revision`, `domain`, `minutes`, `memory[]` for each node, `room`: `fits` (`null` when nobody can tell) and `note`, `vms[]` |
 | `adlab status` | `null` with no active run; otherwise `run_id`, `mode`, `scenario`, `state`, `access`, `failure`, `resumable`, `history[]`, `gates[]` |
@@ -121,8 +122,8 @@ information is never taken as a yes. `WARN` deserves a look and blocks nothing.
 
 `adlab install` makes what the platform needs on Proxmox: the pool, the roles, the two automation users with
 their tokens and permissions, and the storage of the image builds
-([what and why](./proxmox-automation-account.md)). Then it makes the [images](#build-the-images). Write the installation file first (`adlab init`), and run it
-on the controller:
+([what and why](./proxmox-automation-account.md)). Then it makes the [images](#build-the-images). Write the
+installation file first (`adlab init`), and run it on the controller:
 
 ```bash
 adlab install --plan               # shows the plan and its id, changes nothing
@@ -144,8 +145,7 @@ process could read.
 | `note:` | something it found and will not touch |
 | `blocked:` | why nothing can be applied yet |
 
-An installation that stopped half-way goes on with the same command. A finished one answers `nothing to
-change`. It exits with `1` if something is blocked or still has to be done by hand.
+A finished installation answers `nothing to change`. It exits with `1` if something is blocked or still has to be done by hand.
 
 ## Build the images
 
@@ -196,6 +196,51 @@ adlab gateway --restore   # undoes a change that stopped half-way
 A change that stopped answers with `2` and leaves the lab closed: until it is finished or undone,
 `adlab deploy` and `adlab vpn export` refuse. The [gateway's guide](../../networking/opnsense/README.md) has the
 rest.
+
+## Upgrade the platform
+
+After you update the code on the controller, bring the installation to the same version:
+
+```bash
+git pull && pip install -e ".[runner,tui]"
+adlab upgrade --plan    # which files are older, and what adlab install would do
+adlab upgrade           # shows it, asks, and applies it
+```
+
+It takes the options of `adlab install`, and one approval covers everything in the plan. First it keeps an
+encrypted copy of the installation file, the run records and the image catalog in the secret store
+([backups](./backups.md)). It refuses while a run exists, so destroy the run first. It does not touch the gateway:
+run `adlab gateway --plan` afterwards.
+
+## Remove the platform from a host
+
+`adlab uninstall` removes what this installation made on Proxmox: its templates, tokens, users and pool. Another
+build of the templates takes hours, and there is no way back.
+
+```bash
+adlab uninstall --plan   # what would go, and why everything else stays
+adlab uninstall          # shows it, and asks you to type the installation's name
+```
+
+- It only removes what carries the installation's mark, and templates that the image catalog recorded and nobody
+  altered since. The roles, the storage `adlab-build` and the bridge cannot carry a mark, so they stay. Remove them by
+  hand if nobody needs them.
+- The pool stays while something that is not the installation's is in it.
+- The gateway keeps its policy, with both ways into the lab closed. Remove its VM by hand.
+- The files on the controller stay: the installation file, the records, the image catalog and the secret store.
+- To install again later, declare the next revision of each image: a release's name is never used twice.
+
+## When a change of the platform stops
+
+`adlab install`, `upgrade` and `uninstall` write down each phase. If one fails or is interrupted, `adlab doctor`
+reports it, and `deploy`, `reset`, `next` and `vpn export` refuse until it is settled:
+
+```text
+error: adlab install stopped in images: run `adlab install` again, which goes on from what is there
+```
+
+Run the same command again. It looks at the host and plans only the rest. If an image cannot be built for now,
+declare the template you had before in the installation file, and `adlab install` ends without the build.
 
 ## When a run does not fit
 

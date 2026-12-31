@@ -3,7 +3,7 @@
 # Installed on the controller as /usr/local/bin/adlab-secrets, which `adlab install` runs too.
 #   adlab-secrets set NAME     read the value from stdin, never from the command line
 #   adlab-secrets list         names only
-#   adlab-secrets backup NAME  encrypt stdin as backups/NAME.xml.age; print the SHA-256 it decrypts to
+#   adlab-secrets backup NAME  encrypt stdin as backups/NAME.age; print the SHA-256 it decrypts to
 #   adlab-secrets env          print `export NAME='value'` lines: eval "$(adlab-secrets env)"
 set -euo pipefail
 dir=/root/.config/adlab
@@ -24,7 +24,7 @@ case "${1:-}" in
   backup)
     name=${2:?usage: adlab-secrets backup NAME}
     [[ $name =~ ^[A-Za-z0-9][A-Za-z0-9._-]*$ ]] || { echo "invalid name: $name" >&2; exit 2; }
-    copy=$dir/backups/$name.xml.age
+    copy=$dir/backups/$name.age
     [[ ! -e $copy ]] || { echo "$copy exists already" >&2; exit 1; }
     umask 077 && mkdir -p "$dir/backups"
     age -r "$recipient" -o "$copy"

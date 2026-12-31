@@ -81,6 +81,7 @@ def make_record(vm_id, **changes):
         "vm_id": vm_id,
         "storage": "local-lvm",
         "built_at": datetime.fromisoformat(BUILT[vm_id]).astimezone(UTC),
+        "base_built_at": BUILT.get(vm_id - vm_id % 10),
         "fingerprint": compute_fingerprint(settings),
         "sources": (Source(name="media.iso", digest=f"sha256:{'a' * 64}"),),
         **changes,

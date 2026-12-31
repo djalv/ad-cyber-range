@@ -13,6 +13,7 @@ if TYPE_CHECKING:
     from adlab.preflight.platform import Finding
 
 ACCOUNT_GUIDE = "see docs/guides/proxmox-automation-account.md"
+CHANGES_GUIDE = "see docs/guides/command-line.md, When a change of the platform stops"
 GATEWAY_GUIDE = "see networking/opnsense/README.md"
 IMAGES_GUIDE = "run adlab install, which builds, checks and records them"
 TOOLS_GUIDE = "see docs/support-matrix.md"

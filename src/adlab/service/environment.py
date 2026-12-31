@@ -28,6 +28,7 @@ from adlab.providers.proxmox import build_api
 from adlab.providers.proxmox_survey import ProxmoxSurvey
 from adlab.service.checks import (
     ACCOUNT_GUIDE,
+    CHANGES_GUIDE,
     GATEWAY_GUIDE,
     IMAGES_GUIDE,
     TOOLS_GUIDE,
@@ -35,6 +36,7 @@ from adlab.service.checks import (
     ask,
 )
 from adlab.service.image_catalog import check_images
+from adlab.service.journal import require_settled_platform
 from adlab.service.scenarios import load_installation
 from adlab.settings import CATALOG_PATH, installation_path
 
@@ -94,6 +96,7 @@ def check_environment(
     platform = platform or build_platform()
     return [
         *checks,
+        _check_changes(),
         *_check_provider(installation, platform),
         *_check_network(platform),
     ]
@@ -125,6 +128,14 @@ def _check_catalog(catalog_path: Path) -> Check:
     except CatalogError as exc:
         return Check("catalog", Verdict.FAIL, str(exc), fix="see git status scenarios/")
     return Check("catalog", Verdict.PASS, f"{len(families)} families")
+
+
+def _check_changes() -> Check:
+    try:
+        require_settled_platform()
+    except ProviderError as exc:
+        return Check("platform changes", Verdict.FAIL, str(exc), fix=CHANGES_GUIDE)
+    return Check("platform changes", Verdict.PASS, "none is unfinished")
 
 
 def _check_provider(installation: Installation, platform: Platform) -> list[Check]:

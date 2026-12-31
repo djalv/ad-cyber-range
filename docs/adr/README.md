@@ -54,3 +54,4 @@ The format is inspired by [MADR](https://adr.github.io/madr/). To add a decision
 | [0040](./0040-a-third-node.md) | A third node, and three votes for pve01 | Proposed |
 | [0041](./0041-an-image-catalog-for-each-installation.md) | An image catalog for each installation | Accepted |
 | [0042](./0042-the-wizard-ends-with-an-approved-plan.md) | The wizard ends with an approved plan, and the command line carries it out | Accepted |
+| [0043](./0043-changes-of-the-platform-are-written-down.md) | Changes of the platform are written down, and uninstalling removes only what is marked | Accepted |

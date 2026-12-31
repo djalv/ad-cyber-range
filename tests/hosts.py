@@ -25,6 +25,10 @@ class FakeHost:
         self.state = {**host, **state}
         self.changes = []  # what was asked for, except the sign-in
         self.fails_at = None  # the path of the change that is refused
+        self.dies_at = None  # the change during which the installer is killed, counted from 1
+        self.dies_late = False  # whether the host had made that change already
+        self.guests = []  # what is in the pool, as Proxmox lists it
+        self.issued = {}  # the last secret of each token
         self.needs_second_factor = False
         self.secrets = 0
 
@@ -35,13 +39,38 @@ class FakeHost:
         if not signed_in and headers.get("Authorization") != "PVEAPIToken=root@pam!tmp=a-secret":
             return 401, None
         if method == "GET":
-            return (200, self.state[path]) if path in self.state else (404, None)
+            return self.show(path)
         if "Cookie" in headers and headers.get("CSRFPreventionToken") != "a-csrf-token":
             return 401, None
         if path == self.fails_at:
             return 500, None
         self.changes.append((method, path, form))
-        return 200, self.change(method, path, form)
+        is_last = len(self.changes) == self.dies_at
+        if is_last and not self.dies_late:
+            raise KeyboardInterrupt
+        answer = self.remove(path) if method == "DELETE" else self.change(method, path, form)
+        if is_last:
+            raise KeyboardInterrupt
+        return 200, answer
+
+    def remove(self, path):
+        """Delete a pool, a user or a token, with the permissions that go with them."""
+        if path == "/pools?poolid=adlab":
+            assert not self.guests  # Proxmox refuses
+            self.state["/pools"] = [p for p in self.state["/pools"] if p["poolid"] != "adlab"]
+            return
+        listing, _, name = path.rpartition("/")
+        key = "tokenid" if listing.endswith("/token") else "userid"
+        assert name in [item[key] for item in self.state[listing]]
+        self.state[listing] = [item for item in self.state[listing] if item[key] != name]
+        account = f"{listing.split('/')[3]}!{name}" if key == "tokenid" else name
+        self.state["/access/acl"] = [e for e in self.acl if e["ugid"] != account]
+
+    def show(self, path):
+        if path == "/pools?poolid=adlab":
+            pools = [pool for pool in self.state["/pools"] if pool["poolid"] == "adlab"]
+            return 200, [{**pool, "members": self.guests} for pool in pools]
+        return (200, self.state[path]) if path in self.state else (404, None)
 
     def sign_in(self, form):
         if form != {"username": "root@pam", "password": PASSWORD}:
@@ -77,6 +106,7 @@ class FakeHost:
         if old and "regenerate" not in form:
             return {}
         self.secrets += 1
+        self.issued[f"{listing.split('/')[3]}!{name}"] = f"secret-{self.secrets}"
         return {"value": f"secret-{self.secrets}"}
 
     def grant(self, form):
@@ -119,6 +149,7 @@ class FakeStore:
     def __init__(self, **secrets):
         self.secrets = secrets
         self.is_broken = False
+        self.backups = {}
 
     def list_names(self):
         return frozenset(self.secrets)
@@ -127,6 +158,12 @@ class FakeStore:
         if self.is_broken:
             raise ProviderError("the store is full")
         self.secrets[name] = value
+
+    def back_up(self, name, content):
+        assert name not in self.backups
+        if self.is_broken:
+            raise ProviderError("the store is full")
+        self.backups[name] = content
 
 
 class FakeController:

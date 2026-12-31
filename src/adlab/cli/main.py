@@ -215,42 +215,35 @@ def _apply_plan(
     return plan
 
 
+PLAN_ONLY_OPTION = typer.Option(False, "--plan", help="Show the plan and change nothing.")
+APPROVE_OPTION = typer.Option(
+    None, "--approve", metavar="PLAN_ID", help="Apply this plan, if it is still the plan."
+)
+USER_OPTION = typer.Option(
+    "root@pam", help="A Proxmox administrator, or one of its API tokens as USER@REALM!TOKEN."
+)
+LICENSES_OPTION = typer.Option(
+    False, "--accept-licenses", help="Accept the license terms the plan names, without asking."
+)
+
+
 @app.command()
 def install(
-    plan_only: bool = typer.Option(False, "--plan", help="Show the plan and change nothing."),
-    approve: str | None = typer.Option(
-        None, "--approve", metavar="PLAN_ID", help="Apply this plan, if it is still the plan."
-    ),
-    user: str = typer.Option(
-        "root@pam", help="A Proxmox administrator, or one of its API tokens as USER@REALM!TOKEN."
-    ),
-    accept_licenses: bool = typer.Option(
-        False, "--accept-licenses", help="Accept the license terms the plan names, without asking."
-    ),
+    plan_only: bool = PLAN_ONLY_OPTION,
+    approve: str | None = APPROVE_OPTION,
+    user: str = USER_OPTION,
+    accept_licenses: bool = LICENSES_OPTION,
     as_json: bool = JSON_OPTION,
 ) -> None:
     """Prepare the Proxmox host from an approved plan: accounts, pool, storage and images."""
-    if plan_only and approve:
-        errors.print("[red]error:[/] --plan changes nothing, and --approve does")
-        raise typer.Exit(code=EXIT_ERROR)
-    if as_json and not plan_only:
-        errors.print("[red]error:[/] --json needs --plan")
-        raise typer.Exit(code=EXIT_ERROR)
+    _require_plan_options(plan_only=plan_only, approve=approve, as_json=as_json)
     try:
         tools = service.open_installer(user, _ask_secret(user))
         plan = service.plan_installation(tools)
-        if as_json:
-            print_json(plan)
-        else:
-            print_installation_plan(plan)
+        _print_plan(plan, as_json=as_json)
         if not plan_only and (approve or plan.is_applicable):
-            if not approve:
-                for terms in () if accept_licenses else plan.licenses:
-                    typer.confirm(f"Do you accept {terms}?", abort=True)
-                typer.confirm("Make these changes?", abort=True)
-            plan = _apply_plan(
-                approve or plan.plan_id, tools, accepts_licenses=accept_licenses or not approve
-            )
+            accepts = _confirm_plan(plan, is_approved=bool(approve), accepts=accept_licenses)
+            plan = _apply_plan(approve or plan.plan_id, tools, accepts_licenses=accepts)
     except AdlabError as exc:
         _abort(exc)
     if plan.blockers or (plan.changes and not plan_only):
@@ -258,11 +251,85 @@ def install(
 
 
 @app.command()
+def upgrade(
+    plan_only: bool = PLAN_ONLY_OPTION,
+    approve: str | None = APPROVE_OPTION,
+    user: str = USER_OPTION,
+    accept_licenses: bool = LICENSES_OPTION,
+    as_json: bool = JSON_OPTION,
+) -> None:
+    """Bring the installation to this version of the code, after an encrypted backup."""
+    _require_plan_options(plan_only=plan_only, approve=approve, as_json=as_json)
+    try:
+        tools = service.open_installer(user, _ask_secret(user))
+        plan = service.plan_upgrade(tools)
+        _print_plan(plan, as_json=as_json)
+        if not plan_only and (approve or plan.is_applicable):
+            accepts = _confirm_plan(plan, is_approved=bool(approve), accepts=accept_licenses)
+            plan = service.apply_upgrade(
+                approve or plan.plan_id, tools, accepts_licenses=accepts, on_step=_print_step
+            )
+            console.print("\n[green]upgraded[/]; what is left:")
+            print_installation_plan(plan)
+    except AdlabError as exc:
+        _abort(exc)
+    if plan.blockers or (plan.changes and not plan_only):
+        raise typer.Exit(code=EXIT_FAILED)
+
+
+@app.command()
+def uninstall(
+    plan_only: bool = PLAN_ONLY_OPTION, user: str = USER_OPTION, as_json: bool = JSON_OPTION
+) -> None:
+    """Remove from the Proxmox host what carries the installation's mark, images included."""
+    _require_plan_options(plan_only=plan_only, approve=None, as_json=as_json)
+    try:
+        tools = service.open_installer(user, _ask_secret(user))
+        plan = service.plan_uninstallation(tools)
+        _print_plan(plan, as_json=as_json)
+        if not plan_only and plan.is_applicable:
+            question = f"This cannot be undone. Type {plan.installation_id} to remove it"
+            if typer.prompt(question, err=True) != plan.installation_id:
+                console.print("that is another name: nothing was changed")
+                raise typer.Exit(code=EXIT_FAILED)
+            service.apply_uninstallation(plan.plan_id, tools)
+            console.print("\n[green]uninstalled[/]; the notes above say what stays")
+    except AdlabError as exc:
+        _abort(exc)
+    if plan.blockers:
+        raise typer.Exit(code=EXIT_FAILED)
+
+
+def _require_plan_options(*, plan_only: bool, approve: str | None, as_json: bool) -> None:
+    if plan_only and approve:
+        errors.print("[red]error:[/] --plan changes nothing, and --approve does")
+        raise typer.Exit(code=EXIT_ERROR)
+    if as_json and not plan_only:
+        errors.print("[red]error:[/] --json needs --plan")
+        raise typer.Exit(code=EXIT_ERROR)
+
+
+def _print_plan(plan: service.InstallationPlan, *, as_json: bool) -> None:
+    if as_json:
+        print_json(plan)
+    else:
+        print_installation_plan(plan)
+
+
+def _confirm_plan(plan: service.InstallationPlan, *, is_approved: bool, accepts: bool) -> bool:
+    """Ask for what the options did not say; return whether the license terms are accepted."""
+    if is_approved:
+        return accepts
+    for terms in () if accepts else plan.licenses:
+        typer.confirm(f"Do you accept {terms}?", abort=True)
+    typer.confirm("Make these changes?", abort=True)
+    return True
+
+
+@app.command()
 def gateway(
-    plan_only: bool = typer.Option(False, "--plan", help="Show the plan and change nothing."),
-    approve: str | None = typer.Option(
-        None, "--approve", metavar="PLAN_ID", help="Apply this plan, if it is still the plan."
-    ),
+    plan_only: bool = PLAN_ONLY_OPTION,
+    approve: str | None = APPROVE_OPTION,
     controller_key: str = typer.Option(
         "", help="The controller's WireGuard public key: for a new gateway, or to replace it."
     ),
@@ -285,10 +352,7 @@ def gateway(
             console.print("[green]restored[/]; both ways into the lab are closed")
             return
         plan = service.plan_gateway(tools, controller_key)
-        if as_json:
-            print_json(plan)
-        else:
-            print_installation_plan(plan)
+        _print_plan(plan, as_json=as_json)
         if not plan_only and (approve or plan.is_applicable):
             if not approve:
                 typer.confirm("Make these changes, with the lab closed meanwhile?", abort=True)

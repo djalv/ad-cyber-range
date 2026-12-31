@@ -60,6 +60,8 @@ from adlab.service.requests import DeploymentRequest
 from adlab.service.run_logs import RunLog, list_run_logs, read_run_log
 from adlab.service.runs import RunStatus, StudentAccess, find_run_status
 from adlab.service.switches import next_run
+from adlab.service.uninstall import apply_uninstallation, plan_uninstallation
+from adlab.service.upgrade import apply_upgrade, plan_upgrade
 from adlab.service.wizard import (
     Proposal,
     Step,
@@ -113,6 +115,8 @@ __all__ = [
     "Suggestion",
     "apply_gateway",
     "apply_installation",
+    "apply_uninstallation",
+    "apply_upgrade",
     "check_environment",
     "check_fit",
     "check_room",
@@ -141,6 +145,8 @@ __all__ = [
     "plan_gateway",
     "plan_installation",
     "plan_run",
+    "plan_uninstallation",
+    "plan_upgrade",
     "propose_installation",
     "read_run_log",
     "remove_image",

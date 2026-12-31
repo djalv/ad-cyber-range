@@ -407,7 +407,7 @@ def test_token_that_never_expires_is_left_as_it_is(adopted, tools, store):
 def test_secret_the_store_refuses_is_asked_for_again(clean, tools, store):
     installer = tools(clean)
     store.is_broken = True
-    with pytest.raises(ProviderError, match="the store is full"):
+    with pytest.raises(InstallationError, match="the store is full"):
         install(installer)
     store.is_broken = False
 
@@ -418,7 +418,7 @@ def test_secret_the_store_refuses_is_asked_for_again(clean, tools, store):
 def test_interrupted_installation_goes_on_where_it_stopped(clean, tools):
     installer = tools(clean)
     clean.fails_at = "/access/acl"
-    with pytest.raises(ProviderError, match="500"):
+    with pytest.raises(InstallationError, match="500"):
         install(installer)
     clean.fails_at = None
     done = len(clean.changes)
@@ -430,7 +430,7 @@ def test_interrupted_installation_goes_on_where_it_stopped(clean, tools):
 def test_change_that_did_not_stick_is_an_error(clean, tools, monkeypatch):
     monkeypatch.setattr(clean, "grant", lambda _form: None)
 
-    with pytest.raises(ProviderError, match="still missing: AdlabTerraform on /pool/adlab"):
+    with pytest.raises(InstallationError, match="still missing: AdlabTerraform on /pool/adlab"):
         install(tools(clean))
 
 
