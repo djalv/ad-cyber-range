@@ -25,6 +25,11 @@ jobs:
           python -m pip install --upgrade pip build
           python -m build
 
+      # Whoever downloads a release can check it: sha256sum -c SHA256SUMS
+      - name: Checksums
+        working-directory: dist
+        run: sha256sum -- * > SHA256SUMS
+
       - name: Draft GitHub release
         uses: softprops/action-gh-release@v3
         with:

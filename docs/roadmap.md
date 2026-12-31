@@ -8,7 +8,7 @@ modules that are already tested.
 | Milestone | Delivery and exit condition | Status |
 |---|---|---|
 | **M0 — Foundation** | Schemas, `adlab init/doctor/plan`, pilot lab, version matrix | ✅ closed 2026-11-29 ([exit check](#m0-exit-check-2026-11-29)) |
-| **M1 — MVP** | Standalone Proxmox, OPNsense + WireGuard; **AD-01** and **AD-03** with approved deploy/reset/destroy and gates G2a–f | ⬜ |
+| **M1 — MVP** | Standalone Proxmox, OPNsense + WireGuard; **AD-01** and **AD-03** with approved deploy/reset/destroy and gates G2a–f | 🔄 built; [what the acceptance still needs](./acceptance/M1.md) |
 | **M2 — Services** | AD-06, AD-09, AD-14; reusable identity, file and application roles | ⬜ |
 | **M3 — Advanced identity** | AD-17, AD-24: PKI/AD CS and multiple domains; inter-site tests | ⬜ |
 | **M3-C — CRTE track** | AD-33 to AD-42 and new variants of AD-07, AD-08, AD-13 and AD-17; the controlled egress with gate G2g; every learning objective practised ([crte-track.md](./crte-track.md)) | ⬜ |
