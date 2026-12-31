@@ -19,7 +19,7 @@ from adlab.errors import RunError
 from adlab.service.files import write_private
 
 if TYPE_CHECKING:
-    from collections.abc import Callable, Iterable, Mapping
+    from collections.abc import Callable, Iterable, Iterator, Mapping
     from pathlib import Path
 
     from adlab.engine.ports import BootstrapCredentials
@@ -27,6 +27,9 @@ if TYPE_CHECKING:
 CREDENTIALS_FILE = "credentials.yml"
 ARTIFACT_FILE = "target-artifact.yml"
 ARTIFACT_VARIABLE = "target_artifact_ids"
+ROLE_SECRETS = "*-secrets.yml"  # what a family's own role draws and leaves in the run's directory
+# In the same directory, and no password: the documents' identifiers and the hosts LAPS manages.
+WITHOUT_SECRETS = frozenset({ARTIFACT_FILE, "domain-managed.yml"})
 PASSWORD_LENGTH = 20
 SYMBOLS = "!#%*+-=?@^_"  # no quote, backslash, dollar, ampersand, brace or space
 HEADER = "# A run's secrets: random, never derived from the seed. Owner-only; copy it nowhere."
@@ -88,6 +91,31 @@ def load_or_create_artifact_ids(run_dir: Path, hosts: Iterable[str]) -> dict[str
     return _load_or_create(path, ARTIFACT_VARIABLE, hosts, _new_artifact_id)
 
 
+def list_secrets(run_dir: Path) -> tuple[str, ...]:
+    """List every password of a run, those its roles drew included, to mask or to look for them.
+
+    Args:
+        run_dir: The run's directory.
+
+    Returns:
+        The passwords.
+
+    Raises:
+        RunError: If one of the files cannot be read.
+    """
+    paths = [path for path in (run_dir / SECRETS_DIR).rglob("*") if path.is_file()]
+    paths += run_dir.glob(ROLE_SECRETS)
+    found: set[str] = set()
+    for path in paths:
+        if path.name in WITHOUT_SECRETS:
+            continue
+        if path.suffix == ".yml":
+            found |= set(_list_texts(_load(path)))
+        else:  # Ansible's password lookup: the password, and perhaps its salt
+            found.add(path.read_text(encoding="utf-8").partition(" salt=")[0].strip())
+    return tuple(sorted(found - {""}))
+
+
 def write_credentials(run_dir: Path, credentials: BootstrapCredentials) -> None:
     """Write the passwords the VMs were created with, for the bootstrap phase.
 
@@ -124,6 +152,17 @@ def _load(path: Path) -> dict[str, Any]:
         msg = f"{path}: cannot read the run's secrets"
         raise RunError(msg) from exc
     return document or {}
+
+
+def _list_texts(value: object) -> Iterator[str]:
+    if isinstance(value, str):
+        yield value
+    elif isinstance(value, dict):
+        for entry in value.values():
+            yield from _list_texts(entry)
+    elif isinstance(value, list):
+        for entry in value:
+            yield from _list_texts(entry)
 
 
 def _write(path: Path, lines: Iterable[str]) -> None:

@@ -22,10 +22,12 @@ from adlab.errors import (
     DeploymentError,
     DestructionError,
     ProviderError,
+    ReportError,
     RunError,
 )
 from adlab.models import Mode, Placement, ScenarioManifest
 from adlab.preflight import Check, Verdict
+from adlab.scoring.facts import Fact
 from adlab.service import (
     DeployedRun,
     DeploymentRequest,
@@ -36,6 +38,7 @@ from adlab.service import (
     StudentAccount,
     find_run_status,
 )
+from adlab.service.reports import FactSheet
 from adlab.validation.gates import Gate, GateResult
 from tests.helpers import flat
 
@@ -372,6 +375,73 @@ def test_finish_that_is_not_certain_fails(monkeypatch):
     assert "still open" in flat(result.output)
 
 
+@pytest.fixture
+def report(monkeypatch, tmp_path):
+    """Hand a report in to an imaginary run; the facts are the ones given."""
+
+    def _report(*facts, options=()):
+        now = datetime(2026, 12, 31, 12, tzinfo=UTC)
+        sheet = FactSheet(
+            run_id="lab-local-01-0001",
+            report_sha256="0" * 64,
+            collected_at=now,
+            opened_at=now,
+            closed_at=now,
+            minutes_allowed=150,
+            facts=facts,
+        )
+
+        def _submit(run_id, path, on_step):
+            assert (run_id, path.name) == ("lab-local-01-0001", "report.md")
+            if on_step is not None:
+                on_step(run_id, "report")
+            return sheet
+
+        monkeypatch.setattr("adlab.cli.main.service.submit_report", _submit)
+        command = ["report", "lab-local-01-0001", str(tmp_path / "report.md"), *options]
+        return runner.invoke(app, command)
+
+    return _report
+
+
+def fact(verdict, evidence):
+    return Fact(dimension="validation", id="false_positives", verdict=verdict, evidence=evidence)
+
+
+def test_report_shows_the_facts_and_that_they_are_no_score(report):
+    result = report(fact(Verdict.FAIL, "F-01 is about a [legitimate] object"))
+
+    assert result.exit_code == 0  # the comparison went well, whatever it says
+    assert "false positives" in result.output
+    assert "[legitimate]" in result.output
+    assert "not a score" in flat(result.output)
+    assert "UNKNOWN" not in result.output
+
+
+def test_report_says_what_to_do_about_what_nobody_could_tell(report):
+    result = report(fact(Verdict.UNKNOWN, "nobody said"))
+
+    assert "adlab logs lab-local-01-0001 report" in flat(result.output)
+
+
+def test_report_as_json_is_the_fact_sheet(report):
+    result = report(fact(Verdict.PASS, "none"), options=["--json"])
+
+    assert json.loads(result.stdout)["facts"][0]["verdict"] == "PASS"
+
+
+def test_refused_report_is_an_error(monkeypatch, tmp_path):
+    def _refuse(*_args, **_options):
+        raise ReportError("Q3 has no answer")
+
+    monkeypatch.setattr("adlab.cli.main.service.submit_report", _refuse)
+
+    result = runner.invoke(app, ["report", "lab-local-01-0001", str(tmp_path / "report.md")])
+
+    assert result.exit_code == EXIT_ERROR
+    assert "Q3 has no answer" in result.output
+
+
 def test_logs_of_a_hidden_family_need_an_explicit_choice(logged):
     logged("exam")
 
@@ -675,7 +745,6 @@ def test_plan_that_cannot_be_made_exits_with_error_code(args):
 @pytest.mark.parametrize(
     "args",
     [
-        ["report", "run-1"],
         ["retest", "run-1"],
         ["review", "run-1"],
         ["assistant", "setup"],

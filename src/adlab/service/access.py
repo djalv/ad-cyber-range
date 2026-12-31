@@ -2,22 +2,20 @@
 
 from __future__ import annotations
 
-import json
 import re
 from contextlib import contextmanager
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
-from ipaddress import IPv4Interface
 from typing import TYPE_CHECKING
 
-from adlab.engine.addressing import SEGMENT_VLANS
-from adlab.engine.contract import RunScope, render_contract
+from adlab.engine.contract import render_contract
 from adlab.engine.identities import ASSESSOR
-from adlab.engine.runs import SECRETS_DIR, TFVARS_FILE, RunRegistry
+from adlab.engine.runs import SECRETS_DIR, RunRegistry
 from adlab.engine.states import RunState, access_allowed
 from adlab.errors import RunError
 from adlab.networking.wireguard import render_student_config
 from adlab.service.backends import build_backend
+from adlab.service.definitions import load_definition
 from adlab.service.files import write_private
 from adlab.service.gates import HIDDEN_FAMILY_MODES
 from adlab.service.identities import PASSWORDS_FILE, PASSWORDS_VARIABLE
@@ -31,6 +29,7 @@ if TYPE_CHECKING:
     from collections.abc import Iterator
     from pathlib import Path
 
+    from adlab.engine.contract import RunScope
     from adlab.engine.runs import RunRecord, RunWriter
     from adlab.service.backends import Backend
 
@@ -156,27 +155,11 @@ def _ending_at(
 
 def _read_start(run_dir: Path) -> tuple[RunScope, StudentAccount]:
     """Read what a run was deployed as and the account it was built with."""
-    path = run_dir / TFVARS_FILE
-    try:
-        definition = json.loads(path.read_text(encoding="utf-8"))
-        addresses = {
-            name: IPv4Interface(vm["ipv4_address"]) for name, vm in definition["vms"].items()
-        }
-        vlans = {vm["vlan_id"]: addresses[name].network for name, vm in definition["vms"].items()}
-        domain = str(definition["dns_domain"])
-    except (OSError, ValueError, KeyError) as exc:
-        msg = f"cannot read the run's definition, {path}"
-        raise RunError(msg) from exc
+    definition = load_definition(run_dir)
     password = load_passwords(run_dir / SECRETS_DIR / PASSWORDS_FILE, PASSWORDS_VARIABLE).get(
         ASSESSOR
     )
     if password is None:
         msg = f"run '{run_dir.name}' has no account for a student; `adlab reset` makes one that has"
         raise RunError(msg)
-    scope = RunScope(
-        hosts={name: address.ip for name, address in addresses.items()},
-        networks={
-            segment.value: vlans[vlan] for segment, vlan in SEGMENT_VLANS.items() if vlan in vlans
-        },
-    )
-    return scope, StudentAccount(ASSESSOR, domain, password)
+    return definition.scope, StudentAccount(ASSESSOR, definition.domain, password)

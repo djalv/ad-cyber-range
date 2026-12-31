@@ -6,11 +6,12 @@ import signal
 import subprocess
 import sys
 import threading
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
 import pytest
 
-from adlab.engine.ports import Pin
+from adlab.engine.ports import DocumentRead, Pin
 from adlab.errors import HostsUnreachableError, ProviderError
 from adlab.providers.ansible import AnsibleConfigurator
 
@@ -50,8 +51,8 @@ def token(document):
 
 if (fake / "answers.json").exists():
     inventory = Path(sys.argv[sys.argv.index("-i") + 1])
-    asked = "gate-identity.json" if "playbooks/gate_identity.yml" in sys.argv else None
-    name = asked or "gate-scenario.json"
+    names = {{"gate_identity": "gate-identity.json", "activity": "activity.json"}}
+    name = names.get(Path(sys.argv[-1]).stem, "gate-scenario.json")
     (inventory.parent / name).write_text((fake / "answers.json").read_text())
 for event in json.loads((fake / "events.json").read_text()):
     event = {{"pid": os.getpid(), "uuid": str(uuid.uuid4()), **event}}
@@ -397,6 +398,43 @@ def test_unusable_scenario_answers_are_reported_without_quoting_them(
         configurator.collect_answers("gate_ad01", run_dir, {}, ListLog())
 
     assert "Hunter2" not in str(caught.value)
+
+
+def test_scenario_answers_may_name_what_only_looks_wrong(fake, configurator, run_dir):
+    document = {"services": {}, "curriculum": {}, "look_alikes": ["gmsa-web"]}
+    (fake() / "answers.json").write_text(json.dumps(document), encoding="utf-8")
+
+    answers = configurator.collect_answers("gate_ad01", run_dir, {"adlab_variant": "x"}, ListLog())
+
+    assert answers.look_alikes == ("gmsa-web",)
+
+
+OPENED = datetime(2026, 12, 31, 10, 0, 0, 250_000, tzinfo=UTC)
+READ = {"account": "POLARIS\\svc-example", "is_system": False, "source": "10.220.0.10", "count": 3}
+
+
+def test_activity_is_what_the_playbook_wrote_down(fake, configurator, run_dir):
+    app01 = {"objects": ["Contracts"], "reads": [READ], "covers_window": True}
+    dc01 = {"objects": ["SG-OPS"], "reads": None, "covers_window": None}
+    (fake() / "answers.json").write_text(json.dumps({"app01": app01, "dc01": dc01}))
+
+    hosts = configurator.collect_activity(run_dir, OPENED, OPENED + timedelta(hours=1), ListLog())
+
+    assert hosts["app01"].reads == (DocumentRead(**READ),)
+    assert hosts["dc01"].reads is None
+    assert not (run_dir / "activity.json").exists()
+
+
+def test_activity_is_asked_for_in_the_times_windows_understands(fake, configurator, run_dir):
+    directory = fake()
+    (directory / "answers.json").write_text("{}")
+
+    configurator.collect_activity(run_dir, OPENED, OPENED + timedelta(hours=1), ListLog())
+
+    arguments = json.loads((directory / "call.json").read_text())["argv"]
+    variables = json.loads(arguments[len(arguments) - arguments[::-1].index("-e")])
+    assert variables["adlab_opened_at"] == "2026-12-31T10:00:00.250Z"
+    assert variables["adlab_closed_at"] == "2026-12-31T11:00:00.250Z"
 
 
 @pytest.fixture

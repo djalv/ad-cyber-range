@@ -5,14 +5,15 @@ import ssl
 import subprocess
 import threading
 from base64 import b64encode
+from datetime import UTC, datetime, timedelta
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
-from ipaddress import IPv4Network
+from ipaddress import IPv4Address, IPv4Network
 from types import SimpleNamespace
 from urllib.parse import parse_qs, urlsplit
 
 import pytest
 
-from adlab.engine.ports import TunnelEndpoint
+from adlab.engine.ports import BlockedTraffic, TunnelEndpoint
 from adlab.errors import ProviderError
 from adlab.networking.opnsense import OpnsenseGateway
 
@@ -33,6 +34,7 @@ class FakeGateway:
         self.student_key = OLD_KEY  # the key WireGuard accepts for the student's address
         self.states = []  # the address of the peer behind each open connection
         self.stubborn = set()  # calls that say yes and do nothing
+        self.blocked = {"is_complete": True, "blocked": []}
         self.status = 200
         self.headers = {}
         self.requests = []
@@ -66,6 +68,10 @@ class FakeGateway:
 
     def student_status(self):
         return {"gateway_key": GATEWAY_KEY, "student_key": self.student_key}
+
+    def student_blocked(self, form):
+        self.asked = form
+        return self.blocked
 
     def firewall_query_states(self, form):
         rows = [{"src_addr": address} for address in self.states if address == form["searchPhrase"]]
@@ -335,6 +341,27 @@ def test_missing_settings_are_named(settings, missing):
 
     with pytest.raises(ProviderError, match=missing):
         OpnsenseGateway.from_environment()
+
+
+OPENED = datetime(2026, 12, 31, 10, tzinfo=UTC)
+
+
+def test_blocked_traffic_of_the_window_is_counted_by_the_gateway(fake, gateway):
+    row = {"address": "192.168.1.50", "protocol": "tcp", "ports": 2, "packets": 14}
+    fake.blocked = {"is_complete": True, "blocked": [row]}
+
+    log = gateway.list_blocked(OPENED, OPENED + timedelta(hours=1))
+
+    assert log.is_complete
+    assert log.blocked == (BlockedTraffic(IPv4Address("192.168.1.50"), "tcp", 2, 14),)
+    assert fake.asked == {"since": "1798711200", "until": "1798714800"}
+
+
+def test_gateway_that_cannot_read_its_log_is_an_error(fake, gateway):
+    fake.blocked = {"result": "failed"}
+
+    with pytest.raises(ProviderError, match="unexpected answer"):
+        gateway.list_blocked(OPENED, OPENED)
 
 
 @pytest.mark.parametrize(

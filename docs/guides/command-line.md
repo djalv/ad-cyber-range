@@ -287,6 +287,35 @@ In Blind and Exam modes the contract does not say what the exercise is about, an
 among the family's exercises. No command tells you which
 ([ADR-0045](../adr/0045-an-engagement-ends-by-itself.md)).
 
+## The report, and what the run says about it
+
+```bash
+cp docs/templates/report.md report.md      # the student fills it in
+adlab finish <run-id>                      # if the window has not closed yet
+adlab report <run-id> report.md            # before the run is destroyed; --json for scripts
+```
+
+The comments of the template explain each field. The command refuses a report that leaves a question without an answer,
+says "not proven" without the attempts, or holds a password, a hash, a ticket or a key. It then asks the run, and prints
+one fact per line:
+
+| Fact | PASS means |
+|---|---|
+| `identifiers` | the references the report cites are those of this run's documents |
+| `access` | the audit log shows who read those documents within the window |
+| `objects` | the machines and objects of the findings exist |
+| `false positives` | no finding is about a legitimate object that only looks wrong |
+| `complete` | always: it counts what the report holds |
+| `scope` | the firewall blocked nothing from the student outside the run's networks |
+| `services` | what the company uses still works |
+| `time` | always: the minutes used, and those the window had |
+
+- The facts are not a score. The command exits with `0` when the comparison went well, whatever it says.
+- `UNKNOWN` means that nobody could tell: a machine that is off, or a gateway without
+  [the call that counts what it blocked](../../networking/opnsense/README.md#the-engines-api-user).
+  `adlab logs <run-id> report` says why. Hand the report in again once it is solved.
+- The report and `facts.json` stay after `adlab destroy`. A new report replaces both.
+
 ## When a deployment stops
 
 1. `adlab status` names the step that stopped, says why, and gives the commands that can follow.
@@ -316,6 +345,7 @@ adlab status <run-id>     # one of them, also after it was destroyed
 | `run.json`, `events.jsonl`: the record | readable by root | kept |
 | `gates.json`, `logs/`: the evidence, with the secrets masked | readable by root | kept |
 | `engagement.md`: the contract, once somebody was let in | readable by root | kept |
+| `report.md`, `facts.json`: the report, and what the run says about it | readable by root | kept |
 | `instructor.age`: what a report is compared with | encrypted with the instructor's key | kept |
 | `confidential.age`: Terraform's state, the definition, the inventory and the passwords | encrypted; open only while an operation uses it | deleted |
 

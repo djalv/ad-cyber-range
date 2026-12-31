@@ -28,6 +28,7 @@ from adlab.cli.output import (
     print_checks,
     print_deployed,
     print_discovery,
+    print_facts,
     print_images,
     print_installation,
     print_installation_plan,
@@ -645,13 +646,22 @@ def finish(run_id: str = typer.Argument(..., help="Run id.")) -> None:
     console.print(f"{run_id}: [bold]FINISHED[/], nothing is left open")
 
 
-# ── interface stubs: arguments are the specified contract; behavior lands per milestone ──
-
-
 @app.command()
-def report(run_id: str = typer.Argument(..., help="Run id.")) -> None:
-    """Verify the structured report against lab facts and preserve sanitized evidence."""
-    _not_implemented("M1-C")
+def report(
+    run_id: str = typer.Argument(..., help="Run id."),
+    file: Path = typer.Argument(..., help="The report, made from docs/templates/report.md."),
+    as_json: bool = JSON_OPTION,
+) -> None:
+    """Compare the student's report with what the run says, and keep both."""
+    with _changing_a_run():
+        sheet = service.submit_report(run_id, file, on_step=None if as_json else _print_step)
+    if as_json:
+        print_json(sheet)
+    else:
+        print_facts(sheet)
+
+
+# ── interface stubs: arguments are the specified contract; behavior lands per milestone ──
 
 
 @app.command()

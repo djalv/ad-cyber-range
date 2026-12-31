@@ -13,6 +13,7 @@ from adlab.models.family import (
     Segment,
 )
 from adlab.models.installation import Installation, Node, ProtectedHost
+from adlab.models.report import Report
 from adlab.models.scenario import (
     Assessment,
     Egress,
@@ -47,6 +48,7 @@ __all__ = [
     "Placement",
     "Policy",
     "ProtectedHost",
+    "Report",
     "ResetStrategy",
     "ScenarioManifest",
     "Segment",

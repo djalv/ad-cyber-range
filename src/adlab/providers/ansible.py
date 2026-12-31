@@ -19,6 +19,7 @@ import threading
 import time
 from contextlib import contextmanager
 from dataclasses import dataclass
+from datetime import UTC
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from typing import TYPE_CHECKING, Generic, TypeVar
@@ -26,12 +27,13 @@ from typing import TYPE_CHECKING, Generic, TypeVar
 import yaml
 from pydantic import BaseModel, TypeAdapter, ValidationError
 
-from adlab.engine.ports import HostIdentity, Pin, ScenarioAnswers
+from adlab.engine.ports import HostActivity, HostIdentity, Pin, ScenarioAnswers
 from adlab.engine.runs import INVENTORY_FILE, SECRETS_DIR
 from adlab.errors import HostsUnreachableError, ProviderError
 
 if TYPE_CHECKING:
     from collections.abc import Iterator, Mapping
+    from datetime import datetime
     from types import ModuleType
 
     from adlab.engine.ports import Log
@@ -49,6 +51,9 @@ IDENTITY_FILE = "gate-identity.json"  # written by that playbook in the run's di
 IDENTITIES = TypeAdapter(dict[str, HostIdentity])
 SCENARIO_FILE = "gate-scenario.json"  # written by a family's own gate playbook, in the same way
 SCENARIO_ANSWERS = TypeAdapter(ScenarioAnswers)
+ACTIVITY_PLAYBOOK = "activity"
+ACTIVITY_FILE = "activity.json"  # written by that playbook, in the same way
+ACTIVITIES = TypeAdapter(dict[str, HostActivity])
 REQUIREMENTS_FILE = "collections/requirements.yml"
 GALAXY_TIMEOUT_SECONDS = 60
 STOP_SIGNALS = (signal.SIGINT, signal.SIGTERM, signal.SIGHUP)
@@ -240,6 +245,30 @@ class AnsibleConfigurator:
         gate = _GatePlaybook(playbook, SCENARIO_FILE, SCENARIO_ANSWERS)
         return self._collect(gate, run_dir, variables, log)
 
+    def collect_activity(
+        self, run_dir: Path, opened_at: datetime, closed_at: datetime, log: Log
+    ) -> Mapping[str, HostActivity]:
+        """Ask every host of a run what happened in a window, changing nothing.
+
+        Args:
+            run_dir: The run's directory.
+            opened_at: When the window opened.
+            closed_at: When it closed.
+            log: Where Ansible's output goes.
+
+        Returns:
+            What each host says; one that did not answer is absent.
+
+        Raises:
+            ProviderError: If Ansible fails or leaves no usable answers.
+        """
+        playbook = _GatePlaybook(ACTIVITY_PLAYBOOK, ACTIVITY_FILE, ACTIVITIES)
+        variables = {
+            "adlab_opened_at": _format_event_time(opened_at),
+            "adlab_closed_at": _format_event_time(closed_at),
+        }
+        return self._collect(playbook, run_dir, variables, log)
+
     def _collect(
         self, gate: _GatePlaybook[AnswersT], run_dir: Path, variables: Mapping[str, str], log: Log
     ) -> AnswersT:
@@ -287,6 +316,12 @@ class AnsibleConfigurator:
             Pin(r.name, r.version, installed[r.name].version if r.name in installed else None)
             for r in required
         )
+
+
+def _format_event_time(moment: datetime) -> str:
+    """Write a moment as Windows' event queries compare it: in UTC, to the millisecond."""
+    text = moment.astimezone(UTC).isoformat(timespec="milliseconds")
+    return text.replace("+00:00", "Z")
 
 
 def _load_runner() -> ModuleType:

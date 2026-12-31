@@ -1,0 +1,101 @@
+# What the run's machines say about an engagement that is over, for `adlab report`
+# (src/adlab/scoring/facts.py). It changes nothing: it reads the audit of the target documents and
+# the names of what exists, and writes activity.json in the run's directory.
+#   ansible/run-playbook.sh RUN_ID playbooks/activity.yml \
+#     -e adlab_opened_at=2026-12-31T10:00:00.000Z -e adlab_closed_at=2026-12-31T12:30:00.000Z
+#
+# Nothing of the student's report comes here: Ansible would read its text as templates. The engine
+# compares the report with these answers.
+- name: Ask every host what happened
+  hosts: windows
+  gather_facts: false
+  ignore_unreachable: true # a host that does not answer is left out, and the fact says so
+  vars_files: [../roles/target_artifact/defaults/main.yml]
+  vars:
+    activity_document: "{{ target_artifact_dir }}\\{{ target_artifact_file }}"
+  tasks:
+    - name: Read who opened the target document, and the names of what is on the host
+      ansible.windows.win_powershell:
+        depth: 4 # answer, reads, read
+        parameters:
+          Document: "{{ activity_document if adlab_role in target_artifact_documents else '' }}"
+          OpenedAt: "{{ adlab_opened_at }}"
+          ClosedAt: "{{ adlab_closed_at }}"
+        script: |
+          param([string]$Document, [string]$OpenedAt, [string]$ClosedAt)
+          $Ansible.Changed = $false
+
+          function Find-AuditEvent([string]$Query, [int]$Limit = [int]::MaxValue) {
+              try {
+                  $found = Get-WinEvent -LogName Security -FilterXPath $Query -MaxEvents $Limit -ErrorAction Stop
+              } catch {
+                  if ($_.FullyQualifiedErrorId -notlike 'NoMatchingEventsFound*') { throw }
+                  return
+              }
+              foreach ($record in $found) {
+                  $fields = @{}
+                  foreach ($item in ([xml]$record.ToXml()).Event.EventData.Data) { $fields[$item.Name] = "$($item.'#text')" }
+                  $fields
+              }
+          }
+
+          $reads = $null
+          $covers = $null
+          if ($Document) {
+              $oldest = Get-WinEvent -LogName Security -Oldest -MaxEvents 1 -ErrorAction Stop
+              $covers = $oldest.TimeCreated.ToUniversalTime() -le ([DateTimeOffset]$OpenedAt).UtcDateTime
+              # 4663: somebody used the right to read that the document's SACL audits.
+              $window = "TimeCreated[@SystemTime>='$OpenedAt' and @SystemTime<='$ClosedAt']"
+              $sessions = @{}
+              foreach ($entry in Find-AuditEvent "*[System[EventID=4663 and $window]]") {
+                  # Here and not in the query, which would tell capitals from small letters.
+                  if ($entry.ObjectName -ne $Document) { continue }
+                  $id = $entry.SubjectLogonId
+                  if (-not $sessions.ContainsKey($id)) {
+                      # 4624: where that session logged on from.
+                      $logon = "*[System[EventID=4624] and EventData[Data[@Name='TargetLogonId']='$id']]"
+                      $origin = Find-AuditEvent $logon 1 | ForEach-Object { $_.IpAddress -replace '^(::ffff:|-$)' }
+                      $sessions[$id] = @{
+                          account = "$($entry.SubjectDomainName)\$($entry.SubjectUserName)"
+                          is_system = $entry.SubjectUserSid -in @('S-1-5-18', 'S-1-5-19', 'S-1-5-20') -or $entry.SubjectUserName.EndsWith('$')
+                          source = "$origin"
+                          count = 0
+                      }
+                  }
+                  $sessions[$id].count++
+              }
+              $reads = @($sessions.Values)
+          }
+
+          $names = @($env:COMPUTERNAME) + @(Get-SmbShare | ForEach-Object Name)
+          if ((Get-CimInstance Win32_ComputerSystem).DomainRole -ge 4) {
+              foreach ($entry in Get-ADObject -Filter * -Properties sAMAccountName, displayName) {
+                  $names += @($entry.Name, $entry.sAMAccountName, $entry.displayName)
+              }
+          } else {
+              $names += @(Get-LocalUser | ForEach-Object Name) + @(Get-LocalGroup | ForEach-Object Name)
+          }
+          @{
+              objects = @($names | Where-Object { $_ } | Sort-Object -Unique)
+              reads = $reads
+              covers_window = $covers
+          }
+      register: activity_read
+      failed_when: false
+
+- name: Write the answers down
+  hosts: localhost
+  connection: local
+  gather_facts: false
+  tasks:
+    - name: Write activity.json
+      ansible.builtin.copy:
+        content: |
+          {% set answers = {} %}
+          {% for host in groups['windows'] %}
+          {% set output = (hostvars[host].activity_read | default({})).output | default([]) %}
+          {% if output %}{% set _ = answers.update({host: output[0]}) %}{% endif %}
+          {% endfor %}
+          {{ answers | to_json }}
+        dest: "{{ adlab_run_dir }}/activity.json"
+        mode: "0600"

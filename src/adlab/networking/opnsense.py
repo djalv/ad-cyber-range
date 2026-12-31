@@ -1,8 +1,9 @@
 """Opens and closes the ways into the lab through the OPNsense API (ADR-0029).
 
-The API user can fill and empty two pf tables, change the student's WireGuard peer and cut
-connections, and nothing else (networking/opnsense/api-access.php). The gateway's own rules limit
-what the tables can open, and forget them when it restarts: closed is the state it falls back to.
+The API user can fill and empty two pf tables, change the student's WireGuard peer, cut connections
+and count what was blocked from the student, and nothing else (networking/opnsense/api-access.php).
+The gateway's own rules limit what the tables can open, and forget them when it restarts: closed is
+the state it falls back to.
 """
 
 from __future__ import annotations
@@ -11,6 +12,7 @@ import os
 import ssl
 from base64 import b64encode
 from http.client import HTTPException, HTTPSConnection
+from ipaddress import IPv4Address
 from typing import TYPE_CHECKING, TypeVar
 from urllib.parse import urlencode, urlsplit
 
@@ -23,11 +25,12 @@ from adlab.engine.gateway_policy import (
     STUDENT_TABLE,
     WIREGUARD_PORT,
 )
-from adlab.engine.ports import TunnelEndpoint
+from adlab.engine.ports import BlockedLog, BlockedTraffic, TunnelEndpoint
 from adlab.errors import ProviderError
 
 if TYPE_CHECKING:
     from collections.abc import Callable, Collection, Iterable
+    from datetime import datetime
     from http.client import HTTPConnection
     from ipaddress import IPv4Network
 
@@ -61,6 +64,18 @@ class _Result(BaseModel):
 
     status: str = ""
     result: str = ""
+
+
+class _BlockedRow(BaseModel):
+    address: IPv4Address
+    protocol: str
+    ports: int
+    packets: int
+
+
+class _Blocked(BaseModel):
+    is_complete: bool
+    blocked: list[_BlockedRow]
 
 
 AnswerT = TypeVar("AnswerT", bound=BaseModel)
@@ -169,6 +184,27 @@ class OpnsenseGateway:
         if self._show_tunnel().student_key:
             msg = "the student's tunnel is still up"
             raise ProviderError(msg)
+
+    def list_blocked(self, since: datetime, until: datetime) -> BlockedLog:
+        """List what the firewall blocked from the student's address between two moments.
+
+        Args:
+            since: The first moment.
+            until: The last one.
+
+        Returns:
+            The blocked traffic, by destination, and whether the log goes back that far.
+
+        Raises:
+            ProviderError: If the gateway cannot be reached, refuses, or cannot read its log.
+        """
+        # A POST although it changes nothing: OPNsense matches a user's rights with the whole
+        # address of the request, and a query would make each one a different address.
+        form = {"since": f"{since.timestamp():.0f}", "until": f"{until.timestamp():.0f}"}
+        answer = self._request("POST", "adlab/student/blocked", _Blocked, form)
+        return BlockedLog(
+            answer.is_complete, tuple(BlockedTraffic(**dict(row)) for row in answer.blocked)
+        )
 
     # The tables the firewall's rules read.
 

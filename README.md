@@ -88,8 +88,7 @@ G2a–G2f) passes. Any containment failure quarantines the run.
 
 ## The `adlab` interface
 
-> Everything here works except `report`, which comes next. The [roadmap](./docs/roadmap.md) shows how far
-> each milestone is.
+> The [roadmap](./docs/roadmap.md) shows how far each milestone is.
 
 ```bash
 adlab wizard                       # describe, plan and approve an installation, step by step
@@ -111,7 +110,7 @@ adlab next    --mode blind         # destroy the finished run and deploy an untr
 adlab vpn export  <run-id> --public-key <key>   # open a run to a student
 adlab vpn revoke  <run-id>         # close it and cut open connections
 adlab finish  <run-id>             # end the engagement window and revoke access
-adlab report  <run-id>             # verify the report against lab facts
+adlab report  <run-id> report.md   # compare the report with what the lab saw
 adlab reset   <run-id>             # deploy the same exercise again, as a new run
 adlab destroy <run-id>             # destroy only this run and check that nothing is left
 ```
