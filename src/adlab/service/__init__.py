@@ -43,10 +43,18 @@ from adlab.service.installer import (
     InstallationPlan,
     InstallerTools,
     apply_installation,
+    describe_change,
     open_installer,
     plan_installation,
 )
 from adlab.service.manifests import validate_manifests
+from adlab.service.operator_secrets import (
+    OPERATOR_SECRETS,
+    OperatorSecret,
+    list_missing_secrets,
+    store_secrets,
+)
+from adlab.service.options import ACCESS_WAYS, FIREWALL_MODES, TOPOLOGIES, Option
 from adlab.service.plans import plan_run
 from adlab.service.requests import DeploymentRequest
 from adlab.service.run_logs import RunLog, list_run_logs, read_run_log
@@ -55,18 +63,26 @@ from adlab.service.switches import next_run
 from adlab.service.wizard import (
     Proposal,
     Step,
+    SuggestedMachine,
+    Suggestion,
     choose_access,
+    choose_firewall,
     choose_network,
     choose_node,
     choose_provider,
     choose_resources,
     propose_installation,
+    suggest_answers,
 )
 from adlab.validation.gates import GateResult
 from adlab.validation.manifest_check import ManifestResult
 
 __all__ = [
+    "ACCESS_WAYS",
+    "FIREWALL_MODES",
+    "OPERATOR_SECRETS",
     "STUDENT_TUNNEL",
+    "TOPOLOGIES",
     "Change",
     "Check",
     "CompiledRun",
@@ -84,6 +100,8 @@ __all__ = [
     "InstallerTools",
     "ListedImage",
     "ManifestResult",
+    "OperatorSecret",
+    "Option",
     "Proposal",
     "ProtectedMachine",
     "RunLog",
@@ -91,17 +109,21 @@ __all__ = [
     "Step",
     "StudentAccess",
     "StudentAccount",
+    "SuggestedMachine",
+    "Suggestion",
     "apply_gateway",
     "apply_installation",
     "check_environment",
     "check_fit",
     "check_room",
     "choose_access",
+    "choose_firewall",
     "choose_network",
     "choose_node",
     "choose_provider",
     "choose_resources",
     "deploy_run",
+    "describe_change",
     "destroy_run",
     "draft_configuration",
     "environment_ready",
@@ -111,6 +133,7 @@ __all__ = [
     "install_configuration",
     "list_families",
     "list_images",
+    "list_missing_secrets",
     "list_run_logs",
     "next_run",
     "open_gateway",
@@ -127,6 +150,8 @@ __all__ = [
     "resume_run",
     "revoke_access",
     "save_configuration",
+    "store_secrets",
+    "suggest_answers",
     "validate_manifests",
     "write_identities",
 ]

@@ -8,6 +8,7 @@ business rules. The commands under "interface stubs" exit cleanly until their mi
 from __future__ import annotations
 
 import signal
+import sys
 from contextlib import contextmanager
 from functools import partial
 from pathlib import Path
@@ -166,6 +167,55 @@ def init(
 
 
 @app.command()
+def wizard(
+    replace: bool = typer.Option(
+        False, "--replace", help="Replace the installation file; a copy of the old one stays."
+    ),
+) -> None:
+    """Describe, plan and approve an installation step by step, in this terminal."""
+    if not (sys.stdin.isatty() and sys.stdout.isatty()):
+        errors.print(
+            "[red]error:[/] the wizard needs a terminal; a script uses adlab init --config and "
+            "adlab install --approve"
+        )
+        raise typer.Exit(code=EXIT_ERROR)
+    try:
+        from adlab.tui.wizard import open_wizard  # noqa: PLC0415  # an optional extra
+    except ModuleNotFoundError as exc:
+        errors.print("[red]error:[/] the wizard needs Textual: pip install -e '.[tui]'")
+        raise typer.Exit(code=EXIT_ERROR) from exc
+    try:
+        service.require_replaceable(replace=replace)
+        result = open_wizard(replace=replace)
+        if result is None:
+            console.print("Left before the end: nothing was changed on the host.")
+            raise typer.Exit(code=EXIT_FAILED)
+        plan = result.plan
+        if result.is_approved:
+            plan = _apply_plan(plan.plan_id, result.tools, accepts_licenses=True)
+        else:
+            print_installation_plan(plan)
+    except AdlabError as exc:
+        _abort(exc)
+    console.print("\n[bold]Step 9 of 9: Validation[/]")
+    checks = service.check_environment()
+    print_checks(checks)
+    if plan.blockers or plan.changes or not service.environment_ready(checks):
+        raise typer.Exit(code=EXIT_FAILED)
+
+
+def _apply_plan(
+    plan_id: str, tools: service.InstallerTools, *, accepts_licenses: bool
+) -> service.InstallationPlan:
+    plan = service.apply_installation(
+        plan_id, tools, accepts_licenses=accepts_licenses, on_step=_print_step
+    )
+    console.print("\n[green]installed[/]; what is left:")
+    print_installation_plan(plan)
+    return plan
+
+
+@app.command()
 def install(
     plan_only: bool = typer.Option(False, "--plan", help="Show the plan and change nothing."),
     approve: str | None = typer.Option(
@@ -198,14 +248,9 @@ def install(
                 for terms in () if accept_licenses else plan.licenses:
                     typer.confirm(f"Do you accept {terms}?", abort=True)
                 typer.confirm("Make these changes?", abort=True)
-            plan = service.apply_installation(
-                approve or plan.plan_id,
-                tools,
-                accepts_licenses=accept_licenses or not approve,
-                on_step=_print_step,
+            plan = _apply_plan(
+                approve or plan.plan_id, tools, accepts_licenses=accept_licenses or not approve
             )
-            console.print("\n[green]installed[/]; what is left:")
-            print_installation_plan(plan)
     except AdlabError as exc:
         _abort(exc)
     if plan.blockers or (plan.changes and not plan_only):

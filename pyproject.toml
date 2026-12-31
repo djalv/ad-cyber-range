@@ -29,7 +29,7 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
-tui = ["textual>=0.60"]
+tui = ["textual==8.2.8"]
 runner = ["ansible-runner>=2.3"]
 # Quality tools are pinned exactly so lint/type results are reproducible across machines and CI.
 # Dependabot (group "python-dev") proposes upgrades as reviewable PRs.
@@ -205,7 +205,8 @@ include_external_packages = true
 name = "Layers: interfaces -> service -> adapters -> domain -> models"
 type = "layers"
 layers = [
-    "adlab.cli | adlab.tui | adlab.assistant",
+    "adlab.cli",
+    "adlab.tui | adlab.assistant",
     "adlab.service",
     "adlab.providers | adlab.networking | adlab.discovery | adlab.telemetry",
     "adlab.engine : adlab.validation : adlab.preflight : adlab.scoring",

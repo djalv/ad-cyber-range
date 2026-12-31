@@ -26,7 +26,14 @@ from adlab.preflight.platform import (
 )
 from adlab.providers.proxmox import build_api
 from adlab.providers.proxmox_survey import ProxmoxSurvey
-from adlab.service.checks import ACCOUNT_GUIDE, IMAGES_GUIDE, TOOLS_GUIDE, TUNNEL_GUIDE, ask
+from adlab.service.checks import (
+    ACCOUNT_GUIDE,
+    GATEWAY_GUIDE,
+    IMAGES_GUIDE,
+    TOOLS_GUIDE,
+    TUNNEL_GUIDE,
+    ask,
+)
 from adlab.service.image_catalog import check_images
 from adlab.service.scenarios import load_installation
 from adlab.settings import CATALOG_PATH, installation_path
@@ -41,8 +48,6 @@ if TYPE_CHECKING:
 
 # Runtime dependencies the CLI cannot work without (``pyproject.toml`` dependencies).
 REQUIRED_MODULES = ("typer", "rich", "pydantic", "yaml", "jinja2", "jsonschema")
-
-GATEWAY_GUIDE = "see networking/opnsense/README.md"
 
 
 @dataclass(frozen=True)

@@ -122,9 +122,16 @@ def controller():
     return FakeController()
 
 
+class FakeGateway:
+    """The API of a gateway that lets nobody in."""
+
+    def list_open_ways(self):
+        return ()
+
+
 @pytest.fixture
 def propose(host, controller):
-    return lambda: service.propose_installation(host, controller)
+    return lambda: service.propose_installation(host, controller, FakeGateway)
 
 
 def verdicts(proposal):
@@ -222,6 +229,7 @@ def test_finished_installation_is_proposed_as_it_is(propose):
         "resources",
         "network",
         "access",
+        "firewall",
     ]
     assert {check.verdict for check in verdicts(proposal).values()} == {Verdict.PASS}
     assert (proposal.endpoint, proposal.node, proposal.ram_gb) == (ENDPOINT, "pve01", 15.5)
@@ -234,6 +242,20 @@ def test_finished_installation_is_proposed_as_it_is(propose):
         ("gateway WAN", "192.0.2.241", 443),
         ("student tunnel", "10.220.0.10", 22),
     ]
+
+
+def test_gateway_that_does_not_exist_yet_holds_nothing_up(host, controller):
+    """On a new host it is installed after the rest."""
+
+    def _open():
+        raise ProviderError("OPNSENSE_URL is not set")
+
+    proposal = service.propose_installation(host, controller, _open)
+
+    check = verdicts(proposal)["gateway api"]
+    assert (check.verdict, check.detail) == (Verdict.UNKNOWN, "OPNSENSE_URL is not set")
+    assert "networking/opnsense/README.md" in check.fix
+    assert proposal.node == "pve01"
 
 
 def test_newest_release_of_an_image_is_proposed(propose, answers):

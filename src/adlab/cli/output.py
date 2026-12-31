@@ -17,6 +17,8 @@ from rich.console import Console
 from rich.markup import escape
 from rich.table import Table
 
+from adlab.service import describe_change
+
 if TYPE_CHECKING:
     from collections.abc import Sequence
 
@@ -24,7 +26,6 @@ if TYPE_CHECKING:
 
     from adlab.models import Family
     from adlab.service import (
-        Change,
         Check,
         CompiledRun,
         DeployedRun,
@@ -48,7 +49,6 @@ STATUS_STYLE = {
 }
 VERDICT_STYLE = {"PASS": "green", "WARN": "yellow", "FAIL": "red", "UNKNOWN": "red"}
 FIT_LABEL = {True: "[green]yes[/]", False: "[red]no[/]", None: "[dim]-[/]"}
-BRIDGE_GUIDE = "docs/guides/proxmox-host.md, The lab bridge"
 MIB_PER_GIB = 1024
 MINUTES_PER_HOUR = 60
 
@@ -217,7 +217,7 @@ def print_installation_plan(plan: InstallationPlan) -> None:
     for change in plan.changes:
         line = f"  {change.action.value:8}{change.wanted.kind.value:10}{change.wanted.name}"
         console.print(escape(line), soft_wrap=True, highlight=False)
-        for detail in _describe_change(change):
+        for detail in describe_change(change):
             console.print(f"[dim]{'':20}{escape(detail)}[/]", soft_wrap=True, highlight=False)
     for note in plan.notes:
         console.print(f"[yellow]note:[/] {escape(note)}", soft_wrap=True)
@@ -227,26 +227,6 @@ def print_installation_plan(plan: InstallationPlan) -> None:
         console.print(f"Plan [bold]{plan.plan_id}[/]: {len(plan.changes)} changes", soft_wrap=True)
     else:
         console.print("nothing to change")
-
-
-def _describe_change(change: Change) -> list[str]:
-    action, wanted, found = change.action.value, change.wanted, change.found
-    if wanted.kind.value == "image" and action != "adopt":
-        return [f"{key}: {value}" for key, value in wanted.values.items()]
-    if action == "by hand":
-        return [f"run scripts/lab-bridge.sh on the node, see {BRIDGE_GUIDE}"]
-    if wanted.kind.value == "role" and found is None:
-        return [wanted.values["privs"].replace(",", ", ")]
-    if found is None or action == "adopt":
-        return []
-    lines = [
-        f"{key}: {found.values.get(key) or 'none'} -> {value or 'none'}"
-        for key, value in wanted.values.items()
-        if found.values.get(key) != value and key != "secret"
-    ]
-    if change.is_new_secret:
-        lines.append("gets a new secret: the one in use now, if any, stops working")
-    return lines
 
 
 def print_images(images: Sequence[ListedImage]) -> None:

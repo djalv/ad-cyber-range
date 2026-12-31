@@ -49,6 +49,7 @@ if TYPE_CHECKING:
     from adlab.service.steps import StepListener
 
 PLAN_ID_LENGTH = 12
+BRIDGE_GUIDE = "docs/guides/proxmox-host.md, The lab bridge"
 # Without these there is no host to install on; the rest is only told, or is what the plan makes.
 REQUIRED_CHECKS = frozenset({"topology", "node", "storage"})
 # The secret, as the tool that reads it from the environment expects it.
@@ -152,12 +153,13 @@ def require_approved(plan: InstallationPlan, plan_id: str, command: str) -> None
         raise InstallationError("; ".join(plan.blockers))
 
 
-def open_installer(user: str, secret: str) -> InstallerTools:
+def open_installer(user: str, secret: str, endpoint: str = "") -> InstallerTools:
     """Sign in to the installation's host as an administrator.
 
     Args:
         user: An account such as ``root@pam``, or an API token as ``USER@REALM!TOKEN``.
         secret: Its password, or the token's secret. It is not kept.
+        endpoint: The host, while there is no installation file yet; the file's one if empty.
 
     Returns:
         What the installer uses.
@@ -166,16 +168,45 @@ def open_installer(user: str, secret: str) -> InstallerTools:
         InstallationError: If there is no valid installation file.
         ProviderError: If the host does not accept them.
     """
-    target = load_installation(installation_path()).deployment.targets[0]
-    api = ProxmoxApi.sign_in(target.endpoint, user, secret)
+    if not endpoint:
+        endpoint = load_installation(installation_path()).deployment.targets[0].endpoint
+    api = ProxmoxApi.sign_in(endpoint, user, secret)
     return InstallerTools(
         administrator=ProxmoxAdministrator(api),
         discovery=ProxmoxDiscovery(api),
         controller=Controller(),
         store=AgeSecretStore(),
         image_host=ProxmoxImages(api),
-        image_builder=Packer(PACKER_DIR, target.endpoint),
+        image_builder=Packer(PACKER_DIR, endpoint),
     )
+
+
+def describe_change(change: Change) -> tuple[str, ...]:
+    """Say what a change means for the operator, beyond its action, kind and name.
+
+    Args:
+        change: One change of a plan.
+
+    Returns:
+        One sentence for each thing to know; nothing if the name says it all.
+    """
+    action, wanted, found = change.action, change.wanted, change.found
+    if wanted.kind is Kind.IMAGE and action is not Action.ADOPT:
+        return tuple(f"{key}: {value}" for key, value in wanted.values.items())
+    if action is Action.BY_HAND:
+        return (f"run scripts/lab-bridge.sh on the node, see {BRIDGE_GUIDE}",)
+    if wanted.kind is Kind.ROLE and found is None:
+        return (wanted.values["privs"].replace(",", ", "),)
+    if found is None or action is Action.ADOPT:
+        return ()
+    lines = [
+        f"{key}: {found.values.get(key) or 'none'} -> {value or 'none'}"
+        for key, value in wanted.values.items()
+        if found.values.get(key) != value and key != "secret"
+    ]
+    if change.is_new_secret:
+        lines.append("gets a new secret: the one in use now, if any, stops working")
+    return tuple(lines)
 
 
 def plan_installation(tools: InstallerTools) -> InstallationPlan:

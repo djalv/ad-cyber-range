@@ -8,6 +8,11 @@ uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 ## [Unreleased]
 
 ### Added
+- `adlab wizard` describes, plans and approves an installation in nine steps, in the terminal (plan day 55,
+  ADR-0042). It writes the same file and makes the same plan as `adlab init` and `adlab install`. What this version
+  does not support is on the list with its status and cannot be chosen. It needs the `tui` extra, now pinned to
+  Textual 8.2.8.
+- `adlab init` also looks at the gateway's API, as its sixth step.
 - `adlab install` builds the images that the installation file declares and the host lacks (plan day 54,
   ADR-0041): it compares the media with their digests, asks for the license terms, runs Packer, checks the
   template for secrets and records it in the installation's image catalog. Templates that already exist are

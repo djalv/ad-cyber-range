@@ -42,6 +42,37 @@ adlab status --json | jq -r '.gates[] | select(.verdict != "PASS") | "\(.gate) \
 adlab catalog --json | jq -r '.families[] | select(.fits) | .id'
 ```
 
+## Install step by step
+
+`adlab wizard` does what `adlab init` and `adlab install` do, on one screen after the other, and is the way to
+start if you never installed a lab. It needs a terminal and the `tui` extra (`pip install -e ".[tui]"`), and
+runs on the controller:
+
+```bash
+adlab wizard            # asks, shows the file and the plan, and applies the plan you approve
+adlab wizard --replace  # the same, when there is an installation file; a copy of the old one stays
+```
+
+| Step | What it shows | What it asks |
+|---|---|---|
+| 1. Provider | what each choice's support is | the host and an administrator; the password is used once and not kept |
+| 2. Discovery | the host, its storage and the tools here | a name for the installation, and the node |
+| 3. Resources | CPU, memory and templates | the memory runs may use, the templates, and the password of the image builds |
+| 4. Network | the lab's bridge, addresses, names and clock | the machines no run may ever reach |
+| 5. Access | the VPN | where students connect from |
+| 6. Firewall | the gateway's API | what contains the lab, and the gateway's API key |
+| 7. Plan | the file, then what would be done to the host | whether to write the file |
+| 8. Approval | the plan's id | a yes to that plan, and to each license |
+| 9. Validation | what `adlab doctor` says | nothing |
+
+- **Next** is Ctrl+N, **Back** is Ctrl+P and keeps your answers, and Ctrl+Q leaves. Until step 7 nothing is
+  written, and until you approve nothing changes on the host.
+- Something nobody implemented yet is on the list with its status and cannot be chosen.
+- After the approval the wizard closes and the installation goes on in the terminal, where Ctrl+C stops it.
+  `adlab install` goes on from there.
+- Secrets go to the secret store when the file is written. One that is stored already is not asked for.
+- It does not configure the gateway: run `adlab gateway` once it exists.
+
 ## Describe the installation
 
 `~/.config/adlab/installation.yaml` (or `ADLAB_INSTALLATION_FILE`) names the hosts, the templates and the
@@ -53,7 +84,7 @@ adlab init --config installation.yaml  # validates a file and installs it as it 
 ```
 
 - With the environment loaded, `adlab init` first looks at the host and at this machine, says what it found in
-  five steps, and offers it as the default answers. It only reads. What it did not find, or may not read, has
+  six steps, and offers it as the default answers. It only reads. What it did not find, or may not read, has
   no default: you have to say it. Only an image that nobody built has one, its first release, because
   `adlab install` can build it. Nothing can be discovered without credentials, and then it only asks.
 - It cannot know your personal machines. Add each one that no run may ever reach.
