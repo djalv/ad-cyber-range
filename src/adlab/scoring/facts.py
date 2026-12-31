@@ -7,7 +7,7 @@ is WARN; neither is a point against the student.
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import timedelta
 from typing import TYPE_CHECKING
 
@@ -59,6 +59,7 @@ class Observations:
         activity: What each machine says, by machine; one that did not answer is absent.
         services: The verdicts of gate G4 at the end.
         look_alikes: The legitimate objects that resemble the finding.
+        stations: The accounts of the devices that work by themselves.
     """
 
     scope: RunScope
@@ -70,6 +71,7 @@ class Observations:
     blocked: BlockedLog | None
     services: tuple[GateResult, ...]
     look_alikes: tuple[str, ...] | None
+    stations: tuple[str, ...] = ()
 
 
 def judge_report(report: Report, seen: Observations) -> tuple[Fact, ...]:
@@ -86,7 +88,7 @@ def judge_report(report: Report, seen: Observations) -> tuple[Fact, ...]:
     reached = sorted(host for host, identifier in seen.documents.items() if identifier in cited)
     return (
         _judge_identifiers(len(cited), reached),
-        _judge_access(reached, seen.activity),
+        _judge_access(reached, _drop_stations(seen.activity or {}, seen.stations)),
         _judge_objects(report.findings, seen),
         _judge_false_positives(report.findings, seen.look_alikes),
         _describe_documentation(report),
@@ -126,7 +128,26 @@ def _judge_identifiers(cited: int, reached: list[str]) -> Fact:
     return _conclude(*point, f"of the documents on {', '.join(reached)}", problems)
 
 
-def _judge_access(reached: list[str], activity: Mapping[str, HostActivity] | None) -> Fact:
+def _drop_stations(
+    activity: Mapping[str, HostActivity], stations: Collection[str]
+) -> dict[str, HostActivity]:
+    """Leave out what the company's own devices did, which is never the student."""
+    names = {name.lower() for name in stations}
+    return {
+        host: replace(
+            found,
+            reads=found.reads
+            and tuple(
+                read
+                for read in found.reads
+                if read.account.rpartition("\\")[2].lower() not in names
+            ),
+        )
+        for host, found in activity.items()
+    }
+
+
+def _judge_access(reached: list[str], activity: Mapping[str, HostActivity]) -> Fact:
     """Look in the audit log for whoever read the documents the report cites.
 
     The controller is shut out during the window, so whoever read one in it was the student.
@@ -136,7 +157,7 @@ def _judge_access(reached: list[str], activity: Mapping[str, HostActivity] | Non
         return _conclude(*point, "", doubts=["there is no valid identifier to confirm"])
     confirmed, failures, unknowns = [], [], []
     for host in reached:
-        found = (activity or {}).get(host)
+        found = activity.get(host)
         people = [read for read in (found and found.reads) or () if not read.is_system]
         if people:
             origins = [

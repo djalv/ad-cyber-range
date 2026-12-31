@@ -27,6 +27,7 @@ from adlab.service.backends import build_backend
 from adlab.service.definitions import load_definition
 from adlab.service.files import write_private
 from adlab.service.gates import HIDDEN_FAMILY_MODES, name_gate_playbook
+from adlab.service.identities import list_stations
 from adlab.service.instructor import read_answers
 from adlab.service.journal import require_settled_platform
 from adlab.service.run_secrets import list_secrets
@@ -231,6 +232,7 @@ def _observe(engagement: _Ended, run_dir: Path, backend: Backend, log: Log) -> O
         blocked=blocked,
         services=tuple(result for result in services if result.gate is Gate.G4),
         look_alikes=answers.look_alikes if answers else None,
+        stations=list_stations(run_dir),
     )
 
 

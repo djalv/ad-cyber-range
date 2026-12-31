@@ -54,6 +54,7 @@ segments:
 #                          computer, and the policies that say so, Windows LAPS included.
 #   laps_member          — each member takes the policies and gives its password to LAPS.
 #   target_artifact      — one audited document on each server, for one department.
+#   background_activity  — shared devices that log on and open files.
 #   scenario_ad03        — the accounts that look alike, and the variant chosen with adlab_variant.
 phases:
   - common
@@ -63,6 +64,7 @@ phases:
   - local_administration
   - laps_member
   - target_artifact
+  - background_activity
   - scenario_ad03
 
 # The variants a run may select, with -e adlab_variant=<variant>. hardened is the default.

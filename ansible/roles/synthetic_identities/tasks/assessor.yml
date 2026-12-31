@@ -23,24 +23,8 @@
       add:
         - "{{ synthetic_identities_org.assessor.group }}"
 
-# Active Directory puts every new account in Domain Users, as its primary group. Only another
-# primary group lets it leave.
 - name: The assessor is not one of the Domain Users
-  ansible.windows.win_powershell:
-    error_action: stop
-    parameters:
-      Account: "{{ synthetic_identities_org.assessor.sam }}"
-      Group: "{{ synthetic_identities_org.assessor.group }}"
-    script: |
-      param([string]$Account, [string]$Group)
-      $Ansible.Changed = $false
-      $own = [int](Get-ADGroup $Group -Properties primaryGroupToken).primaryGroupToken
-      if ((Get-ADUser $Account -Properties primaryGroupID).primaryGroupID -ne $own) {
-          Set-ADUser $Account -Replace @{ primaryGroupID = $own }
-          $Ansible.Changed = $true
-      }
-      $staff = Get-ADGroup "$((Get-ADDomain).DomainSID)-513"
-      if ((Get-ADPrincipalGroupMembership $Account).SID.Value -contains $staff.SID.Value) {
-          Remove-ADGroupMember $staff -Members $Account -Confirm:$false
-          $Ansible.Changed = $true
-      }
+  ansible.builtin.include_tasks: outsider.yml
+  vars:
+    synthetic_identities_outsider: "{{ synthetic_identities_org.assessor.sam }}"
+    synthetic_identities_outsider_group: "{{ synthetic_identities_org.assessor.group }}"

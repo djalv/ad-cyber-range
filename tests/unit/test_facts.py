@@ -57,6 +57,20 @@ def judge():
     return _judge
 
 
+def test_devices_that_work_by_themselves_are_not_the_student(judge):
+    device = DocumentRead("POLARIS\\Reception", is_system=False, source="10.29.10.5", count=9)
+    seen = HostActivity((), reads=(device,), covers_window=True)
+
+    alone = judge("access", activity={"app01": seen}, stations=("reception",))
+    both = judge(
+        "access", activity={"app01": replace(seen, reads=(device, READ))}, stations=("reception",)
+    )
+
+    assert alone.verdict is Verdict.FAIL
+    assert both.verdict is Verdict.PASS
+    assert "Reception" not in both.evidence
+
+
 def cite(*documents):
     return lambda document: document["answers"][1].update(documents=list(documents))
 

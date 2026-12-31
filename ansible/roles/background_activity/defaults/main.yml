@@ -1,0 +1,50 @@
+---
+# Written by the engine from the run's seed into its directory (no secret).
+background_activity_org: "{{ lookup('ansible.builtin.file', adlab_run_dir ~ '/identities.json') | from_json }}"
+background_activity_group: "{{ background_activity_org.background.group }}"
+background_activity_stations: "{{ background_activity_org.background.stations }}"
+background_activity_forgotten: "{{ background_activity_org.background.forgotten }}"
+# Random per run, from identity-passwords.yml.
+background_activity_passwords: "{{ adlab_identity_passwords }}"
+background_activity_netbios: "{{ adlab_domain.split('.')[0] | upper }}"
+
+# The first server of the run holds the company's common files, next to whatever else it does.
+background_activity_server: "{{ groups['windows'] | difference(groups['dc'] + groups['workstation']) | first }}"
+background_activity_share: Common
+background_activity_dir: 'C:\Shares\{{ background_activity_share }}'
+
+# Files of a company that nobody tidies: names of every style, and one that is out of date. The first
+# three are what the stations open (src/adlab/engine/identities.py). None holds a secret.
+background_activity_documents:
+  front-desk rota.csv: |
+    week,monday,tuesday,wednesday,thursday,friday
+    1,morning,morning,afternoon,morning,closed
+    2,afternoon,morning,morning,afternoon,morning
+  Meeting_Rooms.csv: |
+    room,seats,screen,notes
+    Room 1,6,no,window does not open
+    room2,12,yes,book at the front desk
+    ROOM 3,4,yes,used as storage since March
+  visitors_2026.csv: |
+    date,visitor,company,host
+    2026-05-11,R. Calloway,Harbor Street Bakery,Sales
+    2026-05-12,(not signed),courier,Front desk
+    2026-05-14,M. Lindqvist,Linden Dental Practice,Operations
+  Phone List NEW.csv: |
+    name,department,extension
+    {% for person in background_activity_org.users %}
+    {{ person.display_name }},{{ person.department }},{{ 200 + loop.index }}
+    {% endfor %}
+  phone list 2024 (old).csv: |
+    name,dept,ext
+    {% for person in background_activity_org.users[:4] %}
+    {{ person.surname | upper }} {{ person.given_name }},{{ person.department[:3] | lower }},{{ 100 + loop.index }}
+    {% endfor %}
+    HOLLOWAY Edith,fin,131
+    PRICE Martin,it,118
+  HOW TO - printer.txt: |
+    The printer on the 1st floor is gone. Use the one next to the front desk.
+    Paper is in the cupboard, ask Martin for the key (he left, ask the front desk).
+
+# What a station does each time: it opens its file and, where the company has one, the intranet.
+background_activity_intranet: "{{ 'http://' ~ groups['app'][0] ~ '.' ~ adlab_domain ~ '/' if 'app' in groups else '' }}"

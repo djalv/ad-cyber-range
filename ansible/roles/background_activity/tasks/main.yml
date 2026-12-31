@@ -1,0 +1,12 @@
+---
+- name: The accounts of the devices, in the directory
+  ansible.builtin.include_tasks: accounts.yml
+  when: inventory_hostname == groups['dc'][0]
+
+- name: The common files, on a server
+  ansible.builtin.include_tasks: files.yml
+  when: inventory_hostname == background_activity_server
+
+- name: The devices, on the workstation
+  ansible.builtin.include_tasks: stations.yml
+  when: inventory_hostname == groups['workstation'][0]

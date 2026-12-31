@@ -51,6 +51,7 @@ PHASES = [
     "service_accounts",
     "app_iis",
     "target_artifact",
+    "background_activity",
     "scenario_ad01",
 ]
 

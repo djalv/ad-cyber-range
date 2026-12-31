@@ -47,6 +47,7 @@ segments:
 #   service_accounts  — legitimate, well-managed service identities (gMSA): the honest baseline.
 #   app_iis           — the internal application on IIS, its app pool under a managed identity.
 #   target_artifact   — the believable target object, with auditing (SACL) on.
+#   background_activity — shared devices that log on, open files and use the application.
 #   scenario_ad01     — applies the variant chosen with adlab_variant: `default` adds the
 #                       family's risk condition (committed in the role); `hardened`, the
 #                       default, changes nothing.
@@ -58,6 +59,7 @@ phases:
   - service_accounts
   - app_iis
   - target_artifact
+  - background_activity
   - scenario_ad01
 
 # The variants a run may select, with -e adlab_variant=<variant>. hardened is the default.

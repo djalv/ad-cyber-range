@@ -1,0 +1,25 @@
+---
+# What the company gives to all its staff it gives to Domain Users: an account that is nobody's of the
+# company has to leave them. It needs synthetic_identities_outsider, the account, and
+# synthetic_identities_outsider_group, a group it belongs to.
+# Active Directory puts every new account in Domain Users, as its primary group. Only another
+# primary group lets it leave.
+- name: Take the account out of the Domain Users
+  ansible.windows.win_powershell:
+    error_action: stop
+    parameters:
+      Account: "{{ synthetic_identities_outsider }}"
+      Group: "{{ synthetic_identities_outsider_group }}"
+    script: |
+      param([string]$Account, [string]$Group)
+      $Ansible.Changed = $false
+      $own = [int](Get-ADGroup $Group -Properties primaryGroupToken).primaryGroupToken
+      if ((Get-ADUser $Account -Properties primaryGroupID).primaryGroupID -ne $own) {
+          Set-ADUser $Account -Replace @{ primaryGroupID = $own }
+          $Ansible.Changed = $true
+      }
+      $staff = Get-ADGroup "$((Get-ADDomain).DomainSID)-513"
+      if ((Get-ADPrincipalGroupMembership $Account).SID.Value -contains $staff.SID.Value) {
+          Remove-ADGroupMember $staff -Members $Account -Confirm:$false
+          $Ansible.Changed = $true
+      }

@@ -8,6 +8,10 @@ uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 ## [Unreleased]
 
 ### Added
+- **The company moves while the student works** (plan day 64, ADR-0048): three shared devices log on, open files on a
+  `Common` share and use the intranet at times drawn from the seed, one or two disabled accounts were never deleted, and the
+  files look like nobody tidies them. No other virtual machine is needed, and `adlab report` never takes the devices for
+  the student. Its cost in memory and processor was not measured yet.
 - **`adlab remediate` and `adlab retest`** (plan day 63, ADR-0047): after an accepted report, the student comes back for
   45 minutes with an administrative account that expires by itself, applies the fix they recommended, and the lab says
   whether the exposure is gone and the services still work (EG-06). The containment boundary is tried again before the

@@ -36,6 +36,30 @@ class Department:
         return f"SG-{self.code}"
 
 
+@dataclass(frozen=True)
+class Station:
+    """A shared device of the company that keeps working while nobody looks (plan day 64)."""
+
+    sam: str
+    display_name: str
+    document: str
+
+
+# Shared accounts, named by whoever set each device up. Appending changes the times of no other.
+STATION_GROUP = "SG-STATIONS"
+STATIONS = (
+    Station("reception", "Front Desk", "front-desk rota.csv"),
+    Station("Meeting.Room2", "Meeting Room 2 (screen)", "Meeting_Rooms.csv"),
+    Station("lobbykiosk", "KIOSK LOBBY", "visitors_2026.csv"),
+)
+# What nobody deleted. They are disabled: an exposure would be the scenario's, never theirs.
+FORGOTTEN = (
+    ("temp.summer24", "Temp (summer 2024)"),
+    ("mfp-floor1", "Old printer, 1st floor"),
+    ("training3", "Training room 3"),
+)
+STATION_MINUTES = (7, 29)  # the shortest and the longest time between two visits
+
 DEPARTMENTS = (
     Department("Finance", "FIN", ("Accountant", "Financial Analyst", "Payroll Specialist")),
     Department("Human Resources", "HR", ("HR Generalist", "Recruiter", "HR Manager")),
@@ -112,6 +136,23 @@ def _unique_name(seed: int, index: int, taken: set[tuple[str, str]]) -> tuple[st
     return given, surname
 
 
+def _describe_background(seed: int, domain: str) -> dict[str, object]:
+    """The accounts nobody works with, and the minutes at which the devices of some of them do."""
+    shortest, longest = STATION_MINUTES
+    stations = []
+    for index, station in enumerate(STATIONS):
+        every = shortest + _draw(seed, "station every", index, longest - shortest + 1)
+        times = {
+            "first_minute": _draw(seed, "station first", index, every),
+            "every_minutes": every,
+        }
+        stations.append({**asdict(station), "upn": f"{station.sam}@{domain}", **times})
+    skipped = _draw(seed, "forgotten", 0, len(FORGOTTEN))
+    kept = FORGOTTEN[skipped + 1 :] or FORGOTTEN[:1]
+    forgotten = [{"sam": sam, "display_name": name, "upn": f"{sam}@{domain}"} for sam, name in kept]
+    return {"group": STATION_GROUP, "stations": stations, "forgotten": forgotten}
+
+
 def generate(seed: int, user_count: int, domain: str) -> dict[str, object]:
     """The run's synthetic organization, ready to be written as ``identities.json``.
 
@@ -121,8 +162,8 @@ def generate(seed: int, user_count: int, domain: str) -> dict[str, object]:
         domain: The run's Active Directory domain, e.g. ``polaris.test``.
 
     Returns:
-        A JSON-serializable mapping: the company, its departments, its users and the student's
-        account.
+        A JSON-serializable mapping: the company, its departments, its users, the student's
+        account and the ones of the background activity.
 
     Raises:
         ValueError: If the seed is negative or the user count is not positive.
@@ -163,4 +204,5 @@ def generate(seed: int, user_count: int, domain: str) -> dict[str, object]:
             "upn": f"{ASSESSOR}@{domain}",
             "group": ASSESSOR_GROUP,
         },
+        "background": _describe_background(seed, domain),
     }
