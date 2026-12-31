@@ -772,7 +772,8 @@ CRTE_HYBRID = [
     variants_day(CRTE, 2, "AD-38 to AD-42", ("AD-42-training", "variants-crte-1")),
     *backlog.CRTE_END,
 ]
-ADDED = [task.key for task in (*CRTE_AT_HOME, *CRTE_HYBRID)]
+# In the order they joined the plan: a later addition goes at the end.
+ADDED = [task.key for task in (*CRTE_AT_HOME, *CRTE_HYBRID, *backlog.THIRD_NODE)]
 
 # The order the work is done in. A family is always its study text, then its lab, then its training.
 SEQUENCE = [
@@ -797,6 +798,7 @@ SEQUENCE = [
     *_days_of(INTERMEDIATE_FAMILIES, INTERMEDIATE),
     variants_day(INTERMEDIATE, 1, "AD-09 to AD-12", ("AD-09-report", "AD-12-report")),
     variants_day(INTERMEDIATE, 2, "AD-13 to AD-16", ("AD-16-report", "variants-intermediate-1")),
+    *backlog.THIRD_NODE,
     *backlog.INTERMEDIATE_END,
     *backlog.AWS,
     *backlog.ADVANCED_START,
@@ -974,6 +976,7 @@ MILESTONE_MARKERS = [
     ("Engagement mode + AI reviewer ready", day_number("calibration")),
     ("Windows 11 image rebuilt (before 2027-02-26)", day_number("image-refresh-1")),
     ("Second node in the cluster (ADR-0024)", day_number("node-capacity")),
+    ("Third node in the cluster (ADR-0040)", day_number("third-node-capacity")),
     ("Fundamental catalog in engagement mode · v0.2.0", day_number("release-0.2.0")),
     ("AI assistant over MCP (M1-A/B)", day_number("mcp-acceptance")),
     ("Intermediate catalog, several targets · v0.3.0", day_number("release-0.3.0")),
@@ -1204,9 +1207,9 @@ HOWTO = [
     (
         "Assumptions",
         "A dedicated host with up to 16 GB (Basic profile: one run at a time, Fundamental scenarios "
-        "only) that also runs the controller in an LXC container, and a second node when it arrives. "
-        "What does not fit at home runs on cheap EC2 Spot instances, under a ceiling per run and per "
-        "month (ADR-0037). The student station is a Kali VM on another computer. The host holds one run: test a lab before a training starts or after its "
+        "only) that also runs the controller in an LXC container, and two capacity nodes when they arrive. "
+        "What does not fit at home runs on cheap EC2 Spot instances, and all of them "
+        "together cost at most US$ 20 a month (ADR-0037). The student station is a Kali VM on another computer. The host holds one run: test a lab before a training starts or after its "
         "report, never beside it. Sundays are review days; Dec 24, Dec 25, Dec 31 and Jan 1 are "
         "holidays.",
     ),
@@ -1262,7 +1265,8 @@ HOWTO = [
         "This 16 GB host holds the Fundamental level. The second node (ADR-0024, days "
         f"{day_number('node-inventory')}–{day_number('node-capacity')}, when it arrives) opens part of "
         f"the Intermediate one. Day {day_number('capacity-decision')} decides, with measured numbers, "
-        "where the Advanced and Specialist levels run: more hardware, AWS or trimmed topologies. "
+        "where the Advanced and Specialist levels run. The third node (ADR-0040, days "
+        f"{day_number('third-node-base')}–{day_number('third-node-capacity')}) should hold all but the two largest. "
         "Nothing is bought and no cloud account is opened before that. The RAM budget sheet shows why.",
     ),
 ]

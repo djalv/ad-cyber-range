@@ -1055,8 +1055,8 @@ ad-cyber-range/
             ["015–018", "AI assistance (chapter 14)."],
             ["021–022", "Engagement mode and the post-engagement AI reviewer (chapter 15)."],
             [
-                "037–039",
-                "Home first and a cheap cloud, the CRTE track, and the controlled egress (chapter 16).",
+                "037–040",
+                "Home first and a cheap cloud, the CRTE track, the controlled egress and a third home host (chapter 16).",
             ],
         ],
         first=80,

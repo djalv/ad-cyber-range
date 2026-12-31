@@ -66,7 +66,7 @@ AWS use must follow the current security-testing policy, including the restricti
 of service and on third-party assets.
 
 The backend is planned, not built. It will take only what does not fit at home, with Windows on
-Spot instances, a ceiling per run and per month, and no Windows client
+Spot instances, at most US$ 20 a month, and no Windows client
 ([ADR-0037](./adr/0037-home-first-and-a-cheap-cloud.md)).
 
 ## Microsoft cloud services (AD-41 and AD-42, planned)

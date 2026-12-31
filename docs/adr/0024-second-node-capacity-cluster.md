@@ -103,3 +103,9 @@ For carrying the lab VLANs to the second node:
 - Plan: days 87–92 (milestone "M2-N — Second node"), before AD-08 in the plan and done when
   the laptop arrives. This is the first step of the roadmap's portability milestone M2 (a single
   multi-node cluster).
+
+## Update — 2026-12-31 (a third node)
+
+A desktop with 16 GB will join after the laptop. [ADR-0040](./0040-a-third-node.md) (proposed) keeps this design and
+changes three things when it arrives: pve01 holds three of five votes, a second direct cable goes from pve01 to
+pve03, and placement packs a run over three nodes. Plan days 87 to 92 do not change.

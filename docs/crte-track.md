@@ -69,5 +69,5 @@ deployment of each family measures it.
 - **The tenant is the lab's own**, with synthetic people only, and Microsoft's
   [rules of engagement](https://www.microsoft.com/en-us/msrc/pentest-rules-of-engagement) apply to it
   ([ADR-0039](./adr/0039-controlled-egress-tenant-and-sensor.md)).
-- **Home first.** What does not fit goes to a cheap cloud, under a ceiling per run and per month
+- **Home first.** What does not fit goes to a cheap cloud, within US$ 20 a month
   ([ADR-0037](./adr/0037-home-first-and-a-cheap-cloud.md)).

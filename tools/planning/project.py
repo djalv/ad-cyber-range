@@ -162,9 +162,11 @@ whole week is off, change `PACE` in `tools/planning/plan.py`: every open date fo
 ## Decisions that wait for you
 
 - **Second node ({node})**: when the laptop arrives. Without it, AD-08 uses plan B.
-- **Capacity ({capacity})**: what runs at home and what in a cheap cloud, with your ceiling per run
-  and per month. Nothing is bought and no cloud account is opened before it.
-- **AWS ({aws})**: you open the account, after approving the ceilings.
+- **Third node ({third})**: when your new PC frees the i7-4790. Without it, families above about
+  15 GB wait.
+- **Capacity ({capacity})**: what runs at home and what in a cheap cloud, within US$ 20 a month.
+  Nothing is bought and no cloud account is opened before it.
+- **AWS ({aws})**: you open the account, if the capacity decision still needs it.
 - **Entra ID and Azure ({tenant})**: you open the lab's own tenant and subscription, for AD-41 and
   AD-42 only.
 - **The controlled egress ({egress})**: you approve the gateway's plan before it is applied.
@@ -177,7 +179,7 @@ whole week is off, change `PACE` in `tools/planning/plan.py`: every open date fo
 | Day | The task's number (1–{last}); the issue title starts with it |
 | Planned date | Baseline date from the plan; never edited by hand |
 | Week | Mon–Sun iteration; week 1 is the short Thu–Sun start. Move this when you slip |
-| Phase | F0 Preparation … F22 CRTE track, plus the review routine; numbers are names |
+| Phase | F0 Preparation … F23 Third node, plus the review routine; numbers are names |
 | Kind | Build, Training or Review |
 | Estimate (h) / Actual (h) | Planned vs. real effort, to calibrate later phases |
 
@@ -253,6 +255,7 @@ def readme() -> str:
         start=plan.START,
         end=END,
         node=span("node-inventory", "node-capacity"),
+        third=span("third-node-base", "third-node-capacity"),
         tasks=plan.PACE.tasks,
         trainings=plan.PACE.trainings,
         capacity=when("capacity-decision"),
