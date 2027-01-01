@@ -11,6 +11,9 @@ scenario_ad04_private_tasks: "{{ scenario_ad04_private_dir }}/AD-04/{{ scenario_
 
 scenario_ad04_org: "{{ lookup('ansible.builtin.file', adlab_run_dir ~ '/identities.json') | from_json }}"
 
+# NetBIOS name of the run's domain, for writing DOMINIO\grupo in tasks that run on files01.
+scenario_ad04_netbios: "{{ adlab_domain.split('.')[0] | upper }}"
+
 # ─────────────────────────────────────────────────────────────────────────────────────────────
 # What only looks open, in every variant (tasks/distractors.yml). One door of each is wide and the
 # other holds, so nobody gets more than this plan gives. They are written like file_server's folders.
@@ -55,6 +58,10 @@ scenario_ad04_look_alikes: [Common, Transition, old-client-index.csv, Board, min
 #   folders  the planned folders where it changes permissions: [<folder>]
 scenario_ad04_variants:
   hardened: { opens: {}, folders: [] }
+  default:
+    opens:
+      SG-EXTERNAL: ["Returns: read"]
+    folders: [Returns]
 
 # ─────────────────────────────────────────────────────────────────────────────────────────────
 # Who asks, for the gate and the retest (tasks/requests.yml): somebody of each department, and the
