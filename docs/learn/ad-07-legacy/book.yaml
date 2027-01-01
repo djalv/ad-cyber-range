@@ -1,0 +1,6 @@
+# What the cover shows, and the PDF that `make textbook` writes beside this directory.
+---
+title: Windows Services and Local Privilege
+subtitle: Identities, Permissions and Boundaries, Studied Through the AD-07 Legacy Lab
+edition: First edition · January 2027
+output: AD-Windows-Services-Legacy.pdf

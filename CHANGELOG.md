@@ -8,6 +8,14 @@ uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 ## [Unreleased]
 
 ### Added
+- Study text *Windows Services and Local Privilege* for AD-07 Legacy (`docs/learn/`, plan day 84), written before its lab: the
+  Service Control Manager, the identities and tokens of services, what a process hands on to its children, who may change a
+  service, its files and its settings, where a local weakness ends, how an old program gathers rights, the records that a
+  change leaves and the ones it does not, and how services are corrected without losing a night's work.
+- AD-07's public design: `family.yaml` (a domain controller, a server with the company's programs and a workstation, 8 GB),
+  the manifest, the briefing and the engagement contract with its four questions. The student starts with an ordinary
+  Remote Desktop session on that server ([ADR-0052](./docs/adr/0052-a-local-question-starts-with-a-session.md)) and may
+  change one test copy of a service, which they restore. The lab is not written yet, so `adlab deploy` refuses it.
 - Study text *Pre-Authentication in Kerberos* for AD-02 Ghost (`docs/learn/`, plan day 79), written before its lab: the first
   exchange message by message, how a password becomes a key, what the proof proves and what it does not, why accounts are
   excused from it, what a missing proof exposes, the records it leaves, how exceptions are reviewed, and how they end
