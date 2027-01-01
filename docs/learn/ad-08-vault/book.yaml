@@ -1,0 +1,6 @@
+# What the cover shows, and the PDF that `make textbook` writes beside this directory.
+---
+title: Stored Credentials and Data Protection
+subtitle: Profiles, Keys and Exposure, Studied Through the AD-08 Vault Lab
+edition: First edition · January 2027
+output: AD-Stored-Credentials-Vault.pdf

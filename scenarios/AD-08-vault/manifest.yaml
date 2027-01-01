@@ -1,0 +1,26 @@
+# AD-08 — Vault — Stored credentials
+# At the counter of a travel agency nobody has time to type passwords, so each new profile comes with the ones
+# the work needs. The scenario works what Windows and its programs store, how the Data Protection API protects
+# it and for whom, what the domain can recover, and what an entry opens. An entry that exists is NOT, by
+# itself, a finding. Remediation stores less, separates identities and keeps the counter at work.
+---
+schema_version: 1
+scenario: AD-08
+revision: 1
+mode: guided
+seed: 20951
+topology:
+  forests: 1
+  domains: 1
+  vm_budget: 4            # domain controller, file server, two workstations
+  placement: single
+identity:
+  user_count: 30
+  synthetic_only: true
+policy:
+  network_profile: isolated_single
+  reset_strategy: recreate
+  egress: deny
+assessment:
+  profile: credential_storage
+  instructor_manifest: private

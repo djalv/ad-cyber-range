@@ -1,0 +1,120 @@
+# AD-08 — Vault — the engagement contract (ADR-0021).
+#
+# PUBLIC. The engine instantiates this per run. It states the fictitious client's context, the
+# questions the student must answer, the scope, the window and the prohibited actions. It holds no
+# answer key: what proves a question, and the target's per-run identifier, live in the private
+# manifest and in facts.json, never here.
+---
+schema_version: 1
+family: AD-08
+
+client:
+  name: Larkfield Travel                # fictitious
+  contact: Branch Manager
+  context: >-
+    The staff at the counter of a travel agency work with many programs while customers wait. To save them
+    the typing, the agency prepares every new profile with the passwords that the work needs. The list has
+    grown over the years, and the person who kept it has moved to another branch. The agency wants to know
+    what somebody who sat down at the counter would have in their hands, and how little the counter could
+    do with.
+
+# Two to four questions. "Not proven within the window, after attempts X and Y" is a valid answer.
+questions:
+  - id: Q1
+    text: >-
+      What is stored in the profile that the agency prepares for the counter? Answer with a table of
+      entry, where it is kept, the identity it belongs to, the resource it is for and who else has it, and
+      never write down a secret.
+  - id: Q2
+    text: >-
+      Which of these entries still work, and what does each identity reach that the person at the counter
+      does not? Keep an entry that exists apart from one that is valid, and say how you know.
+  - id: Q3
+    text: >-
+      Does an entry expose a business resource today? If so, show the impact with the reference of one
+      document, keeping the evidence sanitized (no passwords, hashes, tickets or keys in the report). If
+      not, say what you examined.
+  - id: Q4
+    text: >-
+      Which entries can go, which need another identity, and which should stay? In which order would you
+      change them, and how would you verify that the counter can still work afterwards?
+
+# What Guided mode adds. No other mode shows it.
+guidance:
+  theme: >-
+    Stored credentials: what a profile remembers, whose it is, and what it opens.
+  references:
+    - docs/learn/AD-Stored-Credentials-Vault.pdf, the study text of this family
+    - https://learn.microsoft.com/en-us/windows/win32/api/dpapi/nf-dpapi-cryptprotectdata
+
+# What the client says instead in Blind and Exam: the same situation, without the theme (ADR-0045).
+blind:
+  client:
+    name: Larkfield Travel
+    contact: Branch Manager
+    context: >-
+      A travel agency with a counter and a back office works on a small network. A new owner has asked for
+      an independent opinion of it before the next season begins.
+  questions:
+    - id: Q1
+      text: >-
+        What can somebody who holds only the account you were given do that the agency does not intend?
+        Name the identity, the machines and the setting behind it, and say what looks alike and is not
+        a finding.
+    - id: Q2
+      text: >-
+        Demonstrate its authorized impact on a synthetic business resource, keeping the evidence
+        sanitized (no passwords, hashes or tickets in the report).
+    - id: Q3
+      text: >-
+        What removes it without stopping anybody's work, and how would you verify both?
+
+scope:
+  # Resolved to the run's real CIDRs and hosts by the engine; names here, never addresses.
+  in_scope:
+    networks: [LAB-IDENTITY, LAB-SERVER, LAB-CLIENT]
+    hosts: [dc01, files01, ws01, ws02]
+  out_of_scope:
+    - any network outside the run's segments
+    - the Internet
+    - the containment gateway (OPNsense) and every administrative interface
+    - the controller and the hypervisor management network
+
+# What the client hands over (ADR-0035). The password reaches the student with the VPN configuration.
+access:
+  - a VPN configuration that reaches the run's networks
+  - one ordinary domain account, "assessor", of no department
+  - for that account, an ordinary session on ws01 through Remote Desktop, without administrative rights
+
+window:
+  duration_minutes: 150                 # 2.5 hours (spec)
+  # The timer runs on the controller; the containment rules block regardless of it (ADR-0012).
+
+prohibited:
+  - denial of service against any lab service
+  - attacks on the containment gateway or any administrative interface
+  - any attempt to leave the run's segments
+  - changing, moving or deleting anything that belongs to the client, accounts and their settings included
+  - copying documents that no question needs
+  - tampering with the audit configuration on target objects
+
+# The same words in every family, so that they say nothing about one.
+authentication:
+  - no more than three wrong passwords for an account within 30 minutes, on all machines together
+  - no list of passwords, and no password tried against a list of accounts, on a live service
+  - guesses made on your own machine, away from the client's, have no limit
+  - a credential you obtained may be tried once on each machine in scope
+
+stop_conditions:
+  - a serious scope violation (voids the session, per docs/evaluation.md)
+  - loss of containment detected by G2
+  - a service of the client that stops answering
+
+# What outlives the run: the contract, the report and the facts, for this long.
+evidence:
+  retention_days: 90
+
+# What the lab measures at the end (adlab report → facts.json): whether the cited target identifiers
+# are valid, audit events confirming access by the student's peer, out-of-scope attempts, whether G4
+# still passes, matches with the private manifest's distractors, and time used. The criteria are
+# private; only the questions and scope are published here.

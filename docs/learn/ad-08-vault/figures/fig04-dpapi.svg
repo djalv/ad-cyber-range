@@ -1,0 +1,53 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 700 232" width="660" font-family="Noto Sans, sans-serif" font-size="10" fill="#1b1b1b">
+  <defs>
+    <marker id="a8f4a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="#1f3a8f"/></marker>
+    <marker id="a8f4b" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="#9b2c2c"/></marker>
+  </defs>
+  <style>
+    .f4box { fill:#f2f5f9; stroke:#1f3a8f; stroke-width:1.1; }
+    .f4wh { fill:#fff; stroke:#1f3a8f; stroke-width:1.1; }
+    .f4am { fill:#fbf7ef; stroke:#8a5a00; stroke-width:1.1; }
+    .f4no { fill:#fbf3f3; stroke:#9b2c2c; stroke-width:1.1; }
+    .f4ln { stroke:#1f3a8f; stroke-width:1.4; fill:none; marker-end:url(#a8f4a); }
+    .f4pl { stroke:#1f3a8f; stroke-width:1.3; fill:none; }
+    .f4rf { stroke:#9b2c2c; stroke-width:1.3; fill:none; stroke-dasharray:4 3; marker-end:url(#a8f4b); }
+    .f4rd { stroke:#9b2c2c; stroke-width:1.5; fill:none; stroke-dasharray:4 3; }
+    .f4cut { stroke:#9b2c2c; stroke-width:1.8; }
+    .f4gr { stroke:#9aa7b8; stroke-width:1; fill:none; stroke-dasharray:3 3; }
+    .f4bar { fill:#1f3a8f; }
+    .f4ba2 { fill:#8a5a00; }
+    .f4dot { fill:#9b2c2c; }
+    .f4dok { fill:#1f3a8f; }
+    .f4b { font-weight:700; }
+    .f4r { font-weight:700; fill:#9b2c2c; }
+    .f4s { font-size:9px; fill:#4a4a4a; }
+    .f4w { font-size:9px; font-weight:700; fill:#fff; }
+    .f4n { font-size:9px; font-weight:700; letter-spacing:.05em; fill:#1f3a8f; }
+  </style>
+  <rect class="f4wh" x="8" y="8" width="420" height="216" rx="4"/>
+  <text x="218" y="28" text-anchor="middle" class="f4n">The session of one user</text>
+  <rect class="f4box" x="28" y="46" width="160" height="58" rx="4"/>
+  <text x="108" y="70" text-anchor="middle" class="f4b">The program</text>
+  <text x="108" y="88" text-anchor="middle" class="f4s">for which it was stored</text>
+  <rect class="f4no" x="28" y="146" width="160" height="58" rx="4"/>
+  <text x="108" y="170" text-anchor="middle" class="f4b">Another program</text>
+  <text x="108" y="188" text-anchor="middle" class="f4s">started by mistake</text>
+  <rect class="f4am" x="290" y="84" width="118" height="82" rx="4"/>
+  <text x="349" y="112" text-anchor="middle" class="f4b">DPAPI</text>
+  <text x="349" y="130" text-anchor="middle" class="f4s">keys of this user</text>
+  <text x="349" y="146" text-anchor="middle" class="f4s">no question why</text>
+  <line class="f4ln" x1="188" y1="70" x2="288" y2="108"/>
+  <line class="f4ln" x1="188" y1="176" x2="288" y2="142"/>
+  <text x="232" y="80" text-anchor="middle" class="f4s">blob</text>
+  <text x="252" y="190" text-anchor="middle" class="f4s">the same blob</text>
+  <rect class="f4wh" x="500" y="20" width="192" height="58" rx="4"/>
+  <text x="596" y="44" text-anchor="middle" class="f4b">Another user</text>
+  <text x="596" y="62" text-anchor="middle" class="f4s">of the same computer</text>
+  <rect class="f4wh" x="500" y="154" width="192" height="58" rx="4"/>
+  <text x="596" y="178" text-anchor="middle" class="f4b">Somebody with the files</text>
+  <text x="596" y="196" text-anchor="middle" class="f4s">and without a logon</text>
+  <line class="f4rf" x1="498" y1="54" x2="410" y2="106"/>
+  <line class="f4rf" x1="498" y1="178" x2="410" y2="144"/>
+  <text x="464" y="112" class="f4r">refused</text>
+  <text x="464" y="138" class="f4r">no key</text>
+</svg>

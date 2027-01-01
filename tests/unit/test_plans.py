@@ -7,7 +7,14 @@ import pytest
 import yaml
 
 from adlab import service
-from adlab.errors import CatalogError, CompileError, InstallationError, ManifestError, RunError
+from adlab.errors import (
+    CapacityError,
+    CatalogError,
+    CompileError,
+    InstallationError,
+    ManifestError,
+    RunError,
+)
 from adlab.settings import SCENARIOS_DIR, SCHEMAS_DIR
 
 
@@ -24,16 +31,31 @@ def installation(tmp_path, monkeypatch, valid_installation):
 FAMILIES = sorted(path.parent.name[:5] for path in SCENARIOS_DIR.glob("AD-*/family.yaml"))
 
 
-@pytest.mark.parametrize("scenario", FAMILIES)
-def test_every_authored_family_fits_the_example_installation(monkeypatch, tmp_path, scenario):
-    example = SCHEMAS_DIR / "installation.example.yaml"
-    monkeypatch.setenv("ADLAB_INSTALLATION_FILE", str(example))
+# Two Windows 11 workstations: they need the second node, and runs over two nodes come with it
+# (ADR-0024, plan day 92).
+NEED_TWO_NODES = ["AD-08"]
+
+
+@pytest.fixture
+def example_installation(monkeypatch, tmp_path):
+    monkeypatch.setenv("ADLAB_INSTALLATION_FILE", str(SCHEMAS_DIR / "installation.example.yaml"))
     monkeypatch.setenv("ADLAB_RUNS_DIR", str(tmp_path))
 
+
+@pytest.mark.usefixtures("example_installation")
+@pytest.mark.parametrize("scenario", [name for name in FAMILIES if name not in NEED_TWO_NODES])
+def test_every_authored_family_fits_the_example_installation(scenario):
     run = service.plan_run(scenario)
 
     assert run.scenario == scenario
     assert all(load.missing_mb == 0 for load in run.loads)
+
+
+@pytest.mark.usefixtures("example_installation")
+@pytest.mark.parametrize("scenario", NEED_TWO_NODES)
+def test_family_for_two_nodes_is_refused_on_one(scenario):
+    with pytest.raises(CapacityError, match="not enough RAM"):
+        service.plan_run(scenario)
 
 
 @pytest.mark.usefixtures("installation")
