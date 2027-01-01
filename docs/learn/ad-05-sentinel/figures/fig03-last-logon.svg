@@ -1,0 +1,69 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 700 226" width="660" font-family="Noto Sans, sans-serif" font-size="10" fill="#1b1b1b">
+  <defs>
+    <marker id="a5f3a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="#1f3a5f"/></marker>
+    <marker id="a5f3b" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="#9b2c2c"/></marker>
+  </defs>
+  <style>
+    .f3box { fill:#f2f5f9; stroke:#1f3a5f; stroke-width:1.1; }
+    .f3wh { fill:#fff; stroke:#1f3a5f; stroke-width:1.1; }
+    .f3am { fill:#fbf7ef; stroke:#8a5a00; stroke-width:1.1; }
+    .f3no { fill:#fbf3f3; stroke:#9b2c2c; stroke-width:1.1; }
+    .f3ln { stroke:#1f3a5f; stroke-width:1.4; fill:none; marker-end:url(#a5f3a); }
+    .f3pl { stroke:#1f3a5f; stroke-width:1.3; fill:none; }
+    .f3rf { stroke:#9b2c2c; stroke-width:1.3; fill:none; stroke-dasharray:4 3; marker-end:url(#a5f3b); }
+    .f3rd { stroke:#9b2c2c; stroke-width:1.5; fill:none; stroke-dasharray:4 3; }
+    .f3cut { stroke:#9b2c2c; stroke-width:1.8; }
+    .f3gr { stroke:#9aa7b8; stroke-width:1; fill:none; stroke-dasharray:3 3; }
+    .f3bar { fill:#1f3a5f; }
+    .f3ba2 { fill:#8a5a00; }
+    .f3dot { fill:#9b2c2c; }
+    .f3dok { fill:#1f3a5f; }
+    .f3b { font-weight:700; }
+    .f3r { font-weight:700; fill:#9b2c2c; }
+    .f3s { font-size:9px; fill:#4a4a4a; }
+    .f3w { font-size:9px; font-weight:700; fill:#fff; }
+    .f3n { font-size:9px; font-weight:700; letter-spacing:.05em; fill:#1f3a5f; }
+  </style>
+  <text x="8" y="20" class="f3n">LOGONS</text>
+  <line class="f3ln" x1="96" y1="16" x2="690" y2="16"/>
+  <circle class="f3dok" cx="120" cy="16" r="4"/>
+  <text x="120" y="34" text-anchor="middle" class="f3s">at DC1</text>
+  <circle class="f3dok" cx="180" cy="16" r="4"/>
+  <text x="180" y="34" text-anchor="middle" class="f3s">at DC2</text>
+  <circle class="f3dok" cx="250" cy="16" r="4"/>
+  <text x="250" y="34" text-anchor="middle" class="f3s">at DC1</text>
+  <circle class="f3dok" cx="330" cy="16" r="4"/>
+  <text x="330" y="34" text-anchor="middle" class="f3s">at DC2</text>
+  <circle class="f3dok" cx="420" cy="16" r="4"/>
+  <text x="420" y="34" text-anchor="middle" class="f3s">at DC2</text>
+  <circle class="f3dok" cx="500" cy="16" r="4"/>
+  <text x="500" y="34" text-anchor="middle" class="f3s">at DC1</text>
+  <circle class="f3dok" cx="600" cy="16" r="4"/>
+  <text x="600" y="34" text-anchor="middle" class="f3s">at DC2</text>
+  <rect class="f3box" x="8" y="56" width="250" height="42" rx="4"/>
+  <text x="20" y="74" class="f3b">DC1</text>
+  <text x="60" y="74">lastLogon: the sixth logon</text>
+  <text x="60" y="89" class="f3s">knows only what it verified</text>
+  <rect class="f3box" x="8" y="108" width="250" height="42" rx="4"/>
+  <text x="20" y="126" class="f3b">DC2</text>
+  <text x="60" y="126">lastLogon: the seventh logon</text>
+  <text x="60" y="141" class="f3s">knows only what it verified</text>
+  <path class="f3pl" d="M258 77 H300 V103 H318"/>
+  <path class="f3ln" d="M258 129 H300 V103 H318"/>
+  <rect class="f3wh" x="320" y="82" width="160" height="42" rx="4"/>
+  <text x="400" y="99" text-anchor="middle" class="f3b">The latest of all</text>
+  <text x="400" y="114" text-anchor="middle" class="f3s">is the exact answer</text>
+  <rect class="f3am" x="8" y="166" width="472" height="46" rx="4"/>
+  <text x="20" y="184" class="f3b">On every domain controller</text>
+  <text x="20" y="200" class="f3s">lastLogonTimestamp: the same value everywhere, 9 to 14 days behind</text>
+  <rect class="f3wh" x="510" y="56" width="182" height="156" rx="4"/>
+  <text x="601" y="76" text-anchor="middle" class="f3n">WHAT EACH CAN SAY</text>
+  <text x="601" y="96" text-anchor="middle" class="f3s">lastLogon, all of them:</text>
+  <text x="601" y="110" text-anchor="middle" class="f3b">the exact time</text>
+  <text x="601" y="124" text-anchor="middle" class="f3s"></text>
+  <text x="601" y="138" text-anchor="middle" class="f3s">lastLogonTimestamp:</text>
+  <text x="601" y="152" text-anchor="middle" class="f3b">not used for two months</text>
+  <text x="601" y="166" text-anchor="middle" class="f3s"></text>
+  <text x="601" y="180" text-anchor="middle" class="f3s">neither of them:</text>
+  <text x="601" y="194" text-anchor="middle" class="f3b">the account is not needed</text>
+</svg>

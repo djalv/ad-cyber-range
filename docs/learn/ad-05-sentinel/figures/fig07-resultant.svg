@@ -1,0 +1,58 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 700 222" width="660" font-family="Noto Sans, sans-serif" font-size="10" fill="#1b1b1b">
+  <defs>
+    <marker id="a5f7a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="#1f3a5f"/></marker>
+    <marker id="a5f7b" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="#9b2c2c"/></marker>
+  </defs>
+  <style>
+    .f7box { fill:#f2f5f9; stroke:#1f3a5f; stroke-width:1.1; }
+    .f7wh { fill:#fff; stroke:#1f3a5f; stroke-width:1.1; }
+    .f7am { fill:#fbf7ef; stroke:#8a5a00; stroke-width:1.1; }
+    .f7no { fill:#fbf3f3; stroke:#9b2c2c; stroke-width:1.1; }
+    .f7ln { stroke:#1f3a5f; stroke-width:1.4; fill:none; marker-end:url(#a5f7a); }
+    .f7pl { stroke:#1f3a5f; stroke-width:1.3; fill:none; }
+    .f7rf { stroke:#9b2c2c; stroke-width:1.3; fill:none; stroke-dasharray:4 3; marker-end:url(#a5f7b); }
+    .f7rd { stroke:#9b2c2c; stroke-width:1.5; fill:none; stroke-dasharray:4 3; }
+    .f7cut { stroke:#9b2c2c; stroke-width:1.8; }
+    .f7gr { stroke:#9aa7b8; stroke-width:1; fill:none; stroke-dasharray:3 3; }
+    .f7bar { fill:#1f3a5f; }
+    .f7ba2 { fill:#8a5a00; }
+    .f7dot { fill:#9b2c2c; }
+    .f7dok { fill:#1f3a5f; }
+    .f7b { font-weight:700; }
+    .f7r { font-weight:700; fill:#9b2c2c; }
+    .f7s { font-size:9px; fill:#4a4a4a; }
+    .f7w { font-size:9px; font-weight:700; fill:#fff; }
+    .f7n { font-size:9px; font-weight:700; letter-spacing:.05em; fill:#1f3a5f; }
+  </style>
+  <rect class="f7box" x="8" y="16" width="220" height="60" rx="4"/>
+  <text x="22" y="34" class="f7n">1</text>
+  <text x="118" y="42" text-anchor="middle" class="f7b">Does a policy name</text>
+  <text x="118" y="58" text-anchor="middle" class="f7b">the user directly?</text>
+  <rect class="f7box" x="240" y="16" width="220" height="60" rx="4"/>
+  <text x="254" y="34" class="f7n">2</text>
+  <text x="350" y="42" text-anchor="middle" class="f7b">Does a policy name a</text>
+  <text x="350" y="58" text-anchor="middle" class="f7b">global group of the user?</text>
+  <rect class="f7box" x="472" y="16" width="220" height="60" rx="4"/>
+  <text x="486" y="34" class="f7n">3</text>
+  <text x="582" y="42" text-anchor="middle" class="f7b">No policy names</text>
+  <text x="582" y="58" text-anchor="middle" class="f7b">user or group</text>
+  <line class="f7ln" x1="228" y1="46" x2="238" y2="46"/>
+  <line class="f7ln" x1="460" y1="46" x2="470" y2="46"/>
+  <text x="233" y="12" text-anchor="middle" class="f7s">no</text>
+  <text x="465" y="12" text-anchor="middle" class="f7s">no</text>
+  <rect class="f7am" x="8" y="116" width="220" height="48" rx="4"/>
+  <text x="118" y="136" text-anchor="middle" class="f7b">The one with the lowest</text>
+  <text x="118" y="152" text-anchor="middle" class="f7b">precedence number</text>
+  <rect class="f7am" x="240" y="116" width="220" height="48" rx="4"/>
+  <text x="350" y="136" text-anchor="middle" class="f7b">The one with the lowest</text>
+  <text x="350" y="152" text-anchor="middle" class="f7b">precedence number</text>
+  <rect class="f7am" x="472" y="116" width="220" height="48" rx="4"/>
+  <text x="582" y="144" text-anchor="middle" class="f7b">The policy of the domain</text>
+  <line class="f7ln" x1="118" y1="76" x2="118" y2="114"/>
+  <text x="126" y="98" class="f7s">yes</text>
+  <line class="f7ln" x1="350" y1="76" x2="350" y2="114"/>
+  <text x="358" y="98" class="f7s">yes</text>
+  <line class="f7ln" x1="582" y1="76" x2="582" y2="114"/>
+  <rect class="f7wh" x="8" y="182" width="684" height="32" rx="4"/>
+  <text x="350" y="202" text-anchor="middle">The winner brings ALL its settings, lockout included. Nothing is added from the others.</text>
+</svg>
