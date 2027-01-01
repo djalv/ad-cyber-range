@@ -36,9 +36,10 @@ def hold_debrief(debrief: Debrief) -> None:
         else:
             _print_client(says, debrief.minutes_left)
     if debrief.transcript:
-        console.print(f"What was said is in {escape(display_path(debrief.transcript))}.")
+        path = escape(display_path(debrief.transcript))
+        console.print(f"What was said is in {path}", soft_wrap=True)
     else:
-        console.print("Nothing was said, so nothing was written down.")
+        console.print("The client heard nothing from you, so nothing was written down.")
 
 
 def _print_client(says: str, minutes_left: int) -> None:

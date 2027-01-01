@@ -49,6 +49,7 @@ class Debrief:
         self._reviewer = reviewer
         self._clock = clock
         self._started_at: datetime | None = None
+        self._waited = timedelta()  # for the model; a slow one does not take the student's time
         self._turns: tuple[Turn, ...] = ()
         self._models: dict[str, None] = {}  # in order; another one may step in
         self._is_over = False
@@ -66,7 +67,7 @@ class Debrief:
 
     @property
     def minutes_left(self) -> int:
-        """How much of the time is left."""
+        """How much of the time is left; waiting for the model takes none of it."""
         return max(0, DEBRIEF_MINUTES - self._count_minutes())
 
     @property
@@ -85,7 +86,7 @@ class Debrief:
             ReviewError: If its answer leaves the format.
         """
         says = self._hear(())
-        self._started_at = self._clock()
+        self._started_at, self._waited = self._clock(), timedelta()
         return says
 
     def answer(self, message: str) -> str:
@@ -113,9 +114,12 @@ class Debrief:
 
     def _hear(self, said: tuple[Turn, ...]) -> str:
         turns, minutes_left = self._turns + said, self.minutes_left
-        answer = self._reviewer.ask(
-            CLIENT_INSTRUCTIONS, describe_meeting(self._meeting, turns, minutes_left), REPLY_SCHEMA
-        )
+        material = describe_meeting(self._meeting, turns, minutes_left)
+        asked_at = self._clock()
+        try:
+            answer = self._reviewer.ask(CLIENT_INSTRUCTIONS, material, REPLY_SCHEMA)
+        finally:
+            self._waited += self._clock() - asked_at
         reply = parse_reply(answer.text)
         self._models[answer.model] = None
         self._turns = (*turns, Turn(Speaker.CLIENT, self._count_minutes(), reply.says))
@@ -125,7 +129,7 @@ class Debrief:
     def _count_minutes(self) -> int:
         if self._started_at is None:
             return 0
-        return (self._clock() - self._started_at) // timedelta(minutes=1)
+        return (self._clock() - self._started_at - self._waited) // timedelta(minutes=1)
 
     def _describe(self) -> dict[str, str]:
         return {

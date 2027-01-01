@@ -165,6 +165,25 @@ def test_time_ends_it_whatever_the_model_says(client, clock):
     assert meeting.is_over
 
 
+@pytest.mark.usefixtures("reported")
+def test_time_the_model_takes_is_not_the_students(client, clock):
+    answer = client.ask
+
+    def ask_slowly(*arguments):
+        clock.wait(DEBRIEF_MINUTES)
+        return answer(*arguments)
+
+    client.ask = ask_slowly
+    meeting = service.prepare_debrief(RUN_ID, client, clock)
+    meeting.open()
+    clock.wait(1)
+
+    meeting.answer("Anybody can read your register.")
+
+    assert meeting.minutes_left == DEBRIEF_MINUTES - 1
+    assert not meeting.is_over
+
+
 # ── the transcript ──────────────────────────────────────────────────────────────────────
 
 
@@ -304,7 +323,7 @@ def test_hosted_model_gets_nothing_until_somebody_says_yes(client):
     refused = debrief("n\n")
 
     assert refused.exit_code == 1
-    assert "Example (api.example.test)" in refused.output
+    assert "what you say to the client go to Example (api.example.test)" in refused.output
     assert client.requests == []
     assert debrief("", "--yes").exit_code == 0
     assert len(client.requests) == 1

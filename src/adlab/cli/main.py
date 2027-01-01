@@ -729,7 +729,8 @@ def review(
     """Ask a language model for its opinion on a finished run's report; a person decides."""
     try:
         request = service.prepare_review(run_id)
-        _require_consent(run_id, request.recipient, accepts=accepts)
+        what = f"The contract, the report and the facts of {run_id}"
+        _require_consent(what, request.recipient, accepts=accepts)
         sheet = service.send_review(request)
     except AdlabError as exc:
         _abort(exc)
@@ -749,7 +750,8 @@ def debrief(
     """Present a finished run's report to a language model that plays the client."""
     try:
         meeting = service.prepare_debrief(run_id)
-        _require_consent(run_id, meeting.recipient, accepts=accepts)
+        what = f"The contract, the report and the facts of {run_id} and what you say to the client"
+        _require_consent(what, meeting.recipient, accepts=accepts)
         console.print(
             "Present your report to the client. An empty line sends what you wrote; an empty line "
             "at once ends the conversation.",
@@ -784,13 +786,13 @@ def assistant_disable() -> None:
 # ── helpers ─────────────────────────────────────────────────────────────────────────────
 
 
-def _require_consent(run_id: str, recipient: str, *, accepts: bool) -> None:
-    """Say who outside the installation gets a run's report, and ask unless it was accepted."""
+def _require_consent(what: str, recipient: str, *, accepts: bool) -> None:
+    """Say who outside the installation gets a report, and ask unless it was accepted."""
     if not recipient:
         return
     errors.print(
-        f"The contract, the report and the facts of {run_id} go to {escape(recipient)}, outside "
-        "this installation, without any password of the lab.",
+        f"{what} go to {escape(recipient)}, outside this installation, without any password of the "
+        "lab.",
         soft_wrap=True,
     )
     if not accepts:
