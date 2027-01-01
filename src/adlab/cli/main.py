@@ -36,6 +36,7 @@ from adlab.cli.output import (
     print_logs,
     print_plan,
     print_retest,
+    print_review,
     print_runs,
     print_status,
     print_validation,
@@ -716,13 +717,36 @@ def retest(run_id: str = typer.Argument(..., help="Run id."), as_json: bool = JS
         print_retest(run_id, result)
 
 
-# ── interface stubs: arguments are the specified contract; behavior lands per milestone ──
-
-
 @app.command()
-def review(run_id: str = typer.Argument(..., help="Run id.")) -> None:
-    """Advisory AI review of a finished run's report; lab facts take precedence (ADR-0022)."""
-    _not_implemented("M1-D")
+def review(
+    run_id: str = typer.Argument(..., help="Run id."),
+    accepts: bool = typer.Option(
+        False, "--yes", help="Send the report to a hosted model without asking."
+    ),
+    as_json: bool = JSON_OPTION,
+) -> None:
+    """Ask a language model for its opinion on a finished run's report; a person decides."""
+    try:
+        request = service.prepare_review(run_id)
+        if request.recipient:
+            errors.print(
+                f"The contract, the report and the facts of {run_id} go to "
+                f"{escape(request.recipient)}, outside this installation, without any password of "
+                "the lab.",
+                soft_wrap=True,
+            )
+            if not accepts:
+                typer.confirm("Send them?", abort=True, err=True)
+        sheet = service.send_review(request)
+    except AdlabError as exc:
+        _abort(exc)
+    if as_json:
+        print_json(sheet)
+    else:
+        print_review(sheet)
+
+
+# ── interface stubs: arguments are the specified contract; behavior lands per milestone ──
 
 
 @assistant_app.command("setup")

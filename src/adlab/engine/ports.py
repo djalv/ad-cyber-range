@@ -661,6 +661,29 @@ class Alarm(Protocol):
         """Forget the end of a run's engagement, if it has one."""
 
 
+@dataclass(frozen=True)
+class ModelAnswer:
+    """What a language model answered.
+
+    Attributes:
+        model: The model that wrote it, which may be another than the one that was asked.
+    """
+
+    text: str
+    model: str
+
+
+class Reviewer(Protocol):
+    """A language model that gives its opinion on a report. It has no tools (ADR-0050)."""
+
+    @property
+    def recipient(self) -> str:
+        """Who outside this installation gets what it is sent; empty if nobody does."""
+
+    def ask(self, instructions: str, material: str, schema: Mapping[str, object]) -> ModelAnswer:
+        """Ask once, for JSON that follows a schema."""
+
+
 class ControllerSurvey(Protocol):
     """Describes the controller: its network and its tools."""
 

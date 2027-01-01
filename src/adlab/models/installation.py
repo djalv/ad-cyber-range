@@ -177,6 +177,32 @@ class Security(BaseModel):
     fail_closed: Literal[True]
 
 
+DEFAULT_OLLAMA_URL = "http://127.0.0.1:11434"
+
+
+class ReviewerChoice(BaseModel):
+    """The language model ``adlab review`` asks (ADR-0050); an installation needs none.
+
+    Attributes:
+        provider: Who runs it: ``claude`` is Anthropic's API, and ``ollama`` a server of yours.
+        model: The model's name there.
+        url: The Ollama server's address.
+    """
+
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    provider: Literal["claude", "ollama"]
+    model: str = Field(pattern=r"^[A-Za-z0-9][A-Za-z0-9._:/-]*$", max_length=120)
+    url: str = Field(default=DEFAULT_OLLAMA_URL, pattern=r"^https?://[A-Za-z0-9.-]+(:\d{1,5})?$")
+
+    @model_validator(mode="after")
+    def _only_ollama_has_an_address(self) -> ReviewerChoice:
+        if self.provider != "ollama" and "url" in self.model_fields_set:
+            msg = "only an ollama reviewer has a url"
+            raise ValueError(msg)
+        return self
+
+
 class Installation(BaseModel):
     """One installation of the platform."""
 
@@ -188,6 +214,7 @@ class Installation(BaseModel):
     resources: Resources
     network: Network
     security: Security
+    reviewer: ReviewerChoice | None = None
 
     @model_validator(mode="after")
     def _target_is_one_of_the_nodes(self) -> Installation:

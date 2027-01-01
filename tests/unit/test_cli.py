@@ -830,7 +830,6 @@ def test_plan_that_cannot_be_made_exits_with_error_code(args):
 @pytest.mark.parametrize(
     "args",
     [
-        ["review", "run-1"],
         ["assistant", "setup"],
         ["assistant", "status"],
         ["assistant", "disable"],

@@ -13,6 +13,11 @@ uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   the records of a file server, and how to correct a permission without stopping anybody's work.
 - AD-04's public design: `family.yaml` (a domain controller, a file server and a workstation, 8 GB), the manifest, the
   briefing and the engagement contract with its four questions. The lab is not written yet, so `adlab deploy` refuses it.
+- **`adlab review` asks a language model for its opinion on a report** (plan day 66, ADR-0050), once the engagement is over:
+  points per dimension of a published rubric, with a passage of the report and suggestions. It is optional and it is advice.
+  The facts limit the points, whatever the report tells the model. The model is Anthropic's API or an Ollama server of
+  yours, chosen in `installation.yaml`; a hosted one gets nothing before you accept. Nobody has compared its points with
+  reports graded by hand yet.
 - **The six training modes** (plan day 65, ADR-0049): one table says what each tells, and every command reads it. Guided gives
   the theme and what to read; in Exam the report is due 24 hours after the end and the first one counts; Red Team puts the
   business objectives and the operational discipline first; Purple Team waits for AD-30. The contract of a run now has
@@ -408,6 +413,8 @@ uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   copied per node with node-coded IDs (91xx on `pve02`), and the RAM budget is counted per node.
 
 ### Changed
+- The host guide says [how to turn the host off](docs/guides/proxmox-host.md#turning-the-host-off) (plan day 60): the
+  journal of the reference installation showed that its power had been cut at the end of every session since day 5.
 - [Getting started](docs/guides/getting-started.md) goes from an empty Proxmox host to the first exercise, and the
   README says what works today (plan day 59). `.env.example` lists only the settings that something reads. A release
   now ships `SHA256SUMS` next to its files.

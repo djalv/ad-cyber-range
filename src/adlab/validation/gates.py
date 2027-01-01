@@ -44,13 +44,21 @@ class Gate(str, Enum):
     G5 = "G5"
 
 
-def _keep_one_printable_line(value: str) -> str:
-    # Part of it comes from the hosts, and it ends up on the operator's terminal.
+def keep_one_line(value: str, limit: int = MAX_EVIDENCE) -> str:
+    """Make a text that comes from outside safe for the operator's terminal.
+
+    Args:
+        value: The text.
+        limit: The most characters it may have.
+
+    Returns:
+        One printable line, cut where it is too long.
+    """
     line = " ".join("".join(c if c.isprintable() else " " for c in value).split())
-    return line if len(line) <= MAX_EVIDENCE else f"{line[: MAX_EVIDENCE - 1]}…"
+    return line if len(line) <= limit else f"{line[: limit - 1]}…"
 
 
-EvidenceLine = Annotated[str, AfterValidator(_keep_one_printable_line)]
+EvidenceLine = Annotated[str, AfterValidator(keep_one_line)]
 
 
 class GateResult(BaseModel):
