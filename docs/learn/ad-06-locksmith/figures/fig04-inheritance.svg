@@ -1,0 +1,73 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 700 262" width="660" font-family="Noto Sans, sans-serif" font-size="10" fill="#1b1b1b">
+  <defs>
+    <marker id="a6f4a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="#1f3a6f"/></marker>
+    <marker id="a6f4b" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="#9b2c2c"/></marker>
+  </defs>
+  <style>
+    .f4box { fill:#f2f5f9; stroke:#1f3a6f; stroke-width:1.1; }
+    .f4wh { fill:#fff; stroke:#1f3a6f; stroke-width:1.1; }
+    .f4am { fill:#fbf7ef; stroke:#8a5a00; stroke-width:1.1; }
+    .f4no { fill:#fbf3f3; stroke:#9b2c2c; stroke-width:1.1; }
+    .f4ln { stroke:#1f3a6f; stroke-width:1.4; fill:none; marker-end:url(#a6f4a); }
+    .f4pl { stroke:#1f3a6f; stroke-width:1.3; fill:none; }
+    .f4rf { stroke:#9b2c2c; stroke-width:1.3; fill:none; stroke-dasharray:4 3; marker-end:url(#a6f4b); }
+    .f4rd { stroke:#9b2c2c; stroke-width:1.5; fill:none; stroke-dasharray:4 3; }
+    .f4cut { stroke:#9b2c2c; stroke-width:1.8; }
+    .f4gr { stroke:#9aa7b8; stroke-width:1; fill:none; stroke-dasharray:3 3; }
+    .f4bar { fill:#1f3a6f; }
+    .f4ba2 { fill:#8a5a00; }
+    .f4dot { fill:#9b2c2c; }
+    .f4dok { fill:#1f3a6f; }
+    .f4b { font-weight:700; }
+    .f4r { font-weight:700; fill:#9b2c2c; }
+    .f4s { font-size:9px; fill:#4a4a4a; }
+    .f4w { font-size:9px; font-weight:700; fill:#fff; }
+    .f4n { font-size:9px; font-weight:700; letter-spacing:.05em; fill:#1f3a6f; }
+  </style>
+  <rect class="f4box" x="8" y="10" width="250" height="50" rx="4"/>
+  <text x="133" y="30" text-anchor="middle" class="f4b">OU=Branches</text>
+  <text x="133" y="47" text-anchor="middle" class="f4s">SG-Desk: Reset Password, users below</text>
+  <rect class="f4wh" x="330" y="10" width="362" height="50" rx="4"/>
+  <text x="511" y="30" text-anchor="middle" class="f4b">Written once, here. Corrected here.</text>
+  <text x="511" y="47" text-anchor="middle" class="f4s">everything below shows it as inherited</text>
+  <line class="f4ln" x1="328" y1="35" x2="262" y2="35"/>
+  <path class="f4pl" d="M60 60 V84"/>
+  <rect class="f4box" x="8" y="112" width="104" height="44" rx="4"/>
+  <text x="60.0" y="130" text-anchor="middle" class="f4b">pvale</text>
+  <text x="60.0" y="145" text-anchor="middle" class="f4s">user</text>
+  <rect class="f4box" x="122" y="112" width="104" height="44" rx="4"/>
+  <text x="174.0" y="130" text-anchor="middle" class="f4b">okerr</text>
+  <text x="174.0" y="145" text-anchor="middle" class="f4s">user</text>
+  <rect class="f4wh" x="236" y="112" width="104" height="44" rx="4"/>
+  <text x="288.0" y="130" text-anchor="middle" class="f4b">NL-Harbor</text>
+  <text x="288.0" y="145" text-anchor="middle" class="f4s">group</text>
+  <rect class="f4box" x="350" y="112" width="160" height="44" rx="4"/>
+  <text x="430.0" y="130" text-anchor="middle" class="f4b">OU=Harbor</text>
+  <text x="430.0" y="145" text-anchor="middle" class="f4s">unit, passes it on</text>
+  <rect class="f4no" x="520" y="112" width="172" height="44" rx="4"/>
+  <text x="606.0" y="130" text-anchor="middle" class="f4b">OU=Administration</text>
+  <text x="606.0" y="145" text-anchor="middle" class="f4s">refuses inheritance</text>
+  <path class="f4pl" d="M60 84 H606"/>
+  <line class="f4ln" x1="60" y1="84" x2="60" y2="110"/>
+  <line class="f4ln" x1="174" y1="84" x2="174" y2="110"/>
+  <line class="f4rf" x1="288" y1="84" x2="288" y2="110"/>
+  <line class="f4ln" x1="430" y1="84" x2="430" y2="110"/>
+  <line class="f4rf" x1="606" y1="84" x2="606" y2="110"/>
+  <line class="f4cut" x1="281" y1="90" x2="295" y2="102"/>
+  <line class="f4cut" x1="295" y1="90" x2="281" y2="102"/>
+  <line class="f4cut" x1="599" y1="90" x2="613" y2="102"/>
+  <line class="f4cut" x1="613" y1="90" x2="599" y2="102"/>
+  <text x="60" y="172" text-anchor="middle" class="f4s">inherits</text>
+  <text x="174" y="172" text-anchor="middle" class="f4s">inherits</text>
+  <text x="288" y="172" text-anchor="middle" class="f4r">other class</text>
+  <text x="606" y="172" text-anchor="middle" class="f4r">protected</text>
+  <line class="f4ln" x1="430" y1="156" x2="430" y2="190"/>
+  <rect class="f4box" x="350" y="192" width="160" height="44" rx="4"/>
+  <text x="430" y="210" text-anchor="middle" class="f4b">tbrook</text>
+  <text x="430" y="225" text-anchor="middle" class="f4s">user, inherits</text>
+  <line class="f4gr" x1="606" y1="180" x2="606" y2="190"/>
+  <rect class="f4wh" x="520" y="192" width="172" height="44" rx="4"/>
+  <text x="606" y="210" text-anchor="middle" class="f4b">adm-lwest</text>
+  <text x="606" y="225" text-anchor="middle" class="f4s">user, does not inherit</text>
+  <text x="8" y="254" class="f4s">Solid: the entry arrives. Dashed and crossed: it does not.</text>
+</svg>

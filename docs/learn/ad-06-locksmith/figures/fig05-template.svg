@@ -1,0 +1,56 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 700 226" width="660" font-family="Noto Sans, sans-serif" font-size="10" fill="#1b1b1b">
+  <defs>
+    <marker id="a6f5a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="#1f3a6f"/></marker>
+    <marker id="a6f5b" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="#9b2c2c"/></marker>
+  </defs>
+  <style>
+    .f5box { fill:#f2f5f9; stroke:#1f3a6f; stroke-width:1.1; }
+    .f5wh { fill:#fff; stroke:#1f3a6f; stroke-width:1.1; }
+    .f5am { fill:#fbf7ef; stroke:#8a5a00; stroke-width:1.1; }
+    .f5no { fill:#fbf3f3; stroke:#9b2c2c; stroke-width:1.1; }
+    .f5ln { stroke:#1f3a6f; stroke-width:1.4; fill:none; marker-end:url(#a6f5a); }
+    .f5pl { stroke:#1f3a6f; stroke-width:1.3; fill:none; }
+    .f5rf { stroke:#9b2c2c; stroke-width:1.3; fill:none; stroke-dasharray:4 3; marker-end:url(#a6f5b); }
+    .f5rd { stroke:#9b2c2c; stroke-width:1.5; fill:none; stroke-dasharray:4 3; }
+    .f5cut { stroke:#9b2c2c; stroke-width:1.8; }
+    .f5gr { stroke:#9aa7b8; stroke-width:1; fill:none; stroke-dasharray:3 3; }
+    .f5bar { fill:#1f3a6f; }
+    .f5ba2 { fill:#8a5a00; }
+    .f5dot { fill:#9b2c2c; }
+    .f5dok { fill:#1f3a6f; }
+    .f5b { font-weight:700; }
+    .f5r { font-weight:700; fill:#9b2c2c; }
+    .f5s { font-size:9px; fill:#4a4a4a; }
+    .f5w { font-size:9px; font-weight:700; fill:#fff; }
+    .f5n { font-size:9px; font-weight:700; letter-spacing:.05em; fill:#1f3a6f; }
+  </style>
+  <rect class="f5am" x="8" y="12" width="200" height="62" rx="4"/>
+  <text x="108" y="32" text-anchor="middle" class="f5b">AdminSDHolder</text>
+  <text x="108" y="48" text-anchor="middle" class="f5s">the template: a strict list</text>
+  <text x="108" y="62" text-anchor="middle" class="f5s">CN=System</text>
+  <line class="f5ln" x1="208" y1="43" x2="284" y2="43"/>
+  <text x="246" y="34" text-anchor="middle" class="f5s">every 60 min</text>
+  <rect class="f5box" x="286" y="12" width="170" height="62" rx="4"/>
+  <text x="371" y="32" text-anchor="middle" class="f5b">SDProp</text>
+  <text x="371" y="48" text-anchor="middle" class="f5s">compares and replaces</text>
+  <text x="371" y="62" text-anchor="middle" class="f5s">on the PDC emulator</text>
+  <rect class="f5box" x="8" y="136" width="200" height="44" rx="4"/>
+  <text x="108" y="154" text-anchor="middle" class="f5b">OU=Staff</text>
+  <text x="108" y="169" text-anchor="middle" class="f5s">help desk: Reset Password</text>
+  <rect class="f5box" x="522" y="12" width="170" height="62" rx="4"/>
+  <text x="607" y="32" text-anchor="middle" class="f5b">Account of an administrator</text>
+  <text x="607" y="48" text-anchor="middle" class="f5s">member of a protected group</text>
+  <text x="607" y="62" text-anchor="middle" class="f5s">refuses inheritance</text>
+  <line class="f5ln" x1="456" y1="43" x2="520" y2="43"/>
+  <rect class="f5wh" x="522" y="136" width="170" height="44" rx="4"/>
+  <text x="607" y="154" text-anchor="middle" class="f5b">All other accounts</text>
+  <text x="607" y="169" text-anchor="middle" class="f5s">follow the unit</text>
+  <line class="f5ln" x1="208" y1="158" x2="520" y2="158"/>
+  <text x="364" y="150" text-anchor="middle" class="f5s">inherited</text>
+  <path class="f5rf" d="M300 158 V112 H607 V76"/>
+  <line class="f5cut" x1="446" y1="104" x2="462" y2="120"/>
+  <line class="f5cut" x1="462" y1="104" x2="446" y2="120"/>
+  <text x="454" y="98" text-anchor="middle" class="f5r">does not arrive</text>
+  <rect class="f5wh" x="8" y="194" width="684" height="24" rx="4"/>
+  <text x="350" y="210" text-anchor="middle" class="f5s">Accounts that are powerful by the organization's own choice belong to the last group, unless their place protects them.</text>
+</svg>

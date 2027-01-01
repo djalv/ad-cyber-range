@@ -11,6 +11,7 @@ questions (answers in an appendix).
 | *Local Administration in a Domain: Local Identities, Access Tokens and Windows LAPS* | AD-03 Echo | [`AD-Local-Administration-Echo.pdf`](./AD-Local-Administration-Echo.pdf) | [`ad-03-echo/`](./ad-03-echo/) |
 | *File Services and Authorization: Shares, Permissions and Effective Access* | AD-04 Archive | [`AD-File-Services-Archive.pdf`](./AD-File-Services-Archive.pdf) | [`ad-04-archive/`](./ad-04-archive/) |
 | *Account Lifecycle and Password Policy: Owners, States and Rules* | AD-05 Sentinel | [`AD-Account-Lifecycle-Sentinel.pdf`](./AD-Account-Lifecycle-Sentinel.pdf) | [`ad-05-sentinel/`](./ad-05-sentinel/) |
+| *Directory Permissions and Delegated Administration: Rights, Scope and Work* | AD-06 Locksmith | [`AD-Directory-Permissions-Locksmith.pdf`](./AD-Directory-Permissions-Locksmith.pdf) | [`ad-06-locksmith/`](./ad-06-locksmith/) |
 
 Every other family gets its text in the [daily plan](../planning/), **before its lab is built**. The
 text's day starts with the family's public design (`family.yaml`, the briefing and the engagement

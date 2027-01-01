@@ -1,0 +1,6 @@
+# What the cover shows, and the PDF that `make textbook` writes beside this directory.
+---
+title: Directory Permissions and Delegated Administration
+subtitle: Rights, Scope and Work, Studied Through the AD-06 Locksmith Lab
+edition: First edition · January 2027
+output: AD-Directory-Permissions-Locksmith.pdf

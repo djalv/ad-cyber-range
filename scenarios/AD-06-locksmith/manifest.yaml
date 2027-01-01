@@ -1,0 +1,27 @@
+# AD-06 — Locksmith — ACLs and delegated administration
+# A housing association let its help desk reset passwords without making anybody an administrator. The
+# departments, the help desk and the people who set the permissions have changed since. The scenario works the
+# descriptor of a directory object, inheritance between units, protected accounts and delegation of control.
+# A right over an object is NOT, by itself, a finding, and it is not authority over the domain. Remediation
+# compares the effective rights with the work, and leaves the help desk able to do all of it.
+---
+schema_version: 1
+scenario: AD-06
+revision: 1
+mode: guided
+seed: 73106
+topology:
+  forests: 1
+  domains: 1
+  vm_budget: 3            # domain controller, file server, workstation
+  placement: single
+identity:
+  user_count: 30
+  synthetic_only: true
+policy:
+  network_profile: isolated_single
+  reset_strategy: recreate
+  egress: deny
+assessment:
+  profile: directory_permissions
+  instructor_manifest: private

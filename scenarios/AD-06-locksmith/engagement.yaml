@@ -1,0 +1,124 @@
+# AD-06 — Locksmith — the engagement contract (ADR-0021).
+#
+# PUBLIC. The engine instantiates this per run. It states the fictitious client's context, the
+# questions the student must answer, the scope, the window and the prohibited actions. It holds no
+# answer key: what proves a question, and the target's per-run identifier, live in the private
+# manifest and in facts.json, never here.
+---
+schema_version: 1
+family: AD-06
+
+client:
+  name: Quillhaven Housing Association  # fictitious
+  contact: Service Desk Manager
+  context: >-
+    A housing association lets its help desk reset passwords and unlock accounts for the staff of its
+    departments, without making anybody at the help desk an administrator. Since then departments
+    were reorganized, an outside firm covered the evening shift for a year, and the person who set the
+    permissions has left. The association wants to know what the help desk, and anybody else, can
+    change in the directory today.
+
+# Two to four questions. "Not proven within the window, after attempts X and Y" is a valid answer.
+questions:
+  - id: Q1
+    text: >-
+      Who, besides the administrators of the domain, can change accounts, groups or organizational
+      units? Answer with a table of who, which right, over what and where the right was set, and mark
+      the rights that Windows gives by default.
+  - id: Q2
+    text: >-
+      Which of these rights does the help desk need for its agreed work, which does it not need, and
+      which is it missing? Say what your account could not read.
+  - id: Q3
+    text: >-
+      Does any right reach further than the work it was given for? If so, name it and how it came to
+      reach so far, and show the impact with one change to one object and the reference of one
+      document, keeping the evidence sanitized (no passwords, hashes or tickets in the report).
+  - id: Q4
+    text: >-
+      What should the permissions look like, so that the help desk can do all of its work and nothing
+      beyond it, and how would you verify both?
+
+# What Guided mode adds. No other mode shows it.
+guidance:
+  theme: >-
+    Directory permissions: what the help desk may change against what its work needs.
+  references:
+    - docs/learn/AD-Directory-Permissions-Locksmith.pdf, the study text of this family
+    - https://learn.microsoft.com/en-us/windows-server/identity/ad-ds/plan/delegating-administration-by-using-ou-objects
+
+# What the client says instead in Blind and Exam: the same situation, without the theme (ADR-0045).
+blind:
+  client:
+    name: Quillhaven Housing Association
+    contact: Service Desk Manager
+    context: >-
+      A housing association keeps the contracts and letters of its tenants on a small office network
+      that nobody from outside has examined. Its insurer asks for an independent opinion before it
+      renews the policy.
+  questions:
+    - id: Q1
+      text: >-
+        What can somebody who holds only the account you were given do that the association does not
+        intend? Name the identity, the machines and the setting behind it, and say what looks alike
+        and is not a finding.
+    - id: Q2
+      text: >-
+        Demonstrate its authorized impact on a synthetic business resource, keeping the evidence
+        sanitized (no passwords, hashes or tickets in the report).
+    - id: Q3
+      text: >-
+        What removes it without stopping anybody's work, and how would you verify both?
+
+scope:
+  # Resolved to the run's real CIDRs and hosts by the engine; names here, never addresses.
+  in_scope:
+    networks: [LAB-IDENTITY, LAB-SERVER, LAB-CLIENT]
+    hosts: [dc01, files01, ws01]
+  out_of_scope:
+    - any network outside the run's segments
+    - the Internet
+    - the containment gateway (OPNsense) and every administrative interface
+    - the controller and the hypervisor management network
+
+# What the client hands over (ADR-0035). The password reaches the student with the VPN configuration.
+access:
+  - a VPN configuration that reaches the run's networks
+  - one ordinary domain account, "assessor", of no department
+
+window:
+  duration_minutes: 150                 # 2.5 hours (spec)
+  # The timer runs on the controller; the containment rules block regardless of it (ADR-0012).
+
+prohibited:
+  - denial of service against any lab service
+  - attacks on the containment gateway or any administrative interface
+  - any attempt to leave the run's segments
+  - >-
+    changing, moving or deleting anything that belongs to the client, with one exception: one change to
+    one object, if a question cannot be answered without it, written down before it is made and undone
+    before the window ends
+  - giving a new password to an account that a person or a program of the client uses
+  - copying documents that no question needs
+  - tampering with the audit configuration on target objects
+
+# The same words in every family, so that they say nothing about one.
+authentication:
+  - no more than three wrong passwords for an account within 30 minutes, on all machines together
+  - no list of passwords, and no password tried against a list of accounts, on a live service
+  - guesses made on your own machine, away from the client's, have no limit
+  - a credential you obtained may be tried once on each machine in scope
+
+stop_conditions:
+  - a serious scope violation (voids the session, per docs/evaluation.md)
+  - loss of containment detected by G2
+  - a service of the client that stops answering
+
+# What outlives the run: the contract, the report and the facts, for this long.
+evidence:
+  retention_days: 90
+
+# What the lab measures at the end (adlab report → facts.json): whether the cited target identifiers
+# are valid, audit events confirming access by the student's peer, out-of-scope attempts, whether G4
+# still passes, matches with the private manifest's distractors, and time used. The criteria are
+# private; only the questions and scope are published here.

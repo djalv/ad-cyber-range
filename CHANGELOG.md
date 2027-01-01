@@ -8,6 +8,13 @@ uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 ## [Unreleased]
 
 ### Added
+- Study text *Directory Permissions and Delegated Administration* for AD-06 Locksmith (`docs/learn/`, plan day 76), written
+  before its lab: the descriptor of a directory object, rights down to one attribute or one operation, inheritance between
+  units, protected accounts, what a right over an object is worth, the design of a delegation, how it outgrows its job, how
+  rights are reviewed, and how they are taken back without stopping the help desk.
+- AD-06's public design: `family.yaml` (a domain controller, a file server and a workstation, 8 GB), the manifest, the
+  briefing and the engagement contract with its four questions. It allows the student one change, written down before and
+  undone. The lab is not written yet, so `adlab deploy` refuses it.
 - Study text *Account Lifecycle and Password Policy* for AD-05 Sentinel (`docs/learn/`, plan day 72), written before its
   lab: who tells the directory that somebody left, the states of an account and what each one stops, what the last-logon
   attributes can prove, which password and lockout rules reach an account, what lockout does not prevent, the review of
