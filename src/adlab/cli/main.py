@@ -18,6 +18,7 @@ import typer
 from rich.markup import escape
 
 from adlab import __version__, service
+from adlab.cli.conversation import hold_debrief
 from adlab.cli.output import (
     console,
     describe_family,
@@ -728,15 +729,7 @@ def review(
     """Ask a language model for its opinion on a finished run's report; a person decides."""
     try:
         request = service.prepare_review(run_id)
-        if request.recipient:
-            errors.print(
-                f"The contract, the report and the facts of {run_id} go to "
-                f"{escape(request.recipient)}, outside this installation, without any password of "
-                "the lab.",
-                soft_wrap=True,
-            )
-            if not accepts:
-                typer.confirm("Send them?", abort=True, err=True)
+        _require_consent(run_id, request.recipient, accepts=accepts)
         sheet = service.send_review(request)
     except AdlabError as exc:
         _abort(exc)
@@ -744,6 +737,27 @@ def review(
         print_json(sheet)
     else:
         print_review(sheet)
+
+
+@app.command()
+def debrief(
+    run_id: str = typer.Argument(..., help="Run id."),
+    accepts: bool = typer.Option(
+        False, "--yes", help="Send the report to a hosted model without asking."
+    ),
+) -> None:
+    """Present a finished run's report to a language model that plays the client."""
+    try:
+        meeting = service.prepare_debrief(run_id)
+        _require_consent(run_id, meeting.recipient, accepts=accepts)
+        console.print(
+            "Present your report to the client. An empty line sends what you wrote; an empty line "
+            "at once ends the conversation.",
+            soft_wrap=True,
+        )
+        hold_debrief(meeting)
+    except AdlabError as exc:
+        _abort(exc)
 
 
 # ── interface stubs: arguments are the specified contract; behavior lands per milestone ──
@@ -768,6 +782,19 @@ def assistant_disable() -> None:
 
 
 # ── helpers ─────────────────────────────────────────────────────────────────────────────
+
+
+def _require_consent(run_id: str, recipient: str, *, accepts: bool) -> None:
+    """Say who outside the installation gets a run's report, and ask unless it was accepted."""
+    if not recipient:
+        return
+    errors.print(
+        f"The contract, the report and the facts of {run_id} go to {escape(recipient)}, outside "
+        "this installation, without any password of the lab.",
+        soft_wrap=True,
+    )
+    if not accepts:
+        typer.confirm("Send them?", abort=True, err=True)
 
 
 def _not_implemented(milestone: str) -> None:

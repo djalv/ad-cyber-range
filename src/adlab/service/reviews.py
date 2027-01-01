@@ -45,9 +45,22 @@ if TYPE_CHECKING:
     from pathlib import Path
 
     from adlab.engine.ports import Reviewer, Sealer
+    from adlab.engine.runs import RunRecord
+    from adlab.service.reports import FactSheet
 
 REVIEWABLE_STATES = frozenset({RunState.FINISHED, RunState.REMEDIATING, RunState.DESTROYED})
 RUBRIC_DIGEST = hashlib.sha256(INSTRUCTIONS.encode()).hexdigest()
+
+
+@dataclass(frozen=True)
+class FinishedReport:
+    """A report whose engagement is over, with what the student had and what the lab measured."""
+
+    record: RunRecord
+    run_dir: Path
+    contract: str = field(repr=False)
+    report: str = field(repr=False)
+    sheet: FactSheet = field(repr=False)
 
 
 class ReviewSheet(BaseModel):
@@ -120,27 +133,19 @@ def prepare_review(
         ReviewError: If the installation has no reviewer.
         ProviderError: If the reviewer or the answer key cannot be used.
     """
-    registry = RunRegistry(runs_dir())
-    record = registry.get(run_id)
-    if record.state not in REVIEWABLE_STATES:
-        msg = (
-            f"run '{run_id}' is {record.state.value}; a report is reviewed when the engagement is "
-            "over (adlab finish)"
-        )
-        raise RunError(msg)
-    run_dir = registry.root / run_id
-    report, sheet = load_accepted(run_dir)
+    finished = load_finished_report(run_id)
+    report, facts = finished.report, finished.sheet.facts
     reviewer = reviewer or build_reviewer()
-    answers = read_answers(run_dir, sealer or AgeSecretStore(INSTRUCTOR_KEY))
-    exercise = Exercise(load_engagement(record.scenario).guidance.theme, answers.variant)
-    contract = read_file(run_dir / AGREEMENT_FILE, RunError)
+    answers = read_answers(finished.run_dir, sealer or AgeSecretStore(INSTRUCTOR_KEY))
+    theme = load_engagement(finished.record.scenario).guidance.theme
+    exercise = Exercise(theme, answers.variant)
     return ReviewRequest(
-        run_dir=run_dir,
-        report_sha256=sheet.report_sha256,
+        run_dir=finished.run_dir,
+        report_sha256=finished.sheet.report_sha256,
         report=report,
-        material=describe_material(contract, exercise, sheet.facts, report),
+        material=describe_material(finished.contract, exercise, facts, report),
         caps=find_caps(
-            sheet.facts,
+            facts,
             list_cited(parse_report(report)),
             answers.artifact_ids,
             has_weakness=exercise.has_weakness,
@@ -182,6 +187,34 @@ def send_review(request: ReviewRequest, now: datetime | None = None) -> ReviewSh
     )
     write_private(request.run_dir / REVIEW_FILE, sheet.model_dump_json(indent=2) + "\n")
     return sheet
+
+
+def load_finished_report(run_id: str) -> FinishedReport:
+    """Read what a model may be told once an engagement is over. None of it is the answer key.
+
+    Args:
+        run_id: The run.
+
+    Returns:
+        The report and what belongs to it.
+
+    Raises:
+        RunError: If the run is unknown, is in another state or has no report. In another state,
+            the report was not opened.
+        ReportError: If the report changed since it was accepted.
+    """
+    registry = RunRegistry(runs_dir())
+    record = registry.get(run_id)
+    if record.state not in REVIEWABLE_STATES:
+        msg = (
+            f"run '{run_id}' is {record.state.value}; a report is reviewed when the engagement is "
+            "over (adlab finish)"
+        )
+        raise RunError(msg)
+    run_dir = registry.root / run_id
+    report, sheet = load_accepted(run_dir)
+    contract = read_file(run_dir / AGREEMENT_FILE, RunError)
+    return FinishedReport(record, run_dir, contract, report, sheet)
 
 
 def build_reviewer() -> Reviewer:
