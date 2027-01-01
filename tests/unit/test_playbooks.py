@@ -133,6 +133,37 @@ def test_company_moves_before_its_variant_is_applied(family):
     assert phases_of(family)[-2] == "background_activity"
 
 
+def test_workstation_ends_the_first_run_setup_in_the_baseline():
+    tasks = yaml.safe_load((ROLES / "common/tasks/main.yml").read_text(encoding="utf-8"))
+    ending = [task for task in tasks if "first_logon.yml" in task.values()]
+
+    assert [task["when"] for task in ending] == [
+        "inventory_hostname in groups['workstation'] | default([])"
+    ]
+
+
+def test_automatic_logon_leaves_no_password_behind():
+    path = ROLES / "common/tasks/first_logon.yml"
+    ending = yaml.safe_load(path.read_text(encoding="utf-8"))[-1]
+    armed = ending["block"][0]
+    disarmed = ending["always"][0]
+
+    assert armed["no_log"] is True
+    assert {"AutoAdminLogon", "DefaultPassword", "AutoLogonCount"} == set(disarmed["loop"])
+    assert disarmed["ansible.windows.win_regedit"]["state"] == "absent"
+    assert set(disarmed["loop"]) < {value["name"] for value in armed["loop"]}
+    assert "logoff" in str(ending["always"][-1])
+
+
+def test_every_device_is_tried_when_it_is_created():
+    path = ROLES / "background_activity/tasks/stations.yml"
+    tried = yaml.safe_load(path.read_text(encoding="utf-8"))[-1]
+
+    assert tried["loop"] == "{{ background_activity_stations }}"
+    assert "Start-ScheduledTask" in str(tried)
+    assert "throw" in str(tried)
+
+
 def test_background_activity_leaves_the_target_objects_alone():
     role = ROLES / "background_activity"
     texts = {path: path.read_text(encoding="utf-8") for path in role.rglob("*.yml")}

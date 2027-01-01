@@ -39,7 +39,7 @@ uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - **The company moves while the student works** (plan day 64, ADR-0048): three shared devices log on, open files on a
   `Common` share and use the intranet at times drawn from the seed, one or two disabled accounts were never deleted, and the
   files look like nobody tidies them. No other virtual machine is needed, and `adlab report` never takes the devices for
-  the student. Its cost in memory and processor was not measured yet.
+  the student.
 - **`adlab remediate` and `adlab retest`** (plan day 63, ADR-0047): after an accepted report, the student comes back for
   45 minutes with an administrative account that expires by itself, applies the fix they recommended, and the lab says
   whether the exposure is gone and the services still work (EG-06). The containment boundary is tried again before the
@@ -501,6 +501,9 @@ uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   follow.
 
 ### Fixed
+- **The shared devices of the background activity never did anything** (plan day 70): Windows 11 keeps the scheduled tasks of
+  every account but SYSTEM in a queue until somebody logs on at the console, and in a lab nobody does. The baseline now
+  ends that setup with one automatic logon, and a deployment stops if a device does nothing.
 - AD-03's gate G4 no longer leaves a document unanswered now and then: two logons at the workstation at once
   could both start the Windows service behind them, and one failed. They now take turns.
 - AD-03's gate G4 can read each server's document: Ansible does not give a loop's item to the login of a

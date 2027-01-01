@@ -6,3 +6,6 @@ common_time_zone: UTC
 # ADR-0020). Members switch to the domain hierarchy once they join (plan day 21 onward).
 common_ntp_server: "{{ (ansible_host.split('.')[:3] + ['1']) | join('.') }}"
 common_ntp_type: NTP
+
+# Where Windows keeps who logs on by itself.
+common_winlogon: HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion\Winlogon

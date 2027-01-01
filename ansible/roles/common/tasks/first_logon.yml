@@ -1,0 +1,54 @@
+---
+# Windows 11 holds the scheduled tasks of every account but SYSTEM in a queue until its first-run setup is
+# over. The image skips the pages of that setup, and then only somebody who logs on at the console ends it.
+# Nobody does in a lab: the devices of background_activity logged on and never ran (plan day 70).
+#
+# So the Administrator logs on once by itself. The password is in the registry, in clear text, for the minute
+# that takes, in a run that no student can reach yet.
+- name: Ask whether the first-run setup is over
+  ansible.windows.win_powershell:
+    script: |
+      $Ansible.Changed = $false
+      Add-Type -Namespace Adlab -Name Setup -MemberDefinition '[DllImport("kernel32.dll")] public static extern bool OOBEComplete(out bool done);'
+      $done = $false
+      if (-not [Adlab.Setup]::OOBEComplete([ref]$done)) { throw 'Windows does not say whether its setup is over' }
+      $done
+  register: common_setup
+
+- name: End it with one logon at the console
+  when: not common_setup.output[0]
+  block:
+    - name: Let the Administrator log on by itself, once
+      ansible.windows.win_regedit:
+        path: "{{ common_winlogon }}"
+        name: "{{ common_logon.name }}"
+        data: "{{ common_logon.data }}"
+        type: "{{ common_logon.type | default('string') }}"
+      no_log: true
+      loop:
+        - { name: DefaultDomainName, data: "{{ inventory_hostname }}" }
+        - { name: DefaultUserName, data: Administrator }
+        - { name: DefaultPassword, data: "{{ adlab_admin_passwords[inventory_hostname] }}" }
+        - { name: AutoLogonCount, data: 1, type: dword }
+        - { name: AutoAdminLogon, data: "1" }
+      loop_control:
+        loop_var: common_logon
+
+    - name: Restart, and wait until the setup is over
+      ansible.windows.win_reboot:
+        test_command: >-
+          Add-Type -Namespace Adlab -Name Setup -MemberDefinition '[DllImport("kernel32.dll")] public static extern bool OOBEComplete(out bool done);';
+          $done = $false; $null = [Adlab.Setup]::OOBEComplete([ref]$done); exit [int](-not $done)
+  always:
+    - name: Nobody logs on by itself from now on
+      ansible.windows.win_regedit:
+        path: "{{ common_winlogon }}"
+        name: "{{ common_value }}"
+        state: absent
+      loop: [AutoAdminLogon, DefaultPassword, AutoLogonCount]
+      loop_control:
+        loop_var: common_value
+
+    - name: Leave nobody at the console
+      ansible.windows.win_command:
+        argv: [logoff.exe, console]

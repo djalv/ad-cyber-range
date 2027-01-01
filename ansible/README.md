@@ -49,6 +49,9 @@ ansible/run-playbook.sh lab-local-01-ad01-0001 playbooks/common.yml
 ansible/run-playbook.sh lab-local-01-ad01-0001 playbooks/site.yml   # every phase
 ```
 
+The confidential files of a run that `adlab deploy` made are sealed: unpack them first
+([how](../docs/guides/command-line.md)). The next operation on the run seals them again.
+
 Close the path afterwards (`php /root/admin-path.php off`, which also kills the controller's
 open states). `adlab deploy` does both itself.
 
@@ -103,6 +106,7 @@ contain the risk ([ADR-0002](../docs/adr/0002-ansible-for-configuration.md)).
 | Time source | `NtpServer` = the segment's gateway (`.1`, OPNsense, stratum 2) with flag `0x8`, `Type` = `NTP`; W32Time automatic (`tasks/time.yml`, which `ad_ds` applies again). Members keep the gateway after they join: switching them to the domain hierarchy would need `common` to know who is a member, or each run would undo the other |
 | Windows Update | automatic updates off (`NoAutoUpdate` policy): the lab has no Internet |
 | Windows Firewall | on in every profile, and the `WinRM HTTPS` rule open in every profile (cloudbase-init limits it to Public, which a domain join leaves) |
+| First-run setup of Windows 11 | on a workstation, ended by one automatic logon of the Administrator at the console, and a restart (`tasks/first_logon.yml`). Until somebody logs on there, Windows keeps the scheduled tasks of every account but SYSTEM in a queue. The password is in the registry only during that restart |
 
 On day 20 it ran twice against AD-01 (`dc01`, `app01`, `ws01`). The first run made 4–5 changes
 per host; the second made none (`changed=0`). Afterwards every host was in UTC, synchronized
@@ -202,8 +206,8 @@ run logs on to the members as the domain's Administrator
 another one is refused, each technician administers the computers they look after, and each member has
 the administrators its variant says and a managed password.
 
-**These roles have not run on the lab yet.** Their templates, their scripts and their second pass were
-tried against stand-ins for the Windows modules and cmdlets; day 43 is their first deployment.
+Both variants were accepted on the lab on day 43
+([record](../docs/acceptance/2026-12-29-ad03-both-variants.md)).
 
 ## AD-04 Archive (plan day 70)
 
@@ -224,8 +228,8 @@ each department, and the assessor, try to open every document and to create a fi
 every share that leads there, the administrative ones too. Only the requests to the network are made in
 their names (`runas` with `logon_type=new_credentials`), so nobody logs on at the workstation.
 
-**These roles have not run on the lab yet.** They were tried twice in a row against stand-ins for the
-Windows modules and cmdlets, and the gate against a server with one fault at a time.
+The `hardened` variant ran on the lab on day 70, and a second pass of these four phases changed nothing
+([measurements](../docs/capacity.md)). The gate was also tried against stand-ins with one fault at a time.
 
 ## Linting
 
