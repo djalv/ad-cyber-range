@@ -1,0 +1,55 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 700 330" width="660" font-family="Noto Sans, sans-serif" font-size="10" fill="#1b1b1b">
+  <defs>
+    <marker id="a4f3a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0 0 L10 5 L0 10 z" fill="#1f3a5f"/>
+    </marker>
+  </defs>
+  <style>
+    .f3box { fill:#f2f5f9; stroke:#1f3a5f; stroke-width:1.1; }
+    .f3pro { fill:#fbf7ef; stroke:#8a5a00; stroke-width:1.6; }
+    .f3ln { stroke:#1f3a5f; stroke-width:1.4; fill:none; marker-end:url(#a4f3a); }
+    .f3cut { stroke:#9b2c2c; stroke-width:1.8; }
+    .f3dash { stroke:#1f3a5f; stroke-width:1.4; fill:none; stroke-dasharray:4 3; }
+    .f3b { font-weight:700; }
+    .f3s { font-size:9px; fill:#4a4a4a; }
+    .f3deny { fill:#9b2c2c; font-weight:700; }
+    .f3n { font-size:9px; font-weight:700; letter-spacing:.05em; fill:#1f3a5f; }
+  </style>
+  <rect class="f3box" x="210" y="2" width="280" height="98" rx="4"/>
+  <text x="222" y="19" class="f3b">D:\Data</text>
+  <text x="222" y="37" class="f3n">EXPLICIT</text>
+  <text x="222" y="54"><tspan class="f3deny">Deny</tspan> Contractors · read</text>
+  <text x="222" y="71">Allow Staff · read</text>
+  <text x="222" y="88">Allow Administrators · full control</text>
+  <path class="f3ln" d="M290 100 V126 H115 V150"/>
+  <path class="f3dash" d="M350 100 V132"/>
+  <line class="f3cut" x1="341" y1="123" x2="359" y2="137"/>
+  <line class="f3cut" x1="359" y1="123" x2="341" y2="137"/>
+  <path class="f3ln" d="M410 100 V126 H585 V150"/>
+  <rect class="f3box" x="8" y="152" width="214" height="108" rx="4"/>
+  <text x="20" y="170" class="f3b">D:\Data\Projects</text>
+  <text x="20" y="188" class="f3n">INHERITED</text>
+  <text x="20" y="204"><tspan class="f3deny">Deny</tspan> Contractors · read</text>
+  <text x="20" y="220">Allow Staff · read</text>
+  <text x="20" y="236">Allow Administrators · full control</text>
+  <rect class="f3pro" x="243" y="152" width="214" height="108" rx="4"/>
+  <text x="255" y="170" class="f3b">D:\Data\Payroll</text>
+  <text x="355" y="170" class="f3s">protected</text>
+  <text x="255" y="188" class="f3n">EXPLICIT</text>
+  <text x="255" y="204">Allow Personnel · modify</text>
+  <text x="255" y="220">Allow Administrators · full control</text>
+  <rect class="f3box" x="478" y="152" width="214" height="128" rx="4"/>
+  <text x="490" y="170" class="f3b">D:\Data\Site-7</text>
+  <text x="490" y="188" class="f3n">EXPLICIT</text>
+  <text x="490" y="204">Allow one contractor · read</text>
+  <text x="490" y="222" class="f3n">INHERITED</text>
+  <text x="490" y="238"><tspan class="f3deny">Deny</tspan> Contractors · read</text>
+  <text x="490" y="254">Allow Staff · read</text>
+  <text x="490" y="270">Allow Administrators · full control</text>
+  <text x="115" y="296" text-anchor="middle" class="f3s">everything comes from above:</text>
+  <text x="115" y="309" text-anchor="middle" class="f3s">contractors are refused</text>
+  <text x="350" y="296" text-anchor="middle" class="f3s">nothing comes from above:</text>
+  <text x="350" y="309" text-anchor="middle" class="f3s">only the listed groups enter</text>
+  <text x="585" y="296" text-anchor="middle" class="f3s">the explicit allow is read first:</text>
+  <text x="585" y="309" text-anchor="middle" class="f3s">that contractor enters</text>
+</svg>

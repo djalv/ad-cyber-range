@@ -1,0 +1,6 @@
+# What the cover shows, and the PDF that `make textbook` writes beside this directory.
+---
+title: File Services and Authorization
+subtitle: Shares, Permissions and Effective Access, Studied Through the AD-04 Archive Lab
+edition: First edition · December 2026
+output: AD-File-Services-Archive.pdf

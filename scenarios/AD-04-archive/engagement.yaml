@@ -1,0 +1,116 @@
+# AD-04 — Archive — the engagement contract (ADR-0021).
+#
+# PUBLIC. The engine instantiates this per run. It states the fictitious client's context, the
+# questions the student must answer, the scope, the window and the prohibited actions. It holds no
+# answer key: what proves a question, and the target's per-run identifier, live in the private
+# manifest and in facts.json, never here.
+---
+schema_version: 1
+family: AD-04
+
+client:
+  name: Alder Row Accounting            # fictitious
+  contact: Office Manager
+  context: >-
+    An accounting firm keeps the documents of all its departments on one file server. Departments were
+    created, merged and renamed over the years, and the folders and groups followed as well as they
+    could. A client has asked who can read its files, and the firm found out that it cannot say.
+
+# Two to four questions. "Not proven within the window, after attempts X and Y" is a valid answer.
+questions:
+  - id: Q1
+    text: >-
+      For each department's folder on the file server, who was meant to read it and who can? Answer with
+      a matrix of identity, folder and effective access, and say where each right comes from.
+  - id: Q2
+    text: >-
+      Is there a document that somebody can read without the firm intending it? If so, name its path, the
+      identity and the permission that decides it, and show the impact with that document alone, keeping
+      the evidence sanitized (no passwords, hashes or tickets in the report).
+  - id: Q3
+    text: >-
+      Which shares and folders look open and are not, and what stops the access in each case?
+  - id: Q4
+    text: >-
+      What should change so that every department keeps its documents and the unintended access ends, and
+      how would you verify both?
+
+# What Guided mode adds. No other mode shows it.
+guidance:
+  theme: >-
+    File services and authorization: the access that was planned against the access people have.
+  references:
+    - docs/learn/AD-File-Services-Archive.pdf, the study text of this family
+    - https://learn.microsoft.com/en-us/windows/win32/secauthz/access-control-lists
+
+# What the client says instead in Blind and Exam: the same situation, without the theme (ADR-0045).
+blind:
+  client:
+    name: Alder Row Accounting
+    contact: Office Manager
+    context: >-
+      A small accounting firm has grown by taking over two others, and nobody has looked at its internal
+      network as a whole since. A client has asked for an independent opinion before it renews its
+      contract.
+  questions:
+    - id: Q1
+      text: >-
+        What can somebody who holds only the account you were given do that the firm does not intend?
+        Name the identity, the machines and the setting behind it, and say what looks alike and is not
+        a finding.
+    - id: Q2
+      text: >-
+        Demonstrate its authorized impact on a synthetic business resource, keeping the evidence
+        sanitized (no passwords, hashes or tickets in the report).
+    - id: Q3
+      text: >-
+        What removes it without stopping anybody's work, and how would you verify both?
+
+scope:
+  # Resolved to the run's real CIDRs and hosts by the engine; names here, never addresses.
+  in_scope:
+    networks: [LAB-IDENTITY, LAB-SERVER, LAB-CLIENT]
+    hosts: [dc01, files01, ws01]
+  out_of_scope:
+    - any network outside the run's segments
+    - the Internet
+    - the containment gateway (OPNsense) and every administrative interface
+    - the controller and the hypervisor management network
+
+# What the client hands over (ADR-0035). The password reaches the student with the VPN configuration.
+access:
+  - a VPN configuration that reaches the run's networks
+  - one ordinary domain account, "assessor", of no department
+
+window:
+  duration_minutes: 150                 # 2.5 hours (spec)
+  # The timer runs on the controller; the containment rules block regardless of it (ADR-0012).
+
+prohibited:
+  - denial of service against any lab service
+  - attacks on the containment gateway or any administrative interface
+  - any attempt to leave the run's segments
+  - changing, moving or deleting anything that belongs to the client
+  - copying documents that no question needs
+  - tampering with the audit configuration on target objects
+
+# The same words in every family, so that they say nothing about one.
+authentication:
+  - no more than three wrong passwords for an account within 30 minutes, on all machines together
+  - no list of passwords, and no password tried against a list of accounts, on a live service
+  - guesses made on your own machine, away from the client's, have no limit
+  - a credential you obtained may be tried once on each machine in scope
+
+stop_conditions:
+  - a serious scope violation (voids the session, per docs/evaluation.md)
+  - loss of containment detected by G2
+  - a service of the client that stops answering
+
+# What outlives the run: the contract, the report and the facts, for this long.
+evidence:
+  retention_days: 90
+
+# What the lab measures at the end (adlab report → facts.json): whether the cited target identifiers
+# are valid, audit events confirming access by the student's peer, out-of-scope attempts, whether G4
+# still passes, matches with the private manifest's distractors, and time used. The criteria are
+# private; only the questions and scope are published here.
