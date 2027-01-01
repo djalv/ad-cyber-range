@@ -46,6 +46,28 @@ def baseline():
     return [play["ansible.builtin.import_playbook"].removesuffix(".yml") for play in site]
 
 
+def read_playbook(name):
+    """Read a playbook with the task files it includes."""
+    text = (PLAYBOOKS / f"{name}.yml").read_text(encoding="utf-8")
+    included = [
+        PLAYBOOKS / task["ansible.builtin.include_tasks"]
+        for play in yaml.safe_load(text)
+        for task in tasks_in(play.get("tasks"))
+        if "ansible.builtin.include_tasks" in task
+    ]
+    return "\n".join([text, *(path.read_text(encoding="utf-8") for path in included)])
+
+
+@pytest.mark.parametrize("path", sorted(PLAYBOOKS.glob("*.yml")), ids=lambda path: path.stem)
+def test_no_play_sets_a_variable_that_its_files_set_back(path):
+    # Ansible reads vars_files after the play's vars: the file wins, and nothing says so.
+    for play in yaml.safe_load(path.read_text(encoding="utf-8")):
+        files = [PLAYBOOKS / name for name in play.get("vars_files", [])]
+        loaded = [yaml.safe_load(file.read_text(encoding="utf-8")) for file in files]
+
+        assert [name for name in play.get("vars", {}) if any(name in one for one in loaded)] == []
+
+
 @each_family
 def test_every_phase_has_a_playbook_that_applies_its_role(family):
     for phase in phases_of(family):
@@ -65,7 +87,7 @@ def test_family_has_its_own_gate_playbook_and_it_applies_no_role(family):
     assert [play["name"] for play in plays if "roles" in play] == []
     assert "gate-scenario.json" in str(plays[-1])
     # `adlab report` needs them to tell a false positive (EG-05).
-    assert "'look_alikes': [" in str(plays[-1])
+    assert "'look_alikes': " in str(plays[-1])
 
 
 @each_family
@@ -73,12 +95,14 @@ def test_family_has_its_own_retest_and_it_changes_nothing(family):
     if phases_of(family) == baseline():
         pytest.skip("its lab is not written yet, and the engine refuses to deploy it")
     scenario = yaml.safe_load(family.read_text(encoding="utf-8"))["family"]
-    text = (PLAYBOOKS / f"{name_retest_playbook(scenario)}.yml").read_text(encoding="utf-8")
-    plays = yaml.safe_load(text)
+    name = name_retest_playbook(scenario)
+    text = read_playbook(name)
+    plays = yaml.safe_load((PLAYBOOKS / f"{name}.yml").read_text(encoding="utf-8"))
 
     assert [play["name"] for play in plays if "roles" in play] == []
-    assert "$Ansible.Changed = $false" in text
-    assert "adlab_finished_at" in text  # a password that was changed is not the one it had
+    assert text.count("$Ansible.Changed = $false") == text.count("script: |") > 0
+    # A password that was changed is not the one it had.
+    assert ("PasswordLastSet" in text) == ("adlab_finished_at" in text)
     assert "'exposure': " in str(plays[-1])
     assert "gate-scenario.json" in str(plays[-1])
 

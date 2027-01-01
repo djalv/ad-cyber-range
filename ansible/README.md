@@ -205,6 +205,28 @@ the administrators its variant says and a managed password.
 **These roles have not run on the lab yet.** Their templates, their scripts and their second pass were
 tried against stand-ins for the Windows modules and cmdlets; day 43 is their first deployment.
 
+## AD-04 Archive (plan day 70)
+
+After the same baseline, AD-04 has these phases:
+
+| Role | Host | Does |
+|---|---|---|
+| `file_server` | `dc[0]`, `files01` | one plan of access for the documents of every department: a domain local group for each right on each folder (`FS-Sales-Read`, `FS-Sales-Change`), whose members are departments; folders that inherit nothing from the volume and shares, both naming those groups and nobody else; and fictitious documents about the run's own people |
+| `target_artifact` | `files01` | the clients' tax returns, in the folder `Returns` of that plan, for Finance |
+| `background_activity` | `dc[0]`, `files01`, `ws01` | the same shared devices as in AD-01; this family has no intranet |
+| `scenario_ad04` | `files01` | the folders that only look open, and the variant. Only `hardened` exists; the maintainer writes `default` ([its README](./roles/scenario_ad04/README.md)) |
+
+`file_server` is for any family that needs a file server kept as it should be. What to change is in its
+`defaults/main.yml`: `file_server_folders` is the plan and `file_server_documents` the files.
+
+`playbooks/gate_ad04.yml` checks the result for gates G4 and G5 by asking for the documents: somebody of
+each department, and the assessor, try to open every document and to create a file in every folder, by
+every share that leads there, the administrative ones too. Only the requests to the network are made in
+their names (`runas` with `logon_type=new_credentials`), so nobody logs on at the workstation.
+
+**These roles have not run on the lab yet.** They were tried twice in a row against stand-ins for the
+Windows modules and cmdlets, and the gate against a server with one fault at a time.
+
 ## Linting
 
 `ansible-lint` (production profile, strict) runs from the repository root, where

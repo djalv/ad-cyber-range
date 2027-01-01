@@ -8,11 +8,15 @@ uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 ## [Unreleased]
 
 ### Added
+- **AD-04 Archive's lab, without its exercise** (plan day 70): the reusable role `file_server` (one plan of access, a group for
+  each right on each folder, folders and shares that name those groups, and documents from the seed), two folders that
+  only look open, the gate and the retest. Both open every document and write in every folder as somebody of each
+  department, by every share that leads there. Only the `hardened` variant exists, and it was not deployed yet.
 - Study text *File Services and Authorization* for AD-04 Archive (`docs/learn/`, plan day 69), written before its lab: shares,
   NTFS permissions and inheritance, effective access, groups for roles and rights, how access drifts, access reviews,
   the records of a file server, and how to correct a permission without stopping anybody's work.
 - AD-04's public design: `family.yaml` (a domain controller, a file server and a workstation, 8 GB), the manifest, the
-  briefing and the engagement contract with its four questions. The lab is not written yet, so `adlab deploy` refuses it.
+  briefing and the engagement contract with its four questions.
 - **`adlab debrief` lets the student present the report to a simulated client** (plan day 68, ADR-0051): for 15 minutes the
   reviewer's model plays the contact of the contract, who knows the report and the facts and not the answer key. Nobody
   grades it, and the conversation stays in the run's `debrief.md`. It was not tried with a real model yet.

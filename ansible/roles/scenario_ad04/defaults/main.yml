@@ -1,0 +1,65 @@
+---
+# Which variant to apply, from `-e adlab_variant=<variant>`. The SECURE 'hardened' is the default:
+# with no choice, the lab stays safe (the plan of file_server stands).
+scenario_ad04_variant: "{{ adlab_variant | default('hardened') }}"
+
+# The operator's private override of a variant (ADR-0025): the committed tasks/<variant>.yml is the
+# rule; a file the operator places here wins when it exists, for a course whose condition must stay
+# hidden. It lives outside the repository; a per-run secret never lives in either.
+scenario_ad04_private_dir: "{{ lookup('ansible.builtin.env', 'ADLAB_PRIVATE_DIR') | default('/root/.config/adlab/private', true) }}"
+scenario_ad04_private_tasks: "{{ scenario_ad04_private_dir }}/AD-04/{{ scenario_ad04_variant }}.yml"
+
+scenario_ad04_org: "{{ lookup('ansible.builtin.file', adlab_run_dir ~ '/identities.json') | from_json }}"
+
+# ─────────────────────────────────────────────────────────────────────────────────────────────
+# What only looks open, in every variant (tasks/distractors.yml). One door of each is wide and the
+# other holds, so nobody gets more than this plan gives. They are written like file_server's folders.
+# ─────────────────────────────────────────────────────────────────────────────────────────────
+scenario_ad04_folders:
+  # The share admits every account, and the folder decides.
+  - name: Transition
+    description: Files of the two firms taken over, being sorted
+    owner: head of Operations
+    read: []
+    change: [SG-OPS]
+  # The folder kept what the volume gave it, and the share decides.
+  - name: Board
+    description: Minutes of the partners' meetings
+    owner: head of Legal
+    read: [SG-LEGAL]
+    change: []
+scenario_ad04_documents:
+  - folder: Transition
+    file: old-client-index.csv
+    content: |
+      index,client,came_from,sorted
+      1,Mill Road Garage,Baxter and Rowe,yes
+      2,Fern Hill Nursery,Baxter and Rowe,no
+      3,Castle View Hotel,Tern Street Accounts,no
+  - folder: Board
+    file: minutes-2026.csv
+    content: |
+      meeting,subject,decision
+      2026-02-11,Renewal of the office lease,postponed
+      2026-03-18,New employee in Operations,approved
+      2026-05-06,Review of the file server,approved
+
+# For `adlab report`: a finding about one of these is a false positive (EG-05). Common is the folder
+# every employee may read.
+scenario_ad04_look_alikes: [Common, Transition, old-client-index.csv, Board, minutes-2026.csv]
+
+# What each variant leaves, which gate G5 compares with what it finds. A variant that is not here has not
+# said it, and its checks stay unanswered.
+#   opens    what people can do that the plan does not give, by their group: {<group>: ["<folder>: read"]}
+#            (or "<folder>: change")
+#   folders  the planned folders where it changes permissions: [<folder>]
+scenario_ad04_variants:
+  hardened: { opens: {}, folders: [] }
+
+# ─────────────────────────────────────────────────────────────────────────────────────────────
+# Who asks, for the gate and the retest (tasks/requests.yml): somebody of each department, and the
+# account of the assessor, which stands for any other account.
+# ─────────────────────────────────────────────────────────────────────────────────────────────
+scenario_ad04_plan: "{{ file_server_folders + scenario_ad04_folders }}"
+scenario_ad04_groups: "{{ scenario_ad04_org.departments | items2dict(key_name='name', value_name='group') }}"
+scenario_ad04_people: "{{ scenario_ad04_org.users | unique(attribute='department') | list + [scenario_ad04_org.assessor] }}"

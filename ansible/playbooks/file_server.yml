@@ -1,0 +1,8 @@
+---
+# The documents of every department: groups in the directory, then folders, shares and files (plan day 70):
+#   ansible/run-playbook.sh RUN_ID playbooks/file_server.yml
+- name: Keep the company's documents
+  hosts: windows:!workstation
+  gather_facts: false
+  roles:
+    - role: file_server

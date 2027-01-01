@@ -1,0 +1,18 @@
+---
+# Both doors say the same: the share names the two groups the folder names. Names that a person cannot
+# open are not shown to them (access-based enumeration, list: false).
+- name: A share for each folder
+  ansible.windows.win_share:
+    name: "{{ file_server_folder.name }}"
+    path: '{{ file_server_root }}\{{ file_server_folder.name }}'
+    description: "{{ file_server_folder.description }}"
+    list: false
+    full: Administrators
+    read: "{{ file_server_prefix ~ 'Read' if file_server_folder.read else '' }}"
+    change: "{{ file_server_prefix ~ 'Change' if file_server_folder.change else '' }}"
+  vars:
+    file_server_prefix: '{{ file_server_netbios }}\FS-{{ file_server_folder.name }}-'
+  loop: "{{ file_server_folders }}"
+  loop_control:
+    loop_var: file_server_folder
+    label: "{{ file_server_folder.name }}"

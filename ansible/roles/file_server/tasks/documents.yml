@@ -1,0 +1,9 @@
+---
+- name: The documents
+  ansible.windows.win_copy:
+    dest: '{{ file_server_root }}\{{ file_server_document.folder }}\{{ file_server_document.file }}'
+    content: "{{ file_server_document.content }}"
+  loop: "{{ file_server_documents }}"
+  loop_control:
+    loop_var: file_server_document
+    label: '{{ file_server_document.folder }}\{{ file_server_document.file }}'

@@ -1,0 +1,50 @@
+---
+- name: The folders
+  ansible.windows.win_file:
+    path: '{{ file_server_root }}\{{ file_server_folder.name }}'
+    state: directory
+  loop: "{{ file_server_folders }}"
+  loop_control:
+    loop_var: file_server_folder
+    label: "{{ file_server_folder.name }}"
+
+# The root of the volume lets every user read. Its entries are dropped and not copied: a copy would
+# keep them for good.
+- name: They inherit nothing
+  ansible.windows.win_acl_inheritance:
+    path: '{{ file_server_root }}\{{ file_server_folder.name }}'
+    state: absent
+    reorganize: false
+  loop: "{{ file_server_folders }}"
+  loop_control:
+    loop_var: file_server_folder
+    label: "{{ file_server_folder.name }}"
+
+- name: Only the administrators and the system decide who enters
+  ansible.windows.win_acl:
+    path: '{{ file_server_root }}\{{ file_server_entry.0.name }}'
+    user: "{{ file_server_entry.1 }}"
+    rights: FullControl
+    type: allow
+    inherit: ContainerInherit, ObjectInherit
+  vars:
+    file_server_administrators: ['BUILTIN\Administrators', 'NT AUTHORITY\SYSTEM']
+  loop: "{{ file_server_folders | product(file_server_administrators) | list }}"
+  loop_control:
+    loop_var: file_server_entry
+    label: "{{ file_server_entry.0.name }}: {{ file_server_entry.1 }}"
+
+- name: The departments read or change, through the group of that right
+  ansible.windows.win_acl:
+    path: '{{ file_server_root }}\{{ file_server_entry.0.name }}'
+    user: '{{ file_server_netbios }}\FS-{{ file_server_entry.0.name }}-{{ file_server_entry.1.key }}'
+    rights: "{{ file_server_entry.1.value }}"
+    type: allow
+    inherit: ContainerInherit, ObjectInherit
+  when: file_server_entry.0[file_server_entry.1.key | lower] | length > 0
+  vars:
+    file_server_rights: { Read: ReadAndExecute, Change: Modify }
+  loop: "{{ file_server_folders | product(file_server_rights | dict2items) | list }}"
+  loop_control:
+    loop_var: file_server_entry
+    label: "FS-{{ file_server_entry.0.name }}-{{ file_server_entry.1.key }}"

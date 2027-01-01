@@ -33,6 +33,17 @@ target_artifact_documents:
       - J-0311,2026-05-04,Office rent,4200,0
       - J-0312,2026-05-07,Fees receivable,12600,0
       - J-0313,2026-05-29,Salaries,38750,0
+  # A folder of the file server's plan (role file_server), which says the same of it.
+  document_server:
+    share: Returns
+    description: Tax returns filed for the firm's clients
+    file: client-returns-2025.csv
+    readers: FS-Returns-Read
+    header: return_id,client,tax_year,taxable_income_eur
+    rows:
+      - R-7301,Harbor Street Bakery,2025,41850
+      - R-7302,Linden Dental Practice,2025,128400
+      - R-7303,Orchard Lane Furniture,2025,76200
 target_artifact_document: "{{ target_artifact_documents[adlab_role] }}"
 target_artifact_share: "{{ target_artifact_document.share }}"
 target_artifact_dir: 'C:\Shares\{{ target_artifact_share }}'

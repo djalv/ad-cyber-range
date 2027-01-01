@@ -1,0 +1,36 @@
+---
+# For the gate and the retest, on the file server; it changes nothing. A document has as many first doors
+# as there are shares above it, and a variant, or a fix, may have added one.
+- name: Find every way to each folder and to its documents
+  ansible.windows.win_powershell:
+    depth: 5 # folder, kind, place, ways
+    parameters:
+      Server: "{{ inventory_hostname }}.{{ adlab_domain }}"
+      Root: "{{ file_server_root }}"
+      Folders: "{{ scenario_ad04_plan | map(attribute='name') | list }}"
+    script: |
+      param([string]$Server, [string]$Root, [string[]]$Folders)
+      $Ansible.Changed = $false
+      # The administrative shares count too: C$ is above everything.
+      $shares = @(Get-SmbShare | Where-Object ShareType -eq 'FileSystemDirectory')
+      function Get-Way([string]$Place) {
+          foreach ($share in $shares) {
+              $above = $share.Path.TrimEnd('\') + '\'
+              if ("$Place\".StartsWith($above, [StringComparison]::OrdinalIgnoreCase)) {
+                  ("\\$Server\$($share.Name)\" + "$Place\".Substring($above.Length)).TrimEnd('\')
+              }
+          }
+      }
+      $found = @{}
+      foreach ($folder in $Folders) {
+          $found[$folder] = @{ documents = @{}; directories = @{} }
+          $top = Get-Item -LiteralPath "$Root\$folder" -ErrorAction SilentlyContinue
+          if (-not $top) { continue }
+          foreach ($item in @($top) + @(Get-ChildItem -LiteralPath $top.FullName -Recurse -Force -ErrorAction Stop)) {
+              $kind = if ($item.PSIsContainer) { 'directories' } else { 'documents' }
+              $found[$folder][$kind][$item.FullName] = @(Get-Way $item.FullName)
+          }
+      }
+      $found
+  register: scenario_ad04_ways
+  failed_when: false

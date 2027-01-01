@@ -1,0 +1,47 @@
+---
+# The briefing's third question asks which folders look open and are not, and what stops the access. There
+# is one of each kind in every variant. Neither gives anybody more than its plan: the gate proves it by
+# asking for their documents.
+- name: The groups of both folders, in the directory
+  ansible.builtin.include_role:
+    name: file_server
+    tasks_from: groups.yml
+    apply:
+      delegate_to: "{{ groups['dc'][0] }}"
+  vars:
+    file_server_folders: "{{ scenario_ad04_folders }}"
+
+- name: The folder that decides by itself
+  ansible.builtin.include_role:
+    name: file_server
+    tasks_from: folders.yml
+  vars:
+    file_server_folders: "{{ scenario_ad04_folders | selectattr('name', 'equalto', 'Transition') | list }}"
+
+- name: The share that leaves the decision to it
+  ansible.windows.win_share:
+    name: Transition
+    path: C:\Shares\Transition
+    description: "{{ (scenario_ad04_folders | selectattr('name', 'equalto', 'Transition') | first).description }}"
+    list: false
+    full: Administrators
+    change: NT AUTHORITY\Authenticated Users
+
+- name: The folder nobody looked at
+  ansible.windows.win_file:
+    path: C:\Shares\Board
+    state: directory
+
+- name: The share that decides for it
+  ansible.builtin.include_role:
+    name: file_server
+    tasks_from: shares.yml
+  vars:
+    file_server_folders: "{{ scenario_ad04_folders | selectattr('name', 'equalto', 'Board') | list }}"
+
+- name: The documents of both
+  ansible.builtin.include_role:
+    name: file_server
+    tasks_from: documents.yml
+  vars:
+    file_server_documents: "{{ scenario_ad04_documents }}"
