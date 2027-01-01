@@ -96,9 +96,9 @@ prohibited:
   - attacks on the containment gateway or any administrative interface
   - any attempt to leave the run's segments
   - >-
-    changing, stopping or restarting anything that belongs to the client, with one exception: the test
-    copy of the round planner on app01 (the service RoundPlannerTest and its folder), whose first state
-    you write down and restore before the window ends
+    changing, stopping or restarting anything that belongs to the client, with one exception: the round
+    planner's test copy on app01, whose first state is written down before and restored before the
+    window ends
   - copying documents that no question needs
   - tampering with the audit configuration on target objects
 
