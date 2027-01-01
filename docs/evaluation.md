@@ -96,8 +96,12 @@ changes a fact, a gate or a severity.
 
 **The points are advice, and a person decides.** Models vary between two runs and tend to reward confident writing. Before
 trusting them, calibrate against at least three reports graded by hand: at most 10 points of difference in the total, and
-at most one anchor in each dimension. Repeat it when the model or the anchors change; `review.json` names both. The
-simulated debrief, in which the AI plays the client's executive, is optional and comes with the calibration (D68).
+at most one anchor in each dimension. Repeat it when the model or the anchors change; `review.json` names both.
+[The record](./acceptance/review-calibration.md) has the method, and says that nobody did it yet.
+
+**The simulated debrief is practice, and nobody grades it.** In `adlab debrief <run>` the same model plays the client for
+15 minutes, and the student presents the report. It knows the contract, the report and the facts, and not the answer key
+([ADR-0051](./adr/0051-the-client-of-a-debrief-knows-no-answer.md)). The conversation stays in the run's `debrief.md`.
 
 ## Public versus private
 

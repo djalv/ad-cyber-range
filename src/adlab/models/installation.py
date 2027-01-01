@@ -181,7 +181,7 @@ DEFAULT_OLLAMA_URL = "http://127.0.0.1:11434"
 
 
 class ReviewerChoice(BaseModel):
-    """The language model ``adlab review`` asks (ADR-0050); an installation needs none.
+    """The language model that reads a report (ADR-0050); an installation needs none.
 
     Attributes:
         provider: Who runs it: ``claude`` is Anthropic's API, and ``ollama`` a server of yours.
