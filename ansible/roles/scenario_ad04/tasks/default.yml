@@ -1,0 +1,34 @@
+---
+# AD-04 Archive — variant `default`: a legacy share and a direct folder right left for external auditors.
+#
+# WHY A COMPANY ENDS UP HERE
+#   The firm once hired external tax auditors and created a second share to the Returns folder
+#   for them. The project ended, but the share and the direct folder right were never removed.
+#
+# WHAT IT LEAVES ALONE
+#   - every department reads its documents and changes its own (G4)
+#   - the two folders that only look open (G5)
+#   - the auditing of the target document (G5)
+#
+# THE FIX is the `hardened` variant.
+
+# The baseline gives FS-Returns-Read on the folder and its share. file_server does not remove an
+# extra ACE on the folder, so adding the external group here survives reruns (AGENTS.md, rule 1).
+- name: The external group may still read the Returns folder
+  ansible.windows.win_acl:
+    path: 'C:\Shares\Returns'
+    user: "{{ scenario_ad04_netbios }}\\SG-EXTERNAL"
+    rights: ReadAndExecute
+    type: allow
+    inherit: ContainerInherit, ObjectInherit
+
+# A second share pointing at the same path is also outside file_server's plan, so it survives.
+# Both doors must open: the share admits SG-EXTERNAL and the folder does too (AGENTS.md, rule 2).
+- name: A legacy share still points the external group at the Returns folder
+  ansible.windows.win_share:
+    name: ReturnsExternal
+    path: 'C:\Shares\Returns'
+    description: External tax audit share (legacy)
+    list: false
+    full: Administrators
+    read: "{{ scenario_ad04_netbios }}\\SG-EXTERNAL"
