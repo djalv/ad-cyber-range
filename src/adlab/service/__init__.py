@@ -24,6 +24,7 @@ from adlab.service.configuration import (
     require_replaceable,
     save_configuration,
 )
+from adlab.service.debriefs import Debrief, prepare_debrief
 from adlab.service.deployments import DeployedRun, deploy_run, reset_run, resume_run
 from adlab.service.destructions import DestroyedRun, destroy_run
 from adlab.service.engagements import finish_run
@@ -63,6 +64,7 @@ from adlab.service.plans import plan_run
 from adlab.service.remediation import Remediation, open_remediation, retest_run
 from adlab.service.reports import FactSheet, Retest, submit_report
 from adlab.service.requests import DeploymentRequest
+from adlab.service.reviews import ReviewSheet, prepare_review, send_review
 from adlab.service.run_logs import RunLog, list_run_logs, read_run_log
 from adlab.service.runs import (
     Outcome,
@@ -101,6 +103,7 @@ __all__ = [
     "Change",
     "Check",
     "CompiledRun",
+    "Debrief",
     "DeployedRun",
     "DeploymentRequest",
     "DestroyedRun",
@@ -127,6 +130,7 @@ __all__ = [
     "ProtectedMachine",
     "Remediation",
     "Retest",
+    "ReviewSheet",
     "RunLog",
     "RunStatus",
     "Step",
@@ -173,6 +177,8 @@ __all__ = [
     "plan_run",
     "plan_uninstallation",
     "plan_upgrade",
+    "prepare_debrief",
+    "prepare_review",
     "propose_installation",
     "read_run_log",
     "remove_image",
@@ -183,6 +189,7 @@ __all__ = [
     "retest_run",
     "revoke_access",
     "save_configuration",
+    "send_review",
     "store_secrets",
     "submit_report",
     "suggest_answers",

@@ -42,6 +42,7 @@ from adlab.service import (
 from adlab.service.remediation import Remediation
 from adlab.service.reports import FactSheet, Retest
 from adlab.validation.gates import Gate, GateResult
+from tests.fakes import SEED
 from tests.helpers import flat
 
 runner = CliRunner()
@@ -157,7 +158,7 @@ def deploy_run(tmp_path, monkeypatch, valid_manifest):
     monkeypatch.setenv("ADLAB_RUNS_DIR", str(tmp_path))
 
     def _deploy(mode="guided"):
-        manifest = ScenarioManifest.model_validate({**valid_manifest, "mode": mode})
+        manifest = ScenarioManifest.model_validate({**valid_manifest, "mode": mode, "seed": SEED})
         with RunRegistry(tmp_path).writing() as writer:
             writer.create("run-0001", manifest)
             writer.transition("run-0001", RunState.PROVISIONING)
@@ -221,7 +222,7 @@ def test_status_never_shows_the_seed(deploy_run, mode):
 
     result = runner.invoke(app, ["status"])
 
-    assert "82914" not in result.output
+    assert str(SEED) not in result.output
 
 
 @pytest.mark.parametrize("mode", ["blind", "exam"])
@@ -675,7 +676,7 @@ def test_status_as_json_hides_what_the_mode_hides(deploy_run, tmp_path, mode):
 
     assert status["scenario"] is None
     text = json.dumps(status)
-    assert not any(private in text for private in ("AD-01", "82914", "ws01"))
+    assert not any(private in text for private in ("AD-01", str(SEED), "ws01"))
 
 
 def test_status_as_json_without_an_active_run_is_null(tmp_path, monkeypatch):
@@ -830,7 +831,6 @@ def test_plan_that_cannot_be_made_exits_with_error_code(args):
 @pytest.mark.parametrize(
     "args",
     [
-        ["review", "run-1"],
         ["assistant", "setup"],
         ["assistant", "status"],
         ["assistant", "disable"],

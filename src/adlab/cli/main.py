@@ -18,6 +18,7 @@ import typer
 from rich.markup import escape
 
 from adlab import __version__, service
+from adlab.cli.conversation import hold_debrief
 from adlab.cli.output import (
     console,
     describe_family,
@@ -36,6 +37,7 @@ from adlab.cli.output import (
     print_logs,
     print_plan,
     print_retest,
+    print_review,
     print_runs,
     print_status,
     print_validation,
@@ -716,13 +718,51 @@ def retest(run_id: str = typer.Argument(..., help="Run id."), as_json: bool = JS
         print_retest(run_id, result)
 
 
-# ── interface stubs: arguments are the specified contract; behavior lands per milestone ──
+@app.command()
+def review(
+    run_id: str = typer.Argument(..., help="Run id."),
+    accepts: bool = typer.Option(
+        False, "--yes", help="Send the report to a hosted model without asking."
+    ),
+    as_json: bool = JSON_OPTION,
+) -> None:
+    """Ask a language model for its opinion on a finished run's report; a person decides."""
+    try:
+        request = service.prepare_review(run_id)
+        what = f"The contract, the report and the facts of {run_id}"
+        _require_consent(what, request.recipient, accepts=accepts)
+        sheet = service.send_review(request)
+    except AdlabError as exc:
+        _abort(exc)
+    if as_json:
+        print_json(sheet)
+    else:
+        print_review(sheet)
 
 
 @app.command()
-def review(run_id: str = typer.Argument(..., help="Run id.")) -> None:
-    """Advisory AI review of a finished run's report; lab facts take precedence (ADR-0022)."""
-    _not_implemented("M1-D")
+def debrief(
+    run_id: str = typer.Argument(..., help="Run id."),
+    accepts: bool = typer.Option(
+        False, "--yes", help="Send the report to a hosted model without asking."
+    ),
+) -> None:
+    """Present a finished run's report to a language model that plays the client."""
+    try:
+        meeting = service.prepare_debrief(run_id)
+        what = f"The contract, the report and the facts of {run_id} and what you say to the client"
+        _require_consent(what, meeting.recipient, accepts=accepts)
+        console.print(
+            "Present your report to the client. An empty line sends what you wrote; an empty line "
+            "at once ends the conversation.",
+            soft_wrap=True,
+        )
+        hold_debrief(meeting)
+    except AdlabError as exc:
+        _abort(exc)
+
+
+# ── interface stubs: arguments are the specified contract; behavior lands per milestone ──
 
 
 @assistant_app.command("setup")
@@ -744,6 +784,19 @@ def assistant_disable() -> None:
 
 
 # ── helpers ─────────────────────────────────────────────────────────────────────────────
+
+
+def _require_consent(what: str, recipient: str, *, accepts: bool) -> None:
+    """Say who outside the installation gets a report, and ask unless it was accepted."""
+    if not recipient:
+        return
+    errors.print(
+        f"{what} go to {escape(recipient)}, outside this installation, without any password of the "
+        "lab.",
+        soft_wrap=True,
+    )
+    if not accepts:
+        typer.confirm("Send them?", abort=True, err=True)
 
 
 def _not_implemented(milestone: str) -> None:

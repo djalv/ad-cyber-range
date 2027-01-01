@@ -355,6 +355,46 @@ does not move.
 - The verdict goes to `facts.json`, and the report cannot be handed in again.
 - When the 45 minutes are over the access closes by itself, and `retest` still works.
 
+## The review, if you want one
+
+```bash
+adlab review <run-id>          # after the report, also once the run was destroyed; --json for scripts
+```
+
+A language model reads the report and gives its opinion: points for each dimension with a passage of the report, and what
+to do better. It is advice, and nothing else needs it. The [anchors](../evaluation.md#ai-assisted-review-adr-0022) are
+public, and the facts limit the points: a report that cites no document of the run gets none for Objectives. The result
+stays in `review.json`, and another review replaces it.
+
+Choose the model in `installation.yaml`:
+
+| Provider | What it needs | Where the report goes |
+|---|---|---|
+| `claude` | an API key made only for this: `printf '%s\n' "$key" \| adlab-secrets set ADLAB_REVIEWER_KEY` | to Anthropic, which bills each review; `claude-opus-5-6` needs an account that lets it keep the data for 30 days |
+| `ollama` | an [Ollama](https://ollama.com/) server with the model already pulled, and memory for a long text | nowhere, if the server is yours and the model's name does not end in `cloud` |
+
+```yaml
+reviewer:
+  provider: claude
+  model: claude-opus-5-6
+```
+
+If the report leaves your network, the command names who gets it and asks first; `--yes` answers for a script. It sends the
+contract, the report, the facts, the theme and whether there was a weakness, and never a password or the seed.
+
+### Present it to the client
+
+```bash
+adlab debrief <run-id>         # 15 minutes with a model that plays the client
+```
+
+The same model plays the contact that the contract names, who has read your report and knows no technical terms. Write as
+many lines as you need: an empty line sends them, and an empty line at once ends the conversation. Your 15 minutes stop
+while the model is writing. Nobody grades it, and the conversation stays in `debrief.md`.
+
+A hosted model asks for your consent in the same way, and gets what you say too. Every answer sends the report again, so a
+debrief costs about as much as one review per answer.
+
 ## When a deployment stops
 
 1. `adlab status` names the step that stopped, says why, and gives the commands that can follow.
@@ -385,6 +425,8 @@ adlab status <run-id>     # one of them, also after it was destroyed
 | `gates.json`, `logs/`: the evidence, with the secrets masked | readable by root | kept |
 | `engagement.md`: the contract, once somebody was let in | readable by root | kept |
 | `report.md`, `facts.json`: the report, and what the run says about it | readable by root | kept |
+| `review.json`: what the reviewer says about it, if one was asked | readable by root | kept |
+| `debrief.md`: what you and the simulated client said, if you met | readable by root | kept |
 | `instructor.age`: what a report is compared with | encrypted with the instructor's key | kept |
 | `confidential.age`: Terraform's state, the definition, the inventory and the passwords | encrypted; open only while an operation uses it | deleted |
 

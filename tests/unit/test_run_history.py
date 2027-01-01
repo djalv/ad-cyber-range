@@ -14,7 +14,7 @@ from adlab.errors import DeploymentError, ProviderError
 from adlab.models import Mode
 from adlab.service import DeploymentRequest
 from adlab.service.runs import Outcome
-from tests.fakes import FakeLab
+from tests.fakes import SEED, FakeLab
 
 RUN_ID = FakeLab.RUN_ID
 runner = CliRunner()
@@ -24,7 +24,7 @@ KEY = b64encode(b"student-" * 4).decode()
 @pytest.fixture
 def deploy(backend):
     return lambda **choices: service.deploy_run(
-        DeploymentRequest("AD-01", seed=82914, **choices), backend
+        DeploymentRequest("AD-01", seed=SEED, **choices), backend
     )
 
 
@@ -206,7 +206,7 @@ def test_list_of_runs_hides_what_the_mode_hides(deploy):
     (run,) = service.list_past_runs()
 
     assert (run.scenario, run.variant, run.mode) == (None, None, Mode.exam)
-    assert "82914" not in repr(run)
+    assert str(SEED) not in repr(run)
 
 
 def test_runs_command_shows_each_run(deploy, backend):

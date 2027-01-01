@@ -1,0 +1,61 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 700 250" width="660" font-family="Noto Sans, sans-serif" font-size="10" fill="#1b1b1b">
+  <defs>
+    <marker id="a4f1a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0 0 L10 5 L0 10 z" fill="#1f3a5f"/>
+    </marker>
+    <marker id="a4f1b" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0 0 L10 5 L0 10 z" fill="#9b2c2c"/>
+    </marker>
+  </defs>
+  <style>
+    .f1box { fill:#f2f5f9; stroke:#1f3a5f; stroke-width:1.1; }
+    .f1who { fill:#fbf7ef; stroke:#8a5a00; stroke-width:1.1; }
+    .f1no { fill:#fbf3f3; stroke:#9b2c2c; stroke-width:1.1; }
+    .f1ln { stroke:#1f3a5f; stroke-width:1.4; fill:none; marker-end:url(#a4f1a); }
+    .f1rf { stroke:#9b2c2c; stroke-width:1.2; fill:none; stroke-dasharray:4 3; marker-end:url(#a4f1b); }
+    .f1b { font-weight:700; }
+    .f1s { font-size:9px; fill:#4a4a4a; }
+    .f1n { font-size:9px; font-weight:700; letter-spacing:.05em; fill:#1f3a5f; }
+  </style>
+  <rect class="f1box" x="8" y="20" width="150" height="104" rx="4"/>
+  <text x="83" y="38" text-anchor="middle" class="f1n">1 · NEGOTIATION</text>
+  <text x="83" y="60" text-anchor="middle" class="f1b">Version, abilities</text>
+  <text x="83" y="78" text-anchor="middle" class="f1s">nobody is identified yet</text>
+  <text x="83" y="108" text-anchor="middle" class="f1s">decided by: the protocol</text>
+  <rect class="f1box" x="186" y="20" width="150" height="104" rx="4"/>
+  <text x="261" y="38" text-anchor="middle" class="f1n">2 · SESSION SETUP</text>
+  <text x="261" y="60" text-anchor="middle" class="f1b">Who are you?</text>
+  <text x="261" y="78" text-anchor="middle" class="f1s">a token is created</text>
+  <text x="261" y="108" text-anchor="middle" class="f1s">decided by: the domain</text>
+  <rect class="f1box" x="364" y="20" width="150" height="104" rx="4"/>
+  <text x="439" y="38" text-anchor="middle" class="f1n">3 · TREE CONNECT</text>
+  <text x="439" y="60" text-anchor="middle" class="f1b">May you use the share?</text>
+  <text x="439" y="78" text-anchor="middle" class="f1s">token against share</text>
+  <text x="439" y="108" text-anchor="middle" class="f1s">decided by: share permissions</text>
+  <rect class="f1box" x="542" y="20" width="150" height="104" rx="4"/>
+  <text x="617" y="38" text-anchor="middle" class="f1n">4 · CREATE</text>
+  <text x="617" y="60" text-anchor="middle" class="f1b">May you open this file?</text>
+  <text x="617" y="78" text-anchor="middle" class="f1s">token against file</text>
+  <text x="617" y="108" text-anchor="middle" class="f1s">decided by: NTFS permissions</text>
+  <line class="f1ln" x1="158" y1="72" x2="184" y2="72"/>
+  <line class="f1ln" x1="336" y1="72" x2="362" y2="72"/>
+  <line class="f1ln" x1="514" y1="72" x2="540" y2="72"/>
+  <line class="f1rf" x1="83" y1="124" x2="83" y2="166"/>
+  <line class="f1rf" x1="261" y1="124" x2="261" y2="166"/>
+  <line class="f1rf" x1="439" y1="124" x2="439" y2="166"/>
+  <line class="f1rf" x1="617" y1="124" x2="617" y2="166"/>
+  <rect class="f1no" x="8" y="168" width="150" height="42" rx="4"/>
+  <text x="83" y="186" text-anchor="middle">No common version,</text>
+  <text x="83" y="200" text-anchor="middle">or no answer at all</text>
+  <rect class="f1no" x="186" y="168" width="150" height="42" rx="4"/>
+  <text x="261" y="186" text-anchor="middle">Not recognized:</text>
+  <text x="261" y="200" text-anchor="middle">a failed logon</text>
+  <rect class="f1no" x="364" y="168" width="150" height="42" rx="4"/>
+  <text x="439" y="186" text-anchor="middle">Refused for everything</text>
+  <text x="439" y="200" text-anchor="middle">under the share</text>
+  <rect class="f1no" x="542" y="168" width="150" height="42" rx="4"/>
+  <text x="617" y="186" text-anchor="middle">Refused for this file,</text>
+  <text x="617" y="200" text-anchor="middle">perhaps not for the next</text>
+  <text x="172" y="236" text-anchor="middle" class="f1s">authentication, once per session</text>
+  <text x="528" y="236" text-anchor="middle" class="f1s">authorization, at the share and again at every file</text>
+</svg>

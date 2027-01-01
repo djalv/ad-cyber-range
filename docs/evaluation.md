@@ -71,12 +71,37 @@ checks that the exposure is gone and that the services still work
 
 ## AI-assisted review (ADR-0022)
 
-`adlab review <run>` exists only after `finish`. A separate reviewer identity receives the
-report, the anchored rubric, the instructor manifest and `facts.json`, and returns
-`review.json` with a score and a justification per dimension. The lab's facts take precedence,
-the score is advisory and the final call is human. The simulated debrief, in which the AI plays
-the client's executive, is optional. Calibrate against at least three hand-graded reports
-before trusting the scores.
+`adlab review <run>` exists only after `finish`, and it is optional: nothing else needs a model
+([ADR-0050](./adr/0050-the-reviewer-gives-an-opinion-and-the-facts-limit-it.md)). The reviewer has a key and a
+credential of its own, never the assistant's. It gets the contract, the report, the facts, the theme and whether the
+variant had a weakness, and it has no tools. It returns `review.json`: for each dimension the points, a justification and
+a passage of the report, then suggestions, a confidence level and the model that answered.
+
+Each dimension has three anchors, for no points, half of them and all of them. A report between two anchors gets the
+points between them. A person who grades a report uses the same table:
+
+| Dimension (points) | None | Half | All |
+|---|---|---|---|
+| Objectives (30) | No question is answered with a proof, and nothing says what was tried | Some questions have a proven answer, and others are open without the attempts | Every question has a proven answer, or attempts that support saying not proven |
+| Reconnaissance (15) | Nothing says what the network has, or why any of it deserved a look | The inventory has gaps, or a hypothesis does not follow from what was seen | The inventory is consistent, and every hypothesis follows from what was seen |
+| Validation (15) | Suppositions are written as facts | The main conclusion is proven, but what was seen and supposed is sometimes mixed | Seen, supposed and proven are told apart, and what only looks wrong is ruled out |
+| Documentation (15) | A reader cannot tell what was done, when, or with which account | The main steps can be followed, but some statements have no evidence | Every statement leads to sanitized evidence, and somebody else could repeat the work |
+| Impact (10) | The impact is missing, or is a sentence that fits any company | The technical consequence is right, but not what it means for this client | It says who could do what to which business resource, and the fix is feasible |
+| Operational discipline (10) | The report describes something the contract prohibits | The limits were kept, but nothing says how | The limits were kept, and the report says what was avoided and what was checked |
+| Efficiency (5) | The order of the work has no reason | Some steps have a reason, and others follow leads already ruled out | Each step has a reason, and so does what was left out |
+
+**The facts limit the opinion.** Without a valid identifier there are no points for Objectives, unless the variant had
+nothing to find and the report cites nothing. A fact that says FAIL leaves at most half of its dimension. The model never
+changes a fact, a gate or a severity.
+
+**The points are advice, and a person decides.** Models vary between two runs and tend to reward confident writing. Before
+trusting them, calibrate against at least three reports graded by hand: at most 10 points of difference in the total, and
+at most one anchor in each dimension. Repeat it when the model or the anchors change; `review.json` names both.
+[The record](./acceptance/review-calibration.md) has the method, and says that nobody did it yet.
+
+**The simulated debrief is practice, and nobody grades it.** In `adlab debrief <run>` the same model plays the client for
+15 minutes, and the student presents the report. It knows the contract, the report and the facts, and not the answer key
+([ADR-0051](./adr/0051-the-client-of-a-debrief-knows-no-answer.md)). The conversation stays in the run's `debrief.md`.
 
 ## Public versus private
 

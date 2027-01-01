@@ -145,6 +145,26 @@
         "containment_validation": { "type": "string", "enum": ["required", "skip"], "default": "required" },
         "fail_closed": { "type": "boolean", "const": true }
       }
+    },
+    "reviewer": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "Optional: the language model adlab review and adlab debrief ask (ADR-0050). Everything else works without it.",
+      "required": ["provider", "model"],
+      "properties": {
+        "provider": {
+          "type": "string", "enum": ["claude", "ollama"],
+          "description": "claude is Anthropic's API, which gets the report; ollama is a server of yours."
+        },
+        "model": {
+          "type": "string", "maxLength": 120, "pattern": "^[A-Za-z0-9][A-Za-z0-9._:/-]*$",
+          "description": "The model's name there."
+        },
+        "url": {
+          "type": "string", "pattern": "^https?://[A-Za-z0-9.-]+(:[0-9]{1,5})?$",
+          "description": "Address of the Ollama server; http://127.0.0.1:11434 by default."
+        }
+      }
     }
   }
 }

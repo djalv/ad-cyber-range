@@ -18,12 +18,11 @@ from adlab.scoring import CRITERIA, RUBRIC
 from adlab.service import DeploymentRequest
 from adlab.service.reports import load_sheet
 from adlab.settings import REPO_ROOT, SCENARIOS_DIR, runs_dir
-from tests.fakes import FakeLab
+from tests.fakes import SEED, FakeLab
 from tests.reports import VALID_REPORT, write_report
 
 RUN_ID = FakeLab.RUN_ID
 KEY = b64encode(b"student-" * 4).decode()
-SEED = 82914
 OPEN_MODES = [mode for mode, told in DISCLOSURES.items() if not told.waits_for]
 FAMILY = ("AD-01", "Cerberus", "Service accounts", "service-account", "scenario_ad01", "SPN")
 CONTRACTS = sorted(SCENARIOS_DIR.glob("AD-*/engagement.yaml"))

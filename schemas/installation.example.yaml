@@ -42,3 +42,9 @@ resources:
 security:
   containment_validation: required
   fail_closed: true
+# Optional, only for `adlab review` and `adlab debrief` (docs/guides/command-line.md):
+# reviewer:
+#   provider: claude               # Anthropic's API; its key is ADLAB_REVIEWER_KEY in the secret store
+#   model: claude-opus-5-6
+# or a model on a machine of yours, which keeps the report at home:
+# reviewer: {provider: ollama, model: "gpt-oss:20b", url: "http://127.0.0.1:11434"}
