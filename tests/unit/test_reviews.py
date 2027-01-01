@@ -17,12 +17,11 @@ from adlab.models import Mode
 from adlab.scoring import RUBRIC
 from adlab.service import DeploymentRequest
 from adlab.settings import runs_dir
-from tests.fakes import FakeLab
+from tests.fakes import SEED, FakeLab
 from tests.reports import BODY, VALID_REPORT, write_report
 
 RUN_ID = FakeLab.RUN_ID
 KEY = b64encode(b"student-" * 4).decode()
-SEED = 82914
 
 runner = CliRunner()
 
