@@ -1,0 +1,27 @@
+# AD-05 — Sentinel — Account hygiene
+# A ferry company hires, moves and lets go of people with the seasons. Each of them needed an account, and
+# nobody is sure that every account still has somebody behind it. The scenario works the life cycle of an
+# account, its states, the domain's password and lockout policy and the policies that replace it for some.
+# An account without a recent logon is NOT, by itself, a finding. Remediation considers an owner for every
+# account, a process that closes it, and rules that stop guessing without stopping the staff.
+---
+schema_version: 1
+scenario: AD-05
+revision: 1
+mode: guided
+seed: 50923
+topology:
+  forests: 1
+  domains: 1
+  vm_budget: 3            # domain controller, internal service, workstation
+  placement: single
+identity:
+  user_count: 30
+  synthetic_only: true
+policy:
+  network_profile: isolated_single
+  reset_strategy: recreate
+  egress: deny
+assessment:
+  profile: account_hygiene
+  instructor_manifest: private

@@ -1,0 +1,6 @@
+# What the cover shows, and the PDF that `make textbook` writes beside this directory.
+---
+title: Account Lifecycle and Password Policy
+subtitle: Owners, States and Rules, Studied Through the AD-05 Sentinel Lab
+edition: First edition · January 2027
+output: AD-Account-Lifecycle-Sentinel.pdf

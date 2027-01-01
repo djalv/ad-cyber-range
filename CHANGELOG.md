@@ -8,6 +8,13 @@ uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 ## [Unreleased]
 
 ### Added
+- Study text *Account Lifecycle and Password Policy* for AD-05 Sentinel (`docs/learn/`, plan day 72), written before its
+  lab: who tells the directory that somebody left, the states of an account and what each one stops, what the last-logon
+  attributes can prove, which password and lockout rules reach an account, what lockout does not prevent, the review of
+  accounts, and how to close them without stopping anybody's work.
+- AD-05's public design: `family.yaml` (a domain controller, an internal web server with the crew roster and a
+  workstation, 8.5 GB), the manifest, the briefing and the engagement contract with its four questions. The lab is not
+  written yet, so `adlab deploy` refuses it.
 - **AD-04 Archive's lab and its exercise** (plan day 70): the reusable role `file_server` (one plan of access, a group for
   each right on each folder, folders and shares that name those groups, and documents from the seed), two folders that
   only look open, the gate and the retest. Both open every document and write in every folder as somebody of each

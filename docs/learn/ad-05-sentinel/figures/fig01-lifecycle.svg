@@ -1,0 +1,59 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 700 232" width="660" font-family="Noto Sans, sans-serif" font-size="10" fill="#1b1b1b">
+  <defs>
+    <marker id="a5f1a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="#1f3a5f"/></marker>
+    <marker id="a5f1b" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="#9b2c2c"/></marker>
+  </defs>
+  <style>
+    .f1box { fill:#f2f5f9; stroke:#1f3a5f; stroke-width:1.1; }
+    .f1wh { fill:#fff; stroke:#1f3a5f; stroke-width:1.1; }
+    .f1am { fill:#fbf7ef; stroke:#8a5a00; stroke-width:1.1; }
+    .f1no { fill:#fbf3f3; stroke:#9b2c2c; stroke-width:1.1; }
+    .f1ln { stroke:#1f3a5f; stroke-width:1.4; fill:none; marker-end:url(#a5f1a); }
+    .f1pl { stroke:#1f3a5f; stroke-width:1.3; fill:none; }
+    .f1rf { stroke:#9b2c2c; stroke-width:1.3; fill:none; stroke-dasharray:4 3; marker-end:url(#a5f1b); }
+    .f1rd { stroke:#9b2c2c; stroke-width:1.5; fill:none; stroke-dasharray:4 3; }
+    .f1cut { stroke:#9b2c2c; stroke-width:1.8; }
+    .f1gr { stroke:#9aa7b8; stroke-width:1; fill:none; stroke-dasharray:3 3; }
+    .f1bar { fill:#1f3a5f; }
+    .f1ba2 { fill:#8a5a00; }
+    .f1dot { fill:#9b2c2c; }
+    .f1dok { fill:#1f3a5f; }
+    .f1b { font-weight:700; }
+    .f1r { font-weight:700; fill:#9b2c2c; }
+    .f1s { font-size:9px; fill:#4a4a4a; }
+    .f1w { font-size:9px; font-weight:700; fill:#fff; }
+    .f1n { font-size:9px; font-weight:700; letter-spacing:.05em; fill:#1f3a5f; }
+  </style>
+  <text x="8" y="16" class="f1n">IN THE ORGANIZATION</text>
+  <rect class="f1am" x="8" y="26" width="220" height="52" rx="4"/>
+  <text x="118" y="47" text-anchor="middle" class="f1b">Joiner</text>
+  <text x="118" y="64" text-anchor="middle" class="f1s">begins to work</text>
+  <rect class="f1am" x="240" y="26" width="220" height="52" rx="4"/>
+  <text x="350" y="47" text-anchor="middle" class="f1b">Mover</text>
+  <text x="350" y="64" text-anchor="middle" class="f1s">changes role or place</text>
+  <rect class="f1am" x="472" y="26" width="220" height="52" rx="4"/>
+  <text x="582" y="47" text-anchor="middle" class="f1b">Leaver</text>
+  <text x="582" y="64" text-anchor="middle" class="f1s">stops</text>
+  <line class="f1ln" x1="228" y1="52" x2="238" y2="52"/>
+  <line class="f1ln" x1="460" y1="52" x2="470" y2="52"/>
+  <line class="f1ln" x1="118" y1="78" x2="118" y2="146"/>
+  <text x="126" y="116" class="f1s">somebody is waiting</text>
+  <line class="f1ln" x1="350" y1="78" x2="350" y2="146"/>
+  <text x="358" y="116" class="f1s">half of it is asked for</text>
+  <line class="f1rf" x1="582" y1="78" x2="582" y2="146"/>
+  <text x="590" y="110" class="f1s">nobody</text>
+  <text x="590" y="122" class="f1s">is waiting</text>
+  <text x="8" y="140" class="f1n">IN THE DIRECTORY</text>
+  <rect class="f1box" x="8" y="148" width="220" height="52" rx="4"/>
+  <text x="118" y="169" text-anchor="middle" class="f1b">Account created</text>
+  <text x="118" y="186" text-anchor="middle" class="f1s">with groups and a password</text>
+  <rect class="f1box" x="240" y="148" width="220" height="52" rx="4"/>
+  <text x="350" y="169" text-anchor="middle" class="f1b">Groups added</text>
+  <text x="350" y="186" text-anchor="middle" class="f1s">and the old ones remain</text>
+  <rect class="f1no" x="472" y="148" width="220" height="52" rx="4"/>
+  <text x="582" y="169" text-anchor="middle" class="f1b">Account disabled</text>
+  <text x="582" y="186" text-anchor="middle" class="f1s">if the message arrives</text>
+  <line class="f1ln" x1="228" y1="174" x2="238" y2="174"/>
+  <line class="f1ln" x1="460" y1="174" x2="470" y2="174"/>
+  <text x="350" y="222" text-anchor="middle" class="f1s">Each arrow downward is a message that a person or a process has to send.</text>
+</svg>
