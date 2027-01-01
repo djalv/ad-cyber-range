@@ -20,7 +20,7 @@ vms:
     memory_gb: 2
     disk_gb: 50
   files01:                 # the documents of every department
-    role: file_server
+    role: document_server
     template: ws2022-core
     segment: LAB-SERVER
     cpu: 2
@@ -41,18 +41,26 @@ segments:
   - LAB-SERVER     # VLAN 20, the file server
   - LAB-CLIENT     # VLAN 10, the workstation
 
-# The Ansible phases that configure the family, in order. These four are the shared baseline. The lab
-# adds the family's own after them: the shares and folders of the departments, the audited document,
-# the activity of the company and the variant.
+# The Ansible phases that configure the family, in order. The first four are the shared baseline. The
+# rest belong to this family:
+#   file_server          — the plan of access: a group for each right on each folder, then the folders,
+#                          the shares and the documents of every department.
+#   target_artifact      — the document with the run's identifier, and its auditing.
+#   background_activity  — shared devices that log on and open the files everybody may read.
+#   scenario_ad04        — the folders that only look open, and the variant chosen with adlab_variant.
 phases:
   - common
   - ad_ds
   - synthetic_identities
   - domain_member
+  - file_server
+  - target_artifact
+  - background_activity
+  - scenario_ad04
 
-# The variants a run may select, with -e adlab_variant=<variant>. hardened is the default.
+# The variants a run may select, with -e adlab_variant=<variant>. hardened is the default. The other
+# one, `default`, joins this list when its tasks are written (roles/scenario_ad04/README.md).
 variants:
-  - hardened     # the baseline stands, and every department can do its work
-  - default      # the condition the briefing asks the student to assess
+  - hardened     # the plan stands, and every department can do its work
 
 # The engagement contract (ADR-0021) lives next to this file, in engagement.yaml.

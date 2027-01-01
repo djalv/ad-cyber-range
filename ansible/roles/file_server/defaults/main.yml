@@ -1,0 +1,138 @@
+---
+# Written by the engine from the run's seed into its directory (no secret).
+file_server_org: "{{ lookup('ansible.builtin.file', adlab_run_dir ~ '/identities.json') | from_json }}"
+file_server_netbios: "{{ adlab_domain.split('.')[0] | upper }}"
+file_server_domain_dn: "DC={{ adlab_domain.split('.') | join(',DC=') }}"
+# The first member server of the run keeps the documents of every department.
+file_server_host: "{{ groups['windows'] | difference(groups['dc'] + groups['workstation'] | default([])) | first }}"
+file_server_root: 'C:\Shares'
+
+# The plan of access: for each folder, the departments that read it and the ones that also change it.
+# Everything else follows from it. Each right of each folder is a group of the directory (FS-Sales-Read,
+# FS-Sales-Change) whose members are the departments, and the folder and its share name those groups and
+# nobody else. Who is in a department changes in the directory; who uses a folder changes here.
+file_server_folders:
+  - name: Finance
+    description: Invoices and expenses of the firm
+    owner: head of Finance
+    read: []
+    change: [SG-FIN]
+  - name: HR
+    description: Staff records
+    owner: head of Human Resources
+    read: []
+    change: [SG-HR]
+  - name: IT
+    description: Equipment and support requests
+    owner: head of Information Technology
+    read: []
+    change: [SG-IT]
+  - name: Operations
+    description: Suppliers and deliveries
+    owner: head of Operations
+    read: [SG-FIN, SG-SALES]
+    change: [SG-OPS]
+  - name: Sales
+    description: Proposals and price list
+    owner: head of Sales
+    read: [SG-FIN]
+    change: [SG-SALES]
+  - name: Legal
+    description: Terms and deadlines
+    owner: head of Legal
+    read: [SG-FIN]
+    change: [SG-LEGAL]
+  # Kept apart from the department's own folder, because its class is another. What was filed is final:
+  # nobody changes it. Its document comes from the role target_artifact.
+  - name: Returns
+    description: Tax returns filed for the firm's clients
+    owner: head of Finance
+    read: [SG-FIN]
+    change: []
+
+# What is in the folders: fictitious, about the company's own synthetic people, and never a secret.
+file_server_documents:
+  - folder: Finance
+    file: fee-invoices.csv
+    content: |
+      invoice,client,issued_on,amount_eur,status
+      F-1180,Harbor Street Bakery,2026-03-31,1350,paid
+      F-1181,Linden Dental Practice,2026-03-31,2225,paid
+      F-1182,Orchard Lane Furniture,2026-04-30,3150,open
+  - folder: Finance
+    file: travel-expenses.csv
+    content: |
+      claim,name,department,amount_eur
+      {% for person in file_server_org.users[:8] %}
+      T-{{ 300 + loop.index }},{{ person.display_name }},{{ person.department }},{{ 40 + 17 * loop.index }}
+      {% endfor %}
+  - folder: HR
+    file: staff-list.csv
+    content: |
+      name,department,title,contract
+      {% for person in file_server_org.users %}
+      {{ person.display_name }},{{ person.department }},{{ person.title }},{{ 'fixed term' if loop.index is divisibleby 7 else 'permanent' }}
+      {% endfor %}
+  - folder: HR
+    file: training-plan.csv
+    content: |
+      name,course,quarter
+      {% for person in file_server_org.users[:6] %}
+      {{ person.display_name }},{{ ['First aid', 'Spreadsheets', 'Data protection'][loop.index0 % 3] }},Q{{ loop.index0 % 4 + 1 }}
+      {% endfor %}
+  - folder: IT
+    file: equipment.csv
+    content: |
+      tag,item,given_to
+      {% for person in file_server_org.users[:12] %}
+      AR-{{ 1000 + loop.index }},{{ 'laptop' if loop.index is odd else 'desktop' }},{{ person.display_name }}
+      {% endfor %}
+  - folder: IT
+    file: support-requests.csv
+    content: |
+      request,opened_by,subject,status
+      {% for person in file_server_org.users[4:10] %}
+      R-{{ 70 + loop.index }},{{ person.display_name }},{{ ['Screen flickers', 'Printer offline', 'New keyboard'][loop.index0 % 3] }},closed
+      {% endfor %}
+  - folder: Operations
+    file: suppliers.csv
+    content: |
+      supplier,provides,contact_day
+      Quill & Ream,paper,Monday
+      Northgate Couriers,deliveries,every day
+      Bright Windows,cleaning,Friday
+  - folder: Operations
+    file: deliveries.csv
+    content: |
+      date,courier,for,signed_by
+      {% for person in file_server_org.users[2:7] %}
+      2026-05-{{ 10 + loop.index }},Northgate Couriers,{{ person.department }},{{ person.display_name }}
+      {% endfor %}
+  - folder: Sales
+    file: price-list.csv
+    content: |
+      service,unit,price_eur
+      Annual accounts,client,1900
+      Payroll,employee per month,14
+      Tax return,client,650
+  - folder: Sales
+    file: proposals.csv
+    content: |
+      proposal,prospect,value_eur,prepared_by
+      {% for person in file_server_org.users[:5] %}
+      P-{{ 410 + loop.index }},{{ ['Mill Road Garage', 'Fern Hill Nursery'][loop.index0 % 2] }},{{ 900 * loop.index }},{{ person.display_name }}
+      {% endfor %}
+  - folder: Legal
+    file: deadlines.csv
+    content: |
+      matter,due_on,status
+      Renewal of the office lease,2026-09-30,open
+      Annual filing of the firm,2026-07-31,open
+      Insurance policy,2026-04-15,done
+  - folder: Legal
+    file: standard-terms.csv
+    content: |
+      clause,subject,version
+      1,Scope of the engagement,4
+      2,Fees and payment,4
+      3,Confidentiality,5

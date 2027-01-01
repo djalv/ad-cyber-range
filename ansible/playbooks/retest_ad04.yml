@@ -1,0 +1,55 @@
+---
+# Whether AD-04's exposure is gone, for `adlab retest` (ADR-0047). It changes nothing: the last play
+# writes the answers to gate-scenario.json in the run's directory, where `adlab` reads them.
+#   ansible/run-playbook.sh RUN_ID playbooks/retest_ad04.yml
+#
+# It asks for the documents and does not look for what the variant changed: more than one fix is right.
+# Two people of each department ask, because a fix for one person is none.
+- name: Look at the file server
+  hosts: document_server
+  gather_facts: false
+  ignore_unreachable: true
+  vars_files: [../roles/file_server/defaults/main.yml, ../roles/scenario_ad04/defaults/main.yml]
+  tasks:
+    - name: Find every way to the documents
+      ansible.builtin.include_tasks: ../roles/scenario_ad04/tasks/ways.yml
+
+- name: Ask for the documents from where people work
+  hosts: workstation[0]
+  gather_facts: false
+  ignore_unreachable: true
+  vars_files: [../roles/file_server/defaults/main.yml, ../roles/scenario_ad04/defaults/main.yml]
+  tasks:
+    - name: Ask as two people of each department, and as the assessor
+      ansible.builtin.include_tasks: ../roles/scenario_ad04/tasks/requests.yml
+      vars:
+        scenario_ad04_people: >-
+          {{ scenario_ad04_org.users | unique(attribute='department') | list
+             + scenario_ad04_org.users | reverse | unique(attribute='department') | list + [scenario_ad04_org.assessor] }}
+
+- name: Write the answers down
+  hosts: localhost
+  connection: local
+  gather_facts: false
+  vars_files: [../roles/file_server/defaults/main.yml, ../roles/scenario_ad04/defaults/main.yml]
+  vars:
+    retest_ad04_unknown: { passed: null, evidence: nobody answered }
+    retest_ad04_requests: "{{ (hostvars[groups['workstation'][0]].scenario_ad04_requests | default({})).results | default([]) }}"
+  tasks:
+    - name: Write gate-scenario.json
+      ansible.builtin.copy:
+        content: |
+          {% set answers = {'services': {}, 'curriculum': {}, 'exposure': {}} %}
+          {% for person in scenario_ad04_people %}
+          {% set group = person.group if 'group' in person else scenario_ad04_groups[person.department] %}
+          {% set seen = retest_ad04_requests | map(attribute='output', default=[]) | flatten | selectattr('group', 'equalto', group) | list %}
+          {% set opened = seen | map(attribute='more') | map('dict2items') | flatten | map(attribute='value') | unique | list %}
+          {% set asked = 1 if group == scenario_ad04_org.assessor.group else 2 %}
+          {% set _ = answers.exposure.update({'exposure-' ~ group:
+               {'passed': false, 'evidence': 'somebody of it still reaches ' ~ opened | join(', ')} if opened
+               else {'passed': true, 'evidence': 'nobody of it who asked got more than the plan gives'} if seen | length == asked
+               else retest_ad04_unknown}) %}
+          {% endfor %}
+          {{ answers | to_json }}
+        dest: "{{ adlab_run_dir }}/gate-scenario.json"
+        mode: "0600"

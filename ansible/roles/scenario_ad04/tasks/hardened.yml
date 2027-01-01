@@ -1,0 +1,8 @@
+---
+# AD-04 Archive — variant `hardened`: the plan stands, nothing to apply. Groups for rights, folders that
+# inherit nothing from the volume and shares that say the same already are the fix (ADR-0025): every
+# department works with its documents and nobody else opens them. A replay of the run on this variant
+# proves a student's recommendation.
+- name: AD-04 hardened variant — the plan of access stands
+  ansible.builtin.debug:
+    msg: "AD-04 hardened: the file server already follows its plan; no risk condition applied."

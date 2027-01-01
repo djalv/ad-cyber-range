@@ -1,0 +1,23 @@
+---
+- name: An OU for the groups that stand for a right
+  microsoft.ad.ou:
+    name: File Access
+    path: "{{ file_server_domain_dn }}"
+  register: file_server_ou
+
+# Its members are departments, never people. They are set and not added: whoever the plan does not name
+# is taken out.
+- name: A group for each right on each folder
+  microsoft.ad.group:
+    name: "FS-{{ file_server_grant.0.name }}-{{ file_server_grant.1 }}"
+    scope: domainlocal
+    category: security
+    description: "{{ file_server_grant.0.name }}: {{ file_server_grant.1 | lower }}. Owner: {{ file_server_grant.0.owner }}"
+    path: "{{ file_server_ou.distinguished_name }}"
+    members:
+      set: "{{ file_server_grant.0[file_server_grant.1 | lower] }}"
+  when: file_server_grant.0[file_server_grant.1 | lower] | length > 0
+  loop: "{{ file_server_folders | product(['Read', 'Change']) | list }}"
+  loop_control:
+    loop_var: file_server_grant
+    label: "FS-{{ file_server_grant.0.name }}-{{ file_server_grant.1 }}"

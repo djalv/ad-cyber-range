@@ -1,0 +1,66 @@
+---
+# For the gate and the retest, from a workstation; it leaves nothing behind. Permissions are not read and
+# judged here: each person asks for every document by its full path, and the server answers.
+#
+# Only the requests to the network are theirs (new_credentials): nobody logs on at the workstation, and no
+# profile of theirs stays on it.
+- name: Ask for everything as somebody of each group
+  ansible.windows.win_powershell:
+    depth: 4 # answer, more, path
+    parameters:
+      Group: "{{ scenario_ad04_group }}"
+      Plan: "{{ scenario_ad04_plan }}"
+      Ways: "{{ (hostvars[file_server_host].scenario_ad04_ways | default({})).output | default([{}], true) | first }}"
+    script: |
+      param([string]$Group, [object[]]$Plan, [object]$Ways)
+      $Ansible.Changed = $false
+      if (-not $Ways.Count) { throw 'the file server did not say where its documents are' }
+      $open = { param($Path) [IO.File]::OpenRead($Path) }
+      # Windows deletes the file as soon as it is closed.
+      $create = {
+          param($Path)
+          [IO.FileStream]::new("$Path\$([guid]::NewGuid()).tmp", [IO.FileMode]::CreateNew, [IO.FileAccess]::Write,
+              [IO.FileShare]::None, 4096, [IO.FileOptions]::DeleteOnClose)
+      }
+      # Only a refusal is a refusal. A wrong password or a server that is away must not pass for a closed door.
+      function Test-Request([scriptblock]$Request, [string]$Path) {
+          try { (& $Request $Path).Dispose(); $true } catch {
+              if ($_.Exception.GetBaseException() -isnot [UnauthorizedAccessException]) { throw }
+              $false
+          }
+      }
+      $less = @()
+      $more = @{}
+      foreach ($folder in $Plan) {
+          $changes = $folder.change -contains $Group
+          $found = $Ways[$folder.name]
+          $questions = @(
+              @{ right = 'read'; planned = $changes -or $folder.read -contains $Group; places = $found.documents; request = $open }
+              @{ right = 'change'; planned = $changes; places = $found.directories; request = $create }
+          )
+          foreach ($question in $questions) {
+              $name = "$($folder.name): $($question.right)"
+              $admitted = @(foreach ($place in $question.places.Keys) {
+                      foreach ($way in $question.places[$place]) { if (Test-Request $question.request $way) { $way; break } }
+                  })
+              if ($question.planned) {
+                  if (-not $admitted -or $admitted.Count -lt $question.places.Count) { $less += $name }
+              } elseif ($admitted) {
+                  $more[$name] = "$name ($($admitted[0]))"
+              }
+          }
+      }
+      @{ group = $Group; less = $less; more = $more }
+  register: scenario_ad04_requests
+  failed_when: false
+  become: true
+  become_method: ansible.builtin.runas
+  become_user: "{{ adlab_domain.split('.')[0] | upper }}\\{{ scenario_ad04_person.sam }}"
+  become_flags: logon_type=new_credentials logon_flags=netcredentials_only
+  vars:
+    scenario_ad04_group: "{{ scenario_ad04_person.group if 'group' in scenario_ad04_person else scenario_ad04_groups[scenario_ad04_person.department] }}"
+    ansible_become_password: "{{ adlab_identity_passwords[scenario_ad04_person.sam] | default('') }}"
+  loop: "{{ scenario_ad04_people }}"
+  loop_control:
+    loop_var: scenario_ad04_person
+    label: "{{ scenario_ad04_person.sam }}"

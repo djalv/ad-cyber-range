@@ -74,6 +74,10 @@
               }
           } else {
               $names += @(Get-LocalUser | ForEach-Object Name) + @(Get-LocalGroup | ForEach-Object Name)
+              # A finding may be about one folder or document, by its path.
+              foreach ($share in Get-SmbShare -Special $false | Where-Object ShareType -eq 'FileSystemDirectory') {
+                  $names += @(Get-ChildItem -LiteralPath $share.Path -Recurse -Force | ForEach-Object Name)
+              }
           }
           @{
               objects = @($names | Where-Object { $_ } | Sort-Object -Unique)

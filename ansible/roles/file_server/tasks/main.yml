@@ -1,0 +1,18 @@
+---
+# The order is that of dependence: a folder can only name a group that exists, and a document created in
+# a finished folder inherits what the plan gives it.
+- name: The groups, in the directory
+  ansible.builtin.include_tasks: groups.yml
+  when: inventory_hostname == groups['dc'][0]
+
+- name: The folders
+  ansible.builtin.include_tasks: folders.yml
+  when: inventory_hostname == file_server_host
+
+- name: The shares
+  ansible.builtin.include_tasks: shares.yml
+  when: inventory_hostname == file_server_host
+
+- name: The documents
+  ansible.builtin.include_tasks: documents.yml
+  when: inventory_hostname == file_server_host
