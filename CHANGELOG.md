@@ -13,6 +13,10 @@ uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   the records of a file server, and how to correct a permission without stopping anybody's work.
 - AD-04's public design: `family.yaml` (a domain controller, a file server and a workstation, 8 GB), the manifest, the
   briefing and the engagement contract with its four questions. The lab is not written yet, so `adlab deploy` refuses it.
+- **`adlab debrief` lets the student present the report to a simulated client** (plan day 68, ADR-0051): for 15 minutes the
+  reviewer's model plays the contact of the contract, who knows the report and the facts and not the answer key. Nobody
+  grades it, and the conversation stays in the run's `debrief.md`. It was not tried with a real model yet.
+- `docs/acceptance/review-calibration.md`: how to compare the reviewer with reports graded by hand. Nobody did it yet.
 - **`adlab review` asks a language model for its opinion on a report** (plan day 66, ADR-0050), once the engagement is over:
   points per dimension of a published rubric, with a passage of the report and suggestions. It is optional and it is advice.
   The facts limit the points, whatever the report tells the model. The model is Anthropic's API or an Ollama server of
