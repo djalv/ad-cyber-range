@@ -1,0 +1,47 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 700 230" width="660" font-family="Noto Sans, sans-serif" font-size="10" fill="#1b1b1b">
+  <defs>
+    <marker id="a4f6a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0 0 L10 5 L0 10 z" fill="#1f3a5f"/>
+    </marker>
+  </defs>
+  <style>
+    .f6who { fill:#fbf7ef; stroke:#8a5a00; stroke-width:1.1; }
+    .f6box { fill:#f2f5f9; stroke:#1f3a5f; stroke-width:1.1; }
+    .f6dir { fill:none; stroke:#9a9a9a; stroke-width:1; stroke-dasharray:4 3; }
+    .f6ln { stroke:#1f3a5f; stroke-width:1.4; fill:none; marker-end:url(#a4f6a); }
+    .f6b { font-weight:700; }
+    .f6s { font-size:9px; fill:#4a4a4a; }
+    .f6n { font-size:9px; font-weight:700; letter-spacing:.05em; fill:#1f3a5f; }
+  </style>
+  <rect class="f6dir" x="4" y="6" width="500" height="150" rx="6"/>
+  <text x="16" y="22" class="f6n">IN THE DIRECTORY</text>
+  <rect class="f6dir" x="520" y="6" width="176" height="150" rx="6"/>
+  <text x="532" y="22" class="f6n">ON THE FILE SERVER</text>
+  <rect class="f6who" x="16" y="52" width="116" height="66" rx="4"/>
+  <text x="74" y="76" text-anchor="middle" class="f6n">ACCOUNT</text>
+  <text x="74" y="96" text-anchor="middle" class="f6b">bruno.amaral</text>
+  <rect class="f6box" x="180" y="52" width="130" height="66" rx="4"/>
+  <text x="245" y="76" text-anchor="middle" class="f6n">ROLE · GLOBAL</text>
+  <text x="245" y="96" text-anchor="middle" class="f6b">Site managers</text>
+  <rect class="f6box" x="358" y="52" width="136" height="66" rx="4"/>
+  <text x="426" y="76" text-anchor="middle" class="f6n">RIGHT · DOMAIN LOCAL</text>
+  <text x="426" y="96" text-anchor="middle" class="f6b">FS-Projects-Read</text>
+  <rect class="f6box" x="542" y="52" width="142" height="66" rx="4"/>
+  <text x="613" y="76" text-anchor="middle" class="f6n">PERMISSION</text>
+  <text x="613" y="96" text-anchor="middle" class="f6b">read &amp; execute</text>
+  <text x="613" y="110" text-anchor="middle" class="f6s">on D:\Data\Projects</text>
+  <line class="f6ln" x1="132" y1="85" x2="178" y2="85"/>
+  <line class="f6ln" x1="310" y1="85" x2="356" y2="85"/>
+  <line class="f6ln" x1="494" y1="85" x2="540" y2="85"/>
+  <text x="155" y="140" text-anchor="middle" class="f6s">member of</text>
+  <text x="333" y="140" text-anchor="middle" class="f6s">member of</text>
+  <text x="155" y="182" text-anchor="middle" class="f6s">changes when a</text>
+  <text x="155" y="195" text-anchor="middle" class="f6s">person joins, moves</text>
+  <text x="155" y="208" text-anchor="middle" class="f6s">or leaves</text>
+  <text x="333" y="182" text-anchor="middle" class="f6s">changes when the owner</text>
+  <text x="333" y="195" text-anchor="middle" class="f6s">of the folder admits</text>
+  <text x="333" y="208" text-anchor="middle" class="f6s">another role</text>
+  <text x="560" y="182" text-anchor="middle" class="f6s">written once,</text>
+  <text x="560" y="195" text-anchor="middle" class="f6s">when the folder</text>
+  <text x="560" y="208" text-anchor="middle" class="f6s">is made</text>
+</svg>

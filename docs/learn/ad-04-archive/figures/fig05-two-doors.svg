@@ -1,0 +1,52 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 700 280" width="660" font-family="Noto Sans, sans-serif" font-size="10" fill="#1b1b1b">
+  <defs>
+    <marker id="a4f5a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0 0 L10 5 L0 10 z" fill="#1f3a5f"/>
+    </marker>
+    <marker id="a4f5b" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0 0 L10 5 L0 10 z" fill="#8a5a00"/>
+    </marker>
+  </defs>
+  <style>
+    .f5who { fill:#fbf7ef; stroke:#8a5a00; stroke-width:1.1; }
+    .f5door { fill:#f2f5f9; stroke:#1f3a5f; stroke-width:1.1; }
+    .f5doc { fill:#1f3a5f; }
+    .f5ln { stroke:#1f3a5f; stroke-width:1.4; fill:none; marker-end:url(#a4f5a); }
+    .f5loc { stroke:#8a5a00; stroke-width:1.4; fill:none; stroke-dasharray:6 3; marker-end:url(#a4f5b); }
+    .f5b { font-weight:700; }
+    .f5s { font-size:9px; fill:#4a4a4a; }
+    .f5n { font-size:9px; font-weight:700; letter-spacing:.05em; fill:#1f3a5f; }
+  </style>
+  <rect class="f5who" x="8" y="60" width="130" height="56" rx="4"/>
+  <text x="73" y="82" text-anchor="middle" class="f5b">A person at a</text>
+  <text x="73" y="96" text-anchor="middle" class="f5b">workstation</text>
+  <rect class="f5who" x="8" y="196" width="130" height="56" rx="4"/>
+  <text x="73" y="218" text-anchor="middle" class="f5b">A logon or a service</text>
+  <text x="73" y="232" text-anchor="middle" class="f5b">on the server</text>
+  <rect class="f5door" x="196" y="24" width="150" height="130" rx="4"/>
+  <text x="271" y="42" text-anchor="middle" class="f5n">FIRST DOOR · THE SHARE</text>
+  <text x="271" y="66" text-anchor="middle">Staff: read</text>
+  <text x="271" y="82" text-anchor="middle">Projects-Write: change</text>
+  <text x="271" y="110" text-anchor="middle" class="f5s">the sum over the</text>
+  <text x="271" y="123" text-anchor="middle" class="f5s">person's groups:</text>
+  <text x="271" y="141" text-anchor="middle" class="f5b">read + change</text>
+  <rect class="f5door" x="400" y="24" width="150" height="230" rx="4"/>
+  <text x="475" y="42" text-anchor="middle" class="f5n">SECOND DOOR · THE FILE</text>
+  <text x="475" y="66" text-anchor="middle">Staff: read &amp; execute</text>
+  <text x="475" y="82" text-anchor="middle">Projects-Write: modify</text>
+  <text x="475" y="110" text-anchor="middle" class="f5s">the sum over the</text>
+  <text x="475" y="123" text-anchor="middle" class="f5s">person's groups:</text>
+  <text x="475" y="141" text-anchor="middle" class="f5b">read + modify</text>
+  <text x="475" y="200" text-anchor="middle" class="f5s">the only door that</text>
+  <text x="475" y="213" text-anchor="middle" class="f5s">every path has</text>
+  <rect class="f5doc" x="604" y="62" width="88" height="54" rx="4"/>
+  <text x="648" y="84" text-anchor="middle" fill="#fff" class="f5b">The</text>
+  <text x="648" y="99" text-anchor="middle" fill="#fff" class="f5b">document</text>
+  <line class="f5ln" x1="138" y1="88" x2="194" y2="88"/>
+  <line class="f5ln" x1="346" y1="88" x2="398" y2="88"/>
+  <line class="f5ln" x1="550" y1="88" x2="602" y2="88"/>
+  <line class="f5loc" x1="138" y1="224" x2="398" y2="224"/>
+  <text x="268" y="216" text-anchor="middle" class="f5s">the local path: the share is never asked</text>
+  <text x="271" y="174" text-anchor="middle" class="f5s">effective access: what both sums</text>
+  <text x="271" y="187" text-anchor="middle" class="f5s">have in common</text>
+</svg>
