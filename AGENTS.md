@@ -85,7 +85,8 @@ the maintainer.
 - The MCP adapter (`src/adlab/assistant/`) is read-only by default and never gains shell
   execution, arbitrary file access or exploitation tools (ADR-0017, ADR-0018).
 - The AI reviewer (`adlab review`) runs only after `FINISHED`, under its own identity, and the
-  facts measured by the lab outrank its score (ADR-0022).
+  facts measured by the lab outrank its score (ADR-0022). The simulated client (`adlab debrief`)
+  talks to the student, so it never gets the answer key (ADR-0051).
 
 ## Working in the repository
 

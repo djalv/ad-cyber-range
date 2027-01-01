@@ -674,7 +674,7 @@ class ModelAnswer:
 
 
 class Reviewer(Protocol):
-    """A language model that gives its opinion on a report. It has no tools (ADR-0050)."""
+    """A language model that reads a report. It has no tools (ADR-0050)."""
 
     @property
     def recipient(self) -> str:

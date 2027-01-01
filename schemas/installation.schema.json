@@ -149,7 +149,7 @@
     "reviewer": {
       "type": "object",
       "additionalProperties": false,
-      "description": "Optional: the language model adlab review asks (ADR-0050). Everything else works without it.",
+      "description": "Optional: the language model adlab review and adlab debrief ask (ADR-0050). Everything else works without it.",
       "required": ["provider", "model"],
       "properties": {
         "provider": {

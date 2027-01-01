@@ -24,6 +24,7 @@ from adlab.service.configuration import (
     require_replaceable,
     save_configuration,
 )
+from adlab.service.debriefs import Debrief, prepare_debrief
 from adlab.service.deployments import DeployedRun, deploy_run, reset_run, resume_run
 from adlab.service.destructions import DestroyedRun, destroy_run
 from adlab.service.engagements import finish_run
@@ -102,6 +103,7 @@ __all__ = [
     "Change",
     "Check",
     "CompiledRun",
+    "Debrief",
     "DeployedRun",
     "DeploymentRequest",
     "DestroyedRun",
@@ -175,6 +177,7 @@ __all__ = [
     "plan_run",
     "plan_uninstallation",
     "plan_upgrade",
+    "prepare_debrief",
     "prepare_review",
     "propose_installation",
     "read_run_log",

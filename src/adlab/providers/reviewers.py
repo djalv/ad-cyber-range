@@ -1,4 +1,4 @@
-"""The language models ``adlab review`` may ask: Anthropic's API, or an Ollama server (ADR-0050).
+"""The language models that may read a report: Anthropic's API, or an Ollama server (ADR-0050).
 
 Each is one HTTPS request with the standard library. Neither gets a tool, so whatever a report tells
 the model, the only thing it can do is answer.
@@ -264,5 +264,5 @@ def _refuse(who: str, status: int, reason: str) -> ProviderError:
 def _require_finished(reason: str, finished: str) -> None:
     """Refuse an answer that was cut or declined: half a review looks like a whole one."""
     if reason != finished:
-        msg = f"the model did not finish the review ({keep_one_line(reason)}); try again"
+        msg = f"the model did not finish its answer ({keep_one_line(reason)}); try again"
         raise ProviderError(msg)
