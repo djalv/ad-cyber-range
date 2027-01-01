@@ -1,0 +1,53 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 700 226" width="660" font-family="Noto Sans, sans-serif" font-size="10" fill="#1b1b1b">
+  <defs>
+    <marker id="a2f5a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="#1f3a2f"/></marker>
+    <marker id="a2f5b" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="#9b2c2c"/></marker>
+  </defs>
+  <style>
+    .f5box { fill:#f2f5f9; stroke:#1f3a2f; stroke-width:1.1; }
+    .f5wh { fill:#fff; stroke:#1f3a2f; stroke-width:1.1; }
+    .f5am { fill:#fbf7ef; stroke:#8a5a00; stroke-width:1.1; }
+    .f5no { fill:#fbf3f3; stroke:#9b2c2c; stroke-width:1.1; }
+    .f5ln { stroke:#1f3a2f; stroke-width:1.4; fill:none; marker-end:url(#a2f5a); }
+    .f5pl { stroke:#1f3a2f; stroke-width:1.3; fill:none; }
+    .f5rf { stroke:#9b2c2c; stroke-width:1.3; fill:none; stroke-dasharray:4 3; marker-end:url(#a2f5b); }
+    .f5rd { stroke:#9b2c2c; stroke-width:1.5; fill:none; stroke-dasharray:4 3; }
+    .f5cut { stroke:#9b2c2c; stroke-width:1.8; }
+    .f5gr { stroke:#9aa7b8; stroke-width:1; fill:none; stroke-dasharray:3 3; }
+    .f5bar { fill:#1f3a2f; }
+    .f5ba2 { fill:#8a5a00; }
+    .f5dot { fill:#9b2c2c; }
+    .f5dok { fill:#1f3a2f; }
+    .f5b { font-weight:700; }
+    .f5r { font-weight:700; fill:#9b2c2c; }
+    .f5s { font-size:9px; fill:#4a4a4a; }
+    .f5w { font-size:9px; font-weight:700; fill:#fff; }
+    .f5n { font-size:9px; font-weight:700; letter-spacing:.05em; fill:#1f3a2f; }
+  </style>
+  <rect class="f5box" x="8" y="8" width="326" height="32" rx="4"/>
+  <text x="20" y="28" class="f5b">lpark</text>
+  <text x="322" y="28" text-anchor="end" class="f5s">userAccountControl 0x200</text>
+  <line class="f5gr" x1="48" y1="40" x2="48" y2="172"/>
+  <line class="f5gr" x1="294" y1="40" x2="294" y2="172"/>
+  <text x="171" y="66" text-anchor="middle" class="f5b">AS-REQ, no proof</text>
+  <line class="f5ln" x1="50" y1="74" x2="292" y2="74"/>
+  <rect class="f5no" x="366" y="8" width="326" height="32" rx="4"/>
+  <text x="378" y="28" class="f5b">old-mail</text>
+  <text x="680" y="28" text-anchor="end" class="f5s">userAccountControl 0x400200</text>
+  <line class="f5gr" x1="406" y1="40" x2="406" y2="172"/>
+  <line class="f5gr" x1="652" y1="40" x2="652" y2="172"/>
+  <text x="529" y="66" text-anchor="middle" class="f5b">AS-REQ, no proof</text>
+  <line class="f5ln" x1="408" y1="74" x2="650" y2="74"/>
+  <text x="171" y="112" text-anchor="middle" class="f5r">error 0x19</text>
+  <line class="f5rf" x1="292" y1="120" x2="50" y2="120"/>
+  <text x="171" y="136" text-anchor="middle" class="f5s">“first prove who you are”</text>
+  <text x="529" y="112" text-anchor="middle" class="f5b">AS-REP</text>
+  <line class="f5ln" x1="650" y1="120" x2="408" y2="120"/>
+  <text x="529" y="136" text-anchor="middle" class="f5s">a ticket, and the client's part</text>
+  <rect class="f5wh" x="8" y="178" width="326" height="40" rx="4"/>
+  <text x="171" y="194" text-anchor="middle">Nothing that depends on the password</text>
+  <text x="171" y="209" text-anchor="middle" class="f5s">has left the domain controller.</text>
+  <rect class="f5wh" x="366" y="178" width="326" height="40" rx="4"/>
+  <text x="529" y="194" text-anchor="middle">A value made with the key of old-mail</text>
+  <text x="529" y="209" text-anchor="middle" class="f5s">is on the computer of whoever asked.</text>
+</svg>

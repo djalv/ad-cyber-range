@@ -820,7 +820,7 @@ def test_plan_that_does_not_fit_exits_one_and_says_what_is_missing(
 
 
 @pytest.mark.usefixtures("installation")
-@pytest.mark.parametrize("args", [["AD-99"], ["AD-02"], ["AD-01", "--placement", "distributed"]])
+@pytest.mark.parametrize("args", [["AD-99"], ["AD-42"], ["AD-01", "--placement", "distributed"]])
 def test_plan_that_cannot_be_made_exits_with_error_code(args):
     result = runner.invoke(app, ["plan", *args])
 

@@ -8,6 +8,12 @@ uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 ## [Unreleased]
 
 ### Added
+- Study text *Pre-Authentication in Kerberos* for AD-02 Ghost (`docs/learn/`, plan day 79), written before its lab: the first
+  exchange message by message, how a password becomes a key, what the proof proves and what it does not, why accounts are
+  excused from it, what a missing proof exposes, the records it leaves, how exceptions are reviewed, and how they end
+  without stopping the programs that still need them.
+- AD-02's public design: `family.yaml` (a domain controller, a file server and a workstation, 8 GB), the manifest, the
+  briefing and the engagement contract with its four questions. The lab is not written yet, so `adlab deploy` refuses it.
 - Study text *Directory Permissions and Delegated Administration* for AD-06 Locksmith (`docs/learn/`, plan day 76), written
   before its lab: the descriptor of a directory object, rights down to one attribute or one operation, inheritance between
   units, protected accounts, what a right over an object is worth, the design of a delegation, how it outgrows its job, how
