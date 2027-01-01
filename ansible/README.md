@@ -218,7 +218,7 @@ After the same baseline, AD-04 has these phases:
 | `file_server` | `dc[0]`, `files01` | one plan of access for the documents of every department: a domain local group for each right on each folder (`FS-Sales-Read`, `FS-Sales-Change`), whose members are departments; folders that inherit nothing from the volume and shares, both naming those groups and nobody else; and fictitious documents about the run's own people |
 | `target_artifact` | `files01` | the clients' tax returns, in the folder `Returns` of that plan, for Finance |
 | `background_activity` | `dc[0]`, `files01`, `ws01` | the same shared devices as in AD-01; this family has no intranet |
-| `scenario_ad04` | `files01` | the folders that only look open, and the variant. Only `hardened` exists; the maintainer writes `default` ([its README](./roles/scenario_ad04/README.md)) |
+| `scenario_ad04` | `files01` | the folders that only look open, and the variant ([its README](./roles/scenario_ad04/README.md)) |
 
 `file_server` is for any family that needs a file server kept as it should be. What to change is in its
 `defaults/main.yml`: `file_server_folders` is the plan and `file_server_documents` the files.
@@ -228,8 +228,8 @@ each department, and the assessor, try to open every document and to create a fi
 every share that leads there, the administrative ones too. Only the requests to the network are made in
 their names (`runas` with `logon_type=new_credentials`), so nobody logs on at the workstation.
 
-The `hardened` variant ran on the lab on day 70, and a second pass of these four phases changed nothing
-([measurements](../docs/capacity.md)). The gate was also tried against stand-ins with one fault at a time.
+Both variants were accepted on the lab on day 70, and a second pass of these four phases changed nothing
+([record](../docs/acceptance/2027-01-01-ad04-both-variants.md)). The gate was also tried against stand-ins with one fault at a time.
 
 ## Linting
 
