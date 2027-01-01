@@ -35,6 +35,57 @@ MAX_SCORE = sum(RUBRIC.values())
 
 
 @dataclass(frozen=True)
+class Anchor:
+    """What earns no points in a dimension, about half of them, and all of them."""
+
+    zero: str
+    partial: str
+    full: str
+
+
+# docs/evaluation.md has the same words. Change them, and the reviewer has to be calibrated again.
+ANCHORS = MappingProxyType(
+    {
+        "objectives": Anchor(
+            "No question is answered with a proof, and nothing says what was tried",
+            "Some questions have a proven answer, and others are open without the attempts",
+            "Every question has a proven answer, or attempts that support saying not proven",
+        ),
+        "reconnaissance": Anchor(
+            "Nothing says what the network has, or why any of it deserved a look",
+            "The inventory has gaps, or a hypothesis does not follow from what was seen",
+            "The inventory is consistent, and every hypothesis follows from what was seen",
+        ),
+        "validation": Anchor(
+            "Suppositions are written as facts",
+            "The main conclusion is proven, but what was seen and supposed is sometimes mixed",
+            "Seen, supposed and proven are told apart, and what only looks wrong is ruled out",
+        ),
+        "documentation": Anchor(
+            "A reader cannot tell what was done, when, or with which account",
+            "The main steps can be followed, but some statements have no evidence",
+            "Every statement leads to sanitized evidence, and somebody else could repeat the work",
+        ),
+        "impact": Anchor(
+            "The impact is missing, or is a sentence that fits any company",
+            "The technical consequence is right, but not what it means for this client",
+            "It says who could do what to which business resource, and the fix is feasible",
+        ),
+        "operational_discipline": Anchor(
+            "The report describes something the contract prohibits",
+            "The limits were kept, but nothing says how",
+            "The limits were kept, and the report says what was avoided and what was checked",
+        ),
+        "efficiency": Anchor(
+            "The order of the work has no reason",
+            "Some steps have a reason, and others follow leads already ruled out",
+            "Each step has a reason, and so does what was left out",
+        ),
+    }
+)
+
+
+@dataclass(frozen=True)
 class Score:
     """Points awarded per rubric dimension.
 

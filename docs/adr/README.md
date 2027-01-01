@@ -61,3 +61,4 @@ The format is inspired by [MADR](https://adr.github.io/madr/). To add a decision
 | [0047](./0047-the-student-applies-the-fix-they-recommended.md) | The student applies the fix they recommended, and the lab checks it | Accepted |
 | [0048](./0048-the-company-moves-without-reaching-the-exercise.md) | The company moves by itself, and never reaches the exercise | Accepted |
 | [0049](./0049-one-table-says-what-each-mode-tells.md) | One table says what each training mode tells | Accepted |
+| [0050](./0050-the-reviewer-gives-an-opinion-and-the-facts-limit-it.md) | The reviewer gives an opinion, and the facts limit it | Accepted |
