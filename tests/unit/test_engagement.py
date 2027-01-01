@@ -15,7 +15,7 @@ from adlab.models import Engagement, Mode
 from adlab.service import DeploymentRequest
 from adlab.service.instructor import INSTRUCTOR_FILE
 from adlab.settings import CATALOG_PATH, SCENARIOS_DIR, runs_dir
-from tests.fakes import FakeLab
+from tests.fakes import SEED, FakeLab
 
 RUN_ID = FakeLab.RUN_ID
 KEY = b64encode(b"student-" * 4).decode()
@@ -129,7 +129,7 @@ def test_a_variant_that_was_chosen_is_not_drawn(deploy, mode):
 
 @pytest.mark.parametrize("mode", HIDDEN)
 def test_nothing_shown_about_a_hidden_run_says_what_it_is(deploy, backend, mode):
-    lab = deploy(mode, seed=82914)
+    lab = deploy(mode, seed=SEED)
     open_run(backend)
 
     shown = f"{service.find_run_status(RUN_ID)} {service.list_past_runs()}"
@@ -140,13 +140,13 @@ def test_nothing_shown_about_a_hidden_run_says_what_it_is(deploy, backend, mode)
 
 
 def test_answer_key_is_sealed_with_the_instructors_own_key(deploy):
-    lab = deploy(Mode.blind, seed=82914)
+    lab = deploy(Mode.blind, seed=SEED)
 
     sealed = (runs_dir() / RUN_ID / INSTRUCTOR_FILE).read_bytes()
 
-    assert b"82914" not in sealed
+    assert str(SEED).encode() not in sealed
     answers = json.loads(lab.instructor.unseal(sealed))
-    assert (answers["scenario"], answers["variant"], answers["seed"]) == ("AD-01", "default", 82914)
+    assert (answers["scenario"], answers["variant"], answers["seed"]) == ("AD-01", "default", SEED)
     assert set(answers["artifact_ids"]) == {"dc01", "app01", "ws01"}
 
 

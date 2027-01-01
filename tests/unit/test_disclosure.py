@@ -2,7 +2,6 @@
 
 import copy
 import json
-import re
 from base64 import b64encode
 from datetime import timedelta
 
@@ -19,12 +18,11 @@ from adlab.scoring import CRITERIA, RUBRIC
 from adlab.service import DeploymentRequest
 from adlab.service.reports import load_sheet
 from adlab.settings import REPO_ROOT, SCENARIOS_DIR, runs_dir
-from tests.fakes import FakeLab
+from tests.fakes import SEED, FakeLab
 from tests.reports import VALID_REPORT, write_report
 
 RUN_ID = FakeLab.RUN_ID
 KEY = b64encode(b"student-" * 4).decode()
-SEED = 82914
 OPEN_MODES = [mode for mode, told in DISCLOSURES.items() if not told.waits_for]
 FAMILY = ("AD-01", "Cerberus", "Service accounts", "service-account", "scenario_ad01", "SPN")
 CONTRACTS = sorted(SCENARIOS_DIR.glob("AD-*/engagement.yaml"))
@@ -92,7 +90,7 @@ def test_no_output_names_what_the_mode_hides(lab_of, tmp_path, mode):
     assert "Traceback" not in text
     assert "UNKNOWN" not in text  # the whole way was walked
     assert ("AD-01" in text) is not hides_family(mode)
-    assert re.search(rf"\b{SEED}\b", text) is None  # its digits may appear within a digest
+    assert str(SEED) not in text
     if hides_family(mode):
         assert [word for word in (*FAMILY, lab.record.variant) if word in text] == []
 

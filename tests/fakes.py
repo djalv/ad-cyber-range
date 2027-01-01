@@ -31,6 +31,10 @@ from tests.templates import NAMES, TEMPLATES, describe_windows
 STUDENT = "10.220.0.10"
 PROBES_DIR = "probes"  # a run's containment probes have a definition and a state of their own
 
+# So long that no time and no digest has these digits by chance: for a test that says "the seed is
+# not in here".
+SEED = 829_140_517_263
+
 
 class FakeSealer:
     """An imitation of the controller's key: nothing it seals can be read by looking at it."""
