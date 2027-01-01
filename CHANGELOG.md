@@ -11,8 +11,7 @@ uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - **AD-04 Archive's lab, without its exercise** (plan day 70): the reusable role `file_server` (one plan of access, a group for
   each right on each folder, folders and shares that name those groups, and documents from the seed), two folders that
   only look open, the gate and the retest. Both open every document and write in every folder as somebody of each
-  department, by every share that leads there. Only the `hardened` variant exists; it reached READY on the lab in 40
-  minutes, and a second pass changed nothing.
+  department, by every share that leads there. Only the `hardened` variant exists, and it was not deployed yet.
 - Study text *File Services and Authorization* for AD-04 Archive (`docs/learn/`, plan day 69), written before its lab: shares,
   NTFS permissions and inheritance, effective access, groups for roles and rights, how access drifts, access reviews,
   the records of a file server, and how to correct a permission without stopping anybody's work.
