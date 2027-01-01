@@ -1,0 +1,27 @@
+# AD-04 — Archive — Share permissions
+# An accounting firm keeps its documents by department on one file server. The way groups and share
+# permissions combine leaves a distance between the access that was planned and the access people have.
+# The scenario works SMB shares, NTFS permissions, inheritance and the classification of information.
+# Seeing a share does NOT mean being allowed to read what is in it. Remediation considers role-based
+# groups, a review of inheritance, and tests of the access that must exist and of the access that must not.
+---
+schema_version: 1
+scenario: AD-04
+revision: 1
+mode: guided
+seed: 61874
+topology:
+  forests: 1
+  domains: 1
+  vm_budget: 3            # domain controller, file server, workstation
+  placement: single
+identity:
+  user_count: 30
+  synthetic_only: true
+policy:
+  network_profile: isolated_single
+  reset_strategy: recreate
+  egress: deny
+assessment:
+  profile: share_permissions
+  instructor_manifest: private
