@@ -1,0 +1,104 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 700 206" width="660" font-family="Noto Sans, sans-serif" font-size="10" fill="#1b1b1b">
+  <defs>
+    <marker id="a6f3a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="#1f3a6f"/></marker>
+    <marker id="a6f3b" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="#9b2c2c"/></marker>
+  </defs>
+  <style>
+    .f3box { fill:#f2f5f9; stroke:#1f3a6f; stroke-width:1.1; }
+    .f3wh { fill:#fff; stroke:#1f3a6f; stroke-width:1.1; }
+    .f3am { fill:#fbf7ef; stroke:#8a5a00; stroke-width:1.1; }
+    .f3no { fill:#fbf3f3; stroke:#9b2c2c; stroke-width:1.1; }
+    .f3ln { stroke:#1f3a6f; stroke-width:1.4; fill:none; marker-end:url(#a6f3a); }
+    .f3pl { stroke:#1f3a6f; stroke-width:1.3; fill:none; }
+    .f3rf { stroke:#9b2c2c; stroke-width:1.3; fill:none; stroke-dasharray:4 3; marker-end:url(#a6f3b); }
+    .f3rd { stroke:#9b2c2c; stroke-width:1.5; fill:none; stroke-dasharray:4 3; }
+    .f3cut { stroke:#9b2c2c; stroke-width:1.8; }
+    .f3gr { stroke:#9aa7b8; stroke-width:1; fill:none; stroke-dasharray:3 3; }
+    .f3bar { fill:#1f3a6f; }
+    .f3ba2 { fill:#8a5a00; }
+    .f3off { fill:#fff; stroke:#9aa7b8; stroke-width:1; }
+    .f3dot { fill:#9b2c2c; }
+    .f3dok { fill:#1f3a6f; }
+    .f3b { font-weight:700; }
+    .f3r { font-weight:700; fill:#9b2c2c; }
+    .f3s { font-size:9px; fill:#4a4a4a; }
+    .f3w { font-size:9px; font-weight:700; fill:#fff; }
+    .f3n { font-size:9px; font-weight:700; letter-spacing:.05em; fill:#1f3a6f; }
+  </style>
+  <rect class="f3no" x="8" y="10" width="162" height="40" rx="4"/>
+  <text x="89" y="26" text-anchor="middle" class="f3b">WP, no object type</text>
+  <text x="89" y="41" text-anchor="middle" class="f3s">every attribute</text>
+  <rect class="f3wh" x="8" y="58" width="162" height="118" rx="4"/>
+  <rect class="f3bar" x="18" y="66.0" width="9" height="9"/>
+  <text x="34" y="74.5">description</text>
+  <rect class="f3bar" x="18" y="80.6" width="9" height="9"/>
+  <text x="34" y="89.1">displayName</text>
+  <rect class="f3bar" x="18" y="95.2" width="9" height="9"/>
+  <text x="34" y="103.7">telephoneNumber</text>
+  <rect class="f3bar" x="18" y="109.8" width="9" height="9"/>
+  <text x="34" y="118.3">pwdLastSet</text>
+  <rect class="f3bar" x="18" y="124.4" width="9" height="9"/>
+  <text x="34" y="132.9">accountExpires</text>
+  <rect class="f3bar" x="18" y="139.0" width="9" height="9"/>
+  <text x="34" y="147.5">userAccountControl</text>
+  <rect class="f3bar" x="18" y="153.6" width="9" height="9"/>
+  <text x="34" y="162.1">scriptPath</text>
+  <rect class="f3am" x="182" y="10" width="162" height="40" rx="4"/>
+  <text x="263" y="26" text-anchor="middle" class="f3b">WP, property set</text>
+  <text x="263" y="41" text-anchor="middle" class="f3s">the attributes of the set</text>
+  <rect class="f3wh" x="182" y="58" width="162" height="118" rx="4"/>
+  <rect class="f3off" x="192" y="66.0" width="9" height="9"/>
+  <text x="208" y="74.5" class="f3s">description</text>
+  <rect class="f3off" x="192" y="80.6" width="9" height="9"/>
+  <text x="208" y="89.1" class="f3s">displayName</text>
+  <rect class="f3off" x="192" y="95.2" width="9" height="9"/>
+  <text x="208" y="103.7" class="f3s">telephoneNumber</text>
+  <rect class="f3bar" x="192" y="109.8" width="9" height="9"/>
+  <text x="208" y="118.3">pwdLastSet</text>
+  <rect class="f3bar" x="192" y="124.4" width="9" height="9"/>
+  <text x="208" y="132.9">accountExpires</text>
+  <rect class="f3bar" x="192" y="139.0" width="9" height="9"/>
+  <text x="208" y="147.5">userAccountControl</text>
+  <rect class="f3off" x="192" y="153.6" width="9" height="9"/>
+  <text x="208" y="162.1" class="f3s">scriptPath</text>
+  <rect class="f3box" x="356" y="10" width="162" height="40" rx="4"/>
+  <text x="437" y="26" text-anchor="middle" class="f3b">WP, one attribute</text>
+  <text x="437" y="41" text-anchor="middle" class="f3s">telephoneNumber</text>
+  <rect class="f3wh" x="356" y="58" width="162" height="118" rx="4"/>
+  <rect class="f3off" x="366" y="66.0" width="9" height="9"/>
+  <text x="382" y="74.5" class="f3s">description</text>
+  <rect class="f3off" x="366" y="80.6" width="9" height="9"/>
+  <text x="382" y="89.1" class="f3s">displayName</text>
+  <rect class="f3bar" x="366" y="95.2" width="9" height="9"/>
+  <text x="382" y="103.7">telephoneNumber</text>
+  <rect class="f3off" x="366" y="109.8" width="9" height="9"/>
+  <text x="382" y="118.3" class="f3s">pwdLastSet</text>
+  <rect class="f3off" x="366" y="124.4" width="9" height="9"/>
+  <text x="382" y="132.9" class="f3s">accountExpires</text>
+  <rect class="f3off" x="366" y="139.0" width="9" height="9"/>
+  <text x="382" y="147.5" class="f3s">userAccountControl</text>
+  <rect class="f3off" x="366" y="153.6" width="9" height="9"/>
+  <text x="382" y="162.1" class="f3s">scriptPath</text>
+  <rect class="f3box" x="530" y="10" width="162" height="40" rx="4"/>
+  <text x="611" y="26" text-anchor="middle" class="f3b">CR, one operation</text>
+  <text x="611" y="41" text-anchor="middle" class="f3s">Reset Password</text>
+  <rect class="f3wh" x="530" y="58" width="162" height="118" rx="4"/>
+  <rect class="f3off" x="540" y="66.0" width="9" height="9"/>
+  <text x="556" y="74.5" class="f3s">description</text>
+  <rect class="f3off" x="540" y="80.6" width="9" height="9"/>
+  <text x="556" y="89.1" class="f3s">displayName</text>
+  <rect class="f3off" x="540" y="95.2" width="9" height="9"/>
+  <text x="556" y="103.7" class="f3s">telephoneNumber</text>
+  <rect class="f3off" x="540" y="109.8" width="9" height="9"/>
+  <text x="556" y="118.3" class="f3s">pwdLastSet</text>
+  <rect class="f3off" x="540" y="124.4" width="9" height="9"/>
+  <text x="556" y="132.9" class="f3s">accountExpires</text>
+  <rect class="f3off" x="540" y="139.0" width="9" height="9"/>
+  <text x="556" y="147.5" class="f3s">userAccountControl</text>
+  <rect class="f3off" x="540" y="153.6" width="9" height="9"/>
+  <text x="611" y="194" text-anchor="middle" class="f3s">An operation is not an attribute.</text>
+  <text x="89" y="194" text-anchor="middle" class="f3s">Short to write, and covers all.</text>
+  <text x="263" y="194" text-anchor="middle" class="f3s">Somebody else chose the content.</text>
+  <text x="437" y="194" text-anchor="middle" class="f3s">Exactly what was asked for.</text>
+  <text x="556" y="162.1" class="f3s">scriptPath</text>
+</svg>

@@ -1,0 +1,57 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 700 226" width="660" font-family="Noto Sans, sans-serif" font-size="10" fill="#1b1b1b">
+  <defs>
+    <marker id="a6f7a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="#1f3a6f"/></marker>
+    <marker id="a6f7b" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="#9b2c2c"/></marker>
+  </defs>
+  <style>
+    .f7box { fill:#f2f5f9; stroke:#1f3a6f; stroke-width:1.1; }
+    .f7wh { fill:#fff; stroke:#1f3a6f; stroke-width:1.1; }
+    .f7am { fill:#fbf7ef; stroke:#8a5a00; stroke-width:1.1; }
+    .f7no { fill:#fbf3f3; stroke:#9b2c2c; stroke-width:1.1; }
+    .f7ln { stroke:#1f3a6f; stroke-width:1.4; fill:none; marker-end:url(#a6f7a); }
+    .f7pl { stroke:#1f3a6f; stroke-width:1.3; fill:none; }
+    .f7rf { stroke:#9b2c2c; stroke-width:1.3; fill:none; stroke-dasharray:4 3; marker-end:url(#a6f7b); }
+    .f7rd { stroke:#9b2c2c; stroke-width:1.5; fill:none; stroke-dasharray:4 3; }
+    .f7cut { stroke:#9b2c2c; stroke-width:1.8; }
+    .f7gr { stroke:#9aa7b8; stroke-width:1; fill:none; stroke-dasharray:3 3; }
+    .f7bar { fill:#1f3a6f; }
+    .f7ba2 { fill:#8a5a00; }
+    .f7dot { fill:#9b2c2c; }
+    .f7dok { fill:#1f3a6f; }
+    .f7b { font-weight:700; }
+    .f7r { font-weight:700; fill:#9b2c2c; }
+    .f7s { font-size:9px; fill:#4a4a4a; }
+    .f7w { font-size:9px; font-weight:700; fill:#fff; }
+    .f7n { font-size:9px; font-weight:700; letter-spacing:.05em; fill:#1f3a6f; }
+  </style>
+  <rect class="f7am" x="8" y="56" width="150" height="84" rx="4"/>
+  <text x="83" y="80" text-anchor="middle" class="f7n">THE WORK</text>
+  <text x="83" y="100" text-anchor="middle" class="f7s">“They reset forgotten</text>
+  <text x="83" y="113" text-anchor="middle" class="f7s">passwords for the</text>
+  <text x="83" y="126" text-anchor="middle" class="f7s">branches.”</text>
+  <rect class="f7box" x="230" y="12" width="220" height="48" rx="4"/>
+  <text x="242" y="29" class="f7n">WHO</text>
+  <text x="358" y="36" text-anchor="middle" class="f7b">the group SG-Desk</text>
+  <text x="358" y="51" text-anchor="middle" class="f7s">a role, no person</text>
+  <rect class="f7box" x="230" y="76" width="220" height="48" rx="4"/>
+  <text x="242" y="93" class="f7n">WHAT</text>
+  <text x="358" y="100" text-anchor="middle" class="f7b">Reset Password, pwdLastSet</text>
+  <text x="358" y="115" text-anchor="middle" class="f7s">the smallest right, one class</text>
+  <rect class="f7box" x="230" y="140" width="220" height="48" rx="4"/>
+  <text x="242" y="157" class="f7n">WHERE</text>
+  <text x="358" y="164" text-anchor="middle" class="f7b">OU=Branches</text>
+  <text x="358" y="179" text-anchor="middle" class="f7s">what they look after, nothing else</text>
+  <rect class="f7box" x="540" y="56" width="152" height="84" rx="4"/>
+  <text x="616" y="80" text-anchor="middle" class="f7n">THE ENTRIES</text>
+  <text x="616" y="100" text-anchor="middle" class="f7s">in the directory,</text>
+  <text x="616" y="113" text-anchor="middle" class="f7s">without a name,</text>
+  <text x="616" y="126" text-anchor="middle" class="f7s">a reason or a date</text>
+  <line class="f7ln" x1="158" y1="98" x2="228" y2="36"/>
+  <line class="f7ln" x1="450" y1="36" x2="538" y2="98"/>
+  <line class="f7ln" x1="158" y1="98" x2="228" y2="100"/>
+  <line class="f7ln" x1="450" y1="100" x2="538" y2="98"/>
+  <line class="f7ln" x1="158" y1="98" x2="228" y2="164"/>
+  <line class="f7ln" x1="450" y1="164" x2="538" y2="98"/>
+  <path class="f7rf" d="M616 140 V212 H83 V142"/>
+  <text x="350" y="206" text-anchor="middle" class="f7r">the way back of a review needs the plan</text>
+</svg>
