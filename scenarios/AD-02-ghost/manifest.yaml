@@ -1,0 +1,27 @@
+# AD-02 — Ghost — Kerberos pre-authentication; authentication exceptions nobody reviewed
+# A surveying firm moved to its present domain from an older network. Some accounts were excused from a rule
+# for the move, and nobody has looked since. The scenario works the first exchange of Kerberos, what a proof
+# before the answer is worth, keys derived from passwords and the exceptions that compatibility asks for.
+# An exception is NOT, by itself, a finding: what it allows depends on the password behind it and on what the
+# account opens. Remediation ends the exceptions that nobody needs and keeps every legitimate logon working.
+---
+schema_version: 1
+scenario: AD-02
+revision: 1
+mode: guided
+seed: 57340
+topology:
+  forests: 1
+  domains: 1
+  vm_budget: 3            # domain controller, file server, workstation
+  placement: single
+identity:
+  user_count: 30
+  synthetic_only: true
+policy:
+  network_profile: isolated_single
+  reset_strategy: recreate
+  egress: deny
+assessment:
+  profile: kerberos_preauthentication
+  instructor_manifest: private

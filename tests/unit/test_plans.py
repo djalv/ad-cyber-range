@@ -53,8 +53,8 @@ def test_unknown_scenario_is_refused():
 
 @pytest.mark.usefixtures("installation")
 def test_family_without_a_definition_yet_says_so():
-    with pytest.raises(CompileError, match=r"AD-02 has no family\.yaml yet"):
-        service.plan_run("AD-02")
+    with pytest.raises(CompileError, match=r"AD-42 has no family\.yaml yet"):
+        service.plan_run("AD-42")
 
 
 def test_missing_installation_file_says_how_to_make_one(installation):

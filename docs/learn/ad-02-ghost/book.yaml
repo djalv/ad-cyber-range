@@ -1,0 +1,6 @@
+# What the cover shows, and the PDF that `make textbook` writes beside this directory.
+---
+title: Pre-Authentication in Kerberos
+subtitle: Proof, Keys and Exceptions, Studied Through the AD-02 Ghost Lab
+edition: First edition · January 2027
+output: AD-Kerberos-Preauthentication-Ghost.pdf
