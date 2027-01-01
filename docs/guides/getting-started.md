@@ -172,15 +172,19 @@ result on a machine that only develops. To try `adlab plan`, write a file with `
 1. Copy `scenarios/_template/manifest.yaml` to `scenarios/AD-XX-<codename>/manifest.yaml`, and
    describe the VMs, roles and segments in `family.yaml` beside it
    ([`schemas/family.schema.json`](../../schemas/family.schema.json); AD-01 is the example).
-2. Write the **public** `briefing.md` and `engagement.yaml` (no answer key), with the `blind` words that do not name
-   the theme.
-3. Write the family's Ansible roles: reusable roles stay secure by default, and the risk
+2. Write the **public** `briefing.md` and `engagement.yaml` (no answer key). Besides the questions, the scope and the
+   window, the contract needs `guidance` (the theme, for the Guided mode), `blind` (the same client and questions in words
+   that do not name the theme), and the `authentication`, `stop_conditions` and `evidence` that every family words alike.
+   `adlab validate` does not read this file; `make test` does.
+3. Write its study text ([docs/learn](../learn/README.md)), before the lab.
+4. Write the family's Ansible roles: reusable roles stay secure by default, and the risk
    condition goes only into `ansible/roles/scenario_<family>/tasks/<variant>.yml`, with a
    `hardened` no-op and a `README.md` stating the condition (AGENTS.md, ADR-0025).
-4. Write `ansible/playbooks/gate_ad<NN>.yml`, the family's own checks for gates G4 and G5
-   ([ADR-0030](../adr/0030-a-family-checks-its-own-exercise.md); AD-01 is the example).
-5. Register the family in `scenarios/catalog.yaml` and `docs/catalog.md`.
-6. Run `make lint validate test` and open a PR (see [CONTRIBUTING](../../CONTRIBUTING.md)).
+5. Write `ansible/playbooks/gate_ad<NN>.yml`, the family's own checks for gates G4 and G5
+   ([ADR-0030](../adr/0030-a-family-checks-its-own-exercise.md)), and `retest_ad<NN>.yml`, which tells after a fix whether
+   the exposure is gone ([ADR-0047](../adr/0047-the-student-applies-the-fix-they-recommended.md)). AD-01 has both.
+6. Register the family in `scenarios/catalog.yaml` and `docs/catalog.md`.
+7. Run `make lint validate test` and open a PR (see [CONTRIBUTING](../../CONTRIBUTING.md)).
 
 ## Troubleshooting
 
