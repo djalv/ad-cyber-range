@@ -62,5 +62,6 @@ phases:
 # one, `default`, joins this list when its tasks are written (roles/scenario_ad04/README.md).
 variants:
   - hardened     # the plan stands, and every department can do its work
+  - default      # a legacy share and direct folder right left for external auditors
 
 # The engagement contract (ADR-0021) lives next to this file, in engagement.yaml.

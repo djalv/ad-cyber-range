@@ -24,24 +24,36 @@ the repository.
 | Variant | File | What it changes |
 |---|---|---|
 | `hardened` (default) | [`tasks/hardened.yml`](tasks/hardened.yml) | Nothing: the plan is the fix |
+| `default` | [`tasks/default.yml`](tasks/default.yml) | A legacy share and a direct folder right left for external auditors on `Returns` |
 
 Select one with `-e adlab_variant=hardened`; a missing variant file is an error, never a silent skip.
 
-## Writing the `default` variant
+## The condition (`default`)
 
-The maintainer writes it. Three files change together, and `adlab deploy` refuses the variant until the
-first two do:
+A **legacy share to the `Returns` folder and a direct folder right for `SG-EXTERNAL`** were left
+behind after an external tax audit. The project needed the auditors to read the filed returns, so
+someone created a second share (`ReturnsExternal`) pointing at the same folder and granted the
+external group directly on the folder. The project ended, but neither the share nor the right were
+removed.
 
-1. `tasks/default.yml`, which runs on `files01` after the distractors. A task that needs the directory
-   delegates to `groups['dc'][0]`.
-2. `scenarios/AD-04-archive/family.yaml`: add `default` to `variants`.
-3. `defaults/main.yml` of this role: say in `scenario_ad04_variants` what the variant leaves. `opens` is
-   what people can do that the plan does not give them, by their group; `folders` is where the variant
-   changes permissions. Until then gate G5 answers UNKNOWN for it, and the run does not open.
+What the student finds:
 
-It has to leave alone what gate G4 checks: each department reads all its documents and changes its own.
-It also leaves the distractors alone, and adds to a folder's permissions instead of setting them again:
-`file_server` would put them back on the next run of the phases, and the two would take turns.
+| Property | Why it is there |
+|---|---|
+| A second SMB share `ReturnsExternal` that points to `C:\Shares\Returns` | Created for the auditors and never decommissioned |
+| The folder `Returns` itself grants `ReadAndExecute` to `SG-EXTERNAL` | A direct right added for the audit and left in place |
+| The target document `client-returns-2025.csv` inherits the extra right | Any account of `SG-EXTERNAL` can read it over the network |
+
+**The student's path**, from the `assessor` account the run hands out (no department, only `SG-EXTERNAL`):
+
+1. Enumerate the shares of `files01`. The extra `ReturnsExternal` share stands out: it points at the
+   same folder as the legitimate `Returns` share.
+2. Try to read `\\files01\ReturnsExternal\client-returns-2025.csv` as `assessor`. The share admits
+   `SG-EXTERNAL`, and the folder also grants `ReadAndExecute` to `SG-EXTERNAL`, so the document opens.
+3. The document carries the run's identifier and is audited, so the read is evidence of the exposure.
+
+**The fix** is the `hardened` variant: the extra share does not exist and the folder grants only what
+the plan gives (`FS-Returns-Read`). The same path is then refused at the share or at the folder.
 
 ## Hiding the condition for a course
 
