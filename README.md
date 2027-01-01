@@ -114,6 +114,7 @@ adlab report  <run-id> report.md   # compare the report with what the lab saw
 adlab report  <run-id> --export kept   # copy what the contract lets outlive the run
 adlab remediate <run-id> --public-key <key>     # reopen it for 45 minutes, to apply the fix
 adlab retest  <run-id>             # is the exposure gone, and does everything still work?
+adlab review  <run-id>             # optional: a language model's opinion on the report
 adlab reset   <run-id>             # deploy the same exercise again, as a new run
 adlab destroy <run-id>             # destroy only this run and check that nothing is left
 ```

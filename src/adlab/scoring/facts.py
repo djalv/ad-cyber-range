@@ -84,7 +84,7 @@ def judge_report(report: Report, seen: Observations) -> tuple[Fact, ...]:
     Returns:
         One fact per point, in the order of the rubric. The impact on the business has none.
     """
-    cited = {document for answer in report.answers for document in answer.documents}
+    cited = list_cited(report)
     reached = sorted(host for host, identifier in seen.documents.items() if identifier in cited)
     return (
         _judge_identifiers(len(cited), reached),
@@ -98,6 +98,18 @@ def judge_report(report: Report, seen: Observations) -> tuple[Fact, ...]:
         _judge_services(seen.services),
         _describe_time(seen),
     )
+
+
+def list_cited(report: Report) -> frozenset[str]:
+    """List the identifiers of the client's documents that a report says it reached.
+
+    Args:
+        report: The report.
+
+    Returns:
+        The identifiers, valid or not.
+    """
+    return frozenset(document for answer in report.answers for document in answer.documents)
 
 
 def judge_retest(

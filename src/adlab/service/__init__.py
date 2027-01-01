@@ -63,6 +63,7 @@ from adlab.service.plans import plan_run
 from adlab.service.remediation import Remediation, open_remediation, retest_run
 from adlab.service.reports import FactSheet, Retest, submit_report
 from adlab.service.requests import DeploymentRequest
+from adlab.service.reviews import ReviewSheet, prepare_review, send_review
 from adlab.service.run_logs import RunLog, list_run_logs, read_run_log
 from adlab.service.runs import (
     Outcome,
@@ -127,6 +128,7 @@ __all__ = [
     "ProtectedMachine",
     "Remediation",
     "Retest",
+    "ReviewSheet",
     "RunLog",
     "RunStatus",
     "Step",
@@ -173,6 +175,7 @@ __all__ = [
     "plan_run",
     "plan_uninstallation",
     "plan_upgrade",
+    "prepare_review",
     "propose_installation",
     "read_run_log",
     "remove_image",
@@ -183,6 +186,7 @@ __all__ = [
     "retest_run",
     "revoke_access",
     "save_configuration",
+    "send_review",
     "store_secrets",
     "submit_report",
     "suggest_answers",

@@ -8,6 +8,11 @@ uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 ## [Unreleased]
 
 ### Added
+- **`adlab review` asks a language model for its opinion on a report** (plan day 66, ADR-0050), once the engagement is over:
+  points per dimension of a published rubric, with a passage of the report and suggestions. It is optional and it is advice.
+  The facts limit the points, whatever the report tells the model. The model is Anthropic's API or an Ollama server of
+  yours, chosen in `installation.yaml`; a hosted one gets nothing before you accept. Nobody has compared its points with
+  reports graded by hand yet.
 - **The six training modes** (plan day 65, ADR-0049): one table says what each tells, and every command reads it. Guided gives
   the theme and what to read; in Exam the report is due 24 hours after the end and the first one counts; Red Team puts the
   business objectives and the operational discipline first; Purple Team waits for AD-30. The contract of a run now has
