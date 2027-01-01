@@ -8,6 +8,14 @@ uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 ## [Unreleased]
 
 ### Added
+- Study text *Stored Credentials and Data Protection* for AD-08 Vault (`docs/learn/`, plan day 93), written before its lab:
+  what a profile holds, where Windows and its programs keep credentials, how the Data Protection API protects them and
+  for whom, what the domain can recover, what Credential Guard isolates and what it does not, why an entry is exposed as
+  far as its profile, and how less is stored without making anybody wait.
+- AD-08's public design: `family.yaml` (a domain controller, a file server and two workstations, 12 GB, which needs the
+  second node), the manifest, the briefing and the engagement contract with its four questions. The student starts with
+  an ordinary session at the counter, and their own prepared profile is the subject. Until a run can span two nodes
+  (ADR-0024), `adlab plan` refuses this family for lack of RAM.
 - Study text *Windows Services and Local Privilege* for AD-07 Legacy (`docs/learn/`, plan day 84), written before its lab: the
   Service Control Manager, the identities and tokens of services, what a process hands on to its children, who may change a
   service, its files and its settings, where a local weakness ends, how an old program gathers rights, the records that a

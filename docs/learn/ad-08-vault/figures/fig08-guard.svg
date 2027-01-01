@@ -1,0 +1,52 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 700 236" width="660" font-family="Noto Sans, sans-serif" font-size="10" fill="#1b1b1b">
+  <defs>
+    <marker id="a8f8a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="#1f3a8f"/></marker>
+    <marker id="a8f8b" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="#9b2c2c"/></marker>
+  </defs>
+  <style>
+    .f8box { fill:#f2f5f9; stroke:#1f3a8f; stroke-width:1.1; }
+    .f8wh { fill:#fff; stroke:#1f3a8f; stroke-width:1.1; }
+    .f8am { fill:#fbf7ef; stroke:#8a5a00; stroke-width:1.1; }
+    .f8no { fill:#fbf3f3; stroke:#9b2c2c; stroke-width:1.1; }
+    .f8ln { stroke:#1f3a8f; stroke-width:1.4; fill:none; marker-end:url(#a8f8a); }
+    .f8pl { stroke:#1f3a8f; stroke-width:1.3; fill:none; }
+    .f8rf { stroke:#9b2c2c; stroke-width:1.3; fill:none; stroke-dasharray:4 3; marker-end:url(#a8f8b); }
+    .f8rd { stroke:#9b2c2c; stroke-width:1.5; fill:none; stroke-dasharray:4 3; }
+    .f8cut { stroke:#9b2c2c; stroke-width:1.8; }
+    .f8gr { stroke:#9aa7b8; stroke-width:1; fill:none; stroke-dasharray:3 3; }
+    .f8bar { fill:#1f3a8f; }
+    .f8ba2 { fill:#8a5a00; }
+    .f8dot { fill:#9b2c2c; }
+    .f8dok { fill:#1f3a8f; }
+    .f8b { font-weight:700; }
+    .f8r { font-weight:700; fill:#9b2c2c; }
+    .f8s { font-size:9px; fill:#4a4a4a; }
+    .f8w { font-size:9px; font-weight:700; fill:#fff; }
+    .f8n { font-size:9px; font-weight:700; letter-spacing:.05em; fill:#1f3a8f; }
+  </style>
+  <rect class="f8wh" x="8" y="8" width="420" height="220" rx="4"/>
+  <text x="218" y="28" text-anchor="middle" class="f8n">Windows, its kernel and its administrators</text>
+  <rect class="f8box" x="28" y="46" width="170" height="58" rx="4"/>
+  <text x="113" y="70" text-anchor="middle" class="f8b">Programs of the user</text>
+  <text x="113" y="88" text-anchor="middle" class="f8s">ask for a logon</text>
+  <rect class="f8box" x="250" y="46" width="158" height="58" rx="4"/>
+  <text x="329" y="70" text-anchor="middle" class="f8b">LSA</text>
+  <text x="329" y="88" text-anchor="middle" class="f8s">no secrets of its own</text>
+  <line class="f8ln" x1="198" y1="75" x2="248" y2="75"/>
+  <rect class="f8no" x="28" y="140" width="170" height="72" rx="4"/>
+  <text x="113" y="162" text-anchor="middle" class="f8b">Generic entries, files,</text>
+  <text x="113" y="177" text-anchor="middle" class="f8b">browsers, local accounts</text>
+  <text x="113" y="197" text-anchor="middle" class="f8s">as they were</text>
+  <rect class="f8am" x="478" y="8" width="214" height="220" rx="4"/>
+  <text x="585" y="28" text-anchor="middle" class="f8n">The isolated environment</text>
+  <rect class="f8wh" x="498" y="46" width="174" height="82" rx="4"/>
+  <text x="585" y="70" text-anchor="middle" class="f8b">Hashes, tickets</text>
+  <text x="585" y="86" text-anchor="middle" class="f8b">and entries for Windows</text>
+  <text x="585" y="106" text-anchor="middle" class="f8s">cannot be read from Windows</text>
+  <line class="f8ln" x1="408" y1="64" x2="496" y2="64"/>
+  <line class="f8ln" x1="496" y1="96" x2="408" y2="96"/>
+  <text x="453" y="56" text-anchor="middle" class="f8s">request</text>
+  <text x="453" y="112" text-anchor="middle" class="f8s">result</text>
+  <text x="585" y="168" text-anchor="middle" class="f8s">protected by the hypervisor</text>
+  <text x="585" y="184" text-anchor="middle" class="f8s">and not by a permission</text>
+</svg>
