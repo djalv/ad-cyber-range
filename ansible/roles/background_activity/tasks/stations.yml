@@ -52,3 +52,27 @@
   loop_control:
     loop_var: background_activity_station
     label: "{{ background_activity_station.sam }}"
+
+# Windows accepts a task that it will never run, and nothing else in a deployment would notice (plan day 70).
+- name: Each device does it once, now
+  ansible.windows.win_powershell:
+    error_action: stop
+    parameters:
+      Name: "{{ background_activity_station.display_name }}"
+    script: |
+      param([string]$Name)
+      $Ansible.Changed = $false
+      Start-ScheduledTask -TaskName $Name -TaskPath '\'
+      $deadline = (Get-Date).AddMinutes(2)
+      do {
+          Start-Sleep -Seconds 2
+          $task = Get-ScheduledTask -TaskName $Name -TaskPath '\'
+      } while ($task.State -ne 'Ready' -and (Get-Date) -lt $deadline)
+      $result = ($task | Get-ScheduledTaskInfo).LastTaskResult
+      if ($task.State -ne 'Ready' -or $result -ne 0) {
+          throw "the device '$Name' does nothing: its task is $($task.State), with result $result"
+      }
+  loop: "{{ background_activity_stations }}"
+  loop_control:
+    loop_var: background_activity_station
+    label: "{{ background_activity_station.sam }}"

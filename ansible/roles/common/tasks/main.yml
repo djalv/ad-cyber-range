@@ -45,3 +45,7 @@
       } else {
           $rule | Set-NetFirewallRule -Profile Any
       }
+
+- name: End Windows' first-run setup
+  ansible.builtin.import_tasks: first_logon.yml
+  when: inventory_hostname in groups['workstation'] | default([])

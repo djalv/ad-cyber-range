@@ -15,13 +15,46 @@ storage stay out of reach (ADR-0033). The last two columns are for `pve01`, with
 |---|---|---|---|---|---|---|
 | AD-01 | 3 | 8.5 GiB | 27 / 174 GiB | 10.1 GiB | 53.1 GiB | Yes: this is the tested minimum (days 25, 27, 35 and 40) |
 | AD-03 | 4 | 10 GiB | 36 / 214 GiB | 11.6 GiB | 62.1 GiB | Yes, and it is the largest one tested (day 43). It leaves 0.3 GiB of the 11.9 that are free with only the gateway and the controller running |
-| AD-04 | 3 | 8 GiB | 27 / 174 GiB | 9.6 GiB | 53.1 GiB | Not deployed yet (day 70). It asks for less than AD-01 |
+| AD-04 | 3 | 8 GiB | 27 / 174 GiB | 9.6 GiB | 53.1 GiB | Yes, in the `hardened` variant (day 70). It asks for less than AD-01 |
 
 Since plan day 64 every family also has background activity (ADR-0048): three commands on `ws01`, of about a second each,
-every 7 to 29 minutes. **What it costs was not measured yet**: the table is from before it.
+every 7 to 29 minutes. One turn of one device did not show in the host's memory or load (day 70).
 
 A larger configuration was never tested. The recommended host is the one in
 [the support matrix](./support-matrix.md).
+
+## 2027-01-01 — plan day 70: AD-04, the smallest run so far
+
+`adlab deploy AD-04 --variant hardened`, seed 24221977, from nothing to READY without being resumed: every check of
+G0 to G5 in PASS. Three VMs (8 GB); nothing else ran on the host but OPNsense and the controller. The host's memory
+was read every 30 seconds, and each guest's once the run was READY.
+
+| Phase | Time |
+|---|---|
+| containment and provisioning | 47 s |
+| bootstrap | 10 min 39 s |
+| common | 2 min 5 s |
+| ad_ds | 12 min 30 s |
+| synthetic_identities | 4 min 3 s |
+| domain_member | 3 min 11 s |
+| file_server | 3 min 1 s |
+| target_artifact | 24 s |
+| background_activity | 1 min 52 s |
+| scenario_ad04 | 32 s |
+| gates | 1 min 26 s |
+| **total** | **40 min 29 s** |
+
+- **Memory**: the host never had less than 3,411 MiB available, and about 3,800 with the run idle.
+- **In the guests**, the domain controller used 1.1 GiB of its 2 GB, the file server 0.9 GiB of 2 GB and the
+  workstation 1.4 GiB of 4 GB.
+- **Storage**: the pool grew by about 13 GiB, of the 27 that were set aside.
+- **A second pass** of `file_server`, `target_artifact`, `background_activity` and `scenario_ad04` took 4 min 33 s and
+  changed nothing. The gate then took 56 s, and the retest 78 s.
+- **The shared devices of ADR-0048 had never worked.** Their tasks were created, their accounts logged on, and Windows 11
+  kept every task in a queue: nobody had ever logged on at the console, so its first-run setup was not over. One logon
+  there ended it, also after a restart. `common` does it by itself since then, and `background_activity` fails if a
+  device does nothing. The times above are from before that.
+- `adlab destroy` took 8 seconds and left no VM, disk or confidential file.
 
 ## 2026-12-29 — plan day 43: AD-03 at the limit of 16 GB
 
