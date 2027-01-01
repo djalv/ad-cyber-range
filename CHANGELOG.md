@@ -12,8 +12,8 @@ uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   each right on each folder, folders and shares that name those groups, and documents from the seed), two folders that
   only look open, the gate and the retest. Both open every document and write in every folder as somebody of each
   department, by every share that leads there. The `hardened` variant is the default; the `default` variant leaves a
-  legacy share and a direct folder right on `Returns` for `SG-EXTERNAL` from an old external audit. Neither variant was
-  deployed yet.
+  legacy share and a direct folder right on `Returns` for `SG-EXTERNAL` from an old external audit. Both reached READY on
+  the lab; nobody has solved it yet.
 - Study text *File Services and Authorization* for AD-04 Archive (`docs/learn/`, plan day 69), written before its lab: shares,
   NTFS permissions and inheritance, effective access, groups for roles and rights, how access drifts, access reviews,
   the records of a file server, and how to correct a permission without stopping anybody's work.
