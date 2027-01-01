@@ -13,6 +13,7 @@ questions (answers in an appendix).
 | *Account Lifecycle and Password Policy: Owners, States and Rules* | AD-05 Sentinel | [`AD-Account-Lifecycle-Sentinel.pdf`](./AD-Account-Lifecycle-Sentinel.pdf) | [`ad-05-sentinel/`](./ad-05-sentinel/) |
 | *Directory Permissions and Delegated Administration: Rights, Scope and Work* | AD-06 Locksmith | [`AD-Directory-Permissions-Locksmith.pdf`](./AD-Directory-Permissions-Locksmith.pdf) | [`ad-06-locksmith/`](./ad-06-locksmith/) |
 | *Pre-Authentication in Kerberos: Proof, Keys and Exceptions* | AD-02 Ghost | [`AD-Kerberos-Preauthentication-Ghost.pdf`](./AD-Kerberos-Preauthentication-Ghost.pdf) | [`ad-02-ghost/`](./ad-02-ghost/) |
+| *Windows Services and Local Privilege: Identities, Permissions and Boundaries* | AD-07 Legacy | [`AD-Windows-Services-Legacy.pdf`](./AD-Windows-Services-Legacy.pdf) | [`ad-07-legacy/`](./ad-07-legacy/) |
 
 Every other family gets its text in the [daily plan](../planning/), **before its lab is built**. The
 text's day starts with the family's public design (`family.yaml`, the briefing and the engagement

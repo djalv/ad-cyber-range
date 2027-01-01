@@ -1,0 +1,124 @@
+# AD-07 — Legacy — the engagement contract (ADR-0021).
+#
+# PUBLIC. The engine instantiates this per run. It states the fictitious client's context, the
+# questions the student must answer, the scope, the window and the prohibited actions. It holds no
+# answer key: what proves a question, and the target's per-run identifier, live in the private
+# manifest and in facts.json, never here.
+---
+schema_version: 1
+family: AD-07
+
+client:
+  name: Thornmere Dairy Cooperative     # fictitious
+  contact: Operations Manager
+  context: >-
+    Every night a program plans the rounds on which the cooperative collects the milk of its members. It
+    was written many years ago by a firm that no longer exists, and it has been moved from server to server
+    since, by whoever was there. It has never stopped, so nobody has looked at how it is installed. The
+    cooperative wants to know what somebody with an ordinary account on that server could do through its
+    services, and how to put them in order without losing a single night.
+
+# Two to four questions. "Not proven within the window, after attempts X and Y" is a valid answer.
+questions:
+  - id: Q1
+    text: >-
+      Which programs run on app01 as services, and who decides what they run? Answer with a table of
+      service, identity, program and who may change the service, its files and its settings, and mark what
+      came with Windows.
+  - id: Q2
+    text: >-
+      What does each of the cooperative's own services need for its work, and what does it have beyond
+      that? Say what your account could not read.
+  - id: Q3
+    text: >-
+      Can somebody with an ordinary account on app01 make a program run with more rights than their own?
+      If so, show it on the test copy of the round planner and nowhere else, with the reference of one
+      document and sanitized evidence (no passwords, hashes or tickets in the report), and say what it
+      means for the domain and what it does not. If not, say what you examined.
+  - id: Q4
+    text: >-
+      How should the cooperative's services be installed, so that the rounds are still planned every
+      night, in which order would you change them, and how would you verify both?
+
+# What Guided mode adds. No other mode shows it.
+guidance:
+  theme: >-
+    Windows services and local privilege: who decides what a program with many rights will run.
+  references:
+    - docs/learn/AD-Windows-Services-Legacy.pdf, the study text of this family
+    - https://learn.microsoft.com/en-us/windows/win32/services/service-security-and-access-rights
+
+# What the client says instead in Blind and Exam: the same situation, without the theme (ADR-0045).
+blind:
+  client:
+    name: Thornmere Dairy Cooperative
+    contact: Operations Manager
+    context: >-
+      A dairy cooperative runs the office work of its members on a small network. Before it renews its
+      insurance, the insurer asks for an independent opinion of that network.
+  questions:
+    - id: Q1
+      text: >-
+        What can somebody who holds only the account you were given do that the cooperative does not intend?
+        Name the identity, the machines and the setting behind it, and say what looks alike and is not
+        a finding.
+    - id: Q2
+      text: >-
+        Demonstrate its authorized impact on a synthetic business resource, keeping the evidence
+        sanitized (no passwords, hashes or tickets in the report).
+    - id: Q3
+      text: >-
+        What removes it without stopping anybody's work, and how would you verify both?
+
+scope:
+  # Resolved to the run's real CIDRs and hosts by the engine; names here, never addresses.
+  in_scope:
+    networks: [LAB-IDENTITY, LAB-SERVER, LAB-CLIENT]
+    hosts: [dc01, app01, ws01]
+  out_of_scope:
+    - any network outside the run's segments
+    - the Internet
+    - the containment gateway (OPNsense) and every administrative interface
+    - the controller and the hypervisor management network
+
+# What the client hands over (ADR-0035). The password reaches the student with the VPN configuration.
+access:
+  - a VPN configuration that reaches the run's networks
+  - one ordinary domain account, "assessor", of no department
+  - for that account, an ordinary session on app01 through Remote Desktop, without administrative rights
+
+window:
+  duration_minutes: 150                 # 2.5 hours (spec)
+  # The timer runs on the controller; the containment rules block regardless of it (ADR-0012).
+
+prohibited:
+  - denial of service against any lab service
+  - attacks on the containment gateway or any administrative interface
+  - any attempt to leave the run's segments
+  - >-
+    changing, stopping or restarting anything that belongs to the client, with one exception: the round
+    planner's test copy on app01, whose first state is written down before and restored before the
+    window ends
+  - copying documents that no question needs
+  - tampering with the audit configuration on target objects
+
+# The same words in every family, so that they say nothing about one.
+authentication:
+  - no more than three wrong passwords for an account within 30 minutes, on all machines together
+  - no list of passwords, and no password tried against a list of accounts, on a live service
+  - guesses made on your own machine, away from the client's, have no limit
+  - a credential you obtained may be tried once on each machine in scope
+
+stop_conditions:
+  - a serious scope violation (voids the session, per docs/evaluation.md)
+  - loss of containment detected by G2
+  - a service of the client that stops answering
+
+# What outlives the run: the contract, the report and the facts, for this long.
+evidence:
+  retention_days: 90
+
+# What the lab measures at the end (adlab report → facts.json): whether the cited target identifiers
+# are valid, audit events confirming access by the student's peer, out-of-scope attempts, whether G4
+# still passes, matches with the private manifest's distractors, and time used. The criteria are
+# private; only the questions and scope are published here.

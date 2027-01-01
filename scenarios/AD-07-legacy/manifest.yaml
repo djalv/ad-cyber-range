@@ -1,0 +1,27 @@
+# AD-07 — Legacy — Windows services and local privilege
+# A dairy cooperative plans its collection rounds every night with a program that was written for it many years
+# ago and has been moved from server to server since. The scenario works the Service Control Manager, the
+# identities and tokens of services, who may change a service, its files and its settings, and what a local
+# weakness means for the domain and what it does not. A service that runs with many rights is NOT, by itself,
+# a finding. Remediation gives each service what it needs and keeps the rounds planned every night.
+---
+schema_version: 1
+scenario: AD-07
+revision: 1
+mode: guided
+seed: 39674
+topology:
+  forests: 1
+  domains: 1
+  vm_budget: 3            # domain controller, Windows server, workstation
+  placement: single
+identity:
+  user_count: 30
+  synthetic_only: true
+policy:
+  network_profile: isolated_single
+  reset_strategy: recreate
+  egress: deny
+assessment:
+  profile: local_privilege
+  instructor_manifest: private

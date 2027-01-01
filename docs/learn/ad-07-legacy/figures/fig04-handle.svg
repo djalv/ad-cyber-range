@@ -1,0 +1,47 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 700 232" width="660" font-family="Noto Sans, sans-serif" font-size="10" fill="#1b1b1b">
+  <defs>
+    <marker id="a7f4a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="#1f3a7f"/></marker>
+    <marker id="a7f4b" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="#9b2c2c"/></marker>
+  </defs>
+  <style>
+    .f4box { fill:#f2f5f9; stroke:#1f3a7f; stroke-width:1.1; }
+    .f4wh { fill:#fff; stroke:#1f3a7f; stroke-width:1.1; }
+    .f4am { fill:#fbf7ef; stroke:#8a5a00; stroke-width:1.1; }
+    .f4no { fill:#fbf3f3; stroke:#9b2c2c; stroke-width:1.1; }
+    .f4ln { stroke:#1f3a7f; stroke-width:1.4; fill:none; marker-end:url(#a7f4a); }
+    .f4pl { stroke:#1f3a7f; stroke-width:1.3; fill:none; }
+    .f4rf { stroke:#9b2c2c; stroke-width:1.3; fill:none; stroke-dasharray:4 3; marker-end:url(#a7f4b); }
+    .f4rd { stroke:#9b2c2c; stroke-width:1.5; fill:none; stroke-dasharray:4 3; }
+    .f4cut { stroke:#9b2c2c; stroke-width:1.8; }
+    .f4gr { stroke:#9aa7b8; stroke-width:1; fill:none; stroke-dasharray:3 3; }
+    .f4bar { fill:#1f3a7f; }
+    .f4ba2 { fill:#8a5a00; }
+    .f4dot { fill:#9b2c2c; }
+    .f4dok { fill:#1f3a7f; }
+    .f4b { font-weight:700; }
+    .f4r { font-weight:700; fill:#9b2c2c; }
+    .f4s { font-size:9px; fill:#4a4a4a; }
+    .f4w { font-size:9px; font-weight:700; fill:#fff; }
+    .f4n { font-size:9px; font-weight:700; letter-spacing:.05em; fill:#1f3a7f; }
+  </style>
+  <rect class="f4box" x="8" y="8" width="200" height="84" rx="4"/>
+  <text x="108" y="32" text-anchor="middle" class="f4b">The parent</text>
+  <text x="108" y="50" text-anchor="middle" class="f4s">a token with many rights</text>
+  <text x="108" y="74" text-anchor="middle" class="f4n">handle 0x1A4</text>
+  <rect class="f4am" x="8" y="140" width="200" height="84" rx="4"/>
+  <text x="108" y="164" text-anchor="middle" class="f4b">The child</text>
+  <text x="108" y="182" text-anchor="middle" class="f4s">a token with few rights</text>
+  <text x="108" y="206" text-anchor="middle" class="f4n">handle 0x1A4</text>
+  <line class="f4ln" x1="108" y1="92" x2="108" y2="138"/>
+  <text x="118" y="119" class="f4s">inherited</text>
+  <rect class="f4wh" x="492" y="62" width="200" height="108" rx="4"/>
+  <text x="592" y="92" text-anchor="middle" class="f4b">The object</text>
+  <text x="592" y="112" text-anchor="middle" class="f4s">its list admits the parent</text>
+  <text x="592" y="128" text-anchor="middle" class="f4s">and not the child</text>
+  <line class="f4ln" x1="208" y1="42" x2="490" y2="90"/>
+  <text x="350" y="44" text-anchor="middle" class="f4b">opened and checked once</text>
+  <line class="f4rf" x1="208" y1="166" x2="490" y2="118"/>
+  <text x="292" y="128" text-anchor="middle" class="f4r">by its own token: refused</text>
+  <line class="f4ln" x1="208" y1="206" x2="490" y2="156"/>
+  <text x="410" y="216" text-anchor="middle" class="f4b">through the handle: allowed, not checked again</text>
+</svg>

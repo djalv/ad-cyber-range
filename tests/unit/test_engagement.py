@@ -93,6 +93,15 @@ def test_every_family_has_a_contract_for_the_modes_that_hide_it(path):
     assert families[engagement.family].codename.lower() not in text
 
 
+@pytest.mark.parametrize("path", CONTRACTS, ids=lambda path: path.parent.name)
+def test_scope_of_a_contract_is_what_the_family_builds(path):
+    scope = yaml.safe_load(path.read_text("utf-8"))["scope"]["in_scope"]
+    family = yaml.safe_load((path.parent / "family.yaml").read_text("utf-8"))
+
+    assert set(scope["hosts"]) == set(family["vms"])
+    assert set(scope["networks"]) == set(family["segments"])
+
+
 def test_family_that_would_give_itself_away_is_not_deployed_hidden(
     lab, backend, tmp_path, monkeypatch
 ):
