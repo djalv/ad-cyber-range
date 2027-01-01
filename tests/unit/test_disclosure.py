@@ -2,6 +2,7 @@
 
 import copy
 import json
+import re
 from base64 import b64encode
 from datetime import timedelta
 
@@ -91,7 +92,7 @@ def test_no_output_names_what_the_mode_hides(lab_of, tmp_path, mode):
     assert "Traceback" not in text
     assert "UNKNOWN" not in text  # the whole way was walked
     assert ("AD-01" in text) is not hides_family(mode)
-    assert str(SEED) not in text
+    assert re.search(rf"\b{SEED}\b", text) is None  # its digits may appear within a digest
     if hides_family(mode):
         assert [word for word in (*FAMILY, lab.record.variant) if word in text] == []
 

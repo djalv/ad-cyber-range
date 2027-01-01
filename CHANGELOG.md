@@ -413,6 +413,8 @@ uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   copied per node with node-coded IDs (91xx on `pve02`), and the RAM budget is counted per node.
 
 ### Changed
+- The developer guide was followed in a clean clone, and its steps for a new scenario now name everything the contract needs,
+  the study text that comes before the lab, and the retest playbook (plan day 67).
 - The host guide says [how to turn the host off](docs/guides/proxmox-host.md#turning-the-host-off) (plan day 60): the
   journal of the reference installation showed that its power had been cut at the end of every session since day 5.
 - [Getting started](docs/guides/getting-started.md) goes from an empty Proxmox host to the first exercise, and the
