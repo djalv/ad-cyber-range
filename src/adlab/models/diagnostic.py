@@ -121,6 +121,16 @@ class Diagnosis(BaseModel):
     diagnostics: tuple[Diagnostic, ...]
 
 
+class RemediationOptions(BaseModel):
+    """What can be done about a problem: what was written beforehand, and nothing else."""
+
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    code: Code
+    impact: ShortText
+    remedies: tuple[Remedy, ...] = Field(max_length=MAX_REMEDIES)
+
+
 class Preflight(BaseModel):
     """What the checks of the environment found, sanitized.
 

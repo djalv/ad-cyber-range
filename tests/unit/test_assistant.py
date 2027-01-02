@@ -1,7 +1,6 @@
 """The assistant's server: a closed contract, the command line's answers, nothing it can change."""
 
 import ast
-import asyncio
 import hashlib
 import json
 import os
@@ -12,11 +11,9 @@ from pathlib import Path
 
 import pytest
 import yaml
-from mcp.client import Client
 from typer.testing import CliRunner
 
 from adlab import service
-from adlab.assistant.server import build_server
 from adlab.cli.main import app
 from adlab.errors import DeploymentError, ProviderError
 from adlab.models import Mode, Verdict
@@ -25,6 +22,7 @@ from adlab.preflight.platform import TESTED_TOOLS
 from adlab.service import DeploymentRequest
 from adlab.settings import REPO_ROOT, SCHEMAS_DIR
 from adlab.validation.manifest_check import load_schema_validator
+from tests.clients import ask, list_tools
 from tests.fakes import SEED, FakeLab
 
 RUN_ID = FakeLab.RUN_ID
@@ -35,6 +33,14 @@ ARGUMENTS = {
     "get_diagnostics": {},
     "get_operation": {},
     "get_health": {},
+}
+PLANNING = {  # tests/unit/test_assistant_planning.py
+    "recommend_profile",
+    "validate_configuration",
+    "create_plan",
+    "get_plan",
+    "get_remediation_options",
+    "get_student_briefing",
 }
 OF_A_RUN = ("get_diagnostics", "get_operation", "get_health")
 COMMAND = "from adlab.cli.main import app; app()"
@@ -70,27 +76,9 @@ def deploy(lab, backend):
     return _deploy
 
 
-def ask(*requests):
-    """Send requests in one session, the way a client does."""
-
-    async def _ask():
-        async with Client(build_server()) as client:
-            return [await client.call_tool(name, arguments) for name, arguments in requests]
-
-    return asyncio.run(_ask())
-
-
 def ask_one(name, arguments=None):
     (answer,) = ask((name, ARGUMENTS[name] if arguments is None else arguments))
     return answer
-
-
-def list_tools():
-    async def _list():
-        async with Client(build_server()) as client:
-            return (await client.list_tools()).tools
-
-    return asyncio.run(_list())
 
 
 def run_command(*arguments):
@@ -100,10 +88,10 @@ def run_command(*arguments):
 # ── what is offered ─────────────────────────────────────────────────────────────────────
 
 
-def test_the_six_read_operations_are_offered_and_nothing_else():
+def test_the_read_operations_are_offered_and_nothing_else():
     tools = {tool.name: tool for tool in list_tools()}
 
-    assert set(tools) == set(ARGUMENTS)
+    assert set(tools) == set(ARGUMENTS) | PLANNING
     for tool in tools.values():
         assert tool.annotations.read_only_hint is True
         assert tool.annotations.destructive_hint is False
@@ -121,6 +109,12 @@ def test_arguments_are_part_of_the_contract():
         "get_diagnostics": ["run_id"],
         "get_operation": ["run_id"],
         "get_health": ["run_id"],
+        "recommend_profile": ["memory_gb"],
+        "validate_configuration": ["configuration"],
+        "create_plan": ["family"],
+        "get_plan": ["plan_id"],
+        "get_remediation_options": ["code"],
+        "get_student_briefing": ["run_id"],
     }
 
 
@@ -137,12 +131,18 @@ def test_package_reaches_only_what_reads():
                 imported |= {alias.name for alias in node.names}
 
     assert used == {
+        "check_configuration",
         "collect_diagnostics",
+        "create_plan",
         "describe_capabilities",
         "describe_error",
         "describe_requirements",
+        "find_briefing",
         "find_health",
         "find_operation",
+        "find_plan",
+        "get_remediation_options",
+        "recommend_profile",
         "run_preflight",
     }
     assert not {name.split(".")[0] for name in imported} & {"os", "pathlib", "shutil", "io"}

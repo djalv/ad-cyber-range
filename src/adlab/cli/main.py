@@ -787,7 +787,11 @@ def debrief(
 
 
 @assistant_app.command("serve")
-def assistant_serve() -> None:
+def assistant_serve(
+    for_student: bool = typer.Option(
+        False, "--student", help="Offer only what a student may ask: the briefing."
+    ),
+) -> None:
     """Answer the AI client that started this command, over its stdin and stdout."""
     if _has_terminal():
         errors.print(
@@ -796,11 +800,12 @@ def assistant_serve() -> None:
         )
         raise typer.Exit(code=EXIT_ERROR)
     try:
-        from adlab.assistant.server import serve  # noqa: PLC0415  # an optional extra
+        from adlab.assistant.contract import Role  # noqa: PLC0415  # an optional extra
+        from adlab.assistant.server import serve  # noqa: PLC0415
     except ModuleNotFoundError as exc:
         errors.print(f"[red]error:[/] the assistant needs the MCP SDK: {_install('assistant')}")
         raise typer.Exit(code=EXIT_ERROR) from exc
-    serve()
+    serve(Role.STUDENT if for_student else Role.OPERATOR)
 
 
 # ── interface stubs: arguments are the specified contract; behavior lands per milestone ──

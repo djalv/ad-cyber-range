@@ -13,7 +13,13 @@ from typing import TYPE_CHECKING
 from adlab.engine.capacity import MIB_PER_GIB
 from adlab.models.installation import RUN_POOL
 from adlab.preflight import Verdict
-from adlab.preflight.platform import PROBE_IMAGE, Finding, find_route_conflicts
+from adlab.preflight.platform import (
+    MINIMUM_PROXMOX,
+    PROBE_IMAGE,
+    Finding,
+    find_route_conflicts,
+    is_too_old,
+)
 from adlab.validation.gates import LAB_BRIDGE
 
 if TYPE_CHECKING:
@@ -37,8 +43,10 @@ def check_proxmox_version(version: str) -> Finding:
         version: The version, e.g. ``9.3.1``.
 
     Returns:
-        The verdict: one that was never tested may well work.
+        The verdict: a later one that was never tested may well work.
     """
+    if is_too_old(version):
+        return Finding(Verdict.FAIL, f"{version}; the lab needs {MINIMUM_PROXMOX} or later")
     if version == TESTED_PROXMOX or version.startswith(f"{TESTED_PROXMOX}."):
         return Finding(Verdict.PASS, version)
     return Finding(Verdict.WARN, f"{version}; the lab was only tested on {TESTED_PROXMOX}")

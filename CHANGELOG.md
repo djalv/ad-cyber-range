@@ -8,6 +8,11 @@ uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 ## [Unreleased]
 
 ### Added
+- **The assistant gets from free memory to a plan** (plan day 103): `recommend_profile`, `validate_configuration`,
+  `create_plan`, `get_plan`, `get_remediation_options` and `get_student_briefing`. A plan has an id, what it would
+  change, its cost, its risks and what blocks it now. It is stored nowhere and approves nothing
+  ([ADR-0057](./docs/adr/0057-a-plan-is-made-again-and-not-stored.md)).
+- `adlab assistant serve --student` offers a student's assistant the briefing of the run, and nothing else.
 - **`adlab assistant serve`** (plan day 101): a local MCP server that an AI client starts, with six questions about what
   the platform supports and what is wrong. It changes nothing, refuses what is not in its contract, and its answers are
   sanitized ([guide](./docs/guides/assistant.md),
@@ -501,6 +506,8 @@ uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   copied per node with node-coded IDs (91xx on `pve02`), and the RAM budget is counted per node.
 
 ### Changed
+- `adlab doctor` and `adlab wizard` refuse a Proxmox VE before version 9, which lacks a right that the engine's role
+  needs. Before, the first sign of it was a deployment that stopped.
 - A run's record is in version 4: a step that stopped keeps the code of what stopped it. `adlab upgrade` rewrites the
   older ones.
 - What `adlab doctor` and the wizard advise comes from one table, next to the meaning of each code.
@@ -582,6 +589,8 @@ uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   follow.
 
 ### Fixed
+- `adlab diagnostics show RUN` no longer quotes the record of a run when it is broken. In the modes that hide the family,
+  the quotation could name it.
 - Without Textual, `adlab wizard` names the extra to install; the message had lost its brackets.
 - **The shared devices of the background activity never did anything** (plan day 70): Windows 11 keeps the scheduled tasks of
   every account but SYSTEM in a queue until somebody logs on at the console, and in a lab nobody does. The baseline now

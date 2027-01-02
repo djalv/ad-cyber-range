@@ -164,6 +164,7 @@ REGISTER = MappingProxyType(
                     text="check that the host is on, its certificate and the engine's token",
                     guide=f"{ACCOUNT}, The secret store",
                 ),
+                _UPDATE_TOOLS,
             ),
         ),
         "check.proxmox-rights": Entry(
@@ -300,6 +301,17 @@ REGISTER = MappingProxyType(
                     id="see-the-plan",
                     text="run adlab plan, which says what the family needs and changes nothing",
                     guide=COMMANDS,
+                ),
+            ),
+        ),
+        "error.plan-changed": Entry(
+            "plan",
+            "What was looked at is not what would be done now.",
+            (
+                Remedy(
+                    id="plan-again",
+                    text="make the plan again, and look at what changed before approving it",
+                    guide=ASSISTANT,
                 ),
             ),
         ),

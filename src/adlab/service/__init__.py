@@ -13,6 +13,7 @@ from adlab.preflight import Check
 from adlab.scoring.facts import Fact
 from adlab.service.access import Handover, StudentAccount, export_access, revoke_access
 from adlab.service.admission import Fit, check_room
+from adlab.service.briefings import find_briefing
 from adlab.service.capabilities import describe_capabilities, describe_requirements
 from adlab.service.catalog import check_fit, list_families
 from adlab.service.configuration import (
@@ -33,6 +34,7 @@ from adlab.service.diagnostics import (
     describe_error,
     find_health,
     find_operation,
+    get_remediation_options,
     run_preflight,
 )
 from adlab.service.engagements import finish_run
@@ -68,6 +70,12 @@ from adlab.service.operator_secrets import (
     store_secrets,
 )
 from adlab.service.options import ACCESS_WAYS, FIREWALL_MODES, TOPOLOGIES, Option
+from adlab.service.planning import (
+    check_configuration,
+    create_plan,
+    find_plan,
+    recommend_profile,
+)
 from adlab.service.plans import plan_run
 from adlab.service.remediation import Remediation, open_remediation, retest_run
 from adlab.service.reports import FactSheet, Retest, submit_report
@@ -151,6 +159,7 @@ __all__ = [
     "apply_installation",
     "apply_uninstallation",
     "apply_upgrade",
+    "check_configuration",
     "check_environment",
     "check_fit",
     "check_room",
@@ -161,6 +170,7 @@ __all__ = [
     "choose_provider",
     "choose_resources",
     "collect_diagnostics",
+    "create_plan",
     "deploy_run",
     "describe_capabilities",
     "describe_change",
@@ -171,10 +181,13 @@ __all__ = [
     "environment_ready",
     "export_access",
     "export_evidence",
+    "find_briefing",
     "find_health",
     "find_operation",
+    "find_plan",
     "find_run_status",
     "finish_run",
+    "get_remediation_options",
     "get_removable_image",
     "install_configuration",
     "list_families",
@@ -195,6 +208,7 @@ __all__ = [
     "prepare_review",
     "propose_installation",
     "read_run_log",
+    "recommend_profile",
     "remove_image",
     "require_replaceable",
     "reset_run",

@@ -86,7 +86,7 @@ What the lab actually runs, recorded as each component is installed. The hardwar
 
 | Component | Version | Recorded | Notes |
 |---|---|---|---|
-| Proxmox VE (`proxmox-ve` / `pve-manager`) | 9.3.0 / 9.3.1 | 2026-11-26, day 5 | no-subscription repository; ext4 + LVM-thin, no ZFS |
+| Proxmox VE (`proxmox-ve` / `pve-manager`) | 9.3.0 / 9.3.1 | 2026-11-26, day 5 | no-subscription repository; ext4 + LVM-thin, no ZFS. Before 9 the lab does not work: `VM.GuestAgent.Audit` is missing |
 | Kernel | 7.0.14-30-pve | 2026-11-26, day 5 | |
 | Debian | 13.8 (trixie) | 2026-11-26, day 5 | |
 | QEMU (`pve-qemu-kvm`) / `qemu-server` | 11.1.3-4 / 9.2.24 | 2026-11-26, day 5 | |

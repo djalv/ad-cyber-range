@@ -36,6 +36,19 @@ def find_installation_errors(text: str, validator: Draft202012Validator) -> tupl
     except yaml.YAMLError as exc:
         mark = getattr(exc, "problem_mark", None)
         return (f"not valid YAML{f' (line {mark.line + 1})' if mark else ''}",)
+    return find_document_errors(document, validator)
+
+
+def find_document_errors(document: object, validator: Draft202012Validator) -> tuple[str, ...]:
+    """Find what is wrong in the content of an installation file.
+
+    Args:
+        document: The content, as it was parsed.
+        validator: The validator of ``schemas/installation.schema.json``.
+
+    Returns:
+        The problems, without quoting any value; empty if the content is valid.
+    """
     if not isinstance(document, dict):
         return ("the file must be a mapping",)
     errors = sorted(validator.iter_errors(document), key=lambda error: list(map(str, error.path)))

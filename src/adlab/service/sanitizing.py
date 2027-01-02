@@ -2,10 +2,12 @@
 
 from __future__ import annotations
 
+import hmac
 import os
 import re
 import secrets
 from contextlib import suppress
+from hashlib import sha256
 from pathlib import Path
 from urllib.parse import urlsplit
 
@@ -47,6 +49,21 @@ def build_sanitizer(run_id: str | None = None) -> Sanitizer:
     if run_id is not None:
         known += list_secrets(root / run_id)  # none while they are sealed
     return Sanitizer(_load_key(root / KEY_FILE), known, _list_aliases())
+
+
+def sign_content(content: str) -> str:
+    """Give a content a name that follows all of it and gives nothing of it away.
+
+    Args:
+        content: The content, which may hold addresses and names.
+
+    Returns:
+        Hexadecimal digits. Nobody without the key of the pseudonyms can find the content by trying.
+
+    Raises:
+        RunError: If the key can neither be read nor drawn.
+    """
+    return hmac.new(_load_key(runs_dir() / KEY_FILE), content.encode(), sha256).hexdigest()
 
 
 def _list_aliases() -> dict[str, str]:
