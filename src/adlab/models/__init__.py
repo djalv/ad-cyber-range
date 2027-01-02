@@ -3,12 +3,12 @@
 This is the lowest layer: it imports nothing else from ``adlab`` except the shared kernel.
 """
 
+from adlab.models.approval import Action, Approval, OperationRequest, RequestReceipt
 from adlab.models.assistant import (
     AssistantAccess,
     AssistantCall,
     AssistantConsent,
     AssistantStatus,
-    Role,
 )
 from adlab.models.capabilities import Capabilities, ListedFamily, Machine, Requirements
 from adlab.models.catalog import Catalog, Family, FamilyStatus
@@ -40,6 +40,7 @@ from adlab.models.planning import (
     Recommendation,
 )
 from adlab.models.report import Report
+from adlab.models.roles import Role
 from adlab.models.scenario import (
     Assessment,
     Egress,
@@ -57,6 +58,8 @@ from adlab.models.scenario import (
 
 __all__ = [
     "HARDENED_VARIANT",
+    "Action",
+    "Approval",
     "Assessment",
     "AssistantAccess",
     "AssistantCall",
@@ -84,6 +87,7 @@ __all__ = [
     "Mode",
     "Node",
     "Operation",
+    "OperationRequest",
     "OperationResult",
     "Placement",
     "Plan",
@@ -95,6 +99,7 @@ __all__ = [
     "RemediationOptions",
     "Remedy",
     "Report",
+    "RequestReceipt",
     "Requirements",
     "ResetStrategy",
     "Role",

@@ -1,7 +1,8 @@
 """The operations a client may ask for: a closed list, each with a closed schema.
 
-To add one here is to publish it. It needs a use case that only reads and that answers sanitized
-(ADR-0055), and a place in the contract's tests.
+To add one here is to publish it. It needs a use case that answers sanitized (ADR-0055), and a place
+in the contract's tests. They only read. The one exception registers a request and starts nothing,
+and it is only there if the operator agreed to that as well (ADR-0059).
 """
 
 from __future__ import annotations
@@ -16,6 +17,7 @@ from pydantic import BaseModel, ConfigDict, Field, ValidationError, field_valida
 from adlab import service
 from adlab.errors import RequestError
 from adlab.models import (
+    Action,
     Briefing,
     Capabilities,
     ConfigurationCheck,
@@ -24,6 +26,7 @@ from adlab.models import (
     Preflight,
     Recommendation,
     RemediationOptions,
+    RequestReceipt,
     Requirements,
     Role,
 )
@@ -99,9 +102,16 @@ class CodeArguments(NoArguments):
     code: Code = Field(description="The code of a diagnostic, such as error.capacity.")
 
 
+class RequestArguments(NoArguments):
+    """What a person is asked to allow. There is no room for a reason: it would be read there."""
+
+    action: Action = Field(strict=False, description="What to do with the plan.")
+    plan_id: PlanId = Field(description="The plan_id of create_plan, which has to be ready.")
+
+
 @dataclass(frozen=True)
-class ReadOperation:
-    """Something a client may ask, which changes nothing.
+class Operation:
+    """Something a client may ask, which changes nothing on the platform.
 
     Attributes:
         description: What the model that chooses it reads.
@@ -109,6 +119,7 @@ class ReadOperation:
         answer: What it gives.
         ask: The use case, with its arguments checked.
         for_student: Whether a student's assistant has it too.
+        is_request: Whether it asks a person for something, instead of only reading.
     """
 
     name: str
@@ -117,10 +128,11 @@ class ReadOperation:
     answer: type[BaseModel]
     ask: Callable[[Any], BaseModel]
     for_student: bool = False
+    is_request: bool = False
 
 
 OPERATIONS = (
-    ReadOperation(
+    Operation(
         "get_capabilities",
         "The version of adlab and its scenario families: level, number of machines, status, and "
         "whether each fits this installation.",
@@ -128,7 +140,7 @@ OPERATIONS = (
         Capabilities,
         lambda _arguments: service.describe_capabilities(),
     ),
-    ReadOperation(
+    Operation(
         "get_requirements",
         "What one family needs: its machines, their memory and disks, and the versions of "
         "Proxmox VE and of the tools the lab was tested with.",
@@ -136,7 +148,7 @@ OPERATIONS = (
         Requirements,
         lambda arguments: service.describe_requirements(arguments.family),
     ),
-    ReadOperation(
+    Operation(
         "run_preflight",
         "Check the controller, the Proxmox host, the gateway and the tunnel now, and change "
         "nothing. It may take a minute if one of them does not answer.",
@@ -144,7 +156,7 @@ OPERATIONS = (
         Preflight,
         lambda _arguments: service.run_preflight(),
     ),
-    ReadOperation(
+    Operation(
         "get_diagnostics",
         "Everything that is wrong: the checks of run_preflight, the gates of a run and what "
         "stopped it, each with its impact and its remedies.",
@@ -152,21 +164,21 @@ OPERATIONS = (
         Diagnosis,
         lambda arguments: service.collect_diagnostics(arguments.run_id),
     ),
-    ReadOperation(
+    Operation(
         "get_operation",
         "The last operation on a run: its phase, how it went and, if it failed, why.",
         RunArguments,
         Diagnosis,
         lambda arguments: service.find_operation(arguments.run_id),
     ),
-    ReadOperation(
+    Operation(
         "get_health",
         "The recorded verdict of each gate of a run. The machines are not asked again.",
         RunArguments,
         Diagnosis,
         lambda arguments: service.find_health(arguments.run_id),
     ),
-    ReadOperation(
+    Operation(
         "recommend_profile",
         "Which families fit the memory there is, and what the others lack. A family has one size, "
         "the one it was tested with: never suggest to run it with less.",
@@ -174,7 +186,7 @@ OPERATIONS = (
         Recommendation,
         lambda arguments: service.recommend_profile(arguments.memory_gb),
     ),
-    ReadOperation(
+    Operation(
         "validate_configuration",
         "Check the content of an installation file: its schema, overlapping networks, and what "
         "this version supports. Nothing is written, and the operator saves it with adlab init.",
@@ -182,7 +194,7 @@ OPERATIONS = (
         ConfigurationCheck,
         lambda arguments: service.check_configuration(arguments.configuration),
     ),
-    ReadOperation(
+    Operation(
         "create_plan",
         "What deploying a family would change, cost and risk, and what blocks it now. Nothing is "
         "created, and the plan approves nothing. It asks the host, like run_preflight.",
@@ -190,7 +202,7 @@ OPERATIONS = (
         Plan,
         lambda arguments: service.create_plan(arguments.family),
     ),
-    ReadOperation(
+    Operation(
         "get_plan",
         "A plan of create_plan, with what blocks it now. An error if it is not what would be done "
         "any more.",
@@ -198,7 +210,7 @@ OPERATIONS = (
         Plan,
         lambda arguments: service.find_plan(arguments.plan_id),
     ),
-    ReadOperation(
+    Operation(
         "get_remediation_options",
         "What can be done about the code of a diagnostic, and whether a person has to approve it "
         "at the terminal. There are no other ways.",
@@ -206,7 +218,7 @@ OPERATIONS = (
         RemediationOptions,
         lambda arguments: service.get_remediation_options(arguments.code),
     ),
-    ReadOperation(
+    Operation(
         "get_student_briefing",
         "The contract of a run, as its student got it: the client, the questions, the scope, the "
         "rules and how it is graded.",
@@ -214,6 +226,16 @@ OPERATIONS = (
         Briefing,
         lambda arguments: service.find_briefing(arguments.run_id),
         for_student=True,
+    ),
+    Operation(
+        "request_operation",
+        "Ask the operator to carry out a plan. Nothing is started, and you cannot approve it: give "
+        "the operator approve_with, which is typed at the terminal of the controller. It is for "
+        "this plan only, and expires.",
+        RequestArguments,
+        RequestReceipt,
+        lambda arguments: service.request_operation(arguments.action, arguments.plan_id),
+        is_request=True,
     ),
 )
 
@@ -230,7 +252,7 @@ class Answer:
     is_error: bool = False
 
 
-def list_operations(role: Role) -> tuple[ReadOperation, ...]:
+def list_operations(role: Role) -> tuple[Operation, ...]:
     """List what a client may ask.
 
     Args:
@@ -241,7 +263,9 @@ def list_operations(role: Role) -> tuple[ReadOperation, ...]:
     """
     if role is Role.STUDENT:
         return tuple(operation for operation in OPERATIONS if operation.for_student)
-    return OPERATIONS
+    if service.may_request(role):
+        return OPERATIONS
+    return tuple(operation for operation in OPERATIONS if not operation.is_request)
 
 
 def answer_request(
@@ -271,7 +295,7 @@ def answer_request(
     return answer
 
 
-def _find_operation(name: str, role: Role) -> ReadOperation:
+def _find_operation(name: str, role: Role) -> Operation:
     offered = {operation.name: operation for operation in list_operations(role)}
     operation = offered.get(name)
     if operation is None:
@@ -280,7 +304,7 @@ def _find_operation(name: str, role: Role) -> ReadOperation:
     return operation
 
 
-def _check_arguments(operation: ReadOperation, arguments: Mapping[str, object]) -> BaseModel:
+def _check_arguments(operation: Operation, arguments: Mapping[str, object]) -> BaseModel:
     try:
         return operation.arguments.model_validate(arguments)
     except ValidationError as exc:

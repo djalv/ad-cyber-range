@@ -142,8 +142,10 @@ def test_package_reaches_only_what_reads():
         "find_operation",
         "find_plan",
         "get_remediation_options",
+        "may_request",
         "recommend_profile",
-        "record_call",  # the one thing it writes: who asked last, for the operator
+        "record_call",  # it writes who asked last, for the operator
+        "request_operation",  # it writes what waits for a person, who alone can approve it
         "require_assistant",
         "run_preflight",
     }

@@ -8,6 +8,11 @@ uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 ## [Unreleased]
 
 ### Added
+- **An AI client can ask for a deployment, and only a person can allow it** (plan day 105): with
+  `adlab assistant setup --allow-requests` the client gets `request_operation`, which starts nothing. `adlab approve`
+  shows the plan at the terminal, and a yes deploys exactly that plan, once. Another plan, a late answer, a blocked plan
+  and a run over the limit are refused
+  ([ADR-0059](./docs/adr/0059-a-client-asks-and-a-person-at-the-terminal-allows.md)).
 - **The assistant is off until somebody turns it on** (plan day 104): `adlab assistant setup` says what a hosted model
   would get, asks, and gives the client its configuration, without a key or a token in it. `adlab assistant status`
   shows who may ask and who asked last. `adlab assistant disable` takes the consent back at once, also from a client

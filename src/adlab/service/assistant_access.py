@@ -25,8 +25,9 @@ from adlab.models.assistant import (
     AssistantCall,
     AssistantConsent,
     AssistantStatus,
-    Role,
 )
+from adlab.models.roles import Role
+from adlab.service.approvals import find_pending_request, withdraw_request
 from adlab.service.files import read_file, replace_file
 from adlab.settings import ASSISTANT_LAUNCHER, assistant_dir
 
@@ -56,20 +57,27 @@ Left out: passwords, keys and tokens. Names and addresses become pseudonyms. Of 
 run, neither the family nor a detail of a gate is said.
 Everything is sanitized here first, but no filter knows every secret, and what was sent cannot be \
 taken back.
-It only reads. It gets no credential, and nothing is sent unless the client asks for it.
+{limit} It gets no credential, and nothing is sent unless the client asks for it.
 adlab assistant disable ends it."""
+ONLY_READS = "It only reads."
+MAY_REQUEST = """\
+It may also ask for a deployment of the safe variant. That starts nothing: adlab approve shows the \
+plan to the person at this terminal, who says yes to exactly that plan, once. An AI client that \
+has a shell on this machine could type that command itself, so run it on another one."""
 
 
-def describe_exposure(role: Role) -> str:
+def describe_exposure(role: Role, *, may_request: bool = False) -> str:
     """Say what a client would get, for whoever decides about it.
 
     Args:
         role: Whom the client would work for.
+        may_request: Whether it could also ask for an operation.
 
     Returns:
         The text, which ends with the way back.
     """
-    return EXPOSURE.format(seen=SEEN[role])
+    limit = MAY_REQUEST if may_request else ONLY_READS
+    return EXPOSURE.format(seen=SEEN[role], limit=limit)
 
 
 def limit_key(role: Role) -> str:
@@ -112,7 +120,11 @@ def describe_client(role: Role, ssh_host: str | None = None) -> dict[str, Any]:
 
 
 def enable_assistant(
-    role: Role = Role.OPERATOR, *, config: Path | None = None, ssh_host: str | None = None
+    role: Role = Role.OPERATOR,
+    *,
+    config: Path | None = None,
+    ssh_host: str | None = None,
+    may_request: bool = False,
 ) -> dict[str, Any]:
     """Let clients ask, after somebody agreed to what ``describe_exposure`` says.
 
@@ -120,22 +132,31 @@ def enable_assistant(
         role: Whom the clients work for.
         config: A client's configuration file to add the server to; the rest of it stays.
         ssh_host: How the client's machine reaches the controller; ``None`` on the controller.
+        may_request: Whether the clients may ask for an operation. Without it they only read,
+            also if they could ask before.
 
     Returns:
         The configuration of the client.
 
     Raises:
-        AssistantConfigError: If the client's file cannot be read or written, or the host is not
-            a name that ssh takes. Nothing was turned on.
+        AssistantConfigError: If the client's file cannot be read or written, the host is not a
+            name that ssh takes, or a student would ask for operations. Nothing was turned on.
     """
+    if may_request and role is not Role.OPERATOR:
+        msg = "a student's client may only ask for the briefing, and not for an operation"
+        raise AssistantConfigError(msg)
     described = describe_client(role, ssh_host)
+    if role is Role.OPERATOR and not may_request:
+        withdraw_request()
     before = _load(_consent_path(role), AssistantConsent)
     configs = before.configs if before else ()
     if config is not None:
         target = config.expanduser().resolve()  # a link to a file somewhere else stays a link
         _change_servers(target, lambda servers: servers | described[SERVERS])
         configs = tuple(dict.fromkeys([*configs, str(target)]))
-    consent = AssistantConsent(role=role, enabled_at=datetime.now(UTC), configs=configs)
+    consent = AssistantConsent(
+        role=role, enabled_at=datetime.now(UTC), configs=configs, may_request=may_request
+    )
     try:
         assistant_dir().mkdir(mode=PRIVATE_DIR, parents=True, exist_ok=True)
         replace_file(_consent_path(role), consent.model_dump_json(indent=2) + "\n")
@@ -160,6 +181,19 @@ def require_assistant(role: Role) -> None:
             "leave, and turns it on"
         )
         raise AssistantOffError(msg)
+
+
+def may_request(role: Role) -> bool:
+    """Say whether clients may ask for an operation.
+
+    Args:
+        role: Whom they work for.
+
+    Returns:
+        Whether the operator agreed to that as well.
+    """
+    consent = _load(_consent_path(role), AssistantConsent)
+    return consent is not None and consent.may_request
 
 
 def record_call(role: Role, client: str, operation: str, *, is_error: bool) -> None:
@@ -189,12 +223,14 @@ def record_call(role: Role, client: str, operation: str, *, is_error: bool) -> N
 
 
 def find_assistant_status() -> AssistantStatus:
-    """Say who may ask, and who asked last.
+    """Say who may ask, who asked last, and what waits for a person.
 
     Returns:
-        One entry for each identity.
+        One entry for each identity, and the request.
     """
-    return AssistantStatus(roles=tuple(_find_access(role) for role in Role))
+    return AssistantStatus(
+        roles=tuple(_find_access(role) for role in Role), request=find_pending_request()
+    )
 
 
 def disable_assistant() -> tuple[str, ...]:
@@ -239,6 +275,7 @@ def _find_access(role: Role) -> AssistantAccess:
     return AssistantAccess(
         role=role,
         enabled=True,
+        mode="requests" if consent.may_request else "read-only",
         enabled_at=consent.enabled_at,
         configs=consent.configs,
         last_call=_load(_call_path(role), AssistantCall),

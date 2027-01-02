@@ -17,7 +17,7 @@ from rich.console import Console
 from rich.markup import escape
 from rich.table import Table
 
-from adlab.service import describe_change
+from adlab.service import Fit, describe_change
 
 if TYPE_CHECKING:
     from collections.abc import Sequence
@@ -32,12 +32,12 @@ if TYPE_CHECKING:
         DeployedRun,
         Fact,
         FactSheet,
-        Fit,
         GateResult,
         InstallationPlan,
         InstallationResult,
         ListedImage,
         ManifestResult,
+        OpenRequest,
         PastRun,
         Retest,
         ReviewSheet,
@@ -192,6 +192,35 @@ def print_assistant(status: AssistantStatus) -> None:
             )
         elif access.enabled:
             console.print("  last call: none yet")
+    if status.request is not None:
+        console.print(
+            f"waiting for you: {status.request.action.value} {status.request.family}, until "
+            f"{_format_utc(status.request.expires_at)}: adlab approve {status.request.request_id}",
+            soft_wrap=True,
+        )
+
+
+def print_request(opened: OpenRequest) -> None:
+    """Print what an approval would allow, for the person who decides.
+
+    Nothing here was written by the client or by its model.
+
+    Args:
+        opened: The request, with its plan.
+    """
+    request, cost = opened.request, opened.request.cost
+    print_plan(opened.run, Fit(fits=True))
+    console.print(f"\nAn AI client asks to [bold]{request.action.value}[/] this:")
+    console.print(f"  plan:    {request.plan_id}, as run {request.run_id}")
+    console.print(f"  variant: {request.variant}, in {request.mode.value} mode")
+    console.print(
+        f"  at most: {cost.memory_mb / MIB_PER_GIB:g} GB of memory, {cost.disk_gb} GB of disks, "
+        f"US$ {cost.cloud_usd}; about {cost.minutes} minutes",
+        soft_wrap=True,
+    )
+    console.print(f"  asked:   {_format_utc(request.requested_at)}")
+    for risk in opened.plan.risks:
+        console.print(f"  risk:    {risk}", soft_wrap=True)
 
 
 def _describe_assistant(access: AssistantAccess) -> str:

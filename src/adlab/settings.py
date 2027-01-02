@@ -55,6 +55,15 @@ def platform_journal_path() -> Path:
     return runs_dir().parent / "platform/changes.jsonl"
 
 
+def approval_journal_path() -> Path:
+    """The record of every operation that a client asked for and a person allowed.
+
+    Returns:
+        The file, one JSON object per line. Turning the assistant off does not remove it.
+    """
+    return runs_dir().parent / "approvals.jsonl"
+
+
 def assistant_dir() -> Path:
     """Who may use the assistant, next to the runs. It only exists while somebody may.
 

@@ -84,6 +84,18 @@ class AssistantConfigError(AdlabError):
     code = "error.assistant-config"
 
 
+class ApprovalError(AdlabError):
+    """Nobody allowed this, or not any more, or not this much."""
+
+    code = "error.approval"
+
+
+class PlanBlockedError(AdlabError):
+    """Something is against a plan now."""
+
+    code = "error.plan-blocked"
+
+
 class PlanChangedError(AdlabError):
     """A plan is not what would be done any more."""
 

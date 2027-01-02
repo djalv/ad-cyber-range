@@ -2,19 +2,14 @@
 
 from __future__ import annotations
 
-from enum import StrEnum
 from typing import Annotated, Literal
 
 from pydantic import AwareDatetime, BaseModel, ConfigDict, StringConstraints
 
+from adlab.models.approval import OperationRequest
+from adlab.models.roles import Role
+
 MAX_CLIENT_NAME = 100
-
-
-class Role(StrEnum):
-    """Whom a client works for, which whoever starts the server decides."""
-
-    OPERATOR = "operator"
-    STUDENT = "student"
 
 
 class _Record(BaseModel):
@@ -28,11 +23,13 @@ class AssistantConsent(_Record):
         role: Whom the clients work for.
         enabled_at: When it was given.
         configs: The clients' configuration files that adlab wrote to.
+        may_request: Whether the clients may ask for an operation, which a person then approves.
     """
 
     role: Role
     enabled_at: AwareDatetime
     configs: tuple[str, ...] = ()
+    may_request: bool = False
 
 
 class AssistantCall(_Record):
@@ -57,7 +54,7 @@ class AssistantAccess(_Record):
     Attributes:
         role: Whom the clients work for.
         enabled: Whether they get answers.
-        mode: What they can do; there is only one way so far.
+        mode: Whether they only read, or may also ask for an operation.
         enabled_at: Since when.
         configs: The clients' configuration files that adlab wrote to.
         last_call: The last request, if there was one.
@@ -65,7 +62,7 @@ class AssistantAccess(_Record):
 
     role: Role
     enabled: bool
-    mode: Literal["read-only"] = "read-only"
+    mode: Literal["read-only", "requests"] = "read-only"
     enabled_at: AwareDatetime | None = None
     configs: tuple[str, ...] = ()
     last_call: AssistantCall | None = None
@@ -76,6 +73,8 @@ class AssistantStatus(_Record):
 
     Attributes:
         roles: One entry for each identity.
+        request: What waits for a person, if something does.
     """
 
     roles: tuple[AssistantAccess, ...]
+    request: OperationRequest | None = None

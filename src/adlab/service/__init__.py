@@ -13,12 +13,20 @@ from adlab.preflight import Check
 from adlab.scoring.facts import Fact
 from adlab.service.access import Handover, StudentAccount, export_access, revoke_access
 from adlab.service.admission import Fit, check_room
+from adlab.service.approvals import (
+    OpenRequest,
+    approve_request,
+    find_request,
+    request_operation,
+    run_approved,
+)
 from adlab.service.assistant_access import (
     describe_exposure,
     disable_assistant,
     enable_assistant,
     find_assistant_status,
     limit_key,
+    may_request,
     record_call,
     require_assistant,
 )
@@ -147,6 +155,7 @@ __all__ = [
     "InstallerTools",
     "ListedImage",
     "ManifestResult",
+    "OpenRequest",
     "OperatorSecret",
     "Option",
     "Outcome",
@@ -168,6 +177,7 @@ __all__ = [
     "apply_installation",
     "apply_uninstallation",
     "apply_upgrade",
+    "approve_request",
     "check_configuration",
     "check_environment",
     "check_fit",
@@ -198,6 +208,7 @@ __all__ = [
     "find_health",
     "find_operation",
     "find_plan",
+    "find_request",
     "find_run_status",
     "finish_run",
     "get_remediation_options",
@@ -209,6 +220,7 @@ __all__ = [
     "list_missing_secrets",
     "list_past_runs",
     "list_run_logs",
+    "may_request",
     "next_run",
     "open_gateway",
     "open_installer",
@@ -225,6 +237,7 @@ __all__ = [
     "recommend_profile",
     "record_call",
     "remove_image",
+    "request_operation",
     "require_assistant",
     "require_replaceable",
     "reset_run",
@@ -232,6 +245,7 @@ __all__ = [
     "resume_run",
     "retest_run",
     "revoke_access",
+    "run_approved",
     "run_preflight",
     "save_configuration",
     "send_review",
