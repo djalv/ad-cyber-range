@@ -24,29 +24,18 @@ never enter the repository.
 | Variant | File | What it changes |
 |---|---|---|
 | `hardened` (default) | [`tasks/hardened.yml`](tasks/hardened.yml) | Nothing: the plan is the fix |
+| `default` | [`tasks/default.yml`](tasks/default.yml) | The external assessor's group may still choose who reads the tenancy agreements |
 
-Select one with `-e adlab_variant=hardened`; a missing variant file is an error, never a silent skip.
+Select one with `-e adlab_variant=hardened` or `-e adlab_variant=default`; a missing variant file is an error, never a silent skip.
 
-## Writing the `default` variant
+## The condition (`default`)
 
-The maintainer writes it. Three files change together, and `adlab deploy` refuses the variant until the
-first two do:
+The `default` variant leaves a membership-management right on `CN=FS-Tenancies-Read,OU=File Access` for `SG-EXTERNAL`.
+It was left behind when an outside firm covered the evening shift for a year and had to add its own people to the
+ tenancies read group. The firm left, but the entry stayed. A person who holds only the `assessor` account, which
+belongs to `SG-EXTERNAL`, can add themselves to `FS-Tenancies-Read` and open `\\files01\Tenancies\tenancy-agreements-2026.csv`.
 
-1. `tasks/default.yml`, which runs on `dc01`.
-2. `scenarios/AD-06-locksmith/family.yaml`: add `default` to `variants`.
-3. `defaults/main.yml` of this role: say in `scenario_ad06_variants` what the variant leaves. Until then
-   gate G5 answers UNKNOWN for it, and the run does not open.
-   - `gives`: for each group, the objects that it can change beyond the plan, by the first part of their name:
-     `CN=<name>` or `OU=<name>`. A name stands for the object and for everything below it. The group of the
-     assessor's account is `SG-EXTERNAL`.
-
-The engagement allows the student one change to one object, which they undo, and no new password for anybody. The
-impact has to be demonstrable within that.
-
-The variant leaves alone what gate G4 checks: the help desk does all of its agreed work in every department,
-Human Resources keeps its list, and each department opens its documents. It also leaves the distractors alone.
-Entries on a unit or an object for a group of the plan are replaced when `delegation` runs again. The variant
-runs last and writes them once more: a second pass is then not `changed=0`, and the pull request should say so.
+The fix is the `hardened` variant: the entry is gone, and only Legal reaches the tenancies through the plan.
 
 ## Hiding the condition for a course
 
