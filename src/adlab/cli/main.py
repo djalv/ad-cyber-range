@@ -28,6 +28,7 @@ from adlab.cli.output import (
     print_catalog,
     print_checks,
     print_deployed,
+    print_diagnosis,
     print_discovery,
     print_facts,
     print_images,
@@ -71,11 +72,15 @@ vpn_app = typer.Typer(help="Open a run to its student and close it.", no_args_is
 images_app = typer.Typer(
     help="The templates runs are made from (adlab install builds them).", no_args_is_help=True
 )
+diagnostics_app = typer.Typer(
+    help="What is wrong, without what must not leave the controller.", no_args_is_help=True
+)
 assistant_app = typer.Typer(
     help="Optional MCP assistant (read-only by default).", no_args_is_help=True
 )
 app.add_typer(vpn_app, name="vpn")
 app.add_typer(images_app, name="images")
+app.add_typer(diagnostics_app, name="diagnostics")
 app.add_typer(assistant_app, name="assistant")
 
 
@@ -408,7 +413,7 @@ def plan(
         run = service.plan_run(scenario, placement, out)
         room = service.check_room(run)
     except CapacityError as exc:
-        errors.print(f"[red]does not fit:[/] {escape(str(exc))}")
+        _report("does not fit", str(exc), exc)
         raise typer.Exit(code=EXIT_FAILED) from exc
     except AdlabError as exc:
         _abort(exc)
@@ -585,6 +590,25 @@ def images_remove(release: str = typer.Argument(..., help="Release, e.g. win11-e
     except AdlabError as exc:
         _abort(exc)
     console.print(f"{release}: removed; its record stays in the catalog")
+
+
+@diagnostics_app.command("show")
+def show_diagnostics(
+    run_id: str | None = typer.Argument(None, help="Run id; current run if omitted."),
+    as_json: bool = JSON_OPTION,
+) -> None:
+    """Show what is wrong, and what can be done, with nothing that must stay on the controller.
+
+    Names and addresses are pseudonyms: to read the real ones here, use doctor, status and logs.
+    """
+    try:
+        diagnosis = service.collect_diagnostics(run_id)
+    except AdlabError as exc:
+        _abort(exc)
+    if as_json:
+        print_json(diagnosis)
+    else:
+        print_diagnosis(diagnosis)
 
 
 @vpn_app.command("export")
@@ -835,7 +859,7 @@ def _changing_a_run() -> Iterator[None]:
             yield
     except (CapacityError, DeploymentError, DestructionError, GateError) as exc:
         message = "\n".join([str(exc), *getattr(exc, "__notes__", ())])
-        errors.print(f"[red]failed:[/] {escape(message)}", soft_wrap=True)
+        _report("failed", message, exc)
         raise typer.Exit(code=EXIT_FAILED) from exc
     except AdlabError as exc:
         _abort(exc)
@@ -864,8 +888,13 @@ def _require_directory(path: Path) -> None:
         raise typer.Exit(code=EXIT_ERROR)
 
 
+def _report(what: str, message: str, error: AdlabError) -> None:
+    errors.print(f"[red]{what}:[/] {escape(message)}", soft_wrap=True)
+    errors.print(f"[dim]code: {error.code}[/]")
+
+
 def _abort(error: AdlabError) -> NoReturn:
-    errors.print(f"[red]error:[/] {escape(str(error))}", soft_wrap=True)
+    _report("error", str(error), error)
     raise typer.Exit(code=EXIT_ERROR)
 
 

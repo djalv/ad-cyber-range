@@ -36,7 +36,16 @@ def _keep_what_the_run_was(record: Document) -> Document:
     return {**unknown, "used_resources": record.get("resources", []), **record}
 
 
-RUN_STEPS: tuple[Step, ...] = (_write_the_access_down, _keep_what_the_run_was)
+def _give_each_failure_a_code(record: Document) -> Document:
+    """Version 4 says what stopped a step with a code; what version 3 wrote has none."""
+    return {**record, "steps": [{"code": "", **step} for step in record["steps"]]}
+
+
+RUN_STEPS: tuple[Step, ...] = (
+    _write_the_access_down,
+    _keep_what_the_run_was,
+    _give_each_failure_a_code,
+)
 INSTALLATION_STEPS: tuple[Step, ...] = ()  # installation.yaml is still in its first version
 
 

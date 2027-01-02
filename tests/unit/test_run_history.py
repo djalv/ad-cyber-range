@@ -66,8 +66,22 @@ def test_failure_is_kept_with_its_step_and_without_secrets(lab, deploy, backend)
 
     failed, again = (step for step in lab.record.steps if step.name == "ad_ds")
     assert failed.failure == "******** was refused"
+    assert failed.code == "error.provider"
     assert failed.ended_at is not None
-    assert again.failure == ""
+    assert (again.failure, again.code) == ("", "")
+
+
+@pytest.mark.parametrize(
+    ("cause", "code"),
+    [(OSError("the disk is full"), "error.system"), (KeyboardInterrupt(), "error.interrupted")],
+)
+def test_failure_that_is_no_error_of_adlab_has_a_code_too(lab, deploy, cause, code):
+    lab.errors["ad_ds"] = [cause]
+
+    with pytest.raises((DeploymentError, OSError, KeyboardInterrupt)):
+        deploy()
+
+    assert lab.record.steps[-1].code == code
 
 
 def test_step_whose_process_died_has_no_end(lab, deploy, backend):

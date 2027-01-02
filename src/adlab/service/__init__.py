@@ -27,6 +27,7 @@ from adlab.service.configuration import (
 from adlab.service.debriefs import Debrief, prepare_debrief
 from adlab.service.deployments import DeployedRun, deploy_run, reset_run, resume_run
 from adlab.service.destructions import DestroyedRun, destroy_run
+from adlab.service.diagnostics import Diagnosis, collect_diagnostics
 from adlab.service.engagements import finish_run
 from adlab.service.environment import check_environment, environment_ready
 from adlab.service.exports import Export, ExportManifest, export_evidence
@@ -107,6 +108,7 @@ __all__ = [
     "DeployedRun",
     "DeploymentRequest",
     "DestroyedRun",
+    "Diagnosis",
     "Export",
     "ExportManifest",
     "Fact",
@@ -152,6 +154,7 @@ __all__ = [
     "choose_node",
     "choose_provider",
     "choose_resources",
+    "collect_diagnostics",
     "deploy_run",
     "describe_change",
     "destroy_run",
