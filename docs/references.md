@@ -9,6 +9,7 @@ this project are its own proposals, not features of the projects cited here.
 - [2] Ansible — `microsoft.ad` collection — <https://docs.ansible.com/ansible/latest/collections/microsoft/ad/index.html>
 - [3] Ansible — `ansible.windows` collection — <https://docs.ansible.com/ansible/latest/collections/ansible/windows/index.html>
 - [29] Ansible Runner — <https://ansible.readthedocs.io/projects/runner/>
+- [47] WinSW — the wrapper of AD-07's services, MIT license — <https://github.com/winsw/winsw>
 
 ## Architectural inspiration
 - [4] Orange Cyberdefense — Game of Active Directory (GOAD) — <https://github.com/Orange-Cyberdefense/GOAD>

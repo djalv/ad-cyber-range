@@ -1,0 +1,13 @@
+---
+galaxy_info:
+  role_name: remote_desktop
+  namespace: adlab
+  author: AD Cyber Range maintainers
+  description: >-
+    An ordinary session on a machine, through Remote Desktop, for the people who are named, and for nobody else.
+  license: Apache-2.0
+  min_ansible_version: "2.17"
+  platforms:
+    - name: Windows
+      versions: [all]
+dependencies: []

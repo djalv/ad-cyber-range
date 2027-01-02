@@ -1,0 +1,17 @@
+---
+# Nothing in a run reaches the Internet, so the controller fetches the file, and only once: a copy with the
+# right digest is not downloaded again, and one with another digest is refused.
+- name: A place for what was downloaded
+  ansible.builtin.file:
+    path: "{{ legacy_service_wrapper_cache }}"
+    state: directory
+    mode: "0700"
+  delegate_to: localhost
+
+- name: The wrapper, as it was released
+  ansible.builtin.get_url:
+    url: "{{ legacy_service_wrapper_url }}"
+    dest: "{{ legacy_service_wrapper }}"
+    checksum: "{{ legacy_service_wrapper_digest }}"
+    mode: "0600"
+  delegate_to: localhost

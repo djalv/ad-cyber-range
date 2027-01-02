@@ -1,0 +1,9 @@
+---
+# Who may open an ordinary session on the server of the programs: the staff of Operations, who read the results
+# there, and the account of the assessment (ADR-0052):
+#   ansible/run-playbook.sh RUN_ID playbooks/remote_desktop.yml
+- name: Allow the sessions
+  hosts: program_server
+  gather_facts: false
+  roles:
+    - role: remote_desktop

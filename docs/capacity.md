@@ -19,6 +19,7 @@ storage stay out of reach (ADR-0033). The last two columns are for `pve01`, with
 | AD-04 | 3 | 8 GiB | 27 / 174 GiB | 9.6 GiB | 53.1 GiB | Yes, in both variants (day 70). It asks for less than AD-01 |
 | AD-05 | 3 | 8.5 GiB | 27 / 174 GiB | 10.1 GiB | 53.1 GiB | Not deployed yet (day 73). It asks for as much as AD-01 |
 | AD-06 | 3 | 8 GiB | 27 / 174 GiB | 9.6 GiB | 53.1 GiB | Not deployed yet (day 77). It asks for as much as AD-04 |
+| AD-07 | 3 | 8 GiB | 27 / 164 GiB | 9.6 GiB | 53.1 GiB | Not deployed yet (day 85). It asks for as much memory as AD-04 |
 
 Since plan day 64 every family also has background activity (ADR-0048): three commands on `ws01`, of about a second each,
 every 7 to 29 minutes. One turn of one device did not show in the host's memory or load (day 70).

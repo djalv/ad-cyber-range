@@ -1,8 +1,7 @@
 # AD-07 — Legacy — the family's VMs, segments and roles.
 #
 # This file is PUBLIC: it describes the topology the engine builds, not the risk condition, which
-# lives in the scenario role (ADR-0025). It was written before the lab, with the study text
-# (docs/learn/ad-07-legacy/), and the lab implements it.
+# lives in the scenario role (ADR-0025).
 ---
 schema_version: 1
 family: AD-07
@@ -20,7 +19,7 @@ vms:
     memory_gb: 2
     disk_gb: 50
   app01:                   # the programs of the cooperative, which run as Windows services
-    role: app
+    role: program_server
     template: ws2022-core
     segment: LAB-SERVER
     cpu: 2
@@ -41,18 +40,28 @@ segments:
   - LAB-SERVER     # VLAN 20, the server of the programs
   - LAB-CLIENT     # VLAN 10, the workstation
 
-# The Ansible phases that configure the family, in order. These four are the shared baseline. The lab
-# adds the family's own after them: the cooperative's services on app01, the session the assessor starts
-# from, the audited document, the activity of the company and the variant.
+# The Ansible phases that configure the family, in order. The first four are the shared baseline. The
+# rest belong to this family:
+#   legacy_service       — the round planner, its test copy and two other programs, each a service with a
+#                          place, an identity and lists of its own, and the record of every change.
+#   remote_desktop       — an ordinary session on app01 for Operations and for the assessor.
+#   target_artifact      — the payments to the farms: one file with the run's identifier, and its auditing.
+#   background_activity  — shared devices that log on and open the common files.
+#   scenario_ad07        — the variant chosen with adlab_variant.
 phases:
   - common
   - ad_ds
   - synthetic_identities
   - domain_member
+  - legacy_service
+  - remote_desktop
+  - target_artifact
+  - background_activity
+  - scenario_ad07
 
-# The variants a run may select, with -e adlab_variant=<variant>. hardened is the default.
+# The variants a run may select, with -e adlab_variant=<variant>. hardened is the default. The other
+# one, `default`, joins this list when its tasks are written (roles/scenario_ad07/README.md).
 variants:
   - hardened     # the baseline stands, and every service does its work
-  - default      # the condition the briefing asks the student to assess
 
 # The engagement contract (ADR-0021) lives next to this file, in engagement.yaml.

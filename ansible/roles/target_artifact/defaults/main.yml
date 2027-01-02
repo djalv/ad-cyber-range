@@ -64,6 +64,16 @@ target_artifact_documents:
       - S-8402,Weir Farm,2026-02-19,48200,31
       - S-8409,Harbor Lane 12 to 20,2026-04-08,2640,14
       - S-8415,Stonebridge Mill,2026-05-21,9750,22
+  program_server:
+    share: MilkPayments
+    description: Payments to the farms, for those who make them
+    file: milk-payments-2026.csv
+    readers: SG-FIN
+    header: payment_id,farm,month,liters,paid_eur
+    rows:
+      - P-5107,Aldermoor,2026-09,64500,30315
+      - P-5114,Dunlin Marsh,2026-09,123000,57810
+      - P-5121,Longacre,2026-09,133500,62745
   # What lies behind the page of the roster (role app_iis), for those who plan the crews.
   roster_server:
     share: CrewRecords

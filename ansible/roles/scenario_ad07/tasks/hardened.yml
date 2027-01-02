@@ -1,0 +1,7 @@
+---
+# AD-07 Legacy — variant `hardened`: nothing to apply. Only administrators change what the cooperative's services
+# run, each service has an identity of its own with what it needs, and that is the fix (ADR-0025). A replay of
+# the run on this variant proves a student's recommendation.
+- name: AD-07 hardened variant — the services are in order
+  ansible.builtin.debug:
+    msg: "AD-07 hardened: only administrators decide what the services run; no risk condition applied."

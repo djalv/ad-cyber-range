@@ -262,8 +262,10 @@ def test_win_regedit_paths_name_a_registry_root():
             if not isinstance(module, dict):
                 continue
             value = str(module.get("path", ""))
-            variable = re.fullmatch(r"\{\{\s*(\w+)\s*\}\}", value)
-            paths.append((path, defaults.get(variable.group(1)) if variable else value))
+            variable = re.match(r"\{\{\s*(\w+)\s*\}\}", value)
+            if variable:
+                value = f"{defaults.get(variable.group(1))}{value[variable.end() :]}"
+            paths.append((path, value))
 
     # The repository writes registry values; an empty scan would prove nothing.
     assert len(paths) >= 3

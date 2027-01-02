@@ -1,0 +1,10 @@
+<service>
+  <id>{{ legacy_service_item.name }}</id>
+  <name>{{ legacy_service_item.display_name }}</name>
+  <description>{{ legacy_service_item.description }}</description>
+  <executable>C:\Windows\System32\WindowsPowerShell\v1.0\powershell.exe</executable>
+  <arguments>-NoProfile -NonInteractive -ExecutionPolicy Bypass -File "%BASE%\{{ legacy_service_item.program }}" -Name {{ legacy_service_item.name }}</arguments>
+  <logpath>{{ legacy_service_data }}\Logs\{{ legacy_service_item.name }}</logpath>
+  <log mode="roll"/>
+  <stoptimeout>5 sec</stoptimeout>
+</service>

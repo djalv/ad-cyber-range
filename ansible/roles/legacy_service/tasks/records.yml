@@ -1,0 +1,31 @@
+---
+# Windows records a new service, and not that an old one runs another program since today. That has to be
+# ordered for the keys and the folders that matter.
+- name: The kinds of record
+  ansible.windows.win_audit_policy_system:
+    subcategory: "{{ item }}"
+    audit_type: success, failure
+  loop: "{{ legacy_service_records }}"
+
+- name: Changes of the programs
+  ansible.windows.win_audit_rule:
+    path: "{{ legacy_service_home }}\\{{ item.name }}"
+    user: Everyone
+    rights: CreateFiles, AppendData, Delete, DeleteSubdirectoriesAndFiles, ChangePermissions, TakeOwnership
+    audit_flags: success, failure
+    state: present
+  loop: "{{ legacy_service_plan }}"
+  loop_control:
+    label: "{{ item.name }}"
+
+- name: Changes of the entries and of the settings
+  ansible.windows.win_audit_rule:
+    path: "{{ item.0 }}\\{{ item.1.name }}"
+    user: Everyone
+    rights: SetValue, CreateSubKey, Delete, ChangePermissions, TakeOwnership
+    audit_flags: success, failure
+    inheritance_flags: ContainerInherit
+    state: present
+  loop: "{{ [legacy_service_entries, legacy_service_settings] | product(legacy_service_plan) | list }}"
+  loop_control:
+    label: "{{ item.0 }}\\{{ item.1.name }}"

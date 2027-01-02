@@ -8,6 +8,14 @@ uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 ## [Unreleased]
 
 ### Added
+- **AD-07 Legacy's lab, without its exercise** (plan day 85): the reusable roles `legacy_service` (old programs that run as
+  services behind a wrapper, each with a place, an identity and lists of its own, and the records of every change) and
+  `remote_desktop` (an ordinary session for the people who are named), the payments to the farms as the target, the gate
+  and the retest. Both ask Windows, as somebody of each department at the server, for each right that would let them
+  decide what a service runs. Only the `hardened` variant exists, and it was not deployed yet.
+- The wrapper of those services is WinSW (MIT license). The controller downloads it once, by its digest
+  ([ADR-0054](./docs/adr/0054-a-third-party-program-comes-once-by-its-digest.md)).
+- `adlab report` recognizes the name of a service, and of the files beside its program, as something that exists.
 - **AD-02 Ghost's lab, without its exercise** (plan day 80): the reusable roles `program_accounts` (an account for each
   program, with its owner, its purpose and a random password, and the records of tickets) and `program_work` (what each
   program does by itself), the filed surveys as the target, the gate and the retest. Both ask the domain controller for

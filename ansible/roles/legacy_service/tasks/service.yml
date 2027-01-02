@@ -1,0 +1,130 @@
+---
+# The order is that of dependence: the account of a service exists once the service does, a folder can name it
+# only then, and the program starts when it may read and write what it needs.
+- name: The folder of its program
+  ansible.windows.win_file:
+    path: "{{ legacy_service_home }}\\{{ legacy_service_item.name }}"
+    state: directory
+
+- name: Its program
+  ansible.windows.win_copy:
+    src: "{{ legacy_service_item.program }}"
+    dest: "{{ legacy_service_home }}\\{{ legacy_service_item.name }}\\{{ legacy_service_item.program }}"
+  register: legacy_service_program
+
+- name: The wrapper, under the name of the service
+  ansible.windows.win_copy:
+    src: "{{ legacy_service_wrapper }}"
+    dest: "{{ legacy_service_home }}\\{{ legacy_service_item.name }}\\{{ legacy_service_item.name }}.exe"
+
+- name: What the wrapper starts
+  ansible.windows.win_template:
+    src: service.xml.j2
+    dest: "{{ legacy_service_home }}\\{{ legacy_service_item.name }}\\{{ legacy_service_item.name }}.xml"
+  register: legacy_service_start
+
+- name: Its settings
+  ansible.windows.win_regedit:
+    path: "{{ legacy_service_settings }}\\{{ legacy_service_item.name }}"
+    name: "{{ item.key }}"
+    data: "{{ item.value }}"
+    type: "{{ 'dword' if item.value is integer else 'string' }}"
+  loop: "{{ legacy_service_item.settings | dict2items }}"
+  loop_control:
+    label: "{{ item.key }}"
+  register: legacy_service_values
+
+# The wrapper's own installation does this. An account that is no administrator cannot, and its messages would
+# be lost.
+- name: Its name in the Application log
+  ansible.windows.win_regedit:
+    path: HKLM:\SYSTEM\CurrentControlSet\Services\EventLog\Application\{{ legacy_service_item.name }}
+    name: EventMessageFile
+    data: C:\Windows\Microsoft.NET\Framework64\v4.0.30319\EventLogMessages.dll
+    type: expandstring
+
+# The quotation marks belong to the path: without them, Windows tries every place where a space could end it.
+- name: The service
+  ansible.windows.win_service:
+    name: "{{ legacy_service_item.name }}"
+    display_name: "{{ legacy_service_item.display_name }}"
+    description: "{{ legacy_service_item.description }}"
+    path: '"{{ legacy_service_home }}\{{ legacy_service_item.name }}\{{ legacy_service_item.name }}.exe"'
+    username: NT SERVICE\{{ legacy_service_item.name }}
+    required_privileges: [SeChangeNotifyPrivilege]
+    start_mode: auto
+    failure_actions:
+      - type: restart
+        delay_ms: 60000
+    failure_actions_on_non_crash_failure: true
+    failure_reset_period_sec: 86400
+
+# The list that Windows gives to every new service, written out, and one line more where operators were named:
+# they read, start and stop it. To change what it runs stays with administrators.
+- name: Who may do what with the service
+  ansible.windows.win_powershell:
+    error_action: stop
+    parameters:
+      Name: "{{ legacy_service_item.name }}"
+      Operators: "{{ legacy_service_item.operators }}"
+    script: |
+      param([string]$Name, [string]$Operators)
+      $Ansible.Changed = $false
+      $wanted = 'D:(A;;CCLCSWRPWPDTLOCRRC;;;SY)(A;;CCDCLCSWRPWPDTLOCRSDRCWDWO;;;BA)(A;;CCLCSWLOCRRC;;;IU)(A;;CCLCSWLOCRRC;;;SU)'
+      if ($Operators) {
+          $sid = [Security.Principal.NTAccount]::new($Operators).Translate([Security.Principal.SecurityIdentifier]).Value
+          $wanted += "(A;;CCLCSWRPWPLORC;;;$sid)"
+      }
+      # Both in the form in which Windows writes a list, or the same entries would look different.
+      $wanted = [Security.AccessControl.RawSecurityDescriptor]::new($wanted).GetSddlForm('Access')
+      $present = -join (sc.exe sdshow $Name)
+      if ($LASTEXITCODE) { throw "the list of $Name cannot be read: $present" }
+      if ([Security.AccessControl.RawSecurityDescriptor]::new($present.Trim()).GetSddlForm('Access') -ne $wanted) {
+          $answer = sc.exe sdset $Name $wanted
+          if ($LASTEXITCODE) { throw "the list of $Name cannot be written: $answer" }
+          $Ansible.Changed = $true
+      }
+
+- name: The folder of its log
+  ansible.windows.win_file:
+    path: "{{ legacy_service_data }}\\Logs\\{{ legacy_service_item.name }}"
+    state: directory
+
+- name: What the service itself writes there
+  ansible.windows.win_acl:
+    path: "{{ legacy_service_data }}\\Logs\\{{ legacy_service_item.name }}"
+    user: NT SERVICE\{{ legacy_service_item.name }}
+    rights: Modify
+    type: allow
+    inherit: ContainerInherit, ObjectInherit
+
+- name: What it reads and writes for its work
+  ansible.windows.win_acl:
+    path: "{{ legacy_service_data }}\\{{ item.key }}"
+    user: NT SERVICE\{{ legacy_service_item.name }}
+    rights: "{{ {'Read': 'ReadAndExecute', 'Modify': 'Modify'}[item.value] }}"
+    type: allow
+    inherit: ContainerInherit, ObjectInherit
+  loop: "{{ legacy_service_item.places | dict2items }}"
+  loop_control:
+    label: "{{ item.key }}"
+
+- name: The port on which it answers
+  ansible.windows.win_powershell:
+    error_action: stop
+    parameters:
+      Name: "{{ legacy_service_item.name }}"
+      Port: "{{ legacy_service_item.settings.Port }}"
+    script: |
+      param([string]$Name, [int]$Port)
+      $Ansible.Changed = $false
+      if (-not (Get-NetFirewallRule -Name $Name -ErrorAction SilentlyContinue)) {
+          $null = New-NetFirewallRule -Name $Name -DisplayName $Name -Direction Inbound -Protocol TCP -LocalPort $Port -Action Allow
+          $Ansible.Changed = $true
+      }
+  when: legacy_service_item.settings.Port is defined
+
+- name: It runs, with what it was just given
+  ansible.windows.win_service:
+    name: "{{ legacy_service_item.name }}"
+    state: "{{ 'restarted' if legacy_service_program is changed or legacy_service_start is changed or legacy_service_values is changed else 'started' }}"
