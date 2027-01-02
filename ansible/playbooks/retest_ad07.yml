@@ -1,0 +1,54 @@
+---
+# Whether AD-07's exposure is gone, for `adlab retest` (ADR-0047). It changes nothing: the last play
+# writes the answers to gate-scenario.json in the run's directory, where `adlab` reads them.
+#   ansible/run-playbook.sh RUN_ID playbooks/retest_ad07.yml
+#
+# It tries the doors and does not look for what the variant changed: more than one fix is right. It follows each
+# service to where it is now, so a program that was moved is tried in its new place. Two people of each department
+# try, because a fix for one person is none.
+- name: Look at the server of the programs
+  hosts: program_server
+  gather_facts: false
+  ignore_unreachable: true
+  vars_files:
+    - ../roles/legacy_service/defaults/main.yml
+    - ../roles/target_artifact/defaults/main.yml
+    - ../roles/scenario_ad07/defaults/main.yml
+  tasks:
+    - name: Find what decides the program of each service
+      ansible.builtin.include_tasks: ../roles/scenario_ad07/tasks/doors.yml
+
+    - name: Try each door as two people of each department, and as the assessor
+      ansible.builtin.include_tasks: ../roles/scenario_ad07/tasks/attempts.yml
+      vars:
+        scenario_ad07_people: >-
+          {{ scenario_ad07_org.users | unique(attribute='department') | list
+             + scenario_ad07_org.users | reverse | unique(attribute='department') | list + [scenario_ad07_org.assessor] }}
+
+- name: Write the answers down
+  hosts: localhost
+  connection: local
+  gather_facts: false
+  vars_files: [../roles/scenario_ad07/defaults/main.yml]
+  tasks:
+    - name: Write gate-scenario.json
+      ansible.builtin.copy:
+        content: |
+          {% set answers = {'services': {}, 'curriculum': {}, 'exposure': {}} %}
+          {% for group in scenario_ad07_planned %}
+          {% set tried = scenario_ad07_answers[group] | default([]) %}
+          {% set asked = 1 if group == scenario_ad07_org.assessor.group else 2 %}
+          {% set open = [] %}
+          {% for answer in tried %}
+          {% for way in answer.open if way.split('/')[1] in scenario_ad07_ways and way not in open %}
+          {% set _ = open.append(way) %}
+          {% endfor %}
+          {% endfor %}
+          {% set _ = answers.exposure.update({'exposure-' ~ group:
+               {'passed': false, 'evidence': 'somebody of it still decides what runs: ' ~ open | sort | join(', ')} if open
+               else {'passed': true, 'evidence': 'nobody of it who tried decides what a service runs'} if tried | length == asked
+               else {'passed': none, 'evidence': 'nobody answered'}}) %}
+          {% endfor %}
+          {{ answers | to_json }}
+        dest: "{{ adlab_run_dir }}/gate-scenario.json"
+        mode: "0600"

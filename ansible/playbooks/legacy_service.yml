@@ -1,0 +1,8 @@
+---
+# The company's old programs, which run as Windows services (plan day 85):
+#   ansible/run-playbook.sh RUN_ID playbooks/legacy_service.yml
+- name: Install the programs as services
+  hosts: program_server
+  gather_facts: false
+  roles:
+    - role: legacy_service

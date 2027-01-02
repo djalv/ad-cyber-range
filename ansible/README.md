@@ -310,6 +310,31 @@ proof in the name of every account and computer, runs the task of each program, 
 Windows modules and cmdlets, and the gate and the retest against a directory with one fault at a time. The request
 for a ticket was also tried against a real Kerberos server (MIT).
 
+## AD-07 Legacy (plan day 85)
+
+After the same baseline, AD-07 has these phases:
+
+| Role | Host | Does |
+|---|---|---|
+| `legacy_service` | `app01` | the round planner, its test copy and two other programs of the cooperative, each a Windows service behind a wrapper: its files in `Program Files`, its data apart, its settings in a key of their own, a virtual account with the rights it needs, the list of who may do what with it, and the records of every change |
+| `remote_desktop` | `app01` | an ordinary session for the staff of Operations and for the assessor ([ADR-0052](../docs/adr/0052-a-local-question-starts-with-a-session.md)) |
+| `target_artifact` | `app01` | the payments to the farms, in the share `MilkPayments`, for Finance |
+| `background_activity` | `dc[0]`, `app01`, `ws01` | the same shared devices as in AD-01; this family has no intranet |
+| `scenario_ad07` | `app01` | the variant. Only `hardened` exists; the maintainer writes `default` ([its README](./roles/scenario_ad07/README.md)) |
+
+`legacy_service_plan` says what each service is, like the table a client should have. The programs are small scripts
+that do invented work every two minutes, so that a gate can see whether they still do it. The wrapper is WinSW, which
+the controller downloads once, by its digest ([ADR-0054](../docs/adr/0054-a-third-party-program-comes-once-by-its-digest.md)).
+
+`playbooks/gate_ad07.yml` checks the result for gates G4 and G5. It lists what decides the program of each service
+(the service's own list, its files with every folder above them, its keys), and somebody of each department and the
+assessor ask Windows for each right over each of them, logged on at the server. An opened handle is closed again, so
+nothing changes. Somebody of Operations reads the plans, and the workstation asks for the price of the day and for a
+session.
+
+**These roles have not run on the lab yet.** They were tried twice in a row against stand-ins for the Windows modules
+and cmdlets, which ran the programs themselves, and the gate and the retest against a server with one fault at a time.
+
 ## Linting
 
 `ansible-lint` (production profile, strict) runs from the repository root, where

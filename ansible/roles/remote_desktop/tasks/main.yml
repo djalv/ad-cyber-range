@@ -1,0 +1,32 @@
+---
+- name: Accept sessions through Remote Desktop
+  ansible.windows.win_regedit:
+    path: HKLM:\SYSTEM\CurrentControlSet\Control\Terminal Server
+    name: fDenyTSConnections
+    data: 0
+    type: dword
+
+- name: Whoever wants a session proves who they are first
+  ansible.windows.win_regedit:
+    path: HKLM:\SYSTEM\CurrentControlSet\Control\Terminal Server\WinStations\RDP-Tcp
+    name: UserAuthentication
+    data: 1
+    type: dword
+
+# By the name of the group in Windows itself, which is the same in every language.
+- name: Let the sessions through the firewall of the machine
+  ansible.windows.win_powershell:
+    error_action: stop
+    script: |
+      $Ansible.Changed = $false
+      $closed = @(Get-NetFirewallRule -Group '@FirewallAPI.dll,-28752' | Where-Object Enabled -ne 'True')
+      if ($closed) {
+          $closed | Enable-NetFirewallRule
+          $Ansible.Changed = $true
+      }
+
+- name: The people who may open one
+  ansible.windows.win_group_membership:
+    name: Remote Desktop Users
+    members: "{{ remote_desktop_people }}"
+    state: pure

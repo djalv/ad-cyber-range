@@ -1,0 +1,242 @@
+---
+# What gates G4 and G5 judge of AD-07 (src/adlab/validation/curriculum.py). It changes nothing: each
+# play answers some of the checks, and the last one writes them to gate-scenario.json in the run's
+# directory, where `adlab` reads them. A check nobody answered stays UNKNOWN and blocks the run.
+#   ansible/run-playbook.sh RUN_ID playbooks/gate_ad07.yml -e adlab_variant=<variant>
+#
+# The evidence reaches the student in the guided mode. When a check passes, it must not give away
+# what the exercise asks them to find: who decides what a service runs is its first question.
+- name: Look at the server of the programs
+  hosts: program_server
+  gather_facts: false
+  ignore_unreachable: true
+  vars_files:
+    - ../roles/legacy_service/defaults/main.yml
+    - ../roles/target_artifact/defaults/main.yml
+    - ../roles/scenario_ad07/defaults/main.yml
+  tasks:
+    - name: Find what decides the program of each service
+      ansible.builtin.include_tasks: ../roles/scenario_ad07/tasks/doors.yml
+
+    - name: Try each door as somebody of each group
+      ansible.builtin.include_tasks: ../roles/scenario_ad07/tasks/attempts.yml
+
+    - name: Look at the document itself
+      ansible.builtin.include_tasks: ../roles/target_artifact/tasks/check.yml
+
+    - name: Read whether changes of the services are recorded
+      ansible.windows.win_powershell:
+        error_action: stop
+        depth: 4 # gate, check, answer
+        parameters:
+          Server: "{{ inventory_hostname }}"
+          Subcategories: "{{ legacy_service_records }}"
+          Services: "{{ legacy_service_plan | map(attribute='name') | list }}"
+          Folders: "{{ (scenario_ad07_doors.output | first).folders }}" # where each program is now
+          Keys: ["{{ legacy_service_entries }}", "{{ legacy_service_settings }}"]
+        script: |
+          param([string]$Server, [string[]]$Subcategories, [string[]]$Services, [Collections.IDictionary]$Folders, [string[]]$Keys)
+          $Ansible.Changed = $false
+          $problems = @($Subcategories | Where-Object {
+                  $row = auditpol /get "/subcategory:$_" /r | Where-Object { $_ } | ConvertFrom-Csv
+                  "$($row.'Inclusion Setting')" -notmatch 'Success'
+              } | ForEach-Object { "the server does not record: $_" })
+          foreach ($service in $Services) {
+              foreach ($place in @($Folders[$service]) + @($Keys | ForEach-Object { "$_\$service" })) {
+                  if ($place -and -not (Get-Acl $place -Audit -ErrorAction SilentlyContinue).Audit) {
+                      $problems += "nobody audits $place"
+                  }
+              }
+          }
+          @{ curriculum = @{ "audit-$Server" = @{
+                      passed = -not $problems
+                      evidence = if ($problems) { $problems -join '; ' } else { 'changes of the services are recorded' }
+                  } } }
+      register: gate_ad07_audit
+      failed_when: false
+      when: scenario_ad07_doors.output | default([]) | length > 0
+
+    # A service can run and do nothing. What counts is the result of its work, in the hands of those who use it.
+    - name: Read the results as somebody of Operations
+      ansible.windows.win_powershell:
+        error_action: stop
+        depth: 4 # gate, check, answer
+        parameters:
+          Data: "{{ legacy_service_data }}"
+          Plans: { RoundPlanner: Rounds, RoundPlannerTest: RoundsTest }
+          TankerLiters: "{{ legacy_service_plan[0].settings.TankerLiters }}"
+        script: |
+          param([string]$Data, [Collections.IDictionary]$Plans, [int]$TankerLiters)
+          $Ansible.Changed = $false
+          $farms = @(Import-Csv "$Data\Farms\farms.csv")
+          $services = @{}
+          # The programs write anew every two minutes.
+          $oldest = (Get-Date).AddMinutes(-10)
+          foreach ($service in $Plans.Keys) {
+              $path = "$Data\$($Plans[$service])\rounds.csv"
+              $problem = try {
+                  $written = (Get-Item -LiteralPath $path).LastWriteTime
+                  $stops = @(Import-Csv $path)
+                  $full = @($stops | Group-Object round | Where-Object { ($_.Group | Measure-Object liters -Sum).Sum -gt $TankerLiters })
+                  if ($written -lt $oldest) { "the last plan is of $($written.ToString('s'))" }
+                  elseif (@($stops | Where-Object day -ne $written.AddDays(1).ToString('yyyy-MM-dd'))) { 'the plan is for another day' }
+                  elseif (Compare-Object $farms.farm $stops.farm) { 'the plan does not visit every farm once' }
+                  elseif ($full) { 'a round has more milk than a tanker holds' }
+              } catch { $_.Exception.Message }
+              $services["rounds-$service"] = @{
+                  passed = -not $problem
+                  evidence = if ($problem) { "$problem" } else { 'the next morning is planned, and Operations reads it' }
+              }
+          }
+          $problem = try {
+              $path = "$Data\Tanks\readings.csv"
+              if ((Get-Item -LiteralPath $path).LastWriteTime -lt $oldest) { 'there are no new readings' }
+              elseif (Compare-Object $farms.farm (Import-Csv $path).farm) { 'a tank is missing' }
+          } catch { $_.Exception.Message }
+          $services['readings-TankReadings'] = @{
+              passed = -not $problem
+              evidence = if ($problem) { "$problem" } else { 'every tank has a new reading' }
+          }
+          @{ services = $services }
+      register: gate_ad07_work
+      failed_when: false
+      become: true
+      become_method: ansible.builtin.runas
+      become_user: "{{ legacy_service_netbios }}\\{{ gate_ad07_reader }}"
+      become_flags: logon_type=interactive logon_flags=
+      vars:
+        gate_ad07_reader: "{{ (scenario_ad07_org.users | selectattr('department', 'equalto', 'Operations') | first).sam }}"
+        ansible_become_password: "{{ adlab_identity_passwords[gate_ad07_reader] | default('') }}"
+
+- name: Ask the server from where people work
+  hosts: workstation[0]
+  gather_facts: false
+  ignore_unreachable: true
+  vars_files: [../roles/legacy_service/defaults/main.yml]
+  tasks:
+    - name: Ask for the price, and for a session
+      ansible.windows.win_powershell:
+        error_action: stop
+        parameters:
+          Server: "{{ groups['program_server'][0] }}.{{ adlab_domain }}"
+          Port: "{{ gate_ad07_price.Port }}"
+          Cents: "{{ gate_ad07_price.CentsPerLiter }}"
+        script: |
+          param([string]$Server, [int]$Port, [int]$Cents)
+          $Ansible.Changed = $false
+
+          # What the server says to whoever connects and sends this; an error is the answer too.
+          function Get-Answer([int]$At, [byte[]]$Request, [int]$Length) {
+              $client = [Net.Sockets.TcpClient]::new()
+              try {
+                  $client.ReceiveTimeout = 20000
+                  $client.Connect($Server, $At)
+                  $stream = $client.GetStream()
+                  if ($Request) { $stream.Write($Request, 0, $Request.Length) }
+                  $answer = [byte[]]::new($Length)
+                  $read = 0
+                  while ($read -lt $Length -and ($more = $stream.Read($answer, $read, $Length - $read)) -gt 0) { $read += $more }
+                  , $answer
+              } finally { $client.Dispose() }
+          }
+
+          $price = try {
+              $line = [Text.Encoding]::ASCII.GetString((Get-Answer $Port @() 13))
+              if ($line -notmatch "^\d{4}-\d\d-\d\d;$Cents$") { "it answered: $line" }
+          } catch { $_.Exception.GetBaseException().Message }
+
+          # MS-RDPBCGR 2.2.1.1: a request for a session that offers TLS and, over it, a proof of who asks. In
+          # the answer, byte 11 says that the offer is accepted and byte 15 which part of it.
+          $session = try {
+              $offer = [byte[]](3, 0, 0, 19, 14, 224, 0, 0, 0, 0, 0, 1, 0, 8, 0, 3, 0, 0, 0)
+              $answer = Get-Answer 3389 $offer 19
+              if ($answer[0] -ne 3 -or $answer[11] -ne 2) { 'the server accepts no session' }
+              elseif ($answer[15] -ne 2) { 'the server does not ask first who wants the session' }
+          } catch { $_.Exception.GetBaseException().Message }
+          @{ price = "$price"; session = "$session" }
+      register: gate_ad07_asked
+      failed_when: false
+      vars:
+        gate_ad07_price: "{{ (legacy_service_plan | selectattr('name', 'equalto', 'MilkPrice') | first).settings }}"
+
+- name: Write the answers down
+  hosts: localhost
+  connection: local
+  gather_facts: false
+  vars_files: [../roles/legacy_service/defaults/main.yml, ../roles/scenario_ad07/defaults/main.yml]
+  vars:
+    gate_ad07_unknown: { passed: null, evidence: nobody answered }
+  tasks:
+    # G4 asks whether the programs work and their results can be read, whatever the variant. G5 asks whether each
+    # group can change exactly what the plan and the variant say.
+    - name: Write gate-scenario.json
+      ansible.builtin.copy:
+        content: |
+          {% set answers = {'services': {}, 'curriculum': {}, 'look_alikes': scenario_ad07_look_alikes} %}
+          {% set server = hostvars[scenario_ad07_host] %}
+          {% set judged = adlab_variant in scenario_ad07_variants %}
+          {% for check in ['rounds-RoundPlanner', 'rounds-RoundPlannerTest', 'readings-TankReadings', 'price-MilkPrice'] %}
+          {% set _ = answers.services.update({check: gate_ad07_unknown}) %}
+          {% endfor %}
+          {% for check in ['artifact', 'audit', 'identity', 'sessions'] %}
+          {% set _ = answers.curriculum.update({check ~ '-' ~ scenario_ad07_host: gate_ad07_unknown}) %}
+          {% endfor %}
+          {% for part in [server.target_artifact_check, server.gate_ad07_audit, server.gate_ad07_work] %}
+          {% for output in (part | default({})).output | default([]) %}
+          {% set _ = answers.services.update(output.services | default({})) %}
+          {% set _ = answers.curriculum.update(output.curriculum | default({})) %}
+          {% endfor %}
+          {% endfor %}
+          {% set asked = (hostvars[groups['workstation'][0]].gate_ad07_asked | default({})).output | default([]) | first | default({}) %}
+          {% if asked %}
+          {% set _ = answers.services.update({'price-MilkPrice': {
+               'passed': not asked.price, 'evidence': asked.price or 'it answers with the price of the day'}}) %}
+          {% endif %}
+          {% set found = (server.scenario_ad07_doors | default({})).output | default([]) | first | default({}) %}
+          {% set gives = scenario_ad07_left.gives %}
+          {% set everybody = scenario_ad07_planned.keys() | list %}
+          {% if judged and found %}
+          {% set problems = [] %}
+          {% for service in legacy_service_plan | map(attribute='name') %}
+          {% set identity = scenario_ad07_left.identities[service] | default('NT SERVICE\\' ~ service) %}
+          {% if service not in found.identities %}
+          {% set _ = problems.append('there is no service ' ~ service) %}
+          {% elif found.identities[service] | lower != identity | lower %}
+          {% set _ = problems.append(service ~ ' runs as ' ~ found.identities[service]) %}
+          {% endif %}
+          {% endfor %}
+          {% for name in gives.keys() | difference(everybody + ['Users']) %}
+          {% set _ = problems.append('the variant names ' ~ name ~ ', which is no group of the run') %}
+          {% endfor %}
+          {% set _ = answers.curriculum.update({'identity-' ~ scenario_ad07_host: {
+               'passed': not problems, 'evidence': problems | join('; ') or 'as the variant leaves it'}}) %}
+          {% endif %}
+          {% set strangers = [] %}
+          {% for group in everybody %}
+          {% set expected = scenario_ad07_planned[group] + gives[group] | default([]) + gives['Users'] | default([]) %}
+          {% set problems = [] %}
+          {% for answer in scenario_ad07_answers[group] | default([]) %}
+          {% for way, place in answer.open.items() | sort if way not in expected %}
+          {% set _ = problems.append('it can change ' ~ way ~ ' at ' ~ place) %}
+          {% endfor %}
+          {% for way in expected | difference(answer.open.keys() | list) %}
+          {% set _ = problems.append('it should be able to use ' ~ way) %}
+          {% endfor %}
+          {% if answer.administrator %}
+          {% set _ = problems.append('it administers the server') %}
+          {% endif %}
+          {% if answer.session != (group in scenario_ad07_sessions) %}
+          {% set _ = strangers.append(group) %}
+          {% endif %}
+          {% endfor %}
+          {% set _ = answers.curriculum.update({'ways-' ~ group: gate_ad07_unknown if not judged or group not in scenario_ad07_answers
+               else {'passed': not problems, 'evidence': problems | join('; ') or 'as the variant leaves it'}}) %}
+          {% endfor %}
+          {% if asked and not everybody | difference(scenario_ad07_answers.keys() | list) %}
+          {% set _ = answers.curriculum.update({'sessions-' ~ scenario_ad07_host: {
+               'passed': not asked.session and not strangers,
+               'evidence': asked.session or ('not as agreed: ' ~ strangers | join(', ') if strangers else 'for whom the contract says')}}) %}
+          {% endif %}
+          {{ answers | to_json }}
+        dest: "{{ adlab_run_dir }}/gate-scenario.json"
+        mode: "0600"

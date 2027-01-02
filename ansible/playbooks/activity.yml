@@ -74,6 +74,15 @@
               }
           } else {
               $names += @(Get-LocalUser | ForEach-Object Name) + @(Get-LocalGroup | ForEach-Object Name)
+              # Or about a service, or the program of one that did not come with Windows.
+              foreach ($service in Get-CimInstance Win32_Service) {
+                  $names += @($service.Name, $service.DisplayName)
+                  $program = "$($service.PathName)" -replace '^\s*"([^"]+)".*$', '$1' -replace '(?i)(\.exe)\s.*$', '$1'
+                  if (-not $program -or $program -like "$env:SystemRoot\*") { continue }
+                  $folder = Split-Path $program
+                  $names += Split-Path $folder -Leaf
+                  $names += @(Get-ChildItem -LiteralPath $folder -Force -ErrorAction SilentlyContinue | ForEach-Object Name)
+              }
               # A finding may be about one folder or document, by its path.
               foreach ($share in Get-SmbShare -Special $false | Where-Object ShareType -eq 'FileSystemDirectory') {
                   $names += @(Get-ChildItem -LiteralPath $share.Path -Recurse -Force | ForEach-Object Name)

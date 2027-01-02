@@ -1,0 +1,14 @@
+---
+galaxy_info:
+  role_name: legacy_service
+  namespace: adlab
+  author: AD Cyber Range maintainers
+  description: >-
+    Old programs of a company that run as Windows services behind a wrapper: each in a place that only
+    administrators change, under an identity of its own, with its data apart and its changes recorded.
+  license: Apache-2.0
+  min_ansible_version: "2.17"
+  platforms:
+    - name: Windows
+      versions: [all]
+dependencies: []
