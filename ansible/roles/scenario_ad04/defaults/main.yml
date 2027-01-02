@@ -9,8 +9,6 @@ scenario_ad04_variant: "{{ adlab_variant | default('hardened') }}"
 scenario_ad04_private_dir: "{{ lookup('ansible.builtin.env', 'ADLAB_PRIVATE_DIR') | default('/root/.config/adlab/private', true) }}"
 scenario_ad04_private_tasks: "{{ scenario_ad04_private_dir }}/AD-04/{{ scenario_ad04_variant }}.yml"
 
-scenario_ad04_org: "{{ lookup('ansible.builtin.file', adlab_run_dir ~ '/identities.json') | from_json }}"
-
 # NetBIOS name of the run's domain, for writing DOMINIO\grupo in tasks that run on files01.
 scenario_ad04_netbios: "{{ adlab_domain.split('.')[0] | upper }}"
 
@@ -63,10 +61,5 @@ scenario_ad04_variants:
       SG-EXTERNAL: ["Returns: read"]
     folders: [Returns]
 
-# ─────────────────────────────────────────────────────────────────────────────────────────────
-# Who asks, for the gate and the retest (tasks/requests.yml): somebody of each department, and the
-# account of the assessor, which stands for any other account.
-# ─────────────────────────────────────────────────────────────────────────────────────────────
+# What the gate and the retest ask for (file_server's tasks/requests.yml).
 scenario_ad04_plan: "{{ file_server_folders + scenario_ad04_folders }}"
-scenario_ad04_groups: "{{ scenario_ad04_org.departments | items2dict(key_name='name', value_name='group') }}"
-scenario_ad04_people: "{{ scenario_ad04_org.users | unique(attribute='department') | list + [scenario_ad04_org.assessor] }}"

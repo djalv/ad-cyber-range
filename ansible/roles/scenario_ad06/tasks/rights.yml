@@ -1,0 +1,73 @@
+---
+# For the gate and the retest, on the domain controller; it changes nothing. Permissions are not read and
+# judged here: the directory answers, to each person, what they may change of every object it holds.
+#
+# It does not say who may give a new password, so that is asked for, with one that no policy accepts. Whoever
+# may not is refused, and whoever may is told that it is too weak.
+- name: Ask the directory what each of them may change
+  ansible.windows.win_powershell:
+    error_action: stop
+    depth: 5 # answer, more, object, rights
+    parameters:
+      Group: "{{ scenario_ad06_person.group if 'group' in scenario_ad06_person else scenario_ad06_groups[scenario_ad06_person.department] }}"
+      Plan: "{{ scenario_ad06_planned }}"
+      Controller: "{{ inventory_hostname }}.{{ adlab_domain }}"
+    sensitive_parameters:
+      - name: Account
+        username: "{{ adlab_domain.split('.')[0] | upper }}\\{{ scenario_ad06_person.sam }}"
+        password: "{{ adlab_identity_passwords[scenario_ad06_person.sam] }}"
+    script: |
+      param([string]$Group, [object[]]$Plan, [string]$Controller, [PSCredential]$Account)
+      $Ansible.Changed = $false
+      $as = @{ Credential = $Account; Server = $Controller }
+      $tooWeak = ConvertTo-SecureString 'a' -AsPlainText -Force
+      $me = (Get-ADUser $Account.GetNetworkCredential().UserName).SID.Value
+
+      function Test-NewPassword([string]$Who) {
+          try {
+              Set-ADAccountPassword $Who -Reset -NewPassword $tooWeak @as
+          } catch [Microsoft.ActiveDirectory.Management.ADPasswordComplexityException] {
+              return $true
+          } catch [UnauthorizedAccessException] {
+              return $false
+          } catch [Microsoft.ActiveDirectory.Management.ADException] {
+              if ($_.Exception.ErrorCode -notin 5, 8344) { throw } # denied, insufficient rights
+              return $false
+          }
+          throw "$Who now has a password of one letter"
+      }
+
+      $less = @()
+      $more = @()
+      $asked = 'allowedAttributesEffective', 'allowedChildClassesEffective', 'sDRightsEffective', 'objectSid', 'userAccountControl'
+      foreach ($object in Get-ADObject -Filter * -Properties $asked @as) {
+          # Everybody may change some of their own details.
+          if ("$($object.objectSid)" -eq $me) { continue }
+          $place = $object.DistinguishedName
+          $given = @($object.allowedAttributesEffective | Where-Object { $_ })
+          if (@($object.allowedChildClassesEffective | Where-Object { $_ })) { $given += 'what is in it' }
+          if ($object.sDRightsEffective) { $given += 'its permissions' }
+          # Windows gives krbtgt a password of its own choice, whatever is asked. An account marked as needing
+          # none (0x20) would take the weak one.
+          if ($object.ObjectClass -eq 'user' -and $object.Name -ne 'krbtgt' -and -not ($object.userAccountControl -band 0x20)) {
+              if (Test-NewPassword $place) { $given += 'password' }
+          }
+          $planned = @(foreach ($row in $Plan | Where-Object { $_.group -eq $Group }) {
+                  foreach ($there in $row.places) {
+                      if ($row.class) {
+                          if ($object.ObjectClass -eq $row.class -and $place -like "*,$there") { $row.rights }
+                      } elseif ($place -eq $there) { $row.rights }
+                  }
+              })
+          $less += @($planned | Where-Object { $_ -notin $given } | ForEach-Object { "$($object.Name) ($_)" })
+          $extra = @($given | Where-Object { $_ -notin $planned })
+          if ($extra.Count -gt 4) { $extra = @($extra[0..2]) + "$($extra.Count - 3) more" }
+          if ($extra) { $more += @{ place = $place; name = $object.Name; rights = $extra } }
+      }
+      @{ group = $Group; less = $less; more = $more }
+  register: scenario_ad06_rights
+  failed_when: false
+  loop: "{{ scenario_ad06_people }}"
+  loop_control:
+    loop_var: scenario_ad06_person
+    label: "{{ scenario_ad06_person.sam }}"

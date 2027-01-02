@@ -13,7 +13,7 @@ families:
   - { id: AD-03, codename: Echo,         level: fundamental,  vms: 4,  status: experimental, theme: "Local credential reuse" }
   - { id: AD-04, codename: Archive,      level: fundamental,  vms: 3,  status: experimental, theme: "Share permissions (SMB/ACL/NTFS)" }
   - { id: AD-05, codename: Sentinel,     level: fundamental,  vms: 3,  status: experimental, theme: "Account hygiene & password policy" }
-  - { id: AD-06, codename: Locksmith,    level: fundamental,  vms: 3,  status: planned,      theme: "ACLs & delegated administration" }
+  - { id: AD-06, codename: Locksmith,    level: fundamental,  vms: 3,  status: experimental, theme: "ACLs & delegated administration" }
   - { id: AD-07, codename: Legacy,       level: fundamental,  vms: 3,  status: planned,      theme: "Local privileges & services" }
   - { id: AD-08, codename: Vault,        level: fundamental,  vms: 4,  status: planned,      theme: "Credential storage (DPAPI/Cred Manager)" }
 

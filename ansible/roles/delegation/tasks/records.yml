@@ -1,0 +1,34 @@
+---
+- name: The domain controllers record the changes of the directory
+  ansible.windows.win_audit_policy_system:
+    subcategory: "{{ delegation_record }}"
+    audit_type: success
+  loop: "{{ delegation_records }}"
+  loop_control:
+    loop_var: delegation_record
+
+# The policy alone records nothing: each object has to ask for it, and these ask for everything below them.
+- name: The places ask for it
+  ansible.windows.win_powershell:
+    error_action: stop
+    parameters:
+      Places: "{{ delegation_recorded_places }}"
+    script: |
+      param([string[]]$Places)
+      $Ansible.Changed = $false
+      Import-Module ActiveDirectory
+      $everyone = [Security.Principal.SecurityIdentifier]::new('S-1-1-0')
+      $changes = 'CreateChild, DeleteChild, DeleteTree, Delete, WriteProperty, WriteDacl, WriteOwner'
+      $wanted = [DirectoryServices.ActiveDirectoryAuditRule]::new($everyone, $changes, 'Success', 'All')
+      foreach ($place in $Places) {
+          $list = Get-Acl "AD:\$place" -Audit
+          $present = @($list.GetAuditRules($true, $false, [Security.Principal.SecurityIdentifier]) | Where-Object {
+                  $_.IdentityReference.Value -eq $everyone.Value -and $_.AuditFlags -eq $wanted.AuditFlags -and
+                  $_.InheritanceType -eq 'All' -and $_.ObjectType -eq [guid]::Empty -and
+                  ($_.ActiveDirectoryRights -band $wanted.ActiveDirectoryRights) -eq $wanted.ActiveDirectoryRights
+              })
+          if ($present) { continue }
+          $list.AddAuditRule($wanted)
+          Set-Acl "AD:\$place" $list
+          $Ansible.Changed = $true
+      }

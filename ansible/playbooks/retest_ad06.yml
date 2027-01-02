@@ -1,0 +1,77 @@
+---
+# Whether AD-06's exposure is gone, for `adlab retest` (ADR-0047). It changes nothing: the last play
+# writes the answers to gate-scenario.json in the run's directory, where `adlab` reads them.
+#   ansible/run-playbook.sh RUN_ID playbooks/retest_ad06.yml
+#
+# It asks what people can change and open, and does not look for what the variant changed: more than one fix
+# is right. Two people of each department ask, because a fix for one person is none.
+- name: Look at the directory
+  hosts: dc[0]
+  gather_facts: false
+  ignore_unreachable: true
+  vars_files: [../roles/delegation/defaults/main.yml, ../roles/scenario_ad06/defaults/main.yml]
+  tasks:
+    - name: Ask what each of them may change
+      ansible.builtin.include_tasks: ../roles/scenario_ad06/tasks/rights.yml
+      vars:
+        scenario_ad06_people: "{{ scenario_ad06_pairs }}"
+
+- name: Look at the file server
+  hosts: tenancy_server
+  gather_facts: false
+  ignore_unreachable: true
+  vars_files: [../roles/file_server/defaults/main.yml]
+  tasks:
+    - name: Find every way to the documents
+      ansible.builtin.include_tasks: ../roles/file_server/tasks/ways.yml
+
+- name: Ask for the documents from where people work
+  hosts: workstation[0]
+  gather_facts: false
+  ignore_unreachable: true
+  vars_files:
+    - ../roles/file_server/defaults/main.yml
+    - ../roles/delegation/defaults/main.yml
+    - ../roles/scenario_ad06/defaults/main.yml
+  tasks:
+    - name: Ask as two people of each group
+      ansible.builtin.include_tasks: ../roles/file_server/tasks/requests.yml
+      vars:
+        file_server_people: "{{ scenario_ad06_pairs }}"
+
+- name: Write the answers down
+  hosts: localhost
+  connection: local
+  gather_facts: false
+  vars_files:
+    - ../roles/file_server/defaults/main.yml
+    - ../roles/delegation/defaults/main.yml
+    - ../roles/scenario_ad06/defaults/main.yml
+  vars:
+    retest_ad06_unknown: { passed: null, evidence: nobody answered }
+    retest_ad06_requests: "{{ (hostvars[groups['workstation'][0]].file_server_requests | default({})).results | default([]) }}"
+  tasks:
+    - name: Write gate-scenario.json
+      ansible.builtin.copy:
+        content: |
+          {% set answers = {'services': {}, 'curriculum': {}, 'exposure': {}} %}
+          {% set seen = scenario_ad06_seen %}
+          {% for person in scenario_ad06_pairs %}
+          {% set group = person.group if 'group' in person else scenario_ad06_groups[person.department] %}
+          {% set opened = retest_ad06_requests | map(attribute='output', default=[]) | flatten | selectattr('group', 'equalto', group) | list %}
+          {% set reached = opened | map(attribute='more') | map('dict2items') | flatten | map(attribute='value') | unique | list %}
+          {% set found = seen[group] | default({'answers': [], 'more': []}) %}
+          {% set changed = found.more | unique | list %}
+          {% set asked = 1 if group == scenario_ad06_org.assessor.group else 2 %}
+          {% set problems = (['somebody of it can still change ' ~ changed[:5] | join(', ')] if changed else [])
+                            + (['somebody of it reaches ' ~ reached | join(', ')] if reached else []) %}
+          {% set _ = answers.exposure.update({'exposure-' ~ group:
+               {'passed': false, 'evidence': problems | join('; ')} if problems
+               else retest_ad06_unknown if found.answers | length < asked or opened | length < asked
+               else {'passed': true, 'evidence': 'nobody of it who asked got more than the plan gives'}}) %}
+          {% endfor %}
+          {{ answers | to_json }}
+        dest: "{{ adlab_run_dir }}/gate-scenario.json"
+        mode: "0600"
+      vars:
+        scenario_ad06_left: { gives: {} } # whatever a variant left is an exposure here

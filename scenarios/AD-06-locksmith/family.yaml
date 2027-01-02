@@ -1,8 +1,7 @@
 # AD-06 — Locksmith — the family's VMs, segments and roles.
 #
 # This file is PUBLIC: it describes the topology the engine builds, not the risk condition, which
-# lives in the scenario role (ADR-0025). It was written before the lab, with the study text
-# (docs/learn/ad-06-locksmith/), and the lab implements it.
+# lives in the scenario role (ADR-0025).
 ---
 schema_version: 1
 family: AD-06
@@ -20,7 +19,7 @@ vms:
     memory_gb: 2
     disk_gb: 50
   files01:                 # the documents of every department
-    role: document_server
+    role: tenancy_server
     template: ws2022-core
     segment: LAB-SERVER
     cpu: 2
@@ -41,18 +40,29 @@ segments:
   - LAB-SERVER     # VLAN 20, the file server
   - LAB-CLIENT     # VLAN 10, the workstation
 
-# The Ansible phases that configure the family, in order. These four are the shared baseline. The lab
-# adds the family's own after them: the documents of the departments, the help desk and what it may do
-# in the directory, the audited document, the activity of the company and the variant.
+# The Ansible phases that configure the family, in order. The first four are the shared baseline. The
+# rest belong to this family:
+#   file_server          — a folder for each department and one for the tenancies, the groups that open
+#                          them, and their documents.
+#   delegation           — the help desk and the other accounts that look after the directory, the rights
+#                          that their work needs, and the record of every change.
+#   target_artifact      — the tenancy agreements: one file with the run's identifier, and its auditing.
+#   background_activity  — shared devices that log on and open the common files.
+#   scenario_ad06        — the variant chosen with adlab_variant.
 phases:
   - common
   - ad_ds
   - synthetic_identities
   - domain_member
+  - file_server
+  - delegation
+  - target_artifact
+  - background_activity
+  - scenario_ad06
 
-# The variants a run may select, with -e adlab_variant=<variant>. hardened is the default.
+# The variants a run may select, with -e adlab_variant=<variant>. hardened is the default. The other
+# one, `default`, joins this list when its tasks are written (roles/scenario_ad06/README.md).
 variants:
   - hardened     # the baseline stands, and the help desk can do all of its work
-  - default      # the condition the briefing asks the student to assess
 
 # The engagement contract (ADR-0021) lives next to this file, in engagement.yaml.

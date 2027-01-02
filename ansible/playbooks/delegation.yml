@@ -1,0 +1,8 @@
+---
+# Work in the directory for people who do not administer it, as a plan says (plan day 77):
+#   ansible/run-playbook.sh RUN_ID playbooks/delegation.yml
+- name: Give the help desk the rights its work needs
+  hosts: dc[0]
+  gather_facts: false
+  roles:
+    - role: delegation

@@ -66,11 +66,12 @@ A file at `ADLAB_PRIVATE_DIR/AD-04/<variant>.yml` on the controller (default
 
 [`playbooks/gate_ad04.yml`](../../playbooks/gate_ad04.yml) answers G4 and G5 for this family, and
 [`playbooks/retest_ad04.yml`](../../playbooks/retest_ad04.yml) says whether the exposure is gone after a
-student's fix. Neither reads permissions to guess what they give. Both share two task files:
+student's fix. Neither reads permissions to guess what they give. Both share two task files of the role
+`file_server`:
 
-1. [`tasks/ways.yml`](tasks/ways.yml) lists, on the file server, every document of the plan and every
+1. [`tasks/ways.yml`](../file_server/tasks/ways.yml) lists, on the file server, every document of the plan and every
    share through which there is a path to it.
-2. [`tasks/requests.yml`](tasks/requests.yml) asks for each of them, from the workstation, as somebody of
+2. [`tasks/requests.yml`](../file_server/tasks/requests.yml) asks for each of them, from the workstation, as somebody of
    each department and as the assessor, who stands for any other account. It opens each document and
    creates a file in each folder, which Windows deletes as it closes.
 

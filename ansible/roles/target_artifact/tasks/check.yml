@@ -1,0 +1,31 @@
+---
+# For a family's gate, on the server that holds the document; it changes nothing.
+- name: Read the identifier and the auditing of the document
+  ansible.windows.win_powershell:
+    depth: 4 # gate, check, answer
+    parameters:
+      Server: "{{ inventory_hostname }}"
+      Register: "{{ target_artifact_dir }}\\{{ target_artifact_file }}"
+      Reference: "{{ target_artifact_id }}"
+    script: |
+      param([string]$Server, [string]$Register, [string]$Reference)
+      $Ansible.Changed = $false
+      $problems = @()
+      $rows = @(Import-Csv $Register -ErrorAction SilentlyContinue)
+      if (-not $rows -or @($rows | Where-Object reference -ne $Reference)) {
+          $problems += "the document does not carry the server's identifier"
+      }
+      $rules = @((Get-Acl $Register -Audit -ErrorAction SilentlyContinue).Audit)
+      if (-not @($rules | Where-Object { "$($_.FileSystemRights)" -match 'Read' })) {
+          $problems += 'nobody audits the reading of the document'
+      }
+      if ("$(auditpol /get '/subcategory:File System' /r)" -notmatch 'Success') {
+          $problems += 'the host does not audit its files'
+      }
+      @{ curriculum = @{ "artifact-$Server" = @{
+                  passed = -not $problems
+                  evidence = if ($problems) { $problems -join '; ' } else { "it carries the server's identifier and is audited" }
+              } } }
+  register: target_artifact_check
+  failed_when: false
+  no_log: true # the identifier is one of the task's parameters

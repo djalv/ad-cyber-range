@@ -1,0 +1,82 @@
+---
+# Which variant to apply, from `-e adlab_variant=<variant>`. The SECURE 'hardened' is the default:
+# with no choice, the lab stays safe (the plan of delegation stands).
+scenario_ad06_variant: "{{ adlab_variant | default('hardened') }}"
+
+# The operator's private override of a variant (ADR-0025): the committed tasks/<variant>.yml is the
+# rule; a file the operator places here wins when it exists, for a course whose condition must stay
+# hidden. It lives outside the repository; a per-run secret never lives in either.
+scenario_ad06_private_dir: "{{ lookup('ansible.builtin.env', 'ADLAB_PRIVATE_DIR') | default('/root/.config/adlab/private', true) }}"
+scenario_ad06_private_tasks: "{{ scenario_ad06_private_dir }}/AD-06/{{ scenario_ad06_variant }}.yml"
+
+scenario_ad06_org: "{{ lookup('ansible.builtin.file', adlab_run_dir ~ '/identities.json') | from_json }}"
+scenario_ad06_domain_dn: "DC={{ adlab_domain.split('.') | join(',DC=') }}"
+scenario_ad06_company_dn: "OU={{ scenario_ad06_org.company }},{{ scenario_ad06_domain_dn }}"
+
+# What each variant leaves, which gate G5 compares with what it finds. A variant that is not here has not
+# said it, and its checks stay unanswered.
+#   gives  where a group can change more than the plan gives it, by the first part of the name of an object:
+#          {<group>: ["CN=<name>" or "OU=<name>"]}. It stands for the object and for everything below it. For
+#          the account of the assessor, the group is SG-EXTERNAL.
+scenario_ad06_variants:
+  hardened: { gives: {} }
+scenario_ad06_left: "{{ scenario_ad06_variants[scenario_ad06_variant] | default({'gives': {}}) }}"
+
+# ─────────────────────────────────────────────────────────────────────────────────────────────
+# What only looks wrong, in every variant (tasks/distractors.yml).
+# ─────────────────────────────────────────────────────────────────────────────────────────────
+# A department decides who is on a list. The list receives mail and opens nothing.
+scenario_ad06_list: DL-StaffNews
+scenario_ad06_plan:
+  - group: SG-HR
+    work: Decides who receives the staff news
+    rights: [member]
+    class: ''
+    places: ["CN={{ scenario_ad06_list }},{{ scenario_ad06_company_dn }}"]
+    agreed_with: head of Human Resources
+    until: reviewed each year
+# The group of a firm whose contract ended was deleted, and its entry is still on a unit. Nobody can use it.
+scenario_ad06_gone: SG-EVENING
+scenario_ad06_gone_unit: "OU=Operations,{{ scenario_ad06_company_dn }}"
+# Somebody who administered the domain once. The mark that Windows put on the account stayed, and the rights
+# did not.
+scenario_ad06_second_accounts: "{{ scenario_ad06_org.administration.help_desk + [scenario_ad06_org.administration.administrator] }}"
+scenario_ad06_former: >-
+  {{ (scenario_ad06_org.users | rejectattr('sam', 'in', scenario_ad06_second_accounts | map(attribute='person') | list)
+      | selectattr('department', 'equalto', 'Information Technology') | list + scenario_ad06_org.users) | first }}
+
+# For `adlab report`: a finding about one of these is a false positive (EG-05).
+scenario_ad06_look_alikes: ["{{ scenario_ad06_list }}", "{{ scenario_ad06_former.sam }}"]
+
+# ─────────────────────────────────────────────────────────────────────────────────────────────
+# For the gate and the retest. Somebody of each department asks, both technicians of the help desk, and the
+# assessor, who stands for any other account.
+# ─────────────────────────────────────────────────────────────────────────────────────────────
+scenario_ad06_planned: "{{ delegation_plan + scenario_ad06_plan }}"
+scenario_ad06_groups: "{{ scenario_ad06_org.departments | items2dict(key_name='name', value_name='group') }}"
+scenario_ad06_desk: "{{ scenario_ad06_org.administration.help_desk | map('combine', {'group': delegation_help_desk}) | list }}"
+scenario_ad06_people: >-
+  {{ scenario_ad06_org.users | unique(attribute='department') | list + scenario_ad06_desk + [scenario_ad06_org.assessor] }}
+# For the retest, two people of each department.
+scenario_ad06_pairs: >-
+  {{ scenario_ad06_org.users | unique(attribute='department') | list + scenario_ad06_desk + [scenario_ad06_org.assessor]
+     + scenario_ad06_org.users | reverse | unique(attribute='department') | list }}
+
+# What the directory said (tasks/rights.yml), by group: how many of it answered, what the plan gives and it
+# has not, what it has beyond the plan, and which of the places that the variant names it can change.
+scenario_ad06_seen: |-
+  {% set seen = {} %}
+  {% for answer in (hostvars[groups['dc'][0]].scenario_ad06_rights | default({})).results | default([])
+                   | map(attribute='output', default=[]) | flatten %}
+  {% set group = seen.setdefault(answer.group, {'answers': [], 'less': [], 'more': [], 'left': []}) %}
+  {% set _ = group.answers.append(1) %}
+  {% set _ = group.less.extend(answer.less) %}
+  {% for found in answer.more %}
+  {% set named = [] %}
+  {% for place in scenario_ad06_left.gives[answer.group] | default([]) if ',' ~ place ~ ',' in ',' ~ found.place ~ ',' %}
+  {% set _ = named.append(place) %}
+  {% endfor %}
+  {% set _ = group.left.extend(named) if named else group.more.append(found.name ~ ' (' ~ found.rights | join(', ') ~ ')') %}
+  {% endfor %}
+  {% endfor %}
+  {{ seen }}

@@ -1,5 +1,5 @@
 ---
-# For the gate and the retest, on the file server; it changes nothing. A document has as many first doors
+# For a gate or a retest, on the file server; it changes nothing. A document has as many first doors
 # as there are shares above it, and a variant, or a fix, may have added one.
 - name: Find every way to each folder and to its documents
   ansible.windows.win_powershell:
@@ -7,7 +7,7 @@
     parameters:
       Server: "{{ inventory_hostname }}.{{ adlab_domain }}"
       Root: "{{ file_server_root }}"
-      Folders: "{{ scenario_ad04_plan | map(attribute='name') | list }}"
+      Folders: "{{ file_server_asked | map(attribute='name') | list }}"
     script: |
       param([string]$Server, [string]$Root, [string[]]$Folders)
       $Ansible.Changed = $false
@@ -32,5 +32,5 @@
           }
       }
       $found
-  register: scenario_ad04_ways
+  register: file_server_ways
   failed_when: false

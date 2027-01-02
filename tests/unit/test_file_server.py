@@ -1,4 +1,4 @@
-"""The plan of a run's file server, and the folders AD-04 puts beside it."""
+"""The plan of a run's file server, for each business, and the folders AD-04 puts beside it."""
 
 import csv
 import io
@@ -29,42 +29,63 @@ def tasks_of(role, name="*"):
 
 SERVER = defaults_of("file_server")
 ARCHIVE = defaults_of("scenario_ad04")
-PLAN = SERVER["file_server_folders"] + ARCHIVE["scenario_ad04_folders"]
-DOCUMENTS = SERVER["file_server_documents"] + ARCHIVE["scenario_ad04_documents"]
-TARGET = defaults_of("target_artifact")["target_artifact_documents"]["document_server"]
+BUSINESSES = SERVER["file_server_businesses"]
+TARGETS = defaults_of("target_artifact")["target_artifact_documents"]
+TARGET = TARGETS["document_server"]
+# AD-04 is the family that puts folders beside the plan.
+BESIDE = {"document_server": ARCHIVE["scenario_ad04_folders"]}
+BESIDE_DOCUMENTS = {"document_server": ARCHIVE["scenario_ad04_documents"]}
+
+
+def folders_of(business):
+    own = BUSINESSES[business]["folders"] + BESIDE.get(business, [])
+    return SERVER["file_server_common_folders"] + own
+
+
+def documents_of(business):
+    own = BUSINESSES[business]["documents"] + BESIDE_DOCUMENTS.get(business, [])
+    return SERVER["file_server_common_documents"] + own
+
 
 # As Ansible renders them; a CSV file has nothing to escape.
 TEMPLATES = jinja2.Environment(trim_blocks=True, autoescape=False)  # noqa: S701
 
-each_folder = pytest.mark.parametrize("folder", PLAN, ids=lambda folder: folder["name"])
+each_business = pytest.mark.parametrize("business", BUSINESSES)
 each_document = pytest.mark.parametrize(
-    "document", DOCUMENTS, ids=lambda document: document["file"]
+    "document",
+    [
+        pytest.param(document, id=f"{business}-{document['file']}")
+        for business in BUSINESSES
+        for document in documents_of(business)
+    ],
 )
 
 
 def render(document, seed):
     text = TEMPLATES.from_string(document["content"])
     organization = generate(seed, 30, "kepler.test")
-    return text.render(file_server_org=organization, scenario_ad04_org=organization)
+    return text.render(file_server_org=organization)
 
 
 def test_every_department_works_in_one_folder_of_its_own():
-    owners = [folder["change"] for folder in SERVER["file_server_folders"] if folder["change"]]
+    owners = [folder["change"] for folder in SERVER["file_server_common_folders"]]
 
     assert sorted(owners) == sorted([group] for group in STAFF)
 
 
-@each_folder
-def test_plan_gives_a_folder_to_some_departments_and_never_to_all(folder):
-    audience = folder["read"] + folder["change"]
+@each_business
+def test_plan_gives_a_folder_to_some_departments_and_never_to_all(business):
+    for folder in folders_of(business):
+        audience = folder["read"] + folder["change"]
 
-    assert set(audience) < STAFF
-    assert len(audience) == len(set(audience)) > 0
-    assert not {ASSESSOR_GROUP, STATION_GROUP} & set(audience)
+        assert set(audience) < STAFF
+        assert len(audience) == len(set(audience)) > 0
+        assert not {ASSESSOR_GROUP, STATION_GROUP} & set(audience)
 
 
-def test_folders_have_different_names():
-    names = [folder["name"].casefold() for folder in PLAN]
+@each_business
+def test_folders_have_different_names(business):
+    names = [folder["name"].casefold() for folder in folders_of(business)]
 
     assert len(names) == len(set(names))
 
@@ -93,21 +114,25 @@ def test_permissions_are_set_before_the_documents_arrive():
     assert steps == ["groups.yml", "folders.yml", "shares.yml", "documents.yml"]
 
 
-def test_target_document_is_in_a_folder_of_the_plan():
+@each_business
+def test_target_document_is_in_a_folder_of_the_plan(business):
     # Two roles describe its share: different words, and each run would undo what the other did.
-    folder = next(one for one in PLAN if one["name"] == TARGET["share"])
+    target = TARGETS[business]
+    folder = next(one for one in folders_of(business) if one["name"] == target["share"])
 
-    assert TARGET["description"] == folder["description"]
-    assert TARGET["readers"] == f"FS-{folder['name']}-Read"
+    assert target["description"] == folder["description"]
+    assert target["readers"] == f"FS-{folder['name']}-Read"
     assert folder["read"]
     assert folder["change"] == []
 
 
-@each_folder
-def test_every_folder_has_something_to_read(folder):
-    files = [one["file"] for one in DOCUMENTS if one["folder"] == folder["name"]]
+@each_business
+def test_every_folder_has_something_to_read(business):
+    filled = {document["folder"] for document in documents_of(business)}
 
-    assert files or folder["name"] == TARGET["share"]
+    names = {folder["name"] for folder in folders_of(business)}
+
+    assert names == filled | {TARGETS[business]["share"]}
 
 
 @each_document
@@ -132,6 +157,21 @@ def test_what_only_looks_open_is_named_for_the_report():
     assert TARGET["share"] not in ARCHIVE["scenario_ad04_look_alikes"]
 
 
+@each_business
+def test_every_business_is_the_file_server_of_a_family(business):
+    families = [
+        yaml.safe_load(path.read_text("utf-8")) for path in SCENARIOS_DIR.glob("AD-*/family.yaml")
+    ]
+    roles = {
+        machine["role"]
+        for family in families
+        if "file_server" in family["phases"]
+        for machine in family["vms"].values()
+    }
+
+    assert business in roles
+
+
 def test_every_variant_says_what_it_leaves():
     # A variant that is not there has not said it, and gate G5 would answer UNKNOWN in the lab.
     family = yaml.safe_load((SCENARIOS_DIR / "AD-04-archive/family.yaml").read_text("utf-8"))
@@ -145,5 +185,5 @@ def test_gate_and_retest_ask_the_same_question():
     texts = [(playbooks / f"{name}_ad04.yml").read_text("utf-8") for name in ("gate", "retest")]
 
     for text in texts:
-        assert "../roles/scenario_ad04/tasks/ways.yml" in text
-        assert "../roles/scenario_ad04/tasks/requests.yml" in text
+        assert "../roles/file_server/tasks/ways.yml" in text
+        assert "../roles/file_server/tasks/requests.yml" in text

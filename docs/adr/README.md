@@ -64,3 +64,4 @@ The format is inspired by [MADR](https://adr.github.io/madr/). To add a decision
 | [0050](./0050-the-reviewer-gives-an-opinion-and-the-facts-limit-it.md) | The reviewer gives an opinion, and the facts limit it | Accepted |
 | [0051](./0051-the-client-of-a-debrief-knows-no-answer.md) | The client of a debrief knows no answer | Accepted |
 | [0052](./0052-a-local-question-starts-with-a-session.md) | A question about one computer starts with a session on it | Accepted |
+| [0053](./0053-the-directory-says-what-an-account-may-change.md) | The directory itself says what an account may change | Accepted |
