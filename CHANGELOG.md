@@ -8,6 +8,11 @@ uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 ## [Unreleased]
 
 ### Added
+- **`adlab assistant serve`** (plan day 101): a local MCP server that an AI client starts, with six questions about what
+  the platform supports and what is wrong. It changes nothing, refuses what is not in its contract, and its answers are
+  sanitized ([guide](./docs/guides/assistant.md),
+  [ADR-0056](./docs/adr/0056-the-assistants-server-is-a-table-of-questions.md)). It needs the new optional extra
+  `assistant`, which is the official MCP SDK.
 - **`adlab diagnostics show`** (plan day 100): what is wrong with the environment and the run, with what it means and what
   can be done, and without what must not leave the controller. Secrets are left out, and names and addresses become
   pseudonyms ([ADR-0055](./docs/adr/0055-a-diagnostic-has-a-code-and-leaves-clean.md)). `schemas/` has the contract of a
@@ -577,6 +582,7 @@ uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   follow.
 
 ### Fixed
+- Without Textual, `adlab wizard` names the extra to install; the message had lost its brackets.
 - **The shared devices of the background activity never did anything** (plan day 70): Windows 11 keeps the scheduled tasks of
   every account but SYSTEM in a queue until somebody logs on at the console, and in a lab nobody does. The baseline now
   ends that setup with one automatic logon, and a deployment stops if a device does nothing.

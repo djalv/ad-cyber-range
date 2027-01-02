@@ -30,6 +30,7 @@ dependencies = [
 
 [project.optional-dependencies]
 tui = ["textual==8.2.8"]
+assistant = ["mcp==2.4.1"]
 runner = ["ansible-runner>=2.3"]
 # Quality tools are pinned exactly so lint/type results are reproducible across machines and CI.
 # Dependabot (group "python-dev") proposes upgrades as reviewable PRs.
@@ -232,6 +233,18 @@ source_modules = [
     "adlab.providers", "adlab.networking", "adlab.discovery", "adlab.telemetry", "adlab.models",
 ]
 forbidden_modules = ["rich", "typer", "textual"]
+
+[[tool.importlinter.contracts]]
+name = "Only the assistant speaks MCP, which is an optional dependency"
+type = "forbidden"
+# Direct imports only: the command line starts the server.
+allow_indirect_imports = true
+source_modules = [
+    "adlab.cli", "adlab.tui", "adlab.service", "adlab.engine", "adlab.validation",
+    "adlab.preflight", "adlab.scoring", "adlab.providers", "adlab.networking", "adlab.discovery",
+    "adlab.telemetry", "adlab.models", "adlab.errors", "adlab.settings",
+]
+forbidden_modules = ["mcp"]
 
 [[tool.importlinter.contracts]]
 name = "Shared kernel (errors, settings) depends on nothing inside adlab"

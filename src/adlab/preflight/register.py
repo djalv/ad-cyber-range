@@ -13,6 +13,7 @@ from types import MappingProxyType
 from adlab.models import Remedy
 
 ACCOUNT = "docs/guides/proxmox-automation-account.md"
+ASSISTANT = "docs/guides/assistant.md"
 COMMANDS = "docs/guides/command-line.md"
 GATEWAY = "networking/opnsense/README.md"
 GATES = "docs/acceptance-gates.md"
@@ -114,7 +115,12 @@ REGISTER = MappingProxyType(
         "check.python-module": Entry(
             "python module",
             "Some commands stop when they need it.",
-            (Remedy(id="install-the-package", text='run pip install -e ".[dev,tui,runner]"'),),
+            (
+                Remedy(
+                    id="install-the-package",
+                    text='run pip install -e ".[dev,tui,assistant,runner]"',
+                ),
+            ),
         ),
         "check.catalog": Entry("catalog", "No family can be planned.", (_RESTORE_FILES,)),
         "check.installation": Entry(
@@ -318,6 +324,17 @@ REGISTER = MappingProxyType(
                     id="correct-the-report",
                     text="correct what the message names, and hand it in again",
                     guide="docs/evaluation.md",
+                ),
+            ),
+        ),
+        "error.request": Entry(
+            "request",
+            "Nothing was asked of the platform.",
+            (
+                Remedy(
+                    id="read-the-contract",
+                    text="list the operations again: each one has the schema of its arguments",
+                    guide=ASSISTANT,
                 ),
             ),
         ),

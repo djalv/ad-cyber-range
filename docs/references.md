@@ -46,6 +46,7 @@ this project are its own proposals, not features of the projects cited here.
 
 ## Assistant (MCP)
 - [36] Model Context Protocol — <https://modelcontextprotocol.io/>
+- MCP Python SDK — <https://github.com/modelcontextprotocol/python-sdk>
 - [37] OWASP — MCP Security Cheat Sheet — <https://cheatsheetseries.owasp.org/cheatsheets/MCP_Security_Cheat_Sheet.html>
 
 ## CRTE track, cloud and hybrid identity

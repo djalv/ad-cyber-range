@@ -120,7 +120,8 @@ adlab reset   <run-id>             # deploy the same exercise again, as a new ru
 adlab destroy <run-id>             # destroy only this run and check that nothing is left
 ```
 
-Exit codes, `--json` and what to do after a failure: [the command line](./docs/guides/command-line.md).
+Exit codes, `--json` and what to do after a failure: [the command line](./docs/guides/command-line.md). Questions from an
+AI client, which changes nothing: [the assistant](./docs/guides/assistant.md).
 
 ## Quick start
 

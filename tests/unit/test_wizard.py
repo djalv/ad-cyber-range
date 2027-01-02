@@ -575,7 +575,7 @@ def test_command_says_how_to_get_textual(monkeypatch):
     result = runner.invoke(app, ["wizard"])
 
     assert result.exit_code == EXIT_ERROR
-    assert "pip install" in result.output
+    assert "pip install -e '.[tui]'" in result.output
 
 
 @pytest.mark.usefixtures("terminal")

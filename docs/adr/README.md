@@ -67,3 +67,4 @@ The format is inspired by [MADR](https://adr.github.io/madr/). To add a decision
 | [0053](./0053-the-directory-says-what-an-account-may-change.md) | The directory itself says what an account may change | Accepted |
 | [0054](./0054-a-third-party-program-comes-once-by-its-digest.md) | A third-party program comes once, by its digest | Accepted |
 | [0055](./0055-a-diagnostic-has-a-code-and-leaves-clean.md) | A diagnostic has a code, and leaves the controller clean | Accepted |
+| [0056](./0056-the-assistants-server-is-a-table-of-questions.md) | The assistant's server is a table of questions | Accepted |

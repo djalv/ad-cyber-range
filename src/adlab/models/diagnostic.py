@@ -106,3 +106,29 @@ class Operation(BaseModel):
     result: OperationResult
     error: Code | Literal[""] = ""
     report: ShortText = ""
+
+
+class Diagnosis(BaseModel):
+    """What is known about the environment and a run, sanitized.
+
+    Attributes:
+        operation: The last operation on the run; ``None`` if there is no run, or no step yet.
+    """
+
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    operation: Operation | None = None
+    diagnostics: tuple[Diagnostic, ...]
+
+
+class Preflight(BaseModel):
+    """What the checks of the environment found, sanitized.
+
+    Attributes:
+        ready: Whether the environment is fit to continue.
+    """
+
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    ready: bool
+    diagnostics: tuple[Diagnostic, ...]

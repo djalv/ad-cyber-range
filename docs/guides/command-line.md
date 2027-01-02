@@ -430,6 +430,8 @@ filter does not know every secret. Nothing is sent by itself.
 
 In the blind and exam modes it names no phase, no check and no reason.
 
+An AI client can ask for the same by itself, if you let it: [the assistant](./assistant.md).
+
 ## What stays of a run
 
 ```bash
