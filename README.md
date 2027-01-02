@@ -162,7 +162,7 @@ ad-cyber-range/
 ├── ansible/             # roles and per-phase playbooks
 ├── networking/          # reference OPNsense and WireGuard configuration
 ├── scenarios/           # catalog plus declarative manifests per family
-├── schemas/             # JSON Schemas of the contracts (scenario, installation)
+├── schemas/             # JSON Schemas of the contracts (scenario, installation, diagnostic)
 ├── docs/                # architecture, guides, ADRs, specification, plan, study texts
 ├── scripts/             # operational scripts (host inventory)
 ├── tools/               # generators of the plan, its GitHub issues/project, the spec and study PDFs

@@ -98,8 +98,17 @@ def test_catalog_says_why_a_family_does_not_fit(installation, valid_installation
     assert "AD-42:" not in output  # "not built yet" is what "planned" says already
 
 
-READY = [Check("catalog", Verdict.PASS, "42 families")]
-NOT_READY = [*READY, Check("tunnel", Verdict.FAIL, "never [answered]", fix="see docs/a-guide.md")]
+READY = [Check("catalog", Verdict.PASS, "42 families", code="check.catalog")]
+NOT_READY = [
+    *READY,
+    Check(
+        "tunnel",
+        Verdict.FAIL,
+        "never [answered]",
+        fix="see docs/a-guide.md",
+        code="check.tunnel",
+    ),
+]
 
 
 @pytest.fixture
@@ -590,6 +599,8 @@ def test_doctor_as_json(doctor_finds):
                 "detail": "42 families",
                 "mandatory": True,
                 "fix": "",
+                "code": "check.catalog",
+                "subject": "",
             }
         ],
     }

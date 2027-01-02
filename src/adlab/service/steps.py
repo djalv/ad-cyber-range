@@ -7,7 +7,7 @@ from typing import TYPE_CHECKING
 
 from adlab.engine.logs import PhaseLogs, SecretMask
 from adlab.engine.runs import LOGS_DIR
-from adlab.errors import AdlabError, GateError
+from adlab.errors import AdlabError, GateError, find_code
 
 if TYPE_CHECKING:
     from collections.abc import Callable, Iterator, Mapping
@@ -90,7 +90,7 @@ class Steps:
             except (AdlabError, OSError, KeyboardInterrupt) as exc:
                 reason = str(exc) or "interrupted"
                 log.write(f"stopped: {reason}")
-                self._writer.end_step(self._run_id, self.mask.apply(reason))
+                self._writer.end_step(self._run_id, self.mask.apply(reason), find_code(exc))
                 raise
         self._writer.end_step(self._run_id)
 

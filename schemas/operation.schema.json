@@ -1,0 +1,38 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/djalv/ad-cyber-range/schemas/operation.schema.json",
+  "title": "AD Cyber Range — Operation",
+  "description": "The last thing that was done to a run, as its record says.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["id", "state", "phase", "result"],
+  "properties": {
+    "schema_version": { "const": 1 },
+    "id": {
+      "type": "string",
+      "pattern": "^[a-z0-9][a-z0-9-]{2,62}$",
+      "description": "The run's identifier."
+    },
+    "state": { "type": "string", "maxLength": 200, "description": "The run's state in its life cycle." },
+    "phase": {
+      "type": "string",
+      "maxLength": 200,
+      "description": "The step that started last; a number if the run's mode hides the family."
+    },
+    "result": {
+      "enum": ["done", "failed", "not ended"],
+      "description": "How it went. One that has not ended is under way, or its process died."
+    },
+    "error": {
+      "type": "string",
+      "pattern": "^((check|error|gate)\\.[a-z0-9]+(-[a-z0-9]+)*)?$",
+      "maxLength": 60,
+      "description": "The code of what stopped it; empty if nothing did."
+    },
+    "report": {
+      "type": "string",
+      "maxLength": 200,
+      "description": "Where the controller keeps what the step said, below the directory of the runs; empty if the run's mode hides it. It opens nothing."
+    }
+  }
+}

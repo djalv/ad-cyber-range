@@ -29,6 +29,7 @@ if TYPE_CHECKING:
         Check,
         CompiledRun,
         DeployedRun,
+        Diagnosis,
         Fact,
         FactSheet,
         Fit,
@@ -168,6 +169,30 @@ def print_checks(checks: Sequence[Check]) -> None:
             console.print(f"{check.name}: {escape(check.fix)}", soft_wrap=True)
     if not any(check.blocks_release for check in checks):
         console.print("[green]ready[/]")
+
+
+def print_diagnosis(diagnosis: Diagnosis) -> None:
+    """Print what is wrong with the environment and a run.
+
+    Args:
+        diagnosis: What was found; it is sanitized already.
+    """
+    if operation := diagnosis.operation:
+        step = f"its step {operation.phase}: {operation.result.value}"
+        console.print(f"{operation.id} is {operation.state}; {step}", soft_wrap=True)
+    table = Table(title="adlab diagnostics")
+    for column in ("Code", "Verdict", "Of", "Evidence"):
+        table.add_column(column)
+    for found in diagnosis.diagnostics:
+        style = VERDICT_STYLE[found.verdict.value]
+        verdict = f"[{style}]{found.verdict.value}[/]"
+        table.add_row(found.code, verdict, escape(found.subject), escape(found.evidence))
+    console.print(table)
+    for code, found in {one.code: one for one in diagnosis.diagnostics if one.remedies}.items():
+        console.print(f"[bold]{code}[/]: {escape(found.impact)}", soft_wrap=True)
+        for remedy in found.remedies:
+            guide = f" (see {remedy.guide})" if remedy.guide else ""
+            console.print(f"  - {escape(remedy.text + guide)}", soft_wrap=True)
 
 
 def print_discovery(steps: Sequence[Step[object]]) -> None:

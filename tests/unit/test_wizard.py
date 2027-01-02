@@ -318,7 +318,7 @@ def test_bad_check_says_how_to_fix_it():
     async def _look(player):
         await player.reach("firewall")
         assert "UNKNOWN gateway api: " in player.screen_text
-        assert "-> see networking/opnsense/README.md" in player.screen_text
+        assert "-> check that the gateway is on" in player.screen_text
 
     play(_look)
 

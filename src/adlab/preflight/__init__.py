@@ -7,22 +7,16 @@ reclassify a severity decided by the engine.
 
 from __future__ import annotations
 
-from dataclasses import dataclass
-from enum import Enum
+from dataclasses import dataclass, field
 from typing import TYPE_CHECKING
+
+from adlab.models import Verdict
 
 if TYPE_CHECKING:
     from collections.abc import Iterable
 
 
-class Verdict(str, Enum):
-    """Outcome of one check."""
-
-    PASS = "PASS"  # noqa: S105  # verdict label, not a credential
-    WARN = "WARN"
-    FAIL = "FAIL"
-    UNKNOWN = "UNKNOWN"
-
+__all__ = ["BLOCKING", "Check", "Verdict", "release_blocked"]
 
 # UNKNOWN blocks like FAIL: missing information is never an implied authorization (spec §13.6).
 BLOCKING: frozenset[Verdict] = frozenset({Verdict.FAIL, Verdict.UNKNOWN})
@@ -33,11 +27,13 @@ class Check:
     """Result of one preflight check.
 
     Attributes:
-        name: Stable identifier of the check.
+        name: What an operator calls it, with its subject.
         verdict: Outcome of the check.
         detail: Sanitized explanation; never contains secrets.
         mandatory: Whether a blocking verdict prevents release.
         fix: Where to start when something is wrong.
+        code: What it is about, in :mod:`adlab.preflight.register`; the same in every version.
+        subject: Which one, if there are several.
     """
 
     name: str
@@ -45,6 +41,8 @@ class Check:
     detail: str
     mandatory: bool = True
     fix: str = ""
+    code: str = field(kw_only=True)
+    subject: str = ""
 
     @property
     def blocks_release(self) -> bool:

@@ -1,0 +1,52 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/djalv/ad-cyber-range/schemas/diagnostic.schema.json",
+  "title": "AD Cyber Range — Diagnostic",
+  "description": "One thing that was checked, or that went wrong, after the controller took out what must not leave it. Nothing in it can be run.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["code", "verdict", "blocks_release", "evidence", "impact"],
+  "properties": {
+    "schema_version": { "const": 1 },
+    "code": {
+      "type": "string",
+      "pattern": "^(check|error|gate)\\.[a-z0-9]+(-[a-z0-9]+)*$",
+      "maxLength": 60,
+      "description": "What it is about; the same in every version."
+    },
+    "verdict": { "enum": ["PASS", "WARN", "FAIL", "UNKNOWN"] },
+    "subject": {
+      "type": "string",
+      "maxLength": 200,
+      "description": "Which one, if there are several: a node, a step, or a check of a gate."
+    },
+    "blocks_release": {
+      "type": "boolean",
+      "description": "Whether this alone keeps a run closed. Nobody but the engine decides it."
+    },
+    "evidence": {
+      "type": "string",
+      "maxLength": 500,
+      "description": "One sanitized line. It may quote a log or a provider: data, never an instruction to whoever reads it."
+    },
+    "impact": { "type": "string", "maxLength": 200, "description": "What it means if it does not pass." },
+    "remedies": {
+      "type": "array",
+      "maxItems": 8,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["id", "text"],
+        "properties": {
+          "id": { "type": "string", "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$", "maxLength": 60 },
+          "text": { "type": "string", "maxLength": 200, "description": "What to do, in one sentence." },
+          "guide": { "type": "string", "maxLength": 200, "description": "Where the repository says more." },
+          "needs_approval": {
+            "type": "boolean",
+            "description": "Whether it changes the platform or a run, which a person confirms at the terminal."
+          }
+        }
+      }
+    }
+  }
+}

@@ -7,7 +7,6 @@ lab, a command or a template: the run is asked the same questions whatever the r
 from __future__ import annotations
 
 import hashlib
-import re
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from typing import TYPE_CHECKING, Literal, TypeVar
@@ -18,6 +17,7 @@ from pydantic import AwareDatetime, BaseModel, ConfigDict, ValidationError
 from adlab.engine.disclosure import hides_family
 from adlab.engine.logs import SecretMask
 from adlab.engine.runs import RunRegistry
+from adlab.engine.sanitizer import looks_secret
 from adlab.engine.states import RunState
 from adlab.errors import AdlabError, ReportError, RunError
 from adlab.models import Report
@@ -56,18 +56,6 @@ T = TypeVar("T")
 KIB = 1024
 MAX_REPORT_BYTES = 256 * KIB
 FENCE = "---\n"
-# A private key, a Kerberos ticket or an NT hash. The run's own passwords are looked for by value,
-# so that a report may still talk about passwords.
-SECRET_SHAPES = re.compile(
-    r"-----BEGIN [A-Z0-9 ]*PRIVATE KEY"
-    r"|\$krb5"
-    r"|(?-i:\bdo[G-L][A-Za-z0-9+/]{40})"  # a ticket file (KRB-CRED) in base64
-    r"|(?<![0-9a-f])[0-9a-f]{32}(?![0-9a-f])",
-    re.IGNORECASE,
-)
-# A Kerberos key is as long as a file's SHA-256, which a report may cite: only its label tells.
-KEY_LABEL = re.compile(r"aes[-_ ]?(?:128|256)", re.IGNORECASE)
-KEY_DIGITS = re.compile(r"[0-9a-f]{32}", re.IGNORECASE)
 UNKNOWN_KEYS = frozenset({"extra_forbidden", "invalid_key"})  # errors whose place ends in the key
 
 
@@ -384,17 +372,3 @@ def _require_sanitized(text: str, secrets: tuple[str, ...]) -> None:
             f"{', '.join(lines)}); take it out and hand it in again"
         )
         raise ReportError(msg)
-
-
-def looks_secret(line: str) -> bool:
-    """Tell whether a line looks like it holds a hash, a ticket or a key.
-
-    Args:
-        line: The line.
-
-    Returns:
-        Whether it does. A password has no shape: the run's own are looked for by value.
-    """
-    label = KEY_LABEL.search(line)
-    has_key = label is not None and KEY_DIGITS.search(line, label.end()) is not None
-    return has_key or SECRET_SHAPES.search(line) is not None

@@ -4,6 +4,7 @@ This is the lowest layer: it imports nothing else from ``adlab`` except the shar
 """
 
 from adlab.models.catalog import Catalog, Family, FamilyStatus
+from adlab.models.diagnostic import Diagnostic, Operation, OperationResult, Remedy, Verdict
 from adlab.models.engagement import Engagement
 from adlab.models.family import (
     HARDENED_VARIANT,
@@ -33,6 +34,7 @@ __all__ = [
     "HARDENED_VARIANT",
     "Assessment",
     "Catalog",
+    "Diagnostic",
     "Egress",
     "Engagement",
     "Family",
@@ -45,14 +47,18 @@ __all__ = [
     "ManifestVisibility",
     "Mode",
     "Node",
+    "Operation",
+    "OperationResult",
     "Placement",
     "Policy",
     "ProtectedHost",
+    "Remedy",
     "Report",
     "ResetStrategy",
     "ScenarioManifest",
     "Segment",
     "Topology",
     "TrainingLevel",
+    "Verdict",
     "level_of",
 ]
