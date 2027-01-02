@@ -1,5 +1,8 @@
 """What may leave the controller: no secret, no private document, no address and no name."""
 
+import json
+from time import perf_counter
+
 import pytest
 
 from adlab.engine.logs import MASK
@@ -16,6 +19,17 @@ def clean(text, **options):
     return Sanitizer(KEY, **options).apply(text)
 
 
+def quote_once(text):
+    return json.dumps({"stdout": f"failed\n{text}\nend"})
+
+
+def quote_twice(text):
+    return json.dumps({"msg": quote_once(text)})
+
+
+QUOTED = pytest.mark.parametrize("quote", [str, quote_once, quote_twice])
+
+
 # Put together here, so that no scanner takes one for a credential somebody forgot.
 SHAPES = {
     "a private key": f"-----BEGIN {PEM} ----- {'b3Bl' * 20} -----END {PEM}-----".replace(
@@ -26,6 +40,7 @@ SHAPES = {
     "a ticket file": "doIF" + "qz9A" * 20,
     "an NT hash": DIGITS * 2,
     "a Kerberos key": f"aes256-cts-hmac-sha1-96:{DIGITS * 4}",
+    "a Kerberos key in JSON": f'{{"aes256-cts-hmac-sha1-96": "{DIGITS * 4}"}}',
     "the token of Proxmox": f"PVEAPIToken=adlab@pve!terraform={UUID}",
     "an identifier that may be a token": f"refused {UUID}",
     "the key of a VPN": f"peer {WIREGUARD_KEY} is unknown",
@@ -43,9 +58,10 @@ SHAPES = {
 }
 
 
+@QUOTED
 @pytest.mark.parametrize("text", SHAPES.values(), ids=SHAPES)
-def test_what_looks_like_a_secret_does_not_leave(text):
-    shown = clean(text)
+def test_what_looks_like_a_secret_does_not_leave(text, quote):
+    shown = clean(quote(text))
 
     for part in (
         "Sommer",
@@ -82,6 +98,36 @@ def test_what_is_no_secret_stays():
     assert clean("the token sees no pool called adlab") == "the token sees no pool called adlab"
 
 
+@QUOTED
+@pytest.mark.parametrize("secret", ["Hunter2!x", 'Hun"ter\\2&x', "Hünter<2>"])
+def test_known_secret_is_found_however_it_is_quoted(secret, quote):
+    text = quote(f"refused {secret}.")
+
+    assert clean(text, secrets=[secret]) == clean(quote(f"refused {MASK}."))
+
+
+@QUOTED
+@pytest.mark.parametrize(
+    "text",
+    [
+        '"passwords": ["one two", "Hunter2"]',
+        "password: {'old': 'one two', 'new': 'Hunter2'}",
+        "password='it\\'s Hunter2'",
+        "password: | one Hunter2",
+        "password:\nHunter2",
+        "secret_key: Hunter2",
+        "aws_secret_access_key=Hunter2",
+        "ansible_become_pass: Hunter2",
+    ],
+)
+def test_value_of_a_secret_leaves_no_part_behind(text, quote):
+    shown = clean(quote(text))
+
+    assert "Hunter2" not in shown
+    assert MASK in shown
+
+
+@QUOTED
 @pytest.mark.parametrize(
     ("kind", "text"),
     [
@@ -94,10 +140,11 @@ def test_what_is_no_secret_stays():
         ("list of identities", '{"users": [{"sam": "mbecker", "display_name": "Maya Becker"}]}'),
     ],
 )
-def test_private_document_is_left_out_as_a_whole(kind, text):
-    assert clean(f"cannot parse {text}") == f"[a {kind} was left out]"
+def test_private_document_is_left_out_as_a_whole(kind, text, quote):
+    assert clean(quote(f"cannot parse {text}")) == f"[a {kind} was left out]"
 
 
+@QUOTED
 @pytest.mark.parametrize(
     ("text", "gone"),
     [
@@ -106,11 +153,13 @@ def test_private_document_is_left_out_as_a_whole(kind, text):
         ("bridge bc:24:11:aa:bb:cc is down", "bc:24:11:aa:bb:cc"),
         ("10.29.20.0/24 overlaps", "10.29.20.0/24"),
         ("cannot read /home/maya/.config/adlab", "maya"),
+        ("cannot read C:\\Users\\nadia\\key", "nadia"),
         ("write to maya.becker@example.test", "maya.becker@example.test"),
         ("https://pve.example.test:8006 is closed", "pve.example.test"),
     ],
 )
-def test_address_or_a_person_becomes_a_pseudonym(text, gone):
+def test_address_or_a_person_becomes_a_pseudonym(text, gone, quote):
+    text = quote(text)
     shown = clean(text)
 
     assert gone not in shown
@@ -129,6 +178,16 @@ def test_what_only_resembles_an_address_stays():
     text = "build 10.0.20348.1 at 12:30:45, 999.1.1.1, std::move"
 
     assert clean(text) == text
+
+
+@QUOTED
+@pytest.mark.parametrize("name", ["pve01", "José Lima", "nadia"])
+def test_known_name_is_found_however_it_is_quoted(name, quote):
+    aliases = {name: "person-1"}
+
+    for text in (f"{name} did not answer", f"VEGA\\{name} did not answer"):
+        known = text.replace(name, "person-1")
+        assert clean(quote(text), aliases=aliases) == clean(quote(known))
 
 
 def test_name_the_service_knows_gets_the_name_it_is_given():
@@ -190,6 +249,15 @@ def test_answer_is_one_short_printable_line():
     assert shown.startswith("first")
     assert shown.isprintable()
     assert len(shown) == MAX_TEXT
+
+
+@pytest.mark.parametrize("part", ["://", "aes256", "password=", '\\"', "a:", "1."])
+def test_long_text_takes_no_time(part):
+    started = perf_counter()
+
+    clean((part * MAX_INPUT)[:MAX_INPUT])
+
+    assert perf_counter() - started < 3  # a tenth of a second, and not ten of them
 
 
 def test_secret_cut_by_the_limit_of_what_is_read_does_not_leave():

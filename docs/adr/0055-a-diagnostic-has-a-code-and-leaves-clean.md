@@ -35,7 +35,8 @@ the bundle for an issue need the same facts without what must not leave.
 4. `adlab.service.collect_diagnostics` is the only way out, and `adlab diagnostics show` prints it. Every text that
    comes from outside goes through one sanitizer, which makes one line of at most 500 characters:
    - secrets are found by value (the run's own while its files are open, and the variables of the process that are
-     named like a secret) and by shape (private keys, tickets, hashes, tokens, `password=…`);
+     named like a secret) and by shape (private keys, tickets, hashes, tokens, `password=…`), also in JSON that
+     another JSON quotes;
    - a text that quotes a VPN profile, a Terraform state, an answer key or a list of identities is dropped as a whole;
    - the hosts that the controller is configured with get names like `node-1` or `gateway`; any other address or account,
      and the names that home networks use (`.lan`, `.local`), become pseudonyms.

@@ -8,6 +8,7 @@ through is one short line.
 from __future__ import annotations
 
 import hmac
+import json
 import re
 from hashlib import sha256
 from ipaddress import ip_interface
@@ -34,6 +35,19 @@ SECRET_SHAPES = re.compile(
 # A Kerberos key is as long as a file's SHA-256, which a report may cite: only its label tells.
 KEY_LABEL = re.compile(r"aes[-_ ]?(?:128|256)", re.IGNORECASE)
 KEY_DIGITS = re.compile(r"[0-9a-f]{32}", re.IGNORECASE)
+
+
+def _after_no(before: str) -> str:
+    """Make a pattern for where a value starts: not after ``before``, or after an escape of JSON.
+
+    JSON writes the end of a line as a backslash and a letter, which seems to belong to the value.
+    """
+    return rf"(?:(?<!{before})|(?<=\\[nrt])|(?<=\\u[0-9a-f]{{4}}))"
+
+
+_START = _after_no(r"\w")
+# A value in quotes ends at the same quote. JSON within JSON puts backslashes before both.
+_IN_QUOTES = r"(?P<quote>\\*[\"'])(?:.*?(?<!\\)(?P=quote)|.*)"
 # What is left out whatever else the text says. The name stays, if there is one: it says what was
 # there.
 _SECRETS = tuple(
@@ -42,44 +56,59 @@ _SECRETS = tuple(
         # Up to the text's end if the key was cut.
         (r"-----BEGIN [A-Z0-9 ]*PRIVATE KEY.*?(?:-----END [A-Z0-9 ]*PRIVATE KEY-*|$)", 0),
         (r"\$krb5\S*", re.IGNORECASE),
-        (r"\bdo[G-L][A-Za-z0-9+/=]{40,}", 0),
-        (r"(?P<name>aes[-_ ]?(?:128|256)[^\s:=]*[\s:=]+)[0-9a-f]{32,}", re.IGNORECASE),
-        (r"\beyJ[\w-]{8,}\.[\w-]+\.[\w-]+", 0),  # a web token (JWT)
-        (r"\b(?:AKIA|ASIA)[0-9A-Z]{16}\b|\bsk-[\w-]{16,}|\bgh[pousr]_\w{20,}", 0),
-        (r"\bAGE-SECRET-KEY-\w+", re.IGNORECASE),
-        # The user and the password of an address, which may hold an @ or a / of its own.
-        (r"(?P<name>://)\S+(?=@)", 0),
-        # These may be several words, and nobody can tell where they end.
-        (r"(?P<name>(?:authorization|pass[-_ ]?phrase)s?[\"']?\s*[:=]\s*)\S.*", re.IGNORECASE),
+        (_START + r"do[G-L][A-Za-z0-9+/=]{40,}", 0),
         (
-            r"(?P<name>(?:pass(?:word|wd)|pwd|secret|token|credential"
-            r"|(?:api|private|preshared)[-_]?key)s?[\"']?\s*[:=]\s*(?:bearer\s+|basic\s+)?)"
-            r"(?:\"(?:[^\"\\]|\\.)*(?:\"|$)|'[^']*(?:'|$)|[^\s\"']\S*)",
+            r"(?P<name>aes[-_ ]?(?:128|256)[^\s:=]{0,40}[\s:=]+(?:\\*[\"'])?)[0-9a-f]{32,}",
             re.IGNORECASE,
         ),
-        (r"(?<![\w+/])[A-Za-z0-9+/]{43}=(?![\w+/=])", 0),  # a key of WireGuard, public ones too
-        (r"\b[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}\b", re.IGNORECASE),  # Proxmox' tokens
+        (_START + r"eyJ[\w-]{8,}\.[\w-]+\.[\w-]+", 0),  # a web token (JWT)
+        (_START + r"(?:(?:AKIA|ASIA)[0-9A-Z]{16}\b|sk-[\w-]{16,}|gh[pousr]_\w{20,})", 0),
+        (r"AGE-SECRET-KEY-\w+", re.IGNORECASE),
+        # The user and the password of an address, which may hold an @ or a / of its own. Each word
+        # is tried once, from its first ://, or a long one would take the time of its square.
+        (r"(?<!\S)(?P<name>(?>\S*?://))\S+(?=@)", 0),
+        # These may be several words, and nobody can tell where they end.
+        (
+            r"(?P<name>(?:authorization|pass[-_ ]?phrase)s?(?:\\*[\"'])?\s*[:=]\s*)\S.*",
+            re.IGNORECASE,
+        ),
+        (
+            r"(?P<name>(?:pass(?:word|wd)|_pass|pwd|secret|token|credential"
+            r"|(?:api|private|preshared)[-_]?key)s?(?:[-_]?(?:access|key|value|hash))*"
+            r"(?:\\*[\"'])?\s*[:=]\s*(?:bearer\s+|basic\s+)?)"
+            # The value may begin on the next line. A list or a block has no end that can be told.
+            rf"(?:\\+[nrt]\s*)*(?:{_IN_QUOTES}|[\[{{].*|[|>][-+]?\s.*|[^\s\"']\S*)",
+            re.IGNORECASE,
+        ),
+        # A key of WireGuard, public ones too.
+        (_after_no(r"[\w+/]") + r"[A-Za-z0-9+/]{43}=(?![\w+/=])", 0),
+        # Proxmox' tokens.
+        (_START + r"[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}\b", re.IGNORECASE),
         (r"(?<![0-9a-f])[0-9a-f]{32}(?![0-9a-f])", re.IGNORECASE),
-        (r"\bCR-[0-9A-F]{12}\b", 0),  # what the target document of a run carries
+        (_START + r"CR-[0-9A-F]{12}\b", 0),  # what the target document of a run carries
     )
 )
 # A text that holds one of these is a private document or quotes one: none of it leaves.
 _DOCUMENTS = {
     "VPN profile": re.compile(r"\[(?:Interface|Peer)\]"),
-    "Terraform state": re.compile(r"\"(?:terraform_version|lineage)\"\s*:"),
-    "answer key": re.compile(r"\bartifact_ids\b|\"seed\"\s*:"),
-    "list of identities": re.compile(r"\"(?:sam|display_name)\"\s*:"),
+    "Terraform state": re.compile(r"\"(?:terraform_version|lineage)\\*\"\s*:"),
+    "answer key": re.compile(r"\bartifact_ids\b|\"seed\\*\"\s*:"),
+    "list of identities": re.compile(r"\"(?:sam|display_name)\\*\"\s*:"),
 }
 _PERSON = re.compile(r"(?<![\w.+-])(?!root@)[\w.+-]+@(?:pam\b|[\w-]+(?:\.[\w-]+)+)")
-_HOME = re.compile(r"(?<=/home/)[^/\s]+|(?<=Users[\\/])[^\\/\s]+")
+_HOME = re.compile(r"(?P<before>/home/|Users[\\/]+)(?P<name>[^\\/\s\"':;,)]+)")
 _URL_HOST = re.compile(r"(?<=://)[A-Za-z0-9.-]+")
 _ADDRESSES = (
-    re.compile(r"(?<![\w.])\d{1,3}(?:\.\d{1,3}){3}(?:/\d{1,2})?(?!\w|\.\d)"),
+    re.compile(_after_no(r"[\w.]") + r"\d{1,3}(?:\.\d{1,3}){3}(?:/\d{1,2})?(?!\w|\.\d)"),
     re.compile(
-        r"(?<![\w:.])(?:[0-9a-f]{0,4}:){2,7}[0-9a-f]{0,4}(?:/\d{1,3})?(?!\w|:[0-9a-f:])", re.I
+        _after_no(r"[\w:.]")
+        + r"(?:[0-9a-f]{0,4}:){2,7}[0-9a-f]{0,4}(?:/\d{1,3})?(?!\w|:[0-9a-f:])",
+        re.IGNORECASE,
     ),
 )
-_MAC = re.compile(r"(?<![\w:])(?:[0-9a-f]{2}:){5}[0-9a-f]{2}(?!\w|:[0-9a-f]{2}\b)", re.IGNORECASE)
+_MAC = re.compile(
+    _after_no(r"[\w:]") + r"(?:[0-9a-f]{2}:){5}[0-9a-f]{2}(?!\w|:[0-9a-f]{2}\b)", re.IGNORECASE
+)
 # A host of a home network, by the endings such networks use. Any other name looks like a file's.
 _LOCAL_NAME = re.compile(
     r"(?<![\w.-])(?:[\w-]+\.)+(?:lan|local|home|internal|localdomain|home\.arpa)(?![.-]?\w)",
@@ -120,12 +149,19 @@ class Sanitizer:
             aliases: The names that are known, and what stands for each of them.
         """
         self._key = key
-        self._mask = SecretMask(_join_line(secret) for secret in secrets)
-        self._aliases = {name.casefold(): alias for name, alias in (aliases or {}).items() if name}
+        self._mask = SecretMask(
+            spelling for secret in secrets for spelling in _spell(_join_line(secret))
+        )
+        self._aliases = {
+            spelling.casefold(): alias
+            for name, alias in (aliases or {}).items()
+            for spelling in _spell(name)
+            if name
+        }
         # The longest first: a full name contains the short one.
         names = sorted(self._aliases, key=len, reverse=True)
         self._names = re.compile(
-            rf"(?<!\w)(?:{'|'.join(map(re.escape, names))})(?!\w)" if names else r"(?!)",
+            rf"{_START}(?:{'|'.join(map(re.escape, names))})(?!\w)" if names else r"(?!)",
             re.IGNORECASE,
         )
 
@@ -166,7 +202,8 @@ class Sanitizer:
         return line
 
     def _hide_home(self, found: re.Match[str]) -> str:
-        return found[0] if self._is_alias(found[0]) else self._name("person", found[0])
+        name = found["name"]
+        return found["before"] + (name if self._is_alias(name) else self._name("person", name))
 
     def _hide_host(self, found: re.Match[str]) -> str:
         hidden = self._hide_address(found)
@@ -189,6 +226,12 @@ class Sanitizer:
     def _name(self, kind: str, value: str) -> str:
         digest = hmac.new(self._key, f"{kind}:{value.casefold()}".encode(), sha256).hexdigest()
         return f"{kind}-{digest[:PSEUDONYM_DIGITS]}"
+
+
+def _spell(text: str) -> tuple[str, ...]:
+    """List how a value reads by itself, in JSON, and in JSON within JSON."""
+    once = json.dumps(text)[1:-1]
+    return text, once, json.dumps(once)[1:-1]
 
 
 def _is_address(text: str) -> bool:
