@@ -129,6 +129,25 @@ class Room:
         return add_released(now, before=held.before, memory_mb=held.memory_mb, disk_gb=held.disk_gb)
 
 
+def require_room(run: CompiledRun, survey: RunSurvey | None = None) -> None:
+    """Refuse a planned run that could not be deployed now.
+
+    Args:
+        run: The run, which fits the installation file already.
+        survey: What measures the nodes; the installation's own if ``None``.
+
+    Raises:
+        CapacityError: If a node lacks memory or storage for the run.
+        ImageError: If a template it is made from is missing, altered or expired.
+        ProviderError: If nobody can tell what a node has.
+        InstallationError: If the installation file is missing or invalid.
+        RunError: If the active run's record is unusable.
+    """
+    installation = load_installation(installation_path())
+    active = RunRegistry(runs_dir()).find_active()
+    Room(installation, survey or ProxmoxSurvey(build_api()), active).reserve(run)
+
+
 def check_room(run: CompiledRun, survey: RunSurvey | None = None) -> Fit:
     """Tell whether a planned run could be deployed now.
 
@@ -143,10 +162,8 @@ def check_room(run: CompiledRun, survey: RunSurvey | None = None) -> Fit:
         InstallationError: If the installation file is missing or invalid.
         RunError: If the active run's record is unusable.
     """
-    installation = load_installation(installation_path())
-    active = RunRegistry(runs_dir()).find_active()
     try:
-        Room(installation, survey or ProxmoxSurvey(build_api()), active).reserve(run)
+        require_room(run, survey)
     except (CapacityError, ImageError) as exc:
         return Fit(fits=False, note=str(exc))
     except ProviderError as exc:

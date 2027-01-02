@@ -13,6 +13,7 @@ from types import MappingProxyType
 from adlab.models import Remedy
 
 ACCOUNT = "docs/guides/proxmox-automation-account.md"
+ASSISTANT = "docs/guides/assistant.md"
 COMMANDS = "docs/guides/command-line.md"
 GATEWAY = "networking/opnsense/README.md"
 GATES = "docs/acceptance-gates.md"
@@ -114,7 +115,12 @@ REGISTER = MappingProxyType(
         "check.python-module": Entry(
             "python module",
             "Some commands stop when they need it.",
-            (Remedy(id="install-the-package", text='run pip install -e ".[dev,tui,runner]"'),),
+            (
+                Remedy(
+                    id="install-the-package",
+                    text='run pip install -e ".[dev,tui,assistant,runner]"',
+                ),
+            ),
         ),
         "check.catalog": Entry("catalog", "No family can be planned.", (_RESTORE_FILES,)),
         "check.installation": Entry(
@@ -158,6 +164,7 @@ REGISTER = MappingProxyType(
                     text="check that the host is on, its certificate and the engine's token",
                     guide=f"{ACCOUNT}, The secret store",
                 ),
+                _UPDATE_TOOLS,
             ),
         ),
         "check.proxmox-rights": Entry(
@@ -297,6 +304,65 @@ REGISTER = MappingProxyType(
                 ),
             ),
         ),
+        "error.assistant-off": Entry(
+            "assistant",
+            "No AI client gets an answer.",
+            (
+                Remedy(
+                    id="turn-the-assistant-on",
+                    text="read what would leave the controller, and agree: adlab assistant setup",
+                    guide=ASSISTANT,
+                    needs_approval=True,
+                ),
+            ),
+        ),
+        "error.assistant-config": Entry(
+            "client of the assistant",
+            "The client does not know how to start the server, or still does.",
+            (
+                Remedy(
+                    id="edit-the-clients-file",
+                    text="change the client's configuration by hand; adlab assistant setup "
+                    "without --config prints what belongs in it",
+                    guide=ASSISTANT,
+                ),
+            ),
+        ),
+        "error.approval": Entry(
+            "approval",
+            "Nothing was started: no person allowed exactly this, now.",
+            (
+                Remedy(
+                    id="ask-and-approve-again",
+                    text="have the client ask again, and look at the plan at the terminal: "
+                    "adlab approve, with the new request",
+                    guide=ASSISTANT,
+                    needs_approval=True,
+                ),
+            ),
+        ),
+        "error.plan-blocked": Entry(
+            "plan",
+            "It cannot be asked for, and not be approved either.",
+            (
+                Remedy(
+                    id="remove-what-blocks-the-plan",
+                    text="solve each blocker of get_plan first; adlab doctor shows the same checks",
+                    guide=ASSISTANT,
+                ),
+            ),
+        ),
+        "error.plan-changed": Entry(
+            "plan",
+            "What was looked at is not what would be done now.",
+            (
+                Remedy(
+                    id="plan-again",
+                    text="make the plan again, and look at what changed before approving it",
+                    guide=ASSISTANT,
+                ),
+            ),
+        ),
         "error.capacity": Entry(
             "capacity",
             "The host has no room for the run.",
@@ -321,6 +387,17 @@ REGISTER = MappingProxyType(
                 ),
             ),
         ),
+        "error.request": Entry(
+            "request",
+            "Nothing was asked of the platform.",
+            (
+                Remedy(
+                    id="read-the-contract",
+                    text="list the operations again: each one has the schema of its arguments",
+                    guide=ASSISTANT,
+                ),
+            ),
+        ),
         "error.review": Entry(
             "review",
             "There is no opinion on the report. Its facts do not change.",
@@ -340,6 +417,11 @@ REGISTER = MappingProxyType(
                 _READ_LOG,
                 _RESUME_RUN,
             ),
+        ),
+        "error.credentials": Entry(
+            "account at a provider",
+            "Proxmox or the gateway does not accept the engine's account, or a right is missing.",
+            (_CHECK_ACCOUNT, _CHECK_GATEWAY_USER),
         ),
         "error.hosts-unreachable": Entry(
             "machines of the run",

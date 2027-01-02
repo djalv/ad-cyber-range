@@ -11,6 +11,7 @@ from __future__ import annotations
 import os
 import ssl
 from base64 import b64encode
+from http import HTTPStatus
 from http.client import HTTPException, HTTPSConnection
 from ipaddress import IPv4Address
 from typing import TYPE_CHECKING, TypeVar
@@ -26,7 +27,7 @@ from adlab.engine.gateway_policy import (
     WIREGUARD_PORT,
 )
 from adlab.engine.ports import BlockedLog, BlockedTraffic, TunnelEndpoint
-from adlab.errors import ProviderError
+from adlab.errors import CredentialsError, ProviderError
 
 if TYPE_CHECKING:
     from collections.abc import Callable, Collection, Iterable
@@ -40,6 +41,7 @@ KEY_VARIABLE = "OPNSENSE_API_KEY"
 SECRET_VARIABLE = "OPNSENSE_API_SECRET"  # noqa: S105  # a variable's name, not a secret
 REQUEST_TIMEOUT_SECONDS = 30
 HTTP_ERROR = 300  # without credentials OPNsense redirects to its login page
+ACCESS_REFUSED = frozenset({HTTPStatus.FOUND, HTTPStatus.UNAUTHORIZED, HTTPStatus.FORBIDDEN})
 
 
 class _Row(BaseModel):
@@ -260,7 +262,7 @@ class OpnsenseGateway:
             raise ProviderError(msg) from exc
         if status >= HTTP_ERROR:
             msg = f"the gateway refused {method} {path}: {status} {reason}"
-            raise ProviderError(msg)
+            raise CredentialsError(msg) if status in ACCESS_REFUSED else ProviderError(msg)
         try:
             return model.model_validate_json(content)
         except ValidationError as exc:

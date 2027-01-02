@@ -1,0 +1,26 @@
+---
+# AD-02 Ghost — variant `default`: an Operations account is excused from Kerberos pre-authentication.
+#
+# WHY A COMPANY ENDS UP HERE
+#   During the move from the old network, the survey station that this account used could not handle the new
+#   pre-authentication packet format. IT excused the account from the proof as a quick fix, wrote the password
+#   in the device, and forgot to re-enable the proof when the station was replaced. The account is still active
+#   and reads the surveys folder.
+#
+# WHAT IT LEAVES ALONE
+#   - each department works with its documents, and both programs do their work (G4)
+#   - the exceptions that are in order: the plotter, the forgotten disabled account and the programs (G5)
+#   - the records of tickets and the auditing of the surveys (G5)
+#
+# THE FIX is the `hardened` variant.
+
+# The first active Operations user is excused from Kerberos pre-authentication. The account exists already,
+# so this only changes the control.
+- name: An Operations account still needs no proof to get a ticket
+  microsoft.ad.user:
+    identity: "{{ (scenario_ad02_org.users | selectattr('department', 'equalto', 'Operations') | first).sam }}"
+    attributes:
+      set:
+        userAccountControl:
+          type: int
+          value: 4194304

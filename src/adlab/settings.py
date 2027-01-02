@@ -24,6 +24,7 @@ RUN_STACK_DIR = REPO_ROOT / "terraform/stacks/run"
 PACKER_DIR = REPO_ROOT / "packer"
 IMAGES_PATH = PACKER_DIR / "images.yaml"
 GATEWAY_PROGRAM = REPO_ROOT / "networking/opnsense/gateway.php"
+ASSISTANT_LAUNCHER = REPO_ROOT / "scripts/adlab-assistant.sh"
 
 
 def runs_dir() -> Path:
@@ -52,6 +53,24 @@ def platform_journal_path() -> Path:
         The file, one JSON object per line.
     """
     return runs_dir().parent / "platform/changes.jsonl"
+
+
+def approval_journal_path() -> Path:
+    """The record of every operation that a client asked for and a person allowed.
+
+    Returns:
+        The file, one JSON object per line. Turning the assistant off does not remove it.
+    """
+    return runs_dir().parent / "approvals.jsonl"
+
+
+def assistant_dir() -> Path:
+    """Who may use the assistant, next to the runs. It only exists while somebody may.
+
+    Returns:
+        The directory, with the consent and the last call of each identity.
+    """
+    return runs_dir().parent / "assistant"
 
 
 def images_dir() -> Path:

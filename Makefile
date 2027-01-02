@@ -15,7 +15,7 @@ $(VENV): pyproject.toml ## Create the virtualenv
 
 .PHONY: setup
 setup: $(VENV) ## Install the CLI in editable mode plus the pre-commit hooks
-	$(BIN)/pip install -e ".[dev,tui,runner,tools]"
+	$(BIN)/pip install -e ".[dev,tui,assistant,runner,tools]"
 	$(BIN)/pre-commit install
 
 .PHONY: validate

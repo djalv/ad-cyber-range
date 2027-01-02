@@ -11,13 +11,14 @@ import ssl
 import time
 from datetime import UTC, datetime
 from email.utils import parsedate_to_datetime
+from http import HTTPStatus
 from http.client import HTTPException, HTTPSConnection
 from typing import TYPE_CHECKING, NamedTuple, TypeVar, cast
 from urllib.parse import quote, urlencode, urlsplit
 
 from pydantic import BaseModel, Field, TypeAdapter, ValidationError
 
-from adlab.errors import ProviderError
+from adlab.errors import CredentialsError, ProviderError
 
 if TYPE_CHECKING:
     from collections.abc import Callable, Iterable
@@ -26,6 +27,7 @@ if TYPE_CHECKING:
 
 HTTP_ERROR = 400
 HTTP_BAD_REQUEST = 400
+ACCESS_REFUSED = frozenset({HTTPStatus.UNAUTHORIZED, HTTPStatus.FORBIDDEN})
 REQUEST_TIMEOUT_SECONDS = 30
 SHUTDOWN_TIMEOUT_SECONDS = 180  # Windows may still be finishing its first boot
 TASK_TIMEOUT_SECONDS = 300
@@ -548,6 +550,8 @@ class ProxmoxApi:
             raise ProviderError(msg) from exc
         if status >= HTTP_ERROR:
             msg = f"Proxmox refused {method} {path.partition('?')[0]}: {status} {reason}"
+            if status in ACCESS_REFUSED:
+                raise CredentialsError(msg)
             raise RefusedError(msg, status)
         try:
             return _Envelope.model_validate_json(content).data

@@ -17,27 +17,28 @@ from rich.console import Console
 from rich.markup import escape
 from rich.table import Table
 
-from adlab.service import describe_change
+from adlab.models import Retry
+from adlab.service import Fit, describe_change
 
 if TYPE_CHECKING:
     from collections.abc import Sequence
+    from datetime import datetime
 
     from rich.console import JustifyMethod
 
-    from adlab.models import Family
+    from adlab.models import AssistantAccess, AssistantStatus, Diagnosis, Family
     from adlab.service import (
         Check,
         CompiledRun,
         DeployedRun,
-        Diagnosis,
         Fact,
         FactSheet,
-        Fit,
         GateResult,
         InstallationPlan,
         InstallationResult,
         ListedImage,
         ManifestResult,
+        OpenRequest,
         PastRun,
         Retest,
         ReviewSheet,
@@ -171,6 +172,68 @@ def print_checks(checks: Sequence[Check]) -> None:
         console.print("[green]ready[/]")
 
 
+def print_assistant(status: AssistantStatus) -> None:
+    """Print who may ask the assistant, and who asked last.
+
+    Args:
+        status: What each identity has.
+    """
+    for access in status.roles:
+        console.print(f"{access.role.value}: {_describe_assistant(access)}", soft_wrap=True)
+        for config in access.configs:
+            console.print(f"  client: {escape(config)}", soft_wrap=True)
+        call = access.last_call
+        if call is not None:
+            result = "an error" if call.is_error else "an answer"
+            asked = call.operation or "something that does not exist"
+            console.print(
+                f"  last call: {_format_utc(call.at)}, {asked}, from "
+                f"{escape(call.client) or 'a client without a name'}; it got {result}",
+                soft_wrap=True,
+            )
+        elif access.enabled:
+            console.print("  last call: none yet")
+    if status.request is not None:
+        console.print(
+            f"waiting for you: {status.request.action.value} {status.request.family}, until "
+            f"{_format_utc(status.request.expires_at)}: adlab approve {status.request.request_id}",
+            soft_wrap=True,
+        )
+
+
+def print_request(opened: OpenRequest) -> None:
+    """Print what an approval would allow, for the person who decides.
+
+    Nothing here was written by the client or by its model.
+
+    Args:
+        opened: The request, with its plan.
+    """
+    request, cost = opened.request, opened.request.cost
+    print_plan(opened.run, Fit(fits=True))
+    console.print(f"\nAn AI client asks to [bold]{request.action.value}[/] this:")
+    console.print(f"  plan:    {request.plan_id}, as run {request.run_id}")
+    console.print(f"  variant: {request.variant}, in {request.mode.value} mode")
+    console.print(
+        f"  at most: {cost.memory_mb / MIB_PER_GIB:g} GB of memory, {cost.disk_gb} GB of disks, "
+        f"US$ {cost.cloud_usd}; about {cost.minutes} minutes",
+        soft_wrap=True,
+    )
+    console.print(f"  asked:   {_format_utc(request.requested_at)}")
+    for risk in opened.plan.risks:
+        console.print(f"  risk:    {risk}", soft_wrap=True)
+
+
+def _describe_assistant(access: AssistantAccess) -> str:
+    if access.enabled_at is None:
+        return "off"
+    return f"[green]on[/] since {_format_utc(access.enabled_at)}, {access.mode}"
+
+
+def _format_utc(moment: datetime) -> str:
+    return f"{moment.astimezone(UTC):%Y-%m-%d %H:%M} UTC"
+
+
 def print_diagnosis(diagnosis: Diagnosis) -> None:
     """Print what is wrong with the environment and a run.
 
@@ -180,6 +243,8 @@ def print_diagnosis(diagnosis: Diagnosis) -> None:
     if operation := diagnosis.operation:
         step = f"its step {operation.phase}: {operation.result.value}"
         console.print(f"{operation.id} is {operation.state}; {step}", soft_wrap=True)
+        if operation.retry is not Retry.NOT_NEEDED:
+            console.print(f"try it again: {operation.retry.value}")
     table = Table(title="adlab diagnostics")
     for column in ("Code", "Verdict", "Of", "Evidence"):
         table.add_column(column)

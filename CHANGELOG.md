@@ -8,6 +8,35 @@ uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 ## [Unreleased]
 
 ### Added
+- **A failed operation says whether it may be tried again** (plan day 106): `retry` in `adlab diagnostics show` is a
+  rule of the engine, and a client of the assistant has nothing to guess. `get_summary` closes a conversation with the
+  state, what passed, what is pending and the next step
+  ([ADR-0060](./docs/adr/0060-the-engine-says-whether-to-try-again.md)).
+- `adlab diagnostics export` shows the bundle of an issue, asks, and writes it to a file. Nothing is sent.
+- `error.credentials`: Proxmox or the gateway refuses the engine's account. It was `error.provider` before.
+- **An AI client can ask for a deployment, and only a person can allow it** (plan day 105): with
+  `adlab assistant setup --allow-requests` the client gets `request_operation`, which starts nothing. `adlab approve`
+  shows the plan at the terminal, and a yes deploys exactly that plan, once. Another plan, a late answer, a blocked plan
+  and a run over the limit are refused
+  ([ADR-0059](./docs/adr/0059-a-client-asks-and-a-person-at-the-terminal-allows.md)).
+- **The assistant is off until somebody turns it on** (plan day 104): `adlab assistant setup` says what a hosted model
+  would get, asks, and gives the client its configuration, without a key or a token in it. `adlab assistant status`
+  shows who may ask and who asked last. `adlab assistant disable` takes the consent back at once, also from a client
+  that is connected ([ADR-0058](./docs/adr/0058-the-assistants-consent-is-a-file-every-request-looks-for.md)). `adlab wizard`
+  offers it as an optional last question.
+- `scripts/adlab-assistant.sh` starts the server for a client and loads the environment by itself; the student's server
+  gets no secret of the operator.
+- `recommend_profile` says in `limited_by` whether the free memory or the installation file decided.
+- **The assistant gets from free memory to a plan** (plan day 103): `recommend_profile`, `validate_configuration`,
+  `create_plan`, `get_plan`, `get_remediation_options` and `get_student_briefing`. A plan has an id, what it would
+  change, its cost, its risks and what blocks it now. It is stored nowhere and approves nothing
+  ([ADR-0057](./docs/adr/0057-a-plan-is-made-again-and-not-stored.md)).
+- `adlab assistant serve --student` offers a student's assistant the briefing of the run, and nothing else.
+- **`adlab assistant serve`** (plan day 101): a local MCP server that an AI client starts, with six questions about what
+  the platform supports and what is wrong. It changes nothing, refuses what is not in its contract, and its answers are
+  sanitized ([guide](./docs/guides/assistant.md),
+  [ADR-0056](./docs/adr/0056-the-assistants-server-is-a-table-of-questions.md)). It needs the new optional extra
+  `assistant`, which is the official MCP SDK.
 - **`adlab diagnostics show`** (plan day 100): what is wrong with the environment and the run, with what it means and what
   can be done, and without what must not leave the controller. Secrets are left out, and names and addresses become
   pseudonyms ([ADR-0055](./docs/adr/0055-a-diagnostic-has-a-code-and-leaves-clean.md)). `schemas/` has the contract of a
@@ -496,6 +525,10 @@ uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   copied per node with node-coded IDs (91xx on `pve02`), and the RAM budget is counted per node.
 
 ### Changed
+- `adlab assistant serve` refuses to start until `adlab assistant setup` was answered with a yes. An installation that
+  used the assistant before has to answer once.
+- `adlab doctor` and `adlab wizard` refuse a Proxmox VE before version 9, which lacks a right that the engine's role
+  needs. Before, the first sign of it was a deployment that stopped.
 - A run's record is in version 4: a step that stopped keeps the code of what stopped it. `adlab upgrade` rewrites the
   older ones.
 - What `adlab doctor` and the wizard advise comes from one table, next to the meaning of each code.
@@ -577,6 +610,9 @@ uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   follow.
 
 ### Fixed
+- `adlab diagnostics show RUN` no longer quotes the record of a run when it is broken. In the modes that hide the family,
+  the quotation could name it.
+- Without Textual, `adlab wizard` names the extra to install; the message had lost its brackets.
 - **The shared devices of the background activity never did anything** (plan day 70): Windows 11 keeps the scheduled tasks of
   every account but SYSTEM in a queue until somebody logs on at the console, and in a lab nobody does. The baseline now
   ends that setup with one automatic logon, and a deployment stops if a device does nothing.

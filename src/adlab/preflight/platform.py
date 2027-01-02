@@ -47,6 +47,8 @@ STORAGE_RIGHTS = frozenset({"Datastore.AllocateSpace", "Datastore.Audit"})
 BRIDGE_RIGHTS = frozenset({"SDN.Use"})
 MEMORY_TOLERANCE_GB = 0.1  # the installation file rounds what the node's system sees
 PROBE_IMAGE = "probe-debian"
+# The first with VM.GuestAgent.Audit, without which the engine cannot see that a machine is up.
+MINIMUM_PROXMOX = 9
 # docs/support-matrix.md; of the ones without a version only their presence matters.
 TESTED_TOOLS = {
     "terraform": "1.9.5",
@@ -83,10 +85,26 @@ def check_api(target: Target, api: ApiFacts, now: datetime) -> Finding:
     if api.endpoint != target.endpoint:
         detail = f"the credentials are for {api.endpoint}, the installation is on {target.endpoint}"
         return Finding(Verdict.FAIL, detail)
+    if is_too_old(api.version):
+        detail = f"Proxmox VE {api.version}; the lab needs {MINIMUM_PROXMOX} or later"
+        return Finding(Verdict.FAIL, detail)
     end = f"{api.certificate_end:%Y-%m-%d}"
     if api.certificate_end - now < CERTIFICATE_NOTICE:
         return Finding(Verdict.WARN, f"Proxmox VE {api.version}, certificate expires on {end}")
     return Finding(Verdict.PASS, f"Proxmox VE {api.version}, certificate valid until {end}")
+
+
+def is_too_old(version: str) -> bool:
+    """Tell whether a version of Proxmox VE lacks something the engine cannot do without.
+
+    Args:
+        version: The version, e.g. ``8.4.1``.
+
+    Returns:
+        Whether it is; a version that does not start with a number is not known to be.
+    """
+    major = version.partition(".")[0]
+    return major.isdecimal() and int(major) < MINIMUM_PROXMOX
 
 
 def check_rights(target: Target, rights: Mapping[str, Collection[str]]) -> Finding:
