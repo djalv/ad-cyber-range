@@ -8,6 +8,14 @@ uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 ## [Unreleased]
 
 ### Added
+- **The assistant is off until somebody turns it on** (plan day 104): `adlab assistant setup` says what a hosted model
+  would get, asks, and gives the client its configuration, without a key or a token in it. `adlab assistant status`
+  shows who may ask and who asked last. `adlab assistant disable` takes the consent back at once, also from a client
+  that is connected ([ADR-0058](./docs/adr/0058-the-assistants-consent-is-a-file-every-request-looks-for.md)). `adlab wizard`
+  offers it as an optional last question.
+- `scripts/adlab-assistant.sh` starts the server for a client and loads the environment by itself; the student's server
+  gets no secret of the operator.
+- `recommend_profile` says in `limited_by` whether the free memory or the installation file decided.
 - **The assistant gets from free memory to a plan** (plan day 103): `recommend_profile`, `validate_configuration`,
   `create_plan`, `get_plan`, `get_remediation_options` and `get_student_briefing`. A plan has an id, what it would
   change, its cost, its risks and what blocks it now. It is stored nowhere and approves nothing
@@ -506,6 +514,8 @@ uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   copied per node with node-coded IDs (91xx on `pve02`), and the RAM budget is counted per node.
 
 ### Changed
+- `adlab assistant serve` refuses to start until `adlab assistant setup` was answered with a yes. An installation that
+  used the assistant before has to answer once.
 - `adlab doctor` and `adlab wizard` refuse a Proxmox VE before version 9, which lacks a right that the engine's role
   needs. Before, the first sign of it was a deployment that stopped.
 - A run's record is in version 4: a step that stopped keeps the code of what stopped it. `adlab upgrade` rewrites the

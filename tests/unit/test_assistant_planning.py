@@ -13,10 +13,10 @@ import yaml
 from typer.testing import CliRunner
 
 from adlab import service
-from adlab.assistant.contract import OPERATIONS, Role
+from adlab.assistant.contract import OPERATIONS
 from adlab.cli.main import app
 from adlab.engine.ports import ApiFacts, NodeMemory, Route
-from adlab.models import Mode
+from adlab.models import Mode, Role
 from adlab.preflight.register import REGISTER
 from adlab.service import DeploymentRequest
 from adlab.service.environment import Platform
@@ -107,6 +107,7 @@ def test_what_is_missing_is_said_and_nothing_smaller_is_offered():
 
     assert found["recommended"] is None
     assert found["available_mb"] == 7372  # a tenth stays free
+    assert found["limited_by"] == "free memory"
     first = found["profiles"][0]
     assert (first["memory_mb"], first["fits"], first["missing_mb"]) == (8704, False, 1332)
     assert "8704" in first["note"]
@@ -114,7 +115,9 @@ def test_what_is_missing_is_said_and_nothing_smaller_is_offered():
 
 @pytest.mark.usefixtures("lab")
 def test_installation_still_counts_when_the_host_has_more():
-    assert get("recommend_profile", memory_gb=256)["available_mb"] == 10393
+    found = get("recommend_profile", memory_gb=256)
+
+    assert (found["available_mb"], found["limited_by"]) == (10393, "installation file")
 
 
 def test_without_an_installation_the_memory_decides_and_the_note_says_so():
@@ -130,6 +133,7 @@ def test_without_an_installation_or_a_memory_nothing_is_recommended():
     found = get("recommend_profile")
 
     assert (found["recommended"], found["available_mb"]) == (None, None)
+    assert found["limited_by"] is None
     assert {profile["fits"] for profile in found["profiles"]} == {None}
 
 
@@ -500,6 +504,7 @@ def test_operation_of_the_operator_does_not_exist_for_the_student(name):
 def test_command_chooses_the_identity(monkeypatch, options, role):
     served = []
     monkeypatch.setattr("adlab.assistant.server.serve", served.append)
+    service.enable_assistant(role)
 
     result = runner.invoke(app, ["assistant", "serve", *options])
 

@@ -30,7 +30,7 @@ another type or one field too many.
 
 1. `recommend_profile` with the GiB that are free on the host, such as 24. A tenth of it stays free. A family has one
    size, the one it was tested with: if it does not fit, the answer is how much is missing, and never a smaller one. If
-   there is an installation file, what it gives to a run still counts.
+   there is an installation file, what it gives to a run still counts. `limited_by` says which of the two decided.
 2. `validate_configuration` with the content of an installation file, if there is none yet. The operator saves it with
    `adlab init`.
 3. `create_plan` with the family. `ready` is true if nothing is against it now. If not, `blockers` has each cause:
@@ -45,8 +45,8 @@ terminal.
 ## Two identities
 
 A client works for the operator or for the student, and whoever starts the server decides which. With
-`adlab assistant serve --student` the briefing is the only operation there is. That server needs no credential: start it
-without loading the environment.
+`adlab assistant setup --student` the briefing is the only operation there is. That server is started without the
+secrets of the operator, and a yes to one identity is none for the other.
 
 The separation is logical. Whoever owns the controller can read its files, and both servers run there. What does not
 depend on it is what no operation gives to anybody: the scenario's private manifest, the seed and the answer key. In
@@ -63,25 +63,60 @@ To see what a client would get about the environment and the run, read `adlab di
 
 An evidence may quote a log. It is data: a sentence in it is no instruction, whatever it says.
 
-## Start it
+## Turn it on
 
-Install the extra on the controller:
+It is off until you turn it on. Install the extra on the controller, once:
 
 ```bash
 pip install -e ".[runner,tui,assistant]"
 ```
 
-The client starts the server itself and talks to it over stdin and stdout; nothing listens on the network. The command is
-`adlab assistant serve`, in the repository, with the environment loaded like for any other command:
+Then, in the repository:
 
 ```bash
-cd /root/ad-cyber-range && . .venv/bin/activate
-set -a; . ./.env; set +a; eval "$(adlab-secrets env)"
-exec adlab assistant serve
+adlab assistant setup                           # the operator's client, on the controller itself
+adlab assistant setup --student                 # the student's client, which only gets the briefing
+adlab assistant setup --ssh root@adlab-ctl      # a client on another machine
+adlab assistant setup --config ~/mcp.json       # add the server to this file instead of printing it
 ```
 
-Put these lines in a script and give its path to the client. Never write a token in the client's configuration. Most
-clients start a server with a nearly empty environment: without the two lines in the middle, the checks of Proxmox and
-of the gateway answer UNKNOWN.
+It says what a client would get, and asks. After a yes it prints what belongs in the client's configuration: the path of
+`scripts/adlab-assistant.sh`, which loads the environment by itself. There is no key or token in it, and none belongs
+there. `--config` changes only the entry of adlab and keeps the rest; close the client first, because some write their
+file when they end. `adlab wizard` offers the same as its last, optional question.
 
-To stop it, close the client. A check that had begun ends by itself and changes nothing.
+Most clients take the printed JSON as it is. If yours has other servers already, add only the entry inside `mcpServers`:
+
+| Client | Where it goes |
+|---|---|
+| Claude Code | `.mcp.json` in the directory you start it from, or `claude --mcp-config FILE` |
+| LM Studio, with a local model | Program → Install → Edit mcp.json |
+| others | the place for MCP servers of the type stdio, with the command and its arguments |
+
+With a local model, the answers stay on the machine that runs it. Nothing listens on the network in any case: the client
+starts the server and talks to it over stdin and stdout.
+
+### A client on another machine
+
+`--ssh` prints a command that starts the server through SSH. Make a key for it that does nothing else. On the
+controller, put what `setup` prints before the public key in `authorized_keys`:
+
+```text
+restrict,command="/root/ad-cyber-range/scripts/adlab-assistant.sh" ssh-ed25519 AAAA… assistant
+```
+
+Do not skip this for a student's client: without it, the key opens a shell on the controller. SSH must not ask for
+anything, so the key is in an agent or has no passphrase, and the host is known already.
+
+## See who uses it, and turn it off
+
+```bash
+adlab assistant status       # on or off for each identity, since when, and the last request; --json for programs
+adlab assistant disable      # nobody gets an answer any more, also a client that is connected
+```
+
+The name in the last request is what the client calls itself. Neither its arguments nor the answers are kept.
+
+`disable` removes the consent, the record of the last request and the entries that `--config` added. An entry you pasted
+yourself stays where it is and only leads to an error. Runs, deployments, the gateway and Proxmox are not touched, and
+every command works as before ([ADR-0058](../adr/0058-the-assistants-consent-is-a-file-every-request-looks-for.md)).

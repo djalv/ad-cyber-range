@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import os
+import stat
 from typing import TYPE_CHECKING, TypeVar
 
 import yaml
@@ -65,6 +66,25 @@ def write_private(path: Path, text: str) -> None:
         text: Its new content.
     """
     write_private_bytes(path, text.encode())
+
+
+def replace_file(path: Path, text: str) -> None:
+    """Replace a file at once: an interruption leaves the old one or the new one.
+
+    Args:
+        path: The file. It keeps its owner and permissions; a new one is for its owner only.
+        text: Its new content.
+    """
+    draft = path.with_name(f".{path.name}.{os.getpid()}.draft")
+    before = path.stat() if path.exists() else None
+    try:
+        write_private(draft, text)
+        if before is not None:
+            os.chown(draft, before.st_uid, before.st_gid)
+            draft.chmod(stat.S_IMODE(before.st_mode))
+        draft.replace(path)
+    finally:
+        draft.unlink(missing_ok=True)
 
 
 def write_private_bytes(path: Path, content: bytes) -> None:

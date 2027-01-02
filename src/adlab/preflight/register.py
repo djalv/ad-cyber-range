@@ -304,6 +304,30 @@ REGISTER = MappingProxyType(
                 ),
             ),
         ),
+        "error.assistant-off": Entry(
+            "assistant",
+            "No AI client gets an answer.",
+            (
+                Remedy(
+                    id="turn-the-assistant-on",
+                    text="read what would leave the controller, and agree: adlab assistant setup",
+                    guide=ASSISTANT,
+                    needs_approval=True,
+                ),
+            ),
+        ),
+        "error.assistant-config": Entry(
+            "client of the assistant",
+            "The client does not know how to start the server, or still does.",
+            (
+                Remedy(
+                    id="edit-the-clients-file",
+                    text="change the client's configuration by hand; adlab assistant setup "
+                    "without --config prints what belongs in it",
+                    guide=ASSISTANT,
+                ),
+            ),
+        ),
         "error.plan-changed": Entry(
             "plan",
             "What was looked at is not what would be done now.",

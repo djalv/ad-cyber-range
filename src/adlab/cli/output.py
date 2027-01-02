@@ -21,10 +21,11 @@ from adlab.service import describe_change
 
 if TYPE_CHECKING:
     from collections.abc import Sequence
+    from datetime import datetime
 
     from rich.console import JustifyMethod
 
-    from adlab.models import Diagnosis, Family
+    from adlab.models import AssistantAccess, AssistantStatus, Diagnosis, Family
     from adlab.service import (
         Check,
         CompiledRun,
@@ -168,6 +169,39 @@ def print_checks(checks: Sequence[Check]) -> None:
             console.print(f"{check.name}: {escape(check.fix)}", soft_wrap=True)
     if not any(check.blocks_release for check in checks):
         console.print("[green]ready[/]")
+
+
+def print_assistant(status: AssistantStatus) -> None:
+    """Print who may ask the assistant, and who asked last.
+
+    Args:
+        status: What each identity has.
+    """
+    for access in status.roles:
+        console.print(f"{access.role.value}: {_describe_assistant(access)}", soft_wrap=True)
+        for config in access.configs:
+            console.print(f"  client: {escape(config)}", soft_wrap=True)
+        call = access.last_call
+        if call is not None:
+            result = "an error" if call.is_error else "an answer"
+            asked = call.operation or "something that does not exist"
+            console.print(
+                f"  last call: {_format_utc(call.at)}, {asked}, from "
+                f"{escape(call.client) or 'a client without a name'}; it got {result}",
+                soft_wrap=True,
+            )
+        elif access.enabled:
+            console.print("  last call: none yet")
+
+
+def _describe_assistant(access: AssistantAccess) -> str:
+    if access.enabled_at is None:
+        return "off"
+    return f"[green]on[/] since {_format_utc(access.enabled_at)}, {access.mode}"
+
+
+def _format_utc(moment: datetime) -> str:
+    return f"{moment.astimezone(UTC):%Y-%m-%d %H:%M} UTC"
 
 
 def print_diagnosis(diagnosis: Diagnosis) -> None:
