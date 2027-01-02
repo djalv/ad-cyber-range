@@ -24,10 +24,11 @@
     inherit: ContainerInherit, ObjectInherit
 
 # The test service reads the milk payments when its replaced program asks, because it kept the access
-# given for a one-off reconciliation.
+# given for a one-off reconciliation. target_artifact_dir is not in scope in this phase, so the share
+# path is written out.
 - name: The test planner's service account may still read the milk payments
   ansible.windows.win_acl:
-    path: "{{ target_artifact_dir }}"
+    path: 'C:\Shares\MilkPayments'
     user: NT SERVICE\RoundPlannerTest
     rights: ReadAndExecute
     type: allow
