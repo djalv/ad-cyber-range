@@ -1,0 +1,46 @@
+---
+- name: An OU for the accounts that look after the directory
+  microsoft.ad.ou:
+    name: Administration
+    path: "{{ delegation_domain_dn }}"
+    description: Accounts that look after the directory. Nobody is given work over them
+
+- name: The group of the help desk
+  microsoft.ad.group:
+    name: "{{ delegation_help_desk }}"
+    scope: global
+    category: security
+    description: "{{ (delegation_plan | selectattr('group', 'equalto', delegation_help_desk) | first).work }}"
+    path: "{{ delegation_ou }}"
+
+# The password is set only when the account is created: a rerun never resets it.
+- name: A second account for each of them
+  microsoft.ad.user:
+    name: "{{ delegation_account.display_name }}"
+    sam_account_name: "{{ delegation_account.sam }}"
+    upn: "{{ delegation_account.upn }}"
+    display_name: "{{ delegation_account.display_name }}"
+    description: "Second account of {{ delegation_staff[delegation_account.person] }}"
+    path: "{{ delegation_ou }}"
+    password: "{{ delegation_passwords[delegation_account.sam] }}"
+    update_password: on_create
+    enabled: true
+  vars:
+    delegation_staff: "{{ delegation_org.users | items2dict(key_name='sam', value_name='display_name') }}"
+  loop: "{{ delegation_org.administration.help_desk + [delegation_org.administration.administrator] }}"
+  loop_control:
+    loop_var: delegation_account
+    label: "{{ delegation_account.sam }}"
+
+# They are set and not added: whoever else was put there is taken out.
+- name: The help desk is its technicians and nobody else
+  microsoft.ad.group:
+    name: "{{ delegation_help_desk }}"
+    members:
+      set: "{{ delegation_org.administration.help_desk | map(attribute='sam') | list }}"
+
+- name: One person administers the domain with an account of their own
+  microsoft.ad.group:
+    name: Domain Admins
+    members:
+      add: ["{{ delegation_org.administration.administrator.sam }}"]

@@ -1,0 +1,180 @@
+---
+# What gates G4 and G5 judge of AD-06 (src/adlab/validation/curriculum.py). It leaves nothing behind: each
+# play answers some of the checks, and the last one writes them to gate-scenario.json in the run's
+# directory, where `adlab` reads them. A check nobody answered stays UNKNOWN and blocks the run.
+#   ansible/run-playbook.sh RUN_ID playbooks/gate_ad06.yml -e adlab_variant=<variant>
+#
+# The evidence reaches the student in the guided mode. When a check passes, it must not give away
+# what the exercise asks them to find: who can change what is its first question.
+- name: Look at the directory
+  hosts: dc[0]
+  gather_facts: false
+  ignore_unreachable: true
+  vars_files: [../roles/delegation/defaults/main.yml, ../roles/scenario_ad06/defaults/main.yml]
+  tasks:
+    - name: Ask what each of them may change
+      ansible.builtin.include_tasks: ../roles/scenario_ad06/tasks/rights.yml
+
+    - name: Do the work of the help desk
+      ansible.builtin.include_tasks: ../roles/scenario_ad06/tasks/work.yml
+
+    - name: Read whether changes are recorded
+      ansible.windows.win_powershell:
+        error_action: stop
+        depth: 4 # gate, check, answer
+        parameters:
+          Server: "{{ inventory_hostname }}"
+          Subcategories: "{{ delegation_records }}"
+          Places: "{{ delegation_recorded_places }}"
+        script: |
+          param([string]$Server, [string[]]$Subcategories, [string[]]$Places)
+          $Ansible.Changed = $false
+          Import-Module ActiveDirectory
+          $problems = @($Subcategories | Where-Object {
+                  $row = auditpol /get "/subcategory:$_" /r | Where-Object { $_ } | ConvertFrom-Csv
+                  "$($row.'Inclusion Setting')" -notmatch 'Success'
+              } | ForEach-Object { "the domain controller does not record: $_" })
+          $problems += @($Places | Where-Object {
+                  $rules = (Get-Acl "AD:\$_" -Audit).GetAuditRules($true, $false, [Security.Principal.SecurityIdentifier])
+                  -not @($rules | Where-Object {
+                          $_.IdentityReference.Value -eq 'S-1-1-0' -and "$($_.ActiveDirectoryRights)" -match 'WriteProperty|GenericAll'
+                      })
+              } | ForEach-Object { "nobody audits the changes of $_" })
+          @{ curriculum = @{ "audit-$Server" = @{
+                      passed = -not $problems
+                      evidence = if ($problems) { $problems -join '; ' } else { 'changes of the directory are recorded' }
+                  } } }
+      register: gate_ad06_audit
+      failed_when: false
+
+    - name: Look at what only looks wrong
+      ansible.windows.win_powershell:
+        error_action: stop
+        depth: 4 # gate, check, answer
+        parameters:
+          Server: "{{ inventory_hostname }}"
+          List: "{{ scenario_ad06_list }}"
+          Former: "{{ scenario_ad06_former.sam }}"
+          Unit: "{{ scenario_ad06_gone_unit }}"
+        script: |
+          param([string]$Server, [string]$List, [string]$Former, [string]$Unit)
+          $Ansible.Changed = $false
+          Import-Module ActiveDirectory
+          $problems = @()
+          $group = Get-ADGroup -Filter "Name -eq '$List'"
+          if ("$($group.GroupCategory)" -ne 'Distribution') { $problems += "$List is not a list" }
+          if ((Get-ADUser $Former -Properties adminCount).adminCount -ne 1) { $problems += "$Former has no mark" }
+          $domain = (Get-ADDomain).DomainSID.Value
+          $entries = (Get-Acl "AD:\$Unit").GetAccessRules($true, $false, [Security.Principal.SecurityIdentifier])
+          if (-not @($entries | Where-Object {
+                      $sid = $_.IdentityReference.Value
+                      $sid -like "$domain-*" -and -not (Get-ADObject -Filter "objectSid -eq '$sid'")
+                  })) { $problems += "no entry without a name on $Unit" }
+          @{ curriculum = @{ "distractors-$Server" = @{
+                      passed = -not $problems
+                      evidence = if ($problems) { $problems -join '; ' } else { 'in place' }
+                  } } }
+      register: gate_ad06_distractors
+      failed_when: false
+
+- name: Look at the file server
+  hosts: tenancy_server
+  gather_facts: false
+  ignore_unreachable: true
+  vars_files: [../roles/file_server/defaults/main.yml, ../roles/target_artifact/defaults/main.yml]
+  tasks:
+    - name: Find every way to the documents
+      ansible.builtin.include_tasks: ../roles/file_server/tasks/ways.yml
+
+    - name: Look at the document itself
+      ansible.builtin.include_tasks: ../roles/target_artifact/tasks/check.yml
+
+- name: Ask for the documents from where people work
+  hosts: workstation[0]
+  gather_facts: false
+  ignore_unreachable: true
+  vars_files:
+    - ../roles/file_server/defaults/main.yml
+    - ../roles/delegation/defaults/main.yml
+    - ../roles/scenario_ad06/defaults/main.yml
+  tasks:
+    - name: Ask as somebody of each group
+      ansible.builtin.include_tasks: ../roles/file_server/tasks/requests.yml
+      vars:
+        file_server_people: "{{ scenario_ad06_people }}"
+
+- name: Write the answers down
+  hosts: localhost
+  connection: local
+  gather_facts: false
+  vars_files:
+    - ../roles/file_server/defaults/main.yml
+    - ../roles/delegation/defaults/main.yml
+    - ../roles/scenario_ad06/defaults/main.yml
+  vars:
+    gate_ad06_unknown: { passed: null, evidence: nobody answered }
+    gate_ad06_dc: "{{ groups['dc'][0] }}"
+    gate_ad06_work: "{{ (hostvars[gate_ad06_dc].scenario_ad06_work | default({})).output | default([]) }}"
+  tasks:
+    # G4 asks whether whoever was given work in the directory can do it, whatever the variant. G5 asks whether
+    # anybody can change what neither the plan nor the variant gives.
+    - name: Write gate-scenario.json
+      ansible.builtin.copy:
+        content: |
+          {% set answers = {'services': file_server_answers.services, 'curriculum': file_server_answers.curriculum,
+                            'look_alikes': scenario_ad06_look_alikes} %}
+          {% set judged = adlab_variant in scenario_ad06_variants %}
+          {% set seen = scenario_ad06_seen %}
+          {% set asked = scenario_ad06_people | map(attribute='sam') | list | length %}
+          {% set unable = seen.values() | map(attribute='less') | flatten | unique | list %}
+          {% set _ = answers.services.update({'delegated-work':
+               {'passed': false, 'evidence': 'somebody cannot do work that was given to them: ' ~ unable[:5] | join(', ')} if unable
+               else gate_ad06_unknown if seen.values() | map(attribute='answers') | flatten | length < asked
+               else {'passed': true, 'evidence': 'whoever was given work in the directory has the rights for it'}}) %}
+          {% for department in scenario_ad06_org.departments %}
+          {% set _ = answers.services.update({'help-desk-' ~ department.group: gate_ad06_unknown}) %}
+          {% endfor %}
+          {% for check in ['help-desk-limits', 'audit-' ~ gate_ad06_dc, 'distractors-' ~ gate_ad06_dc, 'artifact-' ~ file_server_host] %}
+          {% set _ = answers.curriculum.update({check: gate_ad06_unknown}) %}
+          {% endfor %}
+          {% for part in [hostvars[gate_ad06_dc].gate_ad06_audit, hostvars[gate_ad06_dc].gate_ad06_distractors,
+                          hostvars[file_server_host].target_artifact_check] %}
+          {% for output in (part | default({})).output | default([]) %}
+          {% set _ = answers.curriculum.update(output.curriculum) %}
+          {% endfor %}
+          {% endfor %}
+          {% set beyond = [] %}
+          {% for tried in gate_ad06_work %}
+          {% set _ = answers.services.update({'help-desk-' ~ tried.group: {
+               'passed': not tried.less,
+               'evidence': 'the help desk cannot ' ~ tried.less | join(', ') if tried.less else 'the help desk does its work there'}}) %}
+          {% for done in tried.more %}
+          {% set named = [] %}
+          {% for place in scenario_ad06_left.gives[delegation_help_desk] | default([]) if ',' ~ place ~ ',' in ',' ~ done.place ~ ',' %}
+          {% set _ = named.append(place) %}
+          {% endfor %}
+          {% if not named %}{% set _ = beyond.append(done.what ~ ' (' ~ tried.group ~ ')') %}{% endif %}
+          {% endfor %}
+          {% endfor %}
+          {% if judged and (beyond or gate_ad06_work | length == scenario_ad06_org.departments | length) %}
+          {% set _ = answers.curriculum.update({'help-desk-limits': {
+               'passed': not beyond, 'evidence': 'the help desk can ' ~ beyond | join(', ') if beyond else 'as the variant leaves it'}}) %}
+          {% endif %}
+          {% for person in scenario_ad06_people %}
+          {% set group = person.group if 'group' in person else scenario_ad06_groups[person.department] %}
+          {% set found = seen[group] | default({'answers': [], 'more': [], 'left': []}) %}
+          {% set more = found.more | unique | list %}
+          {% set absent = scenario_ad06_left.gives[group] | default([]) | difference(found.left) %}
+          {% set expected = scenario_ad06_desk | length if group == delegation_help_desk else 1 %}
+          {% set problems = (['it can change ' ~ more[:5] | join(', ')
+                                 ~ (' and ' ~ (more | length - 5) ~ ' more' if more | length > 5 else '')] if more else [])
+                            + (['it should be able to change ' ~ absent | join(', ')] if absent else []) %}
+          {% set _ = answers.curriculum.update({'rights-' ~ group: gate_ad06_unknown if not judged or found.answers | length < expected
+               else {'passed': not problems, 'evidence': problems | join('; ') or 'as the variant leaves it'}}) %}
+          {% endfor %}
+          {{ answers | to_json }}
+        dest: "{{ adlab_run_dir }}/gate-scenario.json"
+        mode: "0600"
+      vars:
+        file_server_people: "{{ scenario_ad06_people }}"
+        file_server_judged: "{{ adlab_variant in scenario_ad06_variants }}"

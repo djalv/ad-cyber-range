@@ -105,6 +105,11 @@ SEASONAL = 2
 SEASONAL_DEPARTMENTS = ("Sales",)
 LAST_DAYS = ("03-31", "05-31", "08-31", "10-31")
 
+# Whoever looks after the directory has a second account for it (plan day 77).
+IT_DEPARTMENT = "Information Technology"
+HELP_DESK_TITLE = "Help Desk Technician"
+HELP_DESK = 2
+
 # ASCII only, so a sAMAccountName never needs transliteration. Appending keeps existing seeds'
 # people; reordering or removing changes them.
 FIRST_NAMES = (
@@ -257,6 +262,42 @@ def list_life_cycle(identities: Mapping[str, Any]) -> tuple[Mapping[str, str], .
     return (*people, *cycle["programs"], cycle["emergency"])
 
 
+def _describe_administration(domain: str, users: list[SyntheticUser]) -> dict[str, object]:
+    """The second accounts of the people who look after the directory, one of them for all of it."""
+    # IT first, and its technicians before anybody, so that no seed runs out of people.
+    ranked = sorted(
+        users, key=lambda user: (user.department != IT_DEPARTMENT, user.title != HELP_DESK_TITLE)
+    )
+
+    def describe(person: SyntheticUser, prefix: str, role: str) -> dict[str, str]:
+        sam = f"{prefix}-{person.sam}"[:SAM_MAX]
+        return {
+            "sam": sam,
+            "display_name": f"{person.display_name} ({role})",
+            "upn": f"{sam}@{domain}",
+            "person": person.sam,
+        }
+
+    others = ranked[HELP_DESK:] or ranked
+    return {
+        "help_desk": [describe(person, "hd", "help desk") for person in ranked[:HELP_DESK]],
+        "administrator": describe(others[0], "adm", "administration"),
+    }
+
+
+def list_administration(identities: Mapping[str, Any]) -> tuple[Mapping[str, str], ...]:
+    """List the second accounts of the people who look after the directory.
+
+    Args:
+        identities: What :func:`generate` returned.
+
+    Returns:
+        The accounts.
+    """
+    administration = identities["administration"]
+    return (*administration["help_desk"], administration["administrator"])
+
+
 def _describe_background(seed: int, domain: str) -> dict[str, object]:
     """The accounts nobody works with, and the minutes at which the devices of some of them do."""
     shortest, longest = STATION_MINUTES
@@ -284,7 +325,7 @@ def generate(seed: int, user_count: int, domain: str) -> dict[str, object]:
 
     Returns:
         A JSON-serializable mapping: the company, its departments, its users, the student's
-        account, the ones of the background activity and the ones of a life cycle.
+        account, and the ones of the background activity, of a life cycle and of administration.
 
     Raises:
         ValueError: If the seed is negative or the user count is not positive.
@@ -310,4 +351,5 @@ def generate(seed: int, user_count: int, domain: str) -> dict[str, object]:
         },
         "background": _describe_background(seed, domain),
         "life_cycle": _describe_life_cycle(seed, domain, users, staffing),
+        "administration": _describe_administration(domain, users),
     }

@@ -220,8 +220,11 @@ After the same baseline, AD-04 has these phases:
 | `background_activity` | `dc[0]`, `files01`, `ws01` | the same shared devices as in AD-01; this family has no intranet |
 | `scenario_ad04` | `files01` | the folders that only look open, and the variant ([its README](./roles/scenario_ad04/README.md)) |
 
-`file_server` is for any family that needs a file server kept as it should be. What to change is in its
-`defaults/main.yml`: `file_server_folders` is the plan and `file_server_documents` the files.
+`file_server` is for any family that needs a file server kept as it should be. Its `defaults/main.yml` has the
+folders and documents that every company keeps, one folder for each department, and under
+`file_server_businesses` what the business of one company adds: the role of the family's file server
+(`document_server`, `tenancy_server`) chooses it. The questions that a gate asks a file server are there too
+(`tasks/ways.yml` and `tasks/requests.yml`).
 
 `playbooks/gate_ad04.yml` checks the result for gates G4 and G5 by asking for the documents: somebody of
 each department, and the assessor, try to open every document and to create a file in every folder, by
@@ -253,6 +256,32 @@ domain controller copies the first over the second at every refresh.
 cycle, somebody of each department and the assessor ask for the roster and for a crew record, in the same
 way as in AD-04, and the answer is compared with the plan, the reason of a refusal included. An account
 made for the purpose tries the password and lockout rules, and is deleted.
+
+**These roles have not run on the lab yet.** They were tried twice in a row against stand-ins for the
+Windows modules and cmdlets, and the gate and the retest against a directory with one fault at a time.
+
+## AD-06 Locksmith (plan day 77)
+
+After the same baseline, AD-06 has these phases:
+
+| Role | Host | Does |
+|---|---|---|
+| `file_server` | `dc[0]`, `files01` | the same plan of access as in AD-04, with the documents of a housing association |
+| `delegation` | `dc[0]` | the unit `Administration`, with second accounts for two technicians and for one administrator; the group `SG-HELPDESK`; the entries that a plan gives each group, for one class of object and in the places it looks after; and the records of every change |
+| `target_artifact` | `files01` | the tenancy agreements, in the folder `Tenancies`, for Legal |
+| `background_activity` | `dc[0]`, `files01`, `ws01` | the same shared devices as in AD-01; this family has no intranet |
+| `scenario_ad06` | `dc[0]` | what only looks wrong, and the variant. Only `hardened` exists; the maintainer writes `default` ([its README](./roles/scenario_ad06/README.md)) |
+
+`delegation` is for any family that gives somebody work in the directory. `delegation_plan` is a table like the
+one a client should have: the group, its work, the rights, the class of object, the places, who agreed and until
+when. Another role writes rows of its own with `tasks_from: entries`. The accounts come from the run's seed
+(`administration` in `identities.json`).
+
+`playbooks/gate_ad06.yml` checks the result for gates G4 and G5. The domain controller says, to somebody of each
+department, to both technicians and to the assessor, what they may change of every object
+([ADR-0053](../docs/adr/0053-the-directory-says-what-an-account-may-change.md)), and the answers are compared with
+the plan. A technician also does the agreed work, and tries what is not their work, on an account that the gate
+makes in each unit and deletes. The departments open their documents as in AD-04.
 
 **These roles have not run on the lab yet.** They were tried twice in a row against stand-ins for the
 Windows modules and cmdlets, and the gate and the retest against a directory with one fault at a time.

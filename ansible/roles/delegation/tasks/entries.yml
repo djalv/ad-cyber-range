@@ -1,0 +1,36 @@
+---
+# A scenario may write other rows with these tasks, as `vars: delegation_plan`. What the rows say replaces
+# whatever their groups had on the same places, and everybody else's entries stay as they are.
+- name: Write the entries of the plan
+  ansible.windows.win_powershell:
+    error_action: stop
+    parameters:
+      Row: "{{ delegation_row }}"
+      Rights: "{{ delegation_rights }}"
+      Classes: "{{ delegation_classes }}"
+    script: |
+      param([object]$Row, [object]$Rights, [object]$Classes)
+      $Ansible.Changed = $false
+      Import-Module ActiveDirectory
+      $group = (Get-ADGroup $Row.group).SID
+      $below = if ($Row.class) { 'Descendents' } else { 'None' }
+      $class = if ($Row.class) { [guid]$Classes[$Row.class] } else { [guid]::Empty }
+      $planned = @(foreach ($name in $Row.rights) {
+              [DirectoryServices.ActiveDirectoryAccessRule]::new(
+                  $group, $Rights[$name].access, 'Allow', [guid]$Rights[$name].object, $below, $class)
+          })
+      $words = { "$($_.AccessControlType) $($_.ActiveDirectoryRights) $($_.ObjectType) $($_.InheritanceType) $($_.InheritedObjectType)" }
+      foreach ($place in $Row.places) {
+          $list = Get-Acl "AD:\$place"
+          $present = @($list.GetAccessRules($true, $false, [Security.Principal.SecurityIdentifier]) |
+                  Where-Object { $_.IdentityReference.Value -eq $group.Value })
+          if (-not (Compare-Object @($planned | ForEach-Object $words) @($present | ForEach-Object $words))) { continue }
+          foreach ($entry in $present) { $list.RemoveAccessRuleSpecific($entry) }
+          foreach ($entry in $planned) { $list.AddAccessRule($entry) }
+          Set-Acl "AD:\$place" $list
+          $Ansible.Changed = $true
+      }
+  loop: "{{ delegation_plan }}"
+  loop_control:
+    loop_var: delegation_row
+    label: "{{ delegation_row.group }}: {{ delegation_row.work }}"

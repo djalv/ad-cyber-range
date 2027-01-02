@@ -1,0 +1,7 @@
+---
+# AD-06 Locksmith — variant `hardened`: the plan stands, nothing to apply. Rights for one class of object, on
+# the units that hold it, for a group whose work needs them already are the fix (ADR-0025): the help desk
+# does all of its work and nothing else. A replay of the run on this variant proves a student's recommendation.
+- name: AD-06 hardened variant — the plan of delegation stands
+  ansible.builtin.debug:
+    msg: "AD-06 hardened: the directory already follows its plan; no risk condition applied."

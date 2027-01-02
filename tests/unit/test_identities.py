@@ -8,7 +8,13 @@ import pytest
 from typer.testing import CliRunner
 
 from adlab.cli.main import EXIT_ERROR, app
-from adlab.engine.identities import DEPARTMENTS, SAM_MAX, generate, list_life_cycle
+from adlab.engine.identities import (
+    DEPARTMENTS,
+    SAM_MAX,
+    generate,
+    list_administration,
+    list_life_cycle,
+)
 from adlab.engine.runs import SECRETS_DIR
 from adlab.errors import ManifestError
 from adlab.service.identities import (
@@ -137,6 +143,36 @@ def test_a_company_of_one_has_a_life_cycle_too():
     assert org["life_cycle"]["emergency"]["owner"] == org["users"][0]["sam"]
 
 
+@pytest.mark.parametrize("seed", [1, 73106, 829_140_517_263])
+def test_whoever_looks_after_the_directory_has_a_second_account(seed):
+    org = generate(seed, 30, "procyon.test")
+    staff = {user["sam"]: user for user in org["users"]}
+    accounts = list_administration(org)
+    people = [account["person"] for account in accounts]
+
+    assert len(accounts) == len(set(people)) == 3
+    assert set(people) <= set(staff)
+    assert not {account["sam"] for account in accounts} & set(staff)
+    assert all(len(account["sam"]) <= SAM_MAX for account in accounts)
+
+
+def test_help_desk_is_two_technicians_if_the_company_has_them():
+    org = generate(73106, 30, "procyon.test")
+    staff = {user["sam"]: user for user in org["users"]}
+
+    desk = [staff[account["person"]] for account in org["administration"]["help_desk"]]
+
+    assert [person["department"] for person in desk] == ["Information Technology"] * 2
+
+
+def test_a_company_of_one_is_administered_too():
+    org = generate(1, 1, "procyon.test")
+
+    people = {account["person"] for account in list_administration(org)}
+
+    assert people == {org["users"][0]["sam"]}
+
+
 def test_more_users_than_names_still_get_unique_names():
     users = generate(5, 2500, "polaris.test")["users"]
     assert len({(u["given_name"], u["surname"]) for u in users}) == 2500
@@ -156,7 +192,8 @@ def test_write_identities_keeps_passwords_across_reruns(tmp_path, write_manifest
 
     org = json.loads(first.identities_path.read_text())
     background = org["background"]
-    others = [*background["stations"], *background["forgotten"], *list_life_cycle(org), "student"]
+    others = [*background["stations"], *background["forgotten"], "student"]
+    others += [*list_life_cycle(org), *list_administration(org)]
     assert first.new_passwords == first.users + len(others)
     assert second.new_passwords == 0
     assert first.passwords_path == tmp_path / SECRETS_DIR / PASSWORDS_FILE

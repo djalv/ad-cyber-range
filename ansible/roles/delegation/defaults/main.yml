@@ -1,0 +1,39 @@
+---
+# Written by the engine from the run's seed into its directory (no secret).
+delegation_org: "{{ lookup('ansible.builtin.file', adlab_run_dir ~ '/identities.json') | from_json }}"
+# Random per run, from identity-passwords.yml.
+delegation_passwords: "{{ adlab_identity_passwords }}"
+delegation_domain_dn: "DC={{ adlab_domain.split('.') | join(',DC=') }}"
+delegation_company_dn: "OU={{ delegation_org.company }},{{ delegation_domain_dn }}"
+delegation_units: "{{ delegation_org.departments | map(attribute='name') | map('regex_replace', '^(.*)$', 'OU=\\1,' ~ delegation_company_dn) | list }}"
+
+# Who looks after the directory does it with a second account. These accounts, and the groups they are in, have
+# a unit of their own that is delegated to nobody: a technician cannot become a colleague or an administrator.
+delegation_ou: "OU=Administration,{{ delegation_domain_dn }}"
+delegation_help_desk: SG-HELPDESK
+
+# The plan: for each work that somebody does in the directory without being an administrator, the group that does
+# it, the rights it needs, by the names below, and where. With a class, a right is written on a place for every
+# object of that class below it. Without one, it is over the place itself and nothing else.
+# A group has one row for a place, and no right there that its row does not give.
+delegation_plan:
+  - group: "{{ delegation_help_desk }}"
+    work: Gives a new password, requires its change at the next logon, and unlocks accounts
+    rights: [password, pwdLastSet, lockoutTime]
+    class: user
+    places: "{{ delegation_units }}"
+    agreed_with: heads of the departments
+    until: reviewed each year
+
+# The schema's identifiers, which are the same in every domain.
+delegation_classes:
+  user: bf967aba-0de6-11d0-a285-00aa003049e2
+delegation_rights:
+  password: { access: ExtendedRight, object: 00299570-246d-11d0-a768-00aa006e0529 } # Reset Password
+  pwdLastSet: { access: 'ReadProperty, WriteProperty', object: bf967a0a-0de6-11d0-a285-00aa003049e2 }
+  lockoutTime: { access: 'ReadProperty, WriteProperty', object: 28630ebf-41d5-11d1-a9c1-0000f80367c1 }
+  member: { access: 'ReadProperty, WriteProperty', object: bf9679c0-0de6-11d0-a285-00aa003049e2 }
+
+# Who changed what. The directory records a change if the policy and the place both ask for it.
+delegation_records: [Directory Service Changes, User Account Management, Security Group Management]
+delegation_recorded_places: "{{ [delegation_company_dn, delegation_ou] }}"

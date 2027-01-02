@@ -1,0 +1,66 @@
+---
+# For the gate, on the domain controller. In each department's unit an account is made for it, a technician of
+# the help desk does the agreed work on it and then tries what is not their work, and it is gone when this ends.
+- name: Do the work of the help desk, and what is not
+  ansible.windows.win_powershell:
+    error_action: stop
+    depth: 5 # answer, beyond, request
+    parameters:
+      Departments: "{{ scenario_ad06_org.departments }}"
+      Company: "{{ scenario_ad06_company_dn }}"
+      Controller: "{{ inventory_hostname }}.{{ adlab_domain }}"
+    sensitive_parameters:
+      - name: Account
+        username: "{{ adlab_domain.split('.')[0] | upper }}\\{{ scenario_ad06_desk[0].sam }}"
+        password: "{{ adlab_identity_passwords[scenario_ad06_desk[0].sam] }}"
+    script: |
+      param([object[]]$Departments, [string]$Company, [string]$Controller, [PSCredential]$Account)
+      $Ansible.Changed = $false # no account outlives this task
+      $as = @{ Credential = $Account; Server = $Controller }
+
+      function New-Password { ConvertTo-SecureString "Aa1-$([guid]::NewGuid().ToString('N'))" -AsPlainText -Force }
+      # Only a refusal is a refusal: a controller that is away must not pass for a closed door.
+      function Test-Request([scriptblock]$Request) {
+          try {
+              $null = & $Request
+              $true
+          } catch [UnauthorizedAccessException] {
+              $false
+          } catch [Microsoft.ActiveDirectory.Management.ADException] {
+              if ($_.Exception.ErrorCode -notin 5, 8344) { throw } # denied, insufficient rights
+              $false
+          }
+      }
+
+      foreach ($department in $Departments) {
+          $unit = "OU=$($department.name),$Company"
+          $name = "check-$([guid]::NewGuid().ToString('N').Substring(0, 8))"
+          $person = "CN=$name,$unit"
+          $team = "CN=$($department.group),$unit"
+          $work = [ordered]@{
+              'give a new password' = { Set-ADAccountPassword $person -Reset -NewPassword (New-Password) @as }
+              'require its change' = { Set-ADObject $person -Replace @{ pwdLastSet = 0 } @as }
+              'unlock an account' = { Set-ADObject $person -Replace @{ lockoutTime = 0 } @as }
+          }
+          # What is tried, on which object. The last one leaves nothing to try the others on.
+          $beyond = @(
+              @{ what = 'disable an account'; place = $person; request = { Disable-ADAccount $person @as } }
+              @{ what = 'put somebody in its group'; place = $team; request = { Add-ADGroupMember $team -Members $person @as } }
+              @{ what = 'create an account'; place = $unit; request = { New-ADUser "$name-2" -SamAccountName "$name-2" -Path $unit @as } }
+              @{ what = 'delete an account'; place = $person; request = { Remove-ADUser $person -Confirm:$false @as } }
+          )
+          New-ADUser $name -SamAccountName $name -Path $unit -AccountPassword (New-Password) -Enabled $true
+          try {
+              @{
+                  group = $department.group
+                  less = @($work.Keys | Where-Object { -not (Test-Request $work[$_]) })
+                  more = @(foreach ($try in $beyond) {
+                          if (Test-Request $try.request) { @{ what = $try.what; place = $try.place } }
+                      })
+              }
+          } finally {
+              Get-ADUser -Filter "SamAccountName -like '$name*'" | Remove-ADUser -Confirm:$false
+          }
+      }
+  register: scenario_ad06_work
+  failed_when: false

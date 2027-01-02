@@ -1,0 +1,15 @@
+---
+galaxy_info:
+  role_name: delegation
+  namespace: adlab
+  author: AD Cyber Range maintainers
+  description: >-
+    Work in the directory given to the people who do it, as a plan says: for each role group, the rights that
+    its work needs, over one class of object and in the places it looks after. The accounts that hold such
+    work are kept apart, and every change of the directory is recorded.
+  license: Apache-2.0
+  min_ansible_version: "2.17"
+  platforms:
+    - name: Windows
+      versions: [all]
+dependencies: []

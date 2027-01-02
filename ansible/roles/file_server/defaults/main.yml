@@ -11,9 +11,54 @@ file_server_root: 'C:\Shares'
 # Everything else follows from it. Each right of each folder is a group of the directory (FS-Sales-Read,
 # FS-Sales-Change) whose members are the departments, and the folder and its share name those groups and
 # nobody else. Who is in a department changes in the directory; who uses a folder changes here.
-file_server_folders:
+file_server_folders: "{{ file_server_common_folders + file_server_business.folders }}"
+# What is in the folders: fictitious, about the company's own synthetic people, and never a secret.
+file_server_documents: "{{ file_server_common_documents + file_server_business.documents }}"
+file_server_business: "{{ file_server_businesses[hostvars[file_server_host].adlab_role] }}"
+
+# For a family's gate and retest (tasks/ways.yml, then tasks/requests.yml): the folders to ask for, and who
+# asks for them. One person of each department does, and the assessor, who stands for any other account.
+file_server_asked: "{{ file_server_folders }}"
+file_server_groups: "{{ file_server_org.departments | items2dict(key_name='name', value_name='group') }}"
+file_server_people: "{{ file_server_org.users | unique(attribute='department') | list + [file_server_org.assessor] }}"
+# What a gate writes down of their answers. G4 asks whether each department can work, whatever the variant.
+# G5 asks whether anybody gets what the variant does not say it leaves: {<group>: ["<folder>: read"]}. Who
+# did not answer, or a variant that says nothing (file_server_judged), stays unknown.
+file_server_opens: {}
+file_server_judged: true
+file_server_answers: |-
+  {% set unknown = {'passed': none, 'evidence': 'nobody answered'} %}
+  {% set answers = {'services': {}, 'curriculum': {}} %}
+  {% for person in file_server_people %}
+  {% set group = person.group if 'group' in person else file_server_groups[person.department] %}
+  {% if 'department' in person %}
+  {% set _ = answers.services.update({'documents-' ~ group: unknown}) %}
+  {% endif %}
+  {% set _ = answers.curriculum.update({'access-' ~ group: unknown}) %}
+  {% endfor %}
+  {% set requests = (hostvars[groups['workstation'][0]].file_server_requests | default({})).results | default([]) %}
+  {% for seen in requests | map(attribute='output', default=[]) | flatten %}
+  {% if 'documents-' ~ seen.group in answers.services %}
+  {% set _ = answers.services.update({'documents-' ~ seen.group: {
+       'passed': not seen.less,
+       'evidence': 'somebody of it is not given ' ~ seen.less | join(', ') if seen.less else 'somebody of it works with its documents'}}) %}
+  {% endif %}
+  {% if file_server_judged | bool %}
+  {% set expected = file_server_opens[seen.group] | default([]) %}
+  {% set extra = seen.more.keys() | difference(expected) | map('extract', seen.more) | list %}
+  {% set absent = expected | difference(seen.more.keys() | list) %}
+  {% set problems = (['it should not open ' ~ extra | join(', ')] if extra else [])
+                    + (['it should be given ' ~ absent | join(', ')] if absent else []) %}
+  {% set _ = answers.curriculum.update({'access-' ~ seen.group: {
+       'passed': not problems, 'evidence': problems | join('; ') or 'as the variant leaves it'}}) %}
+  {% endif %}
+  {% endfor %}
+  {{ answers }}
+
+# What every company keeps: a folder for each department.
+file_server_common_folders:
   - name: Finance
-    description: Invoices and expenses of the firm
+    description: Invoices and expenses
     owner: head of Finance
     read: []
     change: [SG-FIN]
@@ -33,7 +78,7 @@ file_server_folders:
     read: [SG-FIN, SG-SALES]
     change: [SG-OPS]
   - name: Sales
-    description: Proposals and price list
+    description: Offers and prices
     owner: head of Sales
     read: [SG-FIN]
     change: [SG-SALES]
@@ -42,23 +87,8 @@ file_server_folders:
     owner: head of Legal
     read: [SG-FIN]
     change: [SG-LEGAL]
-  # Kept apart from the department's own folder, because its class is another. What was filed is final:
-  # nobody changes it. Its document comes from the role target_artifact.
-  - name: Returns
-    description: Tax returns filed for the firm's clients
-    owner: head of Finance
-    read: [SG-FIN]
-    change: []
 
-# What is in the folders: fictitious, about the company's own synthetic people, and never a secret.
-file_server_documents:
-  - folder: Finance
-    file: fee-invoices.csv
-    content: |
-      invoice,client,issued_on,amount_eur,status
-      F-1180,Harbor Street Bakery,2026-03-31,1350,paid
-      F-1181,Linden Dental Practice,2026-03-31,2225,paid
-      F-1182,Orchard Lane Furniture,2026-04-30,3150,open
+file_server_common_documents:
   - folder: Finance
     file: travel-expenses.csv
     content: |
@@ -108,31 +138,96 @@ file_server_documents:
       {% for person in file_server_org.users[2:7] %}
       2026-05-{{ 10 + loop.index }},Northgate Couriers,{{ person.department }},{{ person.display_name }}
       {% endfor %}
-  - folder: Sales
-    file: price-list.csv
-    content: |
-      service,unit,price_eur
-      Annual accounts,client,1900
-      Payroll,employee per month,14
-      Tax return,client,650
-  - folder: Sales
-    file: proposals.csv
-    content: |
-      proposal,prospect,value_eur,prepared_by
-      {% for person in file_server_org.users[:5] %}
-      P-{{ 410 + loop.index }},{{ ['Mill Road Garage', 'Fern Hill Nursery'][loop.index0 % 2] }},{{ 900 * loop.index }},{{ person.display_name }}
-      {% endfor %}
-  - folder: Legal
-    file: deadlines.csv
-    content: |
-      matter,due_on,status
-      Renewal of the office lease,2026-09-30,open
-      Annual filing of the firm,2026-07-31,open
-      Insurance policy,2026-04-15,done
-  - folder: Legal
-    file: standard-terms.csv
-    content: |
-      clause,subject,version
-      1,Scope of the engagement,4
-      2,Fees and payment,4
-      3,Confidentiality,5
+
+# What a company's business adds, by the role of its file server. The folder is kept apart from the
+# departments' own because its class is another: what was filed is final, and nobody changes it. Its
+# document comes from the role target_artifact, which says the same of the folder.
+file_server_businesses:
+  # A firm of accountants.
+  document_server:
+    folders:
+      - name: Returns
+        description: Tax returns filed for the firm's clients
+        owner: head of Finance
+        read: [SG-FIN]
+        change: []
+    documents:
+      - folder: Finance
+        file: fee-invoices.csv
+        content: |
+          invoice,client,issued_on,amount_eur,status
+          F-1180,Harbor Street Bakery,2026-03-31,1350,paid
+          F-1181,Linden Dental Practice,2026-03-31,2225,paid
+          F-1182,Orchard Lane Furniture,2026-04-30,3150,open
+      - folder: Sales
+        file: price-list.csv
+        content: |
+          service,unit,price_eur
+          Annual accounts,client,1900
+          Payroll,employee per month,14
+          Tax return,client,650
+      - folder: Sales
+        file: proposals.csv
+        content: |
+          proposal,prospect,value_eur,prepared_by
+          {% for person in file_server_org.users[:5] %}
+          P-{{ 410 + loop.index }},{{ ['Mill Road Garage', 'Fern Hill Nursery'][loop.index0 % 2] }},{{ 900 * loop.index }},{{ person.display_name }}
+          {% endfor %}
+      - folder: Legal
+        file: deadlines.csv
+        content: |
+          matter,due_on,status
+          Renewal of the office lease,2026-09-30,open
+          Annual filing of the firm,2026-07-31,open
+          Insurance policy,2026-04-15,done
+      - folder: Legal
+        file: standard-terms.csv
+        content: |
+          clause,subject,version
+          1,Scope of the engagement,4
+          2,Fees and payment,4
+          3,Confidentiality,5
+  # A housing association.
+  tenancy_server:
+    folders:
+      - name: Tenancies
+        description: Tenancy agreements of the association's homes
+        owner: head of Legal
+        read: [SG-LEGAL]
+        change: []
+    documents:
+      - folder: Finance
+        file: rent-income.csv
+        content: |
+          month,homes_let,rent_due_eur,rent_received_eur
+          2026-03,214,139100,136850
+          2026-04,216,140400,138200
+          2026-05,216,140400,137950
+      - folder: Sales
+        file: homes-for-sale.csv
+        content: |
+          home,kind,price_eur
+          Quarry Row 4,two bedrooms,168000
+          Quarry Row 9,three bedrooms,214000
+          Mill Court 17,one bedroom,121000
+      - folder: Sales
+        file: viewings.csv
+        content: |
+          viewing,home,date,guided_by
+          {% for person in file_server_org.users[:5] %}
+          V-{{ 510 + loop.index }},{{ ['Quarry Row 4', 'Mill Court 17'][loop.index0 % 2] }},2026-06-{{ 10 + loop.index }},{{ person.display_name }}
+          {% endfor %}
+      - folder: Legal
+        file: deadlines.csv
+        content: |
+          matter,due_on,status
+          Insurance of the buildings,2026-10-31,open
+          Annual report to the regulator,2026-09-30,open
+          Lease of the office,2026-04-15,done
+      - folder: Legal
+        file: standard-clauses.csv
+        content: |
+          clause,subject,version
+          1,Rent and deposit,6
+          2,Repairs,4
+          3,Notice,5

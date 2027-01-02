@@ -11,7 +11,7 @@ import json
 from dataclasses import dataclass
 from typing import TYPE_CHECKING
 
-from adlab.engine.identities import ASSESSOR, generate, list_life_cycle
+from adlab.engine.identities import ASSESSOR, generate, list_administration, list_life_cycle
 from adlab.engine.naming import domain_name
 from adlab.engine.runs import SECRETS_DIR
 from adlab.errors import ManifestError, RunError
@@ -76,7 +76,7 @@ def create_identities(manifest: ScenarioManifest, run_dir: Path) -> Mapping[str,
 
     Returns:
         Every account's password, by its name: the users', the student's, and those of the
-        background activity and of the life cycle.
+        background activity, of the life cycle and of administration.
 
     Raises:
         RunError: If the run's password file cannot be read.
@@ -89,7 +89,8 @@ def create_identities(manifest: ScenarioManifest, run_dir: Path) -> Mapping[str,
     load_or_create_passwords(path, PASSWORDS_VARIABLE, programs, PROGRAM_PASSWORD_LENGTH)
     # A disabled account gets one too: without it, the directory says that it needs none.
     accounts = [*identities["users"], *background["stations"], *background["forgotten"]]  # type: ignore[misc]
-    names = [str(account["sam"]) for account in (*accounts, *list_life_cycle(identities))]
+    accounts += [*list_life_cycle(identities), *list_administration(identities)]
+    names = [str(account["sam"]) for account in accounts]
     return load_or_create_passwords(path, PASSWORDS_VARIABLE, [*names, ASSESSOR])
 
 

@@ -8,6 +8,14 @@ uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 ## [Unreleased]
 
 ### Added
+- **AD-06 Locksmith's lab, without its exercise** (plan day 77): the reusable role `delegation` (a plan of who does which
+  work in the directory, the entries that it needs and no others, second accounts for the help desk and the administrator
+  in a unit of their own, and the records of every change), the tenancy agreements as the target, the gate and the
+  retest. Both ask the domain controller what each account may change and compare the answer with the plan (ADR-0053).
+  Only the `hardened` variant exists, and it was not deployed yet.
+- Every run's seed now also gives the second accounts of two technicians and one administrator. Only AD-06 creates them.
+- `file_server` keeps the documents of more than one kind of company: what the business adds is chosen by the role of the
+  family's file server. Its questions (`ways.yml`, `requests.yml`) moved there from `scenario_ad04`, which asks as before.
 - **AD-05 Sentinel's lab, without its exercise** (plan day 73): the reusable role `account_lifecycle` (a place for every
   account that is not the staff's, an owner or an end for each, the domain's password and lockout policy, a stricter one
   for the accounts that run programs, and the records of failed logons), the crew roster on `app01`, the crew records as

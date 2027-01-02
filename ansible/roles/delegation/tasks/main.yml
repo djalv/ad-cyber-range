@@ -1,0 +1,10 @@
+---
+# The order is that of dependence: a right can only be given to a group that exists.
+- name: The accounts that look after the directory
+  ansible.builtin.include_tasks: accounts.yml
+
+- name: The rights that their work needs
+  ansible.builtin.include_tasks: entries.yml
+
+- name: The records of every change
+  ansible.builtin.include_tasks: records.yml

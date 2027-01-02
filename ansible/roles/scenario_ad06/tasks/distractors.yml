@@ -1,0 +1,72 @@
+---
+# A right over a group that opens nothing.
+- name: The list of the staff news
+  microsoft.ad.group:
+    name: "{{ scenario_ad06_list }}"
+    scope: global
+    category: distribution
+    description: Receives the staff news
+    path: "{{ scenario_ad06_company_dn }}"
+    members:
+      add: "{{ scenario_ad06_org.departments | map(attribute='group') | list }}"
+
+- name: A department decides who is on it
+  ansible.builtin.include_role:
+    name: delegation
+    tasks_from: entries
+  vars:
+    delegation_plan: "{{ scenario_ad06_plan }}"
+
+# An entry whose group is gone. Consoles show its identifier, because there is no name left to show.
+- name: Look for the entry of a group that is gone
+  ansible.windows.win_powershell:
+    error_action: stop
+    parameters:
+      Unit: "{{ scenario_ad06_gone_unit }}"
+    script: |
+      param([string]$Unit)
+      $Ansible.Changed = $false
+      Import-Module ActiveDirectory
+      $domain = (Get-ADDomain).DomainSID.Value
+      $entries = (Get-Acl "AD:\$Unit").GetAccessRules($true, $false, [Security.Principal.SecurityIdentifier])
+      @($entries | Where-Object {
+              $sid = $_.IdentityReference.Value
+              $sid -like "$domain-*" -and -not (Get-ADObject -Filter "objectSid -eq '$sid'")
+          }).Count
+  register: scenario_ad06_orphans
+
+- name: Leave one, as a contract that ended does
+  when: scenario_ad06_orphans.output[0] | int == 0
+  block:
+    - name: The group of the firm that covered the evenings
+      microsoft.ad.group:
+        name: "{{ scenario_ad06_gone }}"
+        scope: global
+        category: security
+        description: Evening shift, until the end of the contract
+        path: "{{ scenario_ad06_company_dn }}"
+
+    - name: What it was given
+      ansible.builtin.include_role:
+        name: delegation
+        tasks_from: entries
+      vars:
+        delegation_plan:
+          - group: "{{ scenario_ad06_gone }}"
+            work: Gives a new password in the evening
+            rights: [password]
+            class: user
+            places: ["{{ scenario_ad06_gone_unit }}"]
+
+    - name: The contract ended, and the group was deleted
+      microsoft.ad.group:
+        name: "{{ scenario_ad06_gone }}"
+        state: absent
+
+# adminCount stays on an account that left the administrators. It gives nothing.
+- name: Somebody who administered the domain once
+  microsoft.ad.user:
+    identity: "{{ scenario_ad06_former.sam }}"
+    attributes:
+      set:
+        adminCount: 1
