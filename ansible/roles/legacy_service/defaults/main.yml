@@ -1,0 +1,91 @@
+---
+# Written by the engine from the run's seed into its directory (no secret).
+legacy_service_org: "{{ lookup('ansible.builtin.file', adlab_run_dir ~ '/identities.json') | from_json }}"
+legacy_service_groups: "{{ legacy_service_org.departments | items2dict(key_name='name', value_name='group') }}"
+legacy_service_netbios: "{{ adlab_domain.split('.')[0] | upper }}"
+
+# Programs in Program Files, where only administrators write. What they read and write lies apart, in a folder
+# whose list was decided, and their settings in a key of their own.
+legacy_service_home: 'C:\Program Files\Cooperative'
+legacy_service_data: 'C:\ProgramData\Cooperative'
+legacy_service_settings: 'HKLM:\SOFTWARE\Cooperative'
+legacy_service_entries: 'HKLM:\SYSTEM\CurrentControlSet\Services'
+
+# The programs do not know that they are services. WinSW (MIT license) starts each one and answers the Service
+# Control Manager in its place. The controller downloads it once, and the digest is the one GitHub publishes for
+# the release, matched by a download on 2027-01-01 (ADR-0054).
+legacy_service_wrapper_url: https://github.com/winsw/winsw/releases/download/v2.15.0/WinSW.NET462.exe
+legacy_service_wrapper_digest: sha256:ebe20e08107b2bb0b27125d22aee432018b1a55f33fb2f4d9acc678328d0515b
+legacy_service_wrapper_cache: "{{ lookup('ansible.builtin.env', 'XDG_CACHE_HOME') | default(lookup('ansible.builtin.env', 'HOME') ~ '/.cache', true) }}/adlab"
+legacy_service_wrapper: "{{ legacy_service_wrapper_cache }}/winsw-2.15.0.exe"
+
+# What each service is. `places` are the folders of its work, below legacy_service_data, and who may use each
+# beside administrators and the system. Every service runs under the virtual account of its own name, which has
+# no password and the rights that are written here. `operators` may start and stop it, and nothing else.
+legacy_service_plan:
+  - name: RoundPlanner
+    display_name: Round Planner
+    description: Plans the rounds of the next morning
+    program: planner.ps1
+    settings:
+      Farms: '{{ legacy_service_data }}\Farms\farms.csv'
+      Plan: '{{ legacy_service_data }}\Rounds\rounds.csv'
+      TankerLiters: 9000
+      Seconds: 120
+    places: { Farms: Read, Rounds: Modify }
+    operators: ''
+  - name: RoundPlannerTest
+    display_name: Round Planner (test copy)
+    description: The copy of the round planner for tests. Its plans go nowhere
+    program: planner.ps1
+    settings:
+      Farms: '{{ legacy_service_data }}\Farms\farms.csv'
+      Plan: '{{ legacy_service_data }}\RoundsTest\rounds.csv'
+      TankerLiters: 9000
+      Seconds: 120
+    places: { Farms: Read, RoundsTest: Modify }
+    operators: ''
+  - name: TankReadings
+    display_name: Tank Readings
+    description: Keeps the temperatures of the milk tanks. Operations may restart it
+    program: tanks.ps1
+    settings:
+      Farms: '{{ legacy_service_data }}\Farms\farms.csv'
+      Readings: '{{ legacy_service_data }}\Tanks\readings.csv'
+      Seconds: 120
+    places: { Farms: Read, Tanks: Modify }
+    operators: "{{ legacy_service_netbios }}\\{{ legacy_service_groups['Operations'] }}"
+  - name: MilkPrice
+    display_name: Milk Price
+    description: Answers with the price of the day on port 8091
+    program: price.ps1
+    settings: { Port: 8091, CentsPerLiter: 47 }
+    places: {}
+    operators: ''
+
+# The folders of the data and which people use them. Nothing is run from any of them. The drivers write down by
+# hand what a probe missed, so everybody who works on the server may change the readings.
+legacy_service_places:
+  Farms: { who: "{{ legacy_service_netbios }}\\{{ legacy_service_groups['Operations'] }}", rights: ReadAndExecute }
+  Rounds: { who: "{{ legacy_service_netbios }}\\{{ legacy_service_groups['Operations'] }}", rights: ReadAndExecute }
+  RoundsTest: { who: 'BUILTIN\Users', rights: ReadAndExecute }
+  Tanks: { who: 'BUILTIN\Users', rights: Modify }
+
+# Invented farms, with the milk that each has reported for the next morning.
+legacy_service_farms: |
+  farm,district,liters
+  Aldermoor,north,2150
+  Brackenfold,north,3400
+  Cold Harbor,north,1800
+  Dunlin Marsh,east,4100
+  Eastrigg,east,2650
+  Fallow End,east,1925
+  Greywell,south,3850
+  Hazelcombe,south,2275
+  Ivelet,south,3100
+  Kestrel Bank,west,1650
+  Longacre,west,4450
+  Merrow,west,2900
+
+# What is recorded: new services, changes of their keys and folders, and which process starts which.
+legacy_service_records: [Security System Extension, Registry, File System, Process Creation]

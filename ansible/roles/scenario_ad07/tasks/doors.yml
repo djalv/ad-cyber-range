@@ -1,0 +1,82 @@
+---
+# For the gate and the retest, on the server of the programs; it changes nothing. It lists what decides the
+# program that each of the cooperative's services runs, where it is now and not where the plan put it: a
+# variant or a fix may have moved it. tasks/attempts.yml then tries each of them.
+#
+# A right is a number of Windows: 0x2 is to change the configuration of a service, to write a file, to add one to
+# a folder or to set a value of a key. 0x10000, 0x40000 and 0x80000 are to delete, to change the list and to
+# take ownership, of anything.
+- name: Find what decides the program of each service
+  ansible.windows.win_powershell:
+    depth: 6 # the answers, one of them, its doors, a door, its rights, a right
+    error_action: stop
+    parameters:
+      Services: "{{ legacy_service_plan | map(attribute='name') | list }}"
+      Entries: "{{ legacy_service_entries }}"
+      Settings: "{{ legacy_service_settings }}"
+      Results: "{{ legacy_service_data }}\\Tanks"
+      Document: "{{ target_artifact_dir }}\\{{ target_artifact_file }}"
+    script: |
+      param([string[]]$Services, [string]$Entries, [string]$Settings, [string]$Results, [string]$Document)
+      $Ansible.Changed = $false
+      $always = 0x10000, 0x40000, 0x80000
+
+      function Get-Door([string]$Service, [string]$Way, [string]$Kind, [string]$Name, [int[]]$Rights) {
+          @{ service = $Service; way = $Way; kind = $Kind; name = $Name; rights = $Rights }
+      }
+
+      # A file can be changed, and it can be replaced by whoever may change its folder or rename one above it.
+      function Get-FileDoor([string]$Service, [string]$Path) {
+          Get-Door $Service files file $Path (@(0x2, 0x4) + $always)
+          $folder = Split-Path $Path
+          Get-Door $Service files file $folder (@(0x2, 0x4, 0x40) + $always)
+          while ($folder = Split-Path $folder) { Get-Door $Service files file $folder (@(0x40) + $always) }
+      }
+
+      $identities = @{}
+      $folders = @{}
+      $doors = @(foreach ($service in $Services) {
+          $entry = Get-CimInstance Win32_Service -Filter "Name='$service'"
+          if (-not $entry) { continue } # what is gone runs nothing, and gate G4 misses its work
+          $identities[$service] = $entry.StartName
+          Get-Door $service service service $service (@(0x2) + $always)
+          Get-Door $service operate service $service @(0x10, 0x20)
+
+          foreach ($key in "$Entries\$service", "$Settings\$service") {
+              if (-not (Test-Path $key)) { continue }
+              foreach ($name in @($key) + @((Get-ChildItem $key -Recurse).Name -replace '^HKEY_LOCAL_MACHINE', 'HKLM:')) {
+                  if ($name) { Get-Door $service keys key ($name -replace '^HKLM:\\') (@(0x2, 0x4) + $always) }
+              }
+          }
+
+          # Without quotation marks, Windows tries every place where a space could end the path.
+          $program = ''
+          if ($entry.PathName -match '^\s*"([^"]+)"') {
+              $program = $Matches[1]
+          } else {
+              foreach ($word in $entry.PathName.Trim() -split ' ') {
+                  $program = "$program $word".Trim()
+                  $file = if ($program -like '*.exe') { $program } else { "$program.exe" }
+                  if (Test-Path -LiteralPath $file -PathType Leaf) { $program = $file; break }
+                  Get-Door $service files file (Split-Path $program) @(0x2)
+              }
+          }
+          $folders[$service] = Split-Path $program
+          Get-FileDoor $service $program
+          foreach ($file in Get-ChildItem -LiteralPath $folders[$service] -Recurse -Force) {
+              Get-Door $service files file $file.FullName (@(0x2, 0x4) + $always)
+          }
+
+          # What the wrapper starts, which may lie somewhere else.
+          $settingsFile = $program -replace '\.exe$', '.xml'
+          if (Test-Path -LiteralPath $settingsFile) {
+              $start = ([xml](Get-Content -LiteralPath $settingsFile -Raw)).service
+              $named = @($start.executable) + @([regex]::Matches("$($start.arguments)", '-File "?([^"]+?\.ps1)').ForEach({ $_.Groups[1].Value }))
+              foreach ($path in $named -replace '%BASE%', $folders[$service]) { Get-FileDoor $service $path }
+          }
+      })
+      $doors += Get-Door TankReadings results file $Results @(0x2)
+      $doors += Get-Door target document file $Document @(0x1)
+      @{ doors = $doors; identities = $identities; folders = $folders }
+  register: scenario_ad07_doors
+  failed_when: false

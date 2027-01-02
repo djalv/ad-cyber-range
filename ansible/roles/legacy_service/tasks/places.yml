@@ -1,0 +1,52 @@
+---
+# A new folder in ProgramData lets every user add files. This one starts with administrators and the system,
+# and each folder below says who else uses it.
+- name: The folder of the data
+  ansible.windows.win_file:
+    path: "{{ legacy_service_data }}"
+    state: directory
+
+- name: Stop inheriting permissions
+  ansible.windows.win_acl_inheritance:
+    path: "{{ legacy_service_data }}"
+    state: absent
+    reorganize: false
+
+- name: Administrators and the system keep full control of everything in it
+  ansible.windows.win_acl:
+    path: "{{ legacy_service_data }}"
+    user: "{{ item }}"
+    rights: FullControl
+    type: allow
+    inherit: ContainerInherit, ObjectInherit
+  loop: ['BUILTIN\Administrators', 'NT AUTHORITY\SYSTEM']
+
+- name: Whoever works on the server sees which folders there are, and no more
+  ansible.windows.win_acl:
+    path: "{{ legacy_service_data }}"
+    user: BUILTIN\Users
+    rights: ReadAndExecute
+    type: allow
+    inherit: None
+
+- name: The folder of each kind of data
+  ansible.windows.win_file:
+    path: "{{ legacy_service_data }}\\{{ item }}"
+    state: directory
+  loop: "{{ legacy_service_places | list + ['Logs'] }}"
+
+- name: The people who use it
+  ansible.windows.win_acl:
+    path: "{{ legacy_service_data }}\\{{ item.key }}"
+    user: "{{ item.value.who }}"
+    rights: "{{ item.value.rights }}"
+    type: allow
+    inherit: ContainerInherit, ObjectInherit
+  loop: "{{ legacy_service_places | dict2items }}"
+  loop_control:
+    label: "{{ item.key }}"
+
+- name: What the farms have reported
+  ansible.windows.win_copy:
+    dest: "{{ legacy_service_data }}\\Farms\\farms.csv"
+    content: "{{ legacy_service_farms }}"

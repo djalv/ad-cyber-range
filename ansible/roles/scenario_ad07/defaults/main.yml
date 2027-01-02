@@ -1,0 +1,57 @@
+---
+# Which variant to apply, from `-e adlab_variant=<variant>`. The SECURE 'hardened' is the default:
+# with no choice, the lab stays safe (only administrators decide what a service runs).
+scenario_ad07_variant: "{{ adlab_variant | default('hardened') }}"
+
+# The operator's private override of a variant (ADR-0025): the committed tasks/<variant>.yml is the
+# rule; a file the operator places here wins when it exists, for a course whose condition must stay
+# hidden. It lives outside the repository; a per-run secret never lives in either.
+scenario_ad07_private_dir: "{{ lookup('ansible.builtin.env', 'ADLAB_PRIVATE_DIR') | default('/root/.config/adlab/private', true) }}"
+scenario_ad07_private_tasks: "{{ scenario_ad07_private_dir }}/AD-07/{{ scenario_ad07_variant }}.yml"
+
+scenario_ad07_org: "{{ lookup('ansible.builtin.file', adlab_run_dir ~ '/identities.json') | from_json }}"
+scenario_ad07_groups: "{{ scenario_ad07_org.departments | items2dict(key_name='name', value_name='group') }}"
+scenario_ad07_host: "{{ groups['program_server'] | first }}"
+
+# What each variant leaves, which gate G5 compares with what it finds. A variant that is not here has not
+# said it, and its checks stay unanswered.
+#   gives       who can change what a service runs, and in which way: {<group>: [<service>/<way>]}. A way is
+#               `service` (its list), `files` (its programs and their folders) or `keys` (its entry and its
+#               settings in the registry). The group `Users` stands for everybody who logs on to the server.
+#   identities  the services that run as somebody else than the plan says: {<service>: <account>}
+scenario_ad07_variants:
+  hardened: { gives: {}, identities: {} }
+scenario_ad07_left: "{{ scenario_ad07_variants[scenario_ad07_variant] | default({'gives': {}, 'identities': {}}) }}"
+
+# For `adlab report`: a finding about one of these is a false positive (EG-05). Operations may restart this
+# service, because somebody decided it, and everybody may correct its results, from which nothing is run.
+scenario_ad07_look_alikes: >-
+  {{ ['TankReadings', 'Tanks', 'readings.csv']
+     if 'TankReadings' not in scenario_ad07_left.gives.values() | flatten | map('split', '/') | map('first') else [] }}
+
+# ─────────────────────────────────────────────────────────────────────────────────────────────
+# For the gate and the retest: who can change what the cooperative's services run (tasks/doors.yml and
+# tasks/attempts.yml).
+# ─────────────────────────────────────────────────────────────────────────────────────────────
+scenario_ad07_ways: [service, files, keys]
+# Somebody of each department and the assessor. The retest asks two of each.
+scenario_ad07_people: "{{ scenario_ad07_org.users | unique(attribute='department') | list + [scenario_ad07_org.assessor] }}"
+# What everybody and each group may do in every variant, in the words of tasks/doors.yml.
+scenario_ad07_planned: |-
+  {% set planned = {} %}
+  {% for group in scenario_ad07_groups.values() | list + [scenario_ad07_org.assessor.group] %}
+  {% set _ = planned.update({group: ['TankReadings/results']}) %}
+  {% endfor %}
+  {% set _ = planned[scenario_ad07_groups['Operations']].append('TankReadings/operate') %}
+  {% set _ = planned[scenario_ad07_groups['Finance']].append('target/document') %}
+  {{ planned }}
+# Who may open a session on the server (ADR-0052).
+scenario_ad07_sessions: "{{ [scenario_ad07_groups['Operations'], scenario_ad07_org.assessor.group] }}"
+# What the people were answered, by group; somebody whose attempt failed is missing.
+scenario_ad07_answers: |-
+  {% set answers = {} %}
+  {% for answer in (hostvars[scenario_ad07_host].scenario_ad07_attempts | default({})).results | default([])
+     | map(attribute='output', default=[]) | flatten %}
+  {% set _ = answers.setdefault(answer.group, []).append(answer) %}
+  {% endfor %}
+  {{ answers }}

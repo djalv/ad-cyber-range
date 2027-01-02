@@ -1,0 +1,93 @@
+---
+# For the gate and the retest, on the server of the programs, after tasks/doors.yml. Nobody reads a list and
+# concludes what Windows would do: each person asks for each right, one at a time, and Windows answers. An opened
+# door is closed again and nothing is done with it, so nothing changes.
+#
+# They are logged on at the server itself, as through Remote Desktop, because a logon from the network is refused
+# things that they are not (ADR-0052). No profile of theirs stays there.
+- name: Try every door as each person
+  ansible.windows.win_powershell:
+    depth: 4 # the answers, one of them, its doors, a door
+    error_action: stop
+    parameters:
+      Group: "{{ scenario_ad07_person.group if 'group' in scenario_ad07_person else scenario_ad07_groups[scenario_ad07_person.department] }}"
+      Doors: "{{ (scenario_ad07_doors.output | first).doors }}"
+    script: |
+      param([string]$Group, [object[]]$Doors)
+      $Ansible.Changed = $false
+      # Whoever logs on without a profile has no folder for temporary files, which the compiler needs.
+      $env:TMP = $env:TEMP = $Ansible.Tmpdir
+      Add-Type -Namespace Adlab -Name Door -MemberDefinition @'
+      [DllImport("advapi32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
+      static extern IntPtr OpenSCManager(string machine, string database, uint access);
+      [DllImport("advapi32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
+      static extern IntPtr OpenService(IntPtr manager, string name, uint access);
+      [DllImport("advapi32.dll")]
+      static extern bool CloseServiceHandle(IntPtr handle);
+      [DllImport("advapi32.dll", CharSet = CharSet.Unicode)]
+      static extern int RegOpenKeyEx(IntPtr root, string path, uint options, uint access, out IntPtr key);
+      [DllImport("advapi32.dll")]
+      static extern int RegCloseKey(IntPtr key);
+      [DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
+      static extern IntPtr CreateFile(string name, uint access, uint share, IntPtr security, uint creation, uint flags, IntPtr template);
+      [DllImport("kernel32.dll")]
+      static extern bool CloseHandle(IntPtr handle);
+
+      // Asks for one right and returns what Windows answered: 0, or the number of the error.
+      public static int Open(string kind, string name, uint access) {
+          if (kind == "service") {
+              IntPtr manager = OpenSCManager(null, null, 1);
+              if (manager == IntPtr.Zero) return Marshal.GetLastWin32Error();
+              IntPtr service = OpenService(manager, name, access);
+              int refused = service == IntPtr.Zero ? Marshal.GetLastWin32Error() : 0;
+              if (service != IntPtr.Zero) CloseServiceHandle(service);
+              CloseServiceHandle(manager);
+              return refused;
+          }
+          if (kind == "key") {
+              IntPtr key;
+              int answer = RegOpenKeyEx(new IntPtr(unchecked((int)0x80000002)), name, 0, access, out key);
+              if (answer == 0) RegCloseKey(key);
+              return answer;
+          }
+          IntPtr file = CreateFile(name, access, 7, IntPtr.Zero, 3, 0x02000000, IntPtr.Zero);
+          if (file == new IntPtr(-1)) return Marshal.GetLastWin32Error();
+          CloseHandle(file);
+          return 0;
+      }
+      '@
+      $open = @{}
+      foreach ($door in $Doors) {
+          foreach ($right in $door.rights) {
+              $answer = [Adlab.Door]::Open($door.kind, $door.name, $right)
+              # 32: the right was given, and a running program has the file in use.
+              if ($answer -in 0, 32) {
+                  $open["$($door.service)/$($door.way)"] = $door.name
+              } elseif ($answer -ne 5) {
+                  # Neither given nor refused. An error must not pass for a closed door.
+                  throw "$($door.name) answered with error $answer"
+              }
+          }
+      }
+      $memberships = (whoami.exe /groups /fo csv /nh) -join ' '
+      @{
+          group = $Group
+          open = $open
+          administrator = $memberships -match '"S-1-5-32-544"'
+          session = $memberships -match '"S-1-5-32-555"'
+      }
+  register: scenario_ad07_attempts
+  failed_when: false
+  # Without the list nobody tries anything, and that must not look like doors that are closed.
+  when: scenario_ad07_doors.output | default([]) | length > 0
+  become: true
+  become_method: ansible.builtin.runas
+  become_user: "{{ adlab_domain.split('.')[0] | upper }}\\{{ scenario_ad07_person.sam }}"
+  # No flag for the logon: it would load a profile.
+  become_flags: logon_type=interactive logon_flags=
+  vars:
+    ansible_become_password: "{{ adlab_identity_passwords[scenario_ad07_person.sam] | default('') }}"
+  loop: "{{ scenario_ad07_people }}"
+  loop_control:
+    loop_var: scenario_ad07_person
+    label: "{{ scenario_ad07_person.sam }}"

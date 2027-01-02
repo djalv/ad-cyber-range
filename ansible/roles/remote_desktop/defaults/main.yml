@@ -1,0 +1,10 @@
+---
+# Who may log on to this machine through Remote Desktop beside its administrators: the staff of Operations, who
+# read the results of the programs there, and the account that assesses them (ADR-0052). The right ends at this
+# machine, and it makes nobody an administrator.
+remote_desktop_org: "{{ lookup('ansible.builtin.file', adlab_run_dir ~ '/identities.json') | from_json }}"
+remote_desktop_groups: "{{ remote_desktop_org.departments | items2dict(key_name='name', value_name='group') }}"
+remote_desktop_netbios: "{{ adlab_domain.split('.')[0] | upper }}"
+remote_desktop_people:
+  - "{{ remote_desktop_netbios }}\\{{ remote_desktop_groups['Operations'] }}"
+  - "{{ remote_desktop_netbios }}\\{{ remote_desktop_org.assessor.sam }}"

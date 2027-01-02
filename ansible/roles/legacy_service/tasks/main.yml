@@ -1,0 +1,16 @@
+---
+- name: The wrapper, on the controller
+  ansible.builtin.import_tasks: wrapper.yml
+
+- name: The folders of the data
+  ansible.builtin.import_tasks: places.yml
+
+- name: Each service
+  ansible.builtin.include_tasks: service.yml
+  loop: "{{ legacy_service_plan }}"
+  loop_control:
+    loop_var: legacy_service_item
+    label: "{{ legacy_service_item.name }}"
+
+- name: The records of their changes
+  ansible.builtin.import_tasks: records.yml
