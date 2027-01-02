@@ -1,0 +1,44 @@
+---
+# Whether AD-02's exposure is gone, for `adlab retest` (ADR-0047). It changes nothing: the last play
+# writes the answers to gate-scenario.json in the run's directory, where `adlab` reads them.
+#   ansible/run-playbook.sh RUN_ID playbooks/retest_ad02.yml
+#
+# It asks the domain controller and does not look for what the variant changed: more than one fix is right. An
+# account may prove itself again, be disabled, or be gone. Any other answer says nothing, and leaves the question open.
+- name: Look at the accounts
+  hosts: dc[0]
+  gather_facts: false
+  ignore_unreachable: true
+  tasks:
+    - name: Ask for tickets without a proof
+      ansible.builtin.include_tasks: ../roles/scenario_ad02/tasks/answers.yml
+
+- name: Write the answers down
+  hosts: localhost
+  connection: local
+  gather_facts: false
+  vars_files: [../roles/scenario_ad02/defaults/main.yml]
+  tasks:
+    - name: Write gate-scenario.json
+      ansible.builtin.copy:
+        content: |
+          {% set answers = {'services': {}, 'curriculum': {}, 'exposure': {}} %}
+          {% set seen = scenario_ad02_seen %}
+          {% for group, accounts in scenario_ad02_accounts.items() %}
+          {% set open = [] %}
+          {% set unclear = [] %}
+          {% for account in accounts if account in seen and account != scenario_ad02_excused %}
+          {% if seen[account] == 'ticket' %}
+          {% set _ = open.append(account) %}
+          {% elif seen[account] not in ['proof', 'closed'] %}
+          {% set _ = unclear.append(account ~ ' (' ~ seen[account] ~ ')') %}
+          {% endif %}
+          {% endfor %}
+          {% set _ = answers.exposure.update({'exposure-' ~ group: {'passed': none, 'evidence': 'nobody answered'} if not seen
+               else {'passed': none, 'evidence': 'the answer says nothing about ' ~ unclear | join(', ')} if unclear and not open
+               else {'passed': not open, 'evidence': open | join(', ') ~ ' is still given a ticket without a proof' if open
+                     else 'only whom the plan excuses is given a ticket without a proof'}}) %}
+          {% endfor %}
+          {{ answers | to_json }}
+        dest: "{{ adlab_run_dir }}/gate-scenario.json"
+        mode: "0600"

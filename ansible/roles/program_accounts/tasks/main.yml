@@ -1,0 +1,61 @@
+---
+- name: Tickets and changes of accounts are recorded
+  ansible.windows.win_audit_policy_system:
+    subcategory: "{{ program_accounts_record }}"
+    audit_type: success, failure
+  loop: "{{ program_accounts_records }}"
+  loop_control:
+    loop_var: program_accounts_record
+
+- name: An OU of their own
+  microsoft.ad.ou:
+    name: "{{ program_accounts_unit }}"
+    path: "{{ program_accounts_domain_dn }}"
+  register: program_accounts_ou
+
+- name: The group of the accounts that run programs
+  microsoft.ad.group:
+    name: "{{ program_accounts_group }}"
+    scope: global
+    category: security
+    description: Accounts that run programs and devices. Nobody logs on with them
+    path: "{{ program_accounts_ou.distinguished_name }}"
+
+# A password that expires would stop the program on a day that nobody chose. `manager` is where the directory
+# can say who answers for an account.
+- name: An account for each program, with its owner
+  microsoft.ad.user:
+    name: "{{ program_accounts_program.display_name }}"
+    sam_account_name: "{{ program_accounts_program.sam }}"
+    upn: "{{ program_accounts_program.upn }}"
+    display_name: "{{ program_accounts_program.display_name }}"
+    description: "{{ program_accounts_program.purpose }}"
+    path: "{{ program_accounts_ou.distinguished_name }}"
+    password: "{{ program_accounts_passwords[program_accounts_program.sam] }}"
+    update_password: on_create
+    password_never_expires: true
+    user_cannot_change_password: true
+    enabled: true
+    attributes:
+      set:
+        manager: "CN={{ program_accounts_staff[program_accounts_program.owner] }},OU={{ program_accounts_program.department }},\
+          OU={{ program_accounts_org.company }},{{ program_accounts_domain_dn }}"
+    groups:
+      add:
+        - "{{ program_accounts_group }}"
+  loop: "{{ program_accounts_list }}"
+  loop_control:
+    loop_var: program_accounts_program
+    label: "{{ program_accounts_program.sam }}"
+
+- name: The programs are not staff
+  ansible.builtin.include_role:
+    name: synthetic_identities
+    tasks_from: outsider.yml
+  vars:
+    synthetic_identities_outsider: "{{ program_accounts_program.sam }}"
+    synthetic_identities_outsider_group: "{{ program_accounts_group }}"
+  loop: "{{ program_accounts_list }}"
+  loop_control:
+    loop_var: program_accounts_program
+    label: "{{ program_accounts_program.sam }}"

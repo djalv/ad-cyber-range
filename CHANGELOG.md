@@ -8,6 +8,15 @@ uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 ## [Unreleased]
 
 ### Added
+- **AD-02 Ghost's lab, without its exercise** (plan day 80): the reusable roles `program_accounts` (an account for each
+  program, with its owner, its purpose and a random password, and the records of tickets) and `program_work` (what each
+  program does by itself), the filed surveys as the target, the gate and the retest. Both ask the domain controller for
+  a ticket without a proof in the name of every account, and compare the answers with the plan. Only the `hardened`
+  variant exists, and it was not deployed yet.
+- Every run's seed now also gives two programs that are older than the domain, with an owner each. Only AD-02 creates
+  their accounts.
+- `file_server` can name a program in the plan of a folder, and `background_activity` can run a command of another role
+  instead of opening a document. The gate of AD-02 runs the same tasks once more.
 - **AD-06 Locksmith's lab, without its exercise** (plan day 77): the reusable role `delegation` (a plan of who does which
   work in the directory, the entries that it needs and no others, second accounts for the help desk and the administrator
   in a unit of their own, and the records of every change), the tenancy agreements as the target, the gate and the

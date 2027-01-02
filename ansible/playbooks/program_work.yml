@@ -1,0 +1,8 @@
+---
+# What the company's programs do by themselves, once the documents are there (plan day 80):
+#   ansible/run-playbook.sh RUN_ID playbooks/program_work.yml
+- name: Let the programs work
+  hosts: windows:!dc
+  gather_facts: false
+  roles:
+    - role: program_work

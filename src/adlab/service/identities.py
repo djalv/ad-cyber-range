@@ -76,7 +76,7 @@ def create_identities(manifest: ScenarioManifest, run_dir: Path) -> Mapping[str,
 
     Returns:
         Every account's password, by its name: the users', the student's, and those of the
-        background activity, of the life cycle and of administration.
+        background activity, of the life cycle, of administration and of the programs.
 
     Raises:
         RunError: If the run's password file cannot be read.
@@ -85,13 +85,14 @@ def create_identities(manifest: ScenarioManifest, run_dir: Path) -> Mapping[str,
     write_private(run_dir / IDENTITIES_FILE, json.dumps(identities, indent=2) + "\n")
     background: dict[str, list[dict[str, str]]] = identities["background"]  # type: ignore[assignment]
     path = run_dir / SECRETS_DIR / PASSWORDS_FILE
-    programs = [account["sam"] for account in identities["life_cycle"]["programs"]]  # type: ignore[index]
-    load_or_create_passwords(path, PASSWORDS_VARIABLE, programs, PROGRAM_PASSWORD_LENGTH)
+    programs = [*identities["life_cycle"]["programs"], *identities["programs"]]  # type: ignore[index,misc]
+    lasting = [str(account["sam"]) for account in programs]
+    load_or_create_passwords(path, PASSWORDS_VARIABLE, lasting, PROGRAM_PASSWORD_LENGTH)
     # A disabled account gets one too: without it, the directory says that it needs none.
     accounts = [*identities["users"], *background["stations"], *background["forgotten"]]  # type: ignore[misc]
     accounts += [*list_life_cycle(identities), *list_administration(identities)]
     names = [str(account["sam"]) for account in accounts]
-    return load_or_create_passwords(path, PASSWORDS_VARIABLE, [*names, ASSESSOR])
+    return load_or_create_passwords(path, PASSWORDS_VARIABLE, [*names, *lasting, ASSESSOR])
 
 
 def list_stations(run_dir: Path) -> tuple[str, ...]:

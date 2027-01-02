@@ -1,0 +1,26 @@
+---
+- name: The directory of the copies
+  ansible.windows.win_file:
+    path: "{{ program_work_copies }}"
+    state: directory
+
+- name: It inherits nothing
+  ansible.windows.win_acl_inheritance:
+    path: "{{ program_work_copies }}"
+    state: absent
+    reorganize: false
+
+- name: The program writes there, and no share leads to it
+  ansible.windows.win_acl:
+    path: "{{ program_work_copies }}"
+    user: "{{ program_work_entry.user }}"
+    rights: "{{ program_work_entry.rights }}"
+    type: allow
+    inherit: ContainerInherit, ObjectInherit
+  loop:
+    - { user: 'BUILTIN\Administrators', rights: FullControl }
+    - { user: 'NT AUTHORITY\SYSTEM', rights: FullControl }
+    - { user: "{{ adlab_domain.split('.')[0] | upper }}\\svc-nightcopy", rights: Modify }
+  loop_control:
+    loop_var: program_work_entry
+    label: "{{ program_work_entry.user }}"

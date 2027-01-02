@@ -1,0 +1,11 @@
+---
+- name: The place of the nightly copy
+  ansible.builtin.include_tasks: copies.yml
+  when: inventory_hostname == program_work_server
+
+- name: What each program does on this machine, by itself
+  ansible.builtin.include_role:
+    name: background_activity
+    tasks_from: stations.yml
+  vars:
+    background_activity_stations: "{{ program_work_jobs | selectattr('host', 'equalto', inventory_hostname) | list }}"

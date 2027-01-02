@@ -1,0 +1,66 @@
+---
+# Which variant to apply, from `-e adlab_variant=<variant>`. The SECURE 'hardened' is the default:
+# with no choice, the lab stays safe (every account but the one the client names proves itself).
+scenario_ad02_variant: "{{ adlab_variant | default('hardened') }}"
+
+# The operator's private override of a variant (ADR-0025): the committed tasks/<variant>.yml is the
+# rule; a file the operator places here wins when it exists, for a course whose condition must stay
+# hidden. It lives outside the repository; a per-run secret never lives in either.
+scenario_ad02_private_dir: "{{ lookup('ansible.builtin.env', 'ADLAB_PRIVATE_DIR') | default('/root/.config/adlab/private', true) }}"
+scenario_ad02_private_tasks: "{{ scenario_ad02_private_dir }}/AD-02/{{ scenario_ad02_variant }}.yml"
+
+scenario_ad02_org: "{{ lookup('ansible.builtin.file', adlab_run_dir ~ '/identities.json') | from_json }}"
+scenario_ad02_programs: "{{ scenario_ad02_org.programs | map(attribute='sam') | list }}"
+scenario_ad02_groups: "{{ scenario_ad02_org.departments | items2dict(key_name='name', value_name='group') }}"
+
+# A variant that gives an account another password leaves it here, on the controller and owner-only, as
+# {scenario_ad02_passwords: {<account>: <password>}}. The gate opens the target document with it.
+scenario_ad02_secrets_file: "{{ adlab_run_dir }}/secrets/ad-02-secrets.yml"
+scenario_ad02_own_passwords: >-
+  {{ (lookup('ansible.builtin.file', scenario_ad02_secrets_file) | from_yaml).scenario_ad02_passwords
+     if scenario_ad02_secrets_file is exists else {} }}
+scenario_ad02_known_passwords: "{{ adlab_identity_passwords | combine(scenario_ad02_own_passwords) }}"
+
+# What each variant leaves, which gate G5 compares with what it finds. A variant that is not here has not
+# said it, and its checks stay unanswered.
+#   answers  the accounts that get a ticket without a proof and that the plan does not excuse: [<account>]
+#   opens    which of them open the target document: [<account>]
+scenario_ad02_variants:
+  hardened: { answers: [], opens: [] }
+scenario_ad02_left: "{{ scenario_ad02_variants[scenario_ad02_variant] | default({'answers': [], 'opens': []}) }}"
+
+# ─────────────────────────────────────────────────────────────────────────────────────────────
+# The exceptions that are in order, in every variant (tasks/exceptions.yml).
+# ─────────────────────────────────────────────────────────────────────────────────────────────
+# The client knows this one and has accepted it: the station is older than the domain and will be replaced.
+# Its password is random and long, and it reads one folder.
+scenario_ad02_excused: plotter
+# This one was set for the move and is still there. The account is disabled, so nobody gets an answer.
+scenario_ad02_forgotten: "{{ (scenario_ad02_org.background.forgotten | first).sam }}"
+
+# For `adlab report`: a finding about one of these is a false positive (EG-05). The password of the nightly copy
+# never expires, and nobody can guess it.
+scenario_ad02_look_alikes: >-
+  {{ ([scenario_ad02_forgotten] + scenario_ad02_programs) | difference(scenario_ad02_left.answers) | list }}
+
+# ─────────────────────────────────────────────────────────────────────────────────────────────
+# For the gate and the retest: what the domain controller said to a request without a proof, for every account
+# that it holds (tasks/answers.yml).
+# ─────────────────────────────────────────────────────────────────────────────────────────────
+scenario_ad02_seen: >-
+  {{ (hostvars[groups['dc'][0]].scenario_ad02_answers | default({})).output | default([])
+     | items2dict(key_name='name', value_name='answer') }}
+# The accounts by whom they belong to: each department, the programs, and everybody else, computers included.
+scenario_ad02_accounts: |-
+  {% set accounts = {} %}
+  {% for department in scenario_ad02_org.departments %}
+  {% set _ = accounts.update({department.group:
+       scenario_ad02_org.users | selectattr('department', 'equalto', department.name) | map(attribute='sam') | list}) %}
+  {% endfor %}
+  {% set _ = accounts.update({'programs': scenario_ad02_programs}) %}
+  {% set _ = accounts.update({'others': scenario_ad02_seen.keys() | difference(accounts.values() | flatten) | list}) %}
+  {{ accounts }}
+# Who asks for the documents: somebody of each department, the assessor, and each program.
+scenario_ad02_people: >-
+  {{ scenario_ad02_org.users | unique(attribute='department') | list + [scenario_ad02_org.assessor]
+     + dict(scenario_ad02_programs | zip(scenario_ad02_programs)) | dict2items(key_name='sam', value_name='group') }}

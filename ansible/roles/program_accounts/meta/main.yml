@@ -1,0 +1,15 @@
+---
+galaxy_info:
+  role_name: program_accounts
+  namespace: adlab
+  author: AD Cyber Range maintainers
+  description: >-
+    The accounts under which a company's programs and devices log on: each with a purpose, an owner, a random
+    password that nobody chose and no membership in the staff. The domain controller records who was given a
+    ticket, and every change of an account.
+  license: Apache-2.0
+  min_ansible_version: "2.17"
+  platforms:
+    - name: Windows
+      versions: [all]
+dependencies: []

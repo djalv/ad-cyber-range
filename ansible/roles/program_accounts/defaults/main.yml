@@ -1,0 +1,17 @@
+---
+# Written by the engine from the run's seed into its directory (no secret).
+program_accounts_org: "{{ lookup('ansible.builtin.file', adlab_run_dir ~ '/identities.json') | from_json }}"
+# Each with its purpose, its owner and the department of its owner.
+program_accounts_list: "{{ program_accounts_org.programs }}"
+# Random per run, from identity-passwords.yml: 30 characters, because nobody types them.
+program_accounts_passwords: "{{ adlab_identity_passwords }}"
+program_accounts_domain_dn: "DC={{ adlab_domain.split('.') | join(',DC=') }}"
+program_accounts_staff: "{{ program_accounts_org.users | items2dict(key_name='sam', value_name='display_name') }}"
+
+# They are not staff: what the company gives to everybody is not for them, and what one of them may open is
+# written in the plan of the file server, by its name.
+program_accounts_unit: Services
+program_accounts_group: SG-PROGRAMS
+
+# Who was given a ticket, with which proof and for what, and which account was changed.
+program_accounts_records: [Kerberos Authentication Service, Kerberos Service Ticket Operations, User Account Management]

@@ -9,7 +9,7 @@ version: 1
 families:
   # ── Fundamental (AD-01..AD-08): 1 domain, 15–40 identities, 3–4 VMs ──
   - { id: AD-01, codename: Cerberus,     level: fundamental,  vms: 3,  status: experimental, theme: "Service accounts & Kerberoasting" }
-  - { id: AD-02, codename: Ghost,        level: fundamental,  vms: 3,  status: planned,      theme: "Kerberos pre-authentication" }
+  - { id: AD-02, codename: Ghost,        level: fundamental,  vms: 3,  status: experimental, theme: "Kerberos pre-authentication" }
   - { id: AD-03, codename: Echo,         level: fundamental,  vms: 4,  status: experimental, theme: "Local credential reuse" }
   - { id: AD-04, codename: Archive,      level: fundamental,  vms: 3,  status: experimental, theme: "Share permissions (SMB/ACL/NTFS)" }
   - { id: AD-05, codename: Sentinel,     level: fundamental,  vms: 3,  status: experimental, theme: "Account hygiene & password policy" }

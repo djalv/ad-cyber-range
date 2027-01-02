@@ -8,12 +8,19 @@ import jinja2
 import pytest
 import yaml
 
-from adlab.engine.identities import ASSESSOR_GROUP, DEPARTMENTS, STATION_GROUP, generate
+from adlab.engine.identities import (
+    ASSESSOR_GROUP,
+    DEPARTMENTS,
+    OLD_PROGRAMS,
+    STATION_GROUP,
+    generate,
+)
 from adlab.settings import REPO_ROOT, SCENARIOS_DIR
 from adlab.validation.curriculum import SECRET_SHAPES
 
 ROLES = REPO_ROOT / "ansible" / "roles"
 STAFF = {department.group for department in DEPARTMENTS}
+PROGRAMS = {program.sam for program in OLD_PROGRAMS}
 # Principals that stand for everybody, or almost: a folder of one department never names them.
 WIDE = re.compile(r"Everyone|Authenticated Users|Domain Users|BUILTIN\\Users", re.IGNORECASE)
 
@@ -38,8 +45,12 @@ BESIDE_DOCUMENTS = {"document_server": ARCHIVE["scenario_ad04_documents"]}
 
 
 def folders_of(business):
-    own = BUSINESSES[business]["folders"] + BESIDE.get(business, [])
-    return SERVER["file_server_common_folders"] + own
+    readers = BUSINESSES[business].get("readers", [])
+    common = [
+        {**folder, "read": folder["read"] + readers}
+        for folder in SERVER["file_server_common_folders"]
+    ]
+    return common + BUSINESSES[business]["folders"] + BESIDE.get(business, [])
 
 
 def documents_of(business):
@@ -78,9 +89,16 @@ def test_plan_gives_a_folder_to_some_departments_and_never_to_all(business):
     for folder in folders_of(business):
         audience = folder["read"] + folder["change"]
 
-        assert set(audience) < STAFF
+        assert set(audience) - PROGRAMS < STAFF
         assert len(audience) == len(set(audience)) > 0
         assert not {ASSESSOR_GROUP, STATION_GROUP} & set(audience)
+
+
+@each_business
+def test_no_program_opens_what_was_filed(business):
+    folder = next(one for one in folders_of(business) if one["name"] == TARGETS[business]["share"])
+
+    assert not PROGRAMS & {*folder["read"], *folder["change"]}
 
 
 @each_business

@@ -1,0 +1,14 @@
+---
+galaxy_info:
+  role_name: program_work
+  namespace: adlab
+  author: AD Cyber Range maintainers
+  description: >-
+    What a company's programs do by themselves: a copy of the departments' documents every night, and a device
+    that looks for its work every few minutes. Each runs under its own account, and is tried when it is made.
+  license: Apache-2.0
+  min_ansible_version: "2.17"
+  platforms:
+    - name: Windows
+      versions: [all]
+dependencies: []

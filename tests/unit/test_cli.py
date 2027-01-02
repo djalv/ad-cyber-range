@@ -82,7 +82,7 @@ def test_catalog_says_what_fits_this_installation():
     output = flat(runner.invoke(app, ["catalog"]).output)
 
     assert re.search(r"AD-01 │.*?│ experimental │ yes", output)
-    assert re.search(r"AD-02 │.*?│ planned │ -", output)
+    assert re.search(r"AD-42 │.*?│ planned │ -", output)
 
 
 def test_catalog_says_why_a_family_does_not_fit(installation, valid_installation):
@@ -95,7 +95,7 @@ def test_catalog_says_why_a_family_does_not_fit(installation, valid_installation
     assert result.exit_code == 0
     assert re.search(r"AD-01 │.*?│ experimental │ no", output)
     assert re.search(r"AD-01: .*MiB short", output)
-    assert "AD-02:" not in output  # "not built yet" is what "planned" says already
+    assert "AD-42:" not in output  # "not built yet" is what "planned" says already
 
 
 READY = [Check("catalog", Verdict.PASS, "42 families")]
@@ -572,7 +572,7 @@ def test_catalog_as_json():
         "fits": True,
         "note": "",
     }
-    assert families["AD-02"]["fits"] is None
+    assert families["AD-42"]["fits"] is None
 
 
 def test_doctor_as_json(doctor_finds):

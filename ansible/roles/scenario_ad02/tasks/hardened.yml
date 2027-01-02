@@ -1,0 +1,7 @@
+---
+# AD-02 Ghost — variant `hardened`: nothing to apply. Every account proves itself before it is answered, except the
+# one that the client has accepted until its station is replaced, and that is the fix (ADR-0025): what was set for
+# the move has ended. A replay of the run on this variant proves a student's recommendation.
+- name: AD-02 hardened variant — the exceptions are in order
+  ansible.builtin.debug:
+    msg: "AD-02 hardened: every exception has a purpose and an end; no risk condition applied."

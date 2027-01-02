@@ -11,7 +11,12 @@ file_server_root: 'C:\Shares'
 # Everything else follows from it. Each right of each folder is a group of the directory (FS-Sales-Read,
 # FS-Sales-Change) whose members are the departments, and the folder and its share name those groups and
 # nobody else. Who is in a department changes in the directory; who uses a folder changes here.
-file_server_folders: "{{ file_server_common_folders + file_server_business.folders }}"
+file_server_folders: |-
+  {% set folders = [] %}
+  {% for folder in file_server_common_folders %}
+  {% set _ = folders.append(folder | combine({'read': folder.read + file_server_business.readers | default([])})) %}
+  {% endfor %}
+  {{ folders + file_server_business.folders }}
 # What is in the folders: fictitious, about the company's own synthetic people, and never a secret.
 file_server_documents: "{{ file_server_common_documents + file_server_business.documents }}"
 file_server_business: "{{ file_server_businesses[hostvars[file_server_host].adlab_role] }}"
@@ -141,7 +146,8 @@ file_server_common_documents:
 
 # What a company's business adds, by the role of its file server. The folder is kept apart from the
 # departments' own because its class is another: what was filed is final, and nobody changes it. Its
-# document comes from the role target_artifact, which says the same of the folder.
+# document comes from the role target_artifact, which says the same of the folder. A program of the company
+# is named by its account: in a folder's plan, or under `readers` if it reads every department's folder.
 file_server_businesses:
   # A firm of accountants.
   document_server:
@@ -231,3 +237,60 @@ file_server_businesses:
           1,Rent and deposit,6
           2,Repairs,4
           3,Notice,5
+  # A firm of surveyors.
+  survey_server:
+    readers: [svc-nightcopy]
+    folders:
+      - name: Surveys
+        description: Surveys filed for the firm's customers
+        owner: head of Operations
+        read: [SG-OPS]
+        change: []
+      - name: Plots
+        description: Plans that wait for the plotter
+        owner: head of Operations
+        read: [plotter]
+        change: [SG-OPS]
+    documents:
+      - folder: Plots
+        file: plot-queue.csv
+        content: |
+          plan,sheet,copies,asked_by
+          {% for person in file_server_org.users[:5] %}
+          {{ ['Harbor Lane boundary', 'Weir Farm levels'][loop.index0 % 2] }},A{{ loop.index0 % 2 }},{{ loop.index0 % 3 + 1 }},{{ person.display_name }}
+          {% endfor %}
+      - folder: Finance
+        file: survey-invoices.csv
+        content: |
+          invoice,customer,issued_on,amount_eur,status
+          H-2207,Weir Farm,2026-04-30,2150,paid
+          H-2208,Harbor Lane Homes,2026-04-30,4800,open
+          H-2209,Stonebridge Parish,2026-05-31,1275,open
+      - folder: Sales
+        file: day-rates.csv
+        content: |
+          service,unit,price_eur
+          Boundary survey,day,780
+          Levels and contours,day,860
+          Setting out,half a day,450
+      - folder: Sales
+        file: enquiries.csv
+        content: |
+          enquiry,site,received,answered_by
+          {% for person in file_server_org.users[:5] %}
+          E-{{ 610 + loop.index }},{{ ['Weir Farm', 'Stonebridge Mill'][loop.index0 % 2] }},2026-06-{{ 10 + loop.index }},{{ person.display_name }}
+          {% endfor %}
+      - folder: Legal
+        file: deadlines.csv
+        content: |
+          matter,due_on,status
+          Professional indemnity insurance,2026-11-30,open
+          Lease of the office,2026-09-30,open
+          Calibration certificates,2026-04-15,done
+      - folder: Legal
+        file: conditions.csv
+        content: |
+          clause,subject,version
+          1,Access to the site,3
+          2,Accuracy and tolerances,5
+          3,Payment,4

@@ -1,0 +1,85 @@
+---
+# For the gate and the retest, on the domain controller; it changes nothing. An attribute says what was set, and
+# not what the domain controller does. So a ticket is asked for, without a proof, in the name of every account,
+# as anybody on the network could. What is given is thrown away.
+#
+# A ticket that is given, and a refusal for an account that is closed, leave a record 4768 in the Security log, from
+# the domain controller's own address. A request for a proof leaves none.
+- name: Ask for a ticket without a proof, for every account
+  ansible.windows.win_powershell:
+    error_action: stop
+    parameters:
+      Controller: "{{ inventory_hostname }}.{{ adlab_domain }}"
+      Realm: "{{ adlab_domain | upper }}"
+    script: |
+      param([string]$Controller, [string]$Realm)
+      $Ansible.Changed = $false
+      Import-Module ActiveDirectory
+      # A request and its answer are DER: a tag, a length and a value (RFC 4120, section 5).
+      function Join-Der([byte]$Tag, [byte[]]$Value) {
+          $size = $Value.Length
+          $length = if ($size -lt 0x80) { $size } elseif ($size -lt 0x100) { 0x81, $size } else { 0x82, ($size -shr 8), ($size -band 0xFF) }
+          [byte[]](@($Tag) + @($length) + $Value)
+      }
+      function Join-Number([byte]$Tag, [byte]$Number) { Join-Der $Tag (Join-Der 0x02 $Number) }
+      function Join-Name([byte]$Tag, [byte]$Kind, [string[]]$Parts) {
+          $text = foreach ($part in $Parts) { Join-Der 0x1B ([Text.Encoding]::ASCII.GetBytes($part)) }
+          Join-Der $Tag (Join-Der 0x30 ((Join-Number 0xA0 $Kind) + (Join-Der 0xA1 (Join-Der 0x30 $text))))
+      }
+      function Read-Der([byte[]]$Data, [int]$At) {
+          $size = $Data[$At + 1]
+          $start = $At + 2
+          if ($size -band 0x80) {
+              $more = $size -band 0x7F
+              $size = 0
+              foreach ($byte in $Data[$start..($start + $more - 1)]) { $size = $size * 256 + $byte }
+              $start += $more
+          }
+          @{ tag = $Data[$At]; start = $start; next = $start + $size }
+      }
+      function Request-Ticket([string]$Name) {
+          $body = (Join-Der 0xA0 (Join-Der 0x03 (0, 0, 0, 0, 0))) + # no options
+              (Join-Name 0xA1 1 $Name) +
+              (Join-Der 0xA2 (Join-Der 0x1B ([Text.Encoding]::ASCII.GetBytes($Realm)))) +
+              (Join-Name 0xA3 2 'krbtgt', $Realm) +
+              (Join-Der 0xA5 (Join-Der 0x18 ([Text.Encoding]::ASCII.GetBytes('20370913024805Z')))) +
+              (Join-Number 0xA7 (Get-Random -Minimum 1 -Maximum 127)) +
+              (Join-Der 0xA8 (Join-Der 0x30 ((Join-Der 0x02 18) + (Join-Der 0x02 17) + (Join-Der 0x02 23))))
+          # Version 5, a request for a ticket, and no proof between them and the body.
+          [byte[]]$request = Join-Der 0x6A (Join-Der 0x30 ((Join-Number 0xA1 5) + (Join-Number 0xA2 10) + (Join-Der 0xA4 (Join-Der 0x30 $body))))
+          $client = [Net.Sockets.TcpClient]::new($Controller, 88)
+          try {
+              $client.ReceiveTimeout = 10000
+              $stream = $client.GetStream()
+              $stream.Write([byte[]](0, 0, ($request.Length -shr 8), ($request.Length -band 0xFF)), 0, 4)
+              $stream.Write($request, 0, $request.Length)
+              $reader = [IO.BinaryReader]::new($stream)
+              $size = 0
+              foreach ($byte in $reader.ReadBytes(4)) { $size = $size * 256 + $byte }
+              $reader.ReadBytes($size)
+          } finally {
+              $client.Dispose()
+          }
+      }
+      # What was given is not read: only whether it is a ticket (0x6B) or a reason for refusing one (0x7E).
+      function Get-Answer([byte[]]$Reply) {
+          if ($Reply[0] -eq 0x6B) { return 'ticket' }
+          if ($Reply[0] -ne 0x7E) { throw 'the answer is not one of Kerberos' }
+          $item = Read-Der $Reply (Read-Der $Reply 0).start
+          $end = $item.next
+          $item = Read-Der $Reply $item.start
+          while ($item.tag -ne 0xA6 -and $item.next -lt $end) { $item = Read-Der $Reply $item.next }
+          $number = Read-Der $Reply $item.start
+          $code = 0
+          foreach ($byte in $Reply[$number.start..($number.next - 1)]) { $code = $code * 256 + $byte }
+          switch ($code) {
+              25 { 'proof' } # KDC_ERR_PREAUTH_REQUIRED
+              18 { 'closed' } # KDC_ERR_CLIENT_REVOKED: disabled, expired or locked
+              default { "error $code" }
+          }
+      }
+      foreach ($account in Get-ADObject -LDAPFilter '(&(objectClass=user)(sAMAccountName=*))' -Properties sAMAccountName) {
+          @{ name = $account.sAMAccountName; answer = Get-Answer (Request-Ticket $account.sAMAccountName) }
+      }
+  register: scenario_ad02_answers
+  failed_when: false

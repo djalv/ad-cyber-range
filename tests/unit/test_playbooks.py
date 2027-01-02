@@ -156,9 +156,11 @@ def test_automatic_logon_leaves_no_password_behind():
 
 
 def test_every_device_is_tried_when_it_is_created():
-    path = ROLES / "background_activity/tasks/stations.yml"
-    tried = yaml.safe_load(path.read_text(encoding="utf-8"))[-1]
+    tasks = ROLES / "background_activity/tasks"
+    created = yaml.safe_load((tasks / "stations.yml").read_text(encoding="utf-8"))
+    (tried,) = yaml.safe_load((tasks / "once.yml").read_text(encoding="utf-8"))
 
+    assert created[-1]["ansible.builtin.include_tasks"] == "once.yml"
     assert tried["loop"] == "{{ background_activity_stations }}"
     assert "Start-ScheduledTask" in str(tried)
     assert "throw" in str(tried)

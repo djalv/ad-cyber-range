@@ -110,6 +110,22 @@ IT_DEPARTMENT = "Information Technology"
 HELP_DESK_TITLE = "Help Desk Technician"
 HELP_DESK = 2
 
+# What works by itself beside the staff, and was there before the domain (plan day 80).
+OLD_PROGRAMS = (
+    Purpose(
+        "svc-nightcopy",
+        "Nightly copy",
+        "Copies the documents of the departments every night",
+        IT_DEPARTMENT,
+    ),
+    Purpose(
+        "plotter",
+        "Plotter station",
+        "Prints the plans. Older than the domain, until the station is replaced",
+        "Operations",
+    ),
+)
+
 # ASCII only, so a sAMAccountName never needs transliteration. Appending keeps existing seeds'
 # people; reordering or removing changes them.
 FIRST_NAMES = (
@@ -214,6 +230,23 @@ def _find_owner(users: list[SyntheticUser], department: str) -> SyntheticUser:
     return next((user for user in users if user.department == department), users[0])
 
 
+def _describe_purposes(
+    domain: str, users: list[SyntheticUser], purposes: tuple[Purpose, ...]
+) -> list[dict[str, str]]:
+    """The accounts that no person holds, each with somebody of the staff who answers for it."""
+    return [
+        {
+            "sam": item.sam,
+            "display_name": item.display_name,
+            "upn": f"{item.sam}@{domain}",
+            "purpose": item.purpose,
+            "owner": _find_owner(users, item.department).sam,
+            "department": item.department,
+        }
+        for item in purposes
+    ]
+
+
 def _describe_life_cycle(
     seed: int, domain: str, users: list[SyntheticUser], staffing: _Staffing
 ) -> dict[str, object]:
@@ -222,19 +255,8 @@ def _describe_life_cycle(
     departed = [staffing.hire(("Operations",) if index == 0 else ()) for index in range(DEPARTED)]
     first = _draw(seed, "left", 0, len(LAST_DAYS))
     last_days = [LAST_DAYS[(first + index) % len(LAST_DAYS)] for index in range(DEPARTED)]
-    owners = {item.sam: _find_owner(users, item.department) for item in (*PROGRAMS, EMERGENCY)}
-    purposes = [
-        {
-            "sam": item.sam,
-            "display_name": item.display_name,
-            "upn": f"{item.sam}@{domain}",
-            "purpose": item.purpose,
-            "owner": owners[item.sam].sam,
-            "department": item.department,
-        }
-        for item in (*PROGRAMS, EMERGENCY)
-    ]
-    busy = {owner.sam for owner in owners.values()}
+    purposes = _describe_purposes(domain, users, (*PROGRAMS, EMERGENCY))
+    busy = {item["owner"] for item in purposes}
     idle = [user for user in users if user.sam not in busy and user.department != "Operations"]
     return {
         "departed": [
@@ -325,7 +347,8 @@ def generate(seed: int, user_count: int, domain: str) -> dict[str, object]:
 
     Returns:
         A JSON-serializable mapping: the company, its departments, its users, the student's
-        account, and the ones of the background activity, of a life cycle and of administration.
+        account, and the ones of the background activity, of a life cycle, of administration and
+        of the programs that are older than the domain.
 
     Raises:
         ValueError: If the seed is negative or the user count is not positive.
@@ -352,4 +375,5 @@ def generate(seed: int, user_count: int, domain: str) -> dict[str, object]:
         "background": _describe_background(seed, domain),
         "life_cycle": _describe_life_cycle(seed, domain, users, staffing),
         "administration": _describe_administration(domain, users),
+        "programs": _describe_purposes(domain, users, OLD_PROGRAMS),
     }

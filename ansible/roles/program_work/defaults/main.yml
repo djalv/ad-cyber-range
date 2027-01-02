@@ -1,0 +1,34 @@
+---
+# Written by the engine from the run's seed into its directory (no secret).
+program_work_org: "{{ lookup('ansible.builtin.file', adlab_run_dir ~ '/identities.json') | from_json }}"
+# The first member server keeps the documents (role file_server), and one workstation stands for the devices.
+program_work_server: "{{ groups['windows'] | difference(groups['dc'] + groups['workstation']) | first }}"
+program_work_shares: 'C:\Shares'
+
+# The nightly copy reads the folders of the departments, and nothing of the business: what is filed there is
+# final, and was copied on the day it was filed.
+program_work_copied: [Finance, HR, IT, Operations, Sales, Legal]
+program_work_copies: 'C:\NightlyCopy'
+
+# What each does, where and when. robocopy ends with a number below 8 unless something could not be copied.
+program_work_plan:
+  svc-nightcopy:
+    host: "{{ program_work_server }}"
+    command: >-
+      {% for folder in program_work_copied -%}
+      (robocopy "{{ program_work_shares }}\{{ folder }}" "{{ program_work_copies }}\{{ folder }}" /mir /r:0 /w:0 > nul & if errorlevel 8 exit 1) &
+      {% endfor %}exit 0
+    first_minute: 120
+    every_minutes: 1440
+  plotter:
+    host: "{{ groups['workstation'][0] }}"
+    command: type "\\{{ program_work_server }}.{{ adlab_domain }}\Plots\plot-queue.csv" > nul
+    first_minute: 4
+    every_minutes: 18
+# The same for the role that makes devices work (background_activity), for one host or for all.
+program_work_jobs: |-
+  {% set jobs = [] %}
+  {% for program in program_work_org.programs %}
+  {% set _ = jobs.append(program | combine(program_work_plan[program.sam])) %}
+  {% endfor %}
+  {{ jobs }}

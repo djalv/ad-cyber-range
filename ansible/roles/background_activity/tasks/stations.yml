@@ -10,13 +10,15 @@
     background_activity_prefix: '{{ background_activity_netbios }}\'
 
 # A command and not a script: what runs every few minutes has to cost next to nothing. Its time does
-# not depend on when the run was deployed, so a rerun changes nothing.
+# not depend on when the run was deployed, so a rerun changes nothing. Another role may give its own devices
+# (background_activity_stations) a `command` instead of a `document`.
 - name: What each device does by itself
   ansible.windows.win_powershell:
     error_action: stop
     parameters:
       Name: "{{ background_activity_station.display_name }}"
-      File: '\\{{ background_activity_server }}.{{ adlab_domain }}\{{ background_activity_share }}\{{ background_activity_station.document }}'
+      File: '\\{{ background_activity_server }}.{{ adlab_domain }}\{{ background_activity_share }}\{{ background_activity_station.document | default("") }}'
+      Command: "{{ background_activity_station.command | default('') }}"
       Site: "{{ background_activity_intranet }}"
       FirstMinute: "{{ background_activity_station.first_minute }}"
       EveryMinutes: "{{ background_activity_station.every_minutes }}"
@@ -25,15 +27,17 @@
         username: "{{ background_activity_netbios }}\\{{ background_activity_station.sam }}"
         password: "{{ background_activity_passwords[background_activity_station.sam] }}"
     script: |
-      param([string]$Name, [string]$File, [string]$Site, [int]$FirstMinute, [int]$EveryMinutes, [PSCredential]$Account)
-      $command = "type `"$File`" > nul"
-      if ($Site) { $command += " & curl.exe -s -o nul --max-time 30 --negotiate -u : $Site" }
-      $arguments = "/d /s /c `"$command`""
+      param([string]$Name, [string]$File, [string]$Command, [string]$Site, [int]$FirstMinute, [int]$EveryMinutes, [PSCredential]$Account)
+      if (-not $Command) {
+          $Command = "type `"$File`" > nul"
+          if ($Site) { $Command += " & curl.exe -s -o nul --max-time 30 --negotiate -u : $Site" }
+      }
+      $arguments = "/d /s /c `"$Command`""
       $start = [DateTime]::new(2026, 1, 1).AddMinutes($FirstMinute)
       $task = Get-ScheduledTask -TaskName $Name -TaskPath '\' -ErrorAction SilentlyContinue
       if ($task -and $task.Actions[0].Arguments -eq $arguments -and
           $task.Principal.UserId.Split('\')[-1] -eq $Account.UserName.Split('\')[-1] -and
-          $task.Triggers[0].Repetition.Interval -eq "PT${EveryMinutes}M" -and
+          [Xml.XmlConvert]::ToTimeSpan($task.Triggers[0].Repetition.Interval) -eq (New-TimeSpan -Minutes $EveryMinutes) -and
           [DateTime]$task.Triggers[0].StartBoundary -eq $start) {
           $Ansible.Changed = $false
           return
@@ -53,26 +57,5 @@
     loop_var: background_activity_station
     label: "{{ background_activity_station.sam }}"
 
-# Windows accepts a task that it will never run, and nothing else in a deployment would notice (plan day 70).
 - name: Each device does it once, now
-  ansible.windows.win_powershell:
-    error_action: stop
-    parameters:
-      Name: "{{ background_activity_station.display_name }}"
-    script: |
-      param([string]$Name)
-      $Ansible.Changed = $false
-      Start-ScheduledTask -TaskName $Name -TaskPath '\'
-      $deadline = (Get-Date).AddMinutes(2)
-      do {
-          Start-Sleep -Seconds 2
-          $task = Get-ScheduledTask -TaskName $Name -TaskPath '\'
-      } while ($task.State -ne 'Ready' -and (Get-Date) -lt $deadline)
-      $result = ($task | Get-ScheduledTaskInfo).LastTaskResult
-      if ($task.State -ne 'Ready' -or $result -ne 0) {
-          throw "the device '$Name' does nothing: its task is $($task.State), with result $result"
-      }
-  loop: "{{ background_activity_stations }}"
-  loop_control:
-    loop_var: background_activity_station
-    label: "{{ background_activity_station.sam }}"
+  ansible.builtin.include_tasks: once.yml

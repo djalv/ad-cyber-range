@@ -14,6 +14,7 @@ storage stay out of reach (ADR-0033). The last two columns are for `pve01`, with
 | Family | VMs | Memory | Disks: set aside / full size | Free memory needed | Free storage needed | Tested |
 |---|---|---|---|---|---|---|
 | AD-01 | 3 | 8.5 GiB | 27 / 174 GiB | 10.1 GiB | 53.1 GiB | Yes: this is the tested minimum (days 25, 27, 35 and 40) |
+| AD-02 | 3 | 8 GiB | 27 / 174 GiB | 9.6 GiB | 53.1 GiB | Not deployed yet (day 80). It asks for as much as AD-04 |
 | AD-03 | 4 | 10 GiB | 36 / 214 GiB | 11.6 GiB | 62.1 GiB | Yes, and it is the largest one tested (day 43). It leaves 0.3 GiB of the 11.9 that are free with only the gateway and the controller running |
 | AD-04 | 3 | 8 GiB | 27 / 174 GiB | 9.6 GiB | 53.1 GiB | Yes, in both variants (day 70). It asks for less than AD-01 |
 | AD-05 | 3 | 8.5 GiB | 27 / 174 GiB | 10.1 GiB | 53.1 GiB | Not deployed yet (day 73). It asks for as much as AD-01 |
