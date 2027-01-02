@@ -63,5 +63,6 @@ phases:
 # one, `default`, joins this list when its tasks are written (roles/scenario_ad07/README.md).
 variants:
   - hardened     # the baseline stands, and every service does its work
+  - default      # an ordinary session can change what the test planner runs
 
 # The engagement contract (ADR-0021) lives next to this file, in engagement.yaml.
