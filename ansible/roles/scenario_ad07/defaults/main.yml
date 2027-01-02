@@ -21,6 +21,10 @@ scenario_ad07_host: "{{ groups['program_server'] | first }}"
 #   identities  the services that run as somebody else than the plan says: {<service>: <account>}
 scenario_ad07_variants:
   hardened: { gives: {}, identities: {} }
+  default:
+    gives:
+      Users: [RoundPlannerTest/files]
+    identities: {}
 scenario_ad07_left: "{{ scenario_ad07_variants[scenario_ad07_variant] | default({'gives': {}, 'identities': {}}) }}"
 
 # For `adlab report`: a finding about one of these is a false positive (EG-05). Operations may restart this
