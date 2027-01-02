@@ -72,6 +72,36 @@ class CompileError(AdlabError):
     code = "error.plan"
 
 
+class AssistantOffError(AdlabError):
+    """Nobody agreed to an AI client, or somebody took it back."""
+
+    code = "error.assistant-off"
+
+
+class AssistantConfigError(AdlabError):
+    """An AI client cannot be given, or rid of, the address of the server."""
+
+    code = "error.assistant-config"
+
+
+class ApprovalError(AdlabError):
+    """Nobody allowed this, or not any more, or not this much."""
+
+    code = "error.approval"
+
+
+class PlanBlockedError(AdlabError):
+    """Something is against a plan now."""
+
+    code = "error.plan-blocked"
+
+
+class PlanChangedError(AdlabError):
+    """A plan is not what would be done any more."""
+
+    code = "error.plan-changed"
+
+
 class CapacityError(CompileError):
     """The installation lacks the RAM the run needs."""
 
@@ -102,6 +132,12 @@ class ProviderError(AdlabError):
     code = "error.provider"
 
 
+class CredentialsError(ProviderError):
+    """A provider does not know the account, or the account may not do this."""
+
+    code = "error.credentials"
+
+
 class HostsUnreachableError(ProviderError):
     """A host of the run did not answer; nothing else went wrong."""
 
@@ -130,6 +166,12 @@ class DestructionError(AdlabError):
     """A run could not be destroyed completely; it is FAILED and still counts as active."""
 
     code = "error.destruction"
+
+
+class RequestError(AdlabError):
+    """A request of the assistant's client is not in the contract."""
+
+    code = "error.request"
 
 
 def find_code(cause: BaseException) -> str:

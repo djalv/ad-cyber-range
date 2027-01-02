@@ -839,21 +839,6 @@ def test_plan_that_cannot_be_made_exits_with_error_code(args):
     assert "error:" in result.output
 
 
-@pytest.mark.parametrize(
-    "args",
-    [
-        ["assistant", "setup"],
-        ["assistant", "status"],
-        ["assistant", "disable"],
-    ],
-)
-def test_stub_commands_exit_cleanly(args):
-    result = runner.invoke(app, args)
-
-    assert result.exit_code == 0
-    assert "Not implemented yet" in result.output
-
-
 # ── deploy ──────────────────────────────────────────────────────────────────────────────
 
 

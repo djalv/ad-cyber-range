@@ -22,38 +22,19 @@ secrets never enter the repository.
 | Variant | File | What it changes |
 |---|---|---|
 | `hardened` (default) | [`tasks/hardened.yml`](tasks/hardened.yml) | Nothing: the baseline stands, and that is the fix |
+| `default` | [`tasks/default.yml`](tasks/default.yml) | An ordinary session can change what the test planner runs |
 
-Select one with `-e adlab_variant=hardened`; a missing variant file is an error, never a silent skip.
+Select one with `-e adlab_variant=hardened` or `-e adlab_variant=default`; a missing variant file is an error, never a silent skip.
 
-## Writing the `default` variant
+## The condition (`default`)
 
-The maintainer writes it. Three files change together, and `adlab deploy` refuses the variant until the
-first two do:
+The `default` variant leaves `C:\Program Files\Cooperative\RoundPlannerTest` writable by `BUILTIN\Users`.
+Anybody with an ordinary session on `app01` — the `assessor` included — can replace the test planner's program or its
+wrapper configuration. The test service still runs as `NT SERVICE\RoundPlannerTest`, and that account was given read
+access to `C:\Shares\MilkPayments\milk-payments-2026.csv` for a one-off reconciliation that was never revoked.
 
-1. `tasks/default.yml`, which runs on `app01`.
-2. `scenarios/AD-07-legacy/family.yaml`: add `default` to `variants`.
-3. `defaults/main.yml` of this role: say in `scenario_ad07_variants` what the variant leaves. Until then
-   gate G5 answers UNKNOWN for it, and the run does not open.
-   - `gives`: who can change what a service runs, and in which way, as `<service>/<way>`. The ways are `service` (the
-     list of the service), `files` (its programs, their folders and the ones above) and `keys` (its entry and its
-     settings in the registry). `Users` stands for everybody who logs on to the server.
-   - `identities`: the services that run as somebody else than `NT SERVICE\<service>`.
-
-The gate finds the ways by itself, wherever the variant puts a program, and it also follows a path without quotation
-marks. It fails for a way that the variant does not declare, and for one that it declares and does not leave.
-A program that moves takes its audit entries along: the gate looks for them where the program is now.
-
-The briefing and the study text bind the variant in three points:
-
-- the test copy, `RoundPlannerTest`, is installed in the same way as the round planner. The student demonstrates there and
-  nowhere else;
-- the way in stays as it is: the session of Operations and the assessor is not part of the condition;
-- what gate G4 checks goes on: both planners plan the next morning, the other services do their work, and Operations
-  reads the plans.
-
-`legacy_service` sets the list, the folders, the keys, the path and the identity of each service. A variant that changes
-one of them is undone by a second pass of that role and applied again by this one, so the second pass does not stay
-`changed=0`. That is expected.
+The fix is the `hardened` variant: only administrators write in the service folders, and the test service has only the
+rights it needs for its work.
 
 ## Hiding the condition for a course
 

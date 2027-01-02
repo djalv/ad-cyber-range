@@ -16,3 +16,9 @@ Installation should be approachable for beginners, but AI can be neither a requi
 
 - (+) The platform works without AI, and the trust surface stays under control.
 - (−) Two paths (with and without AI) to maintain.
+
+## Update — 2027-01-02 (plan day 106): what was built
+
+The assistant is an optional package (`pip install '.[assistant]'`), off until `adlab assistant setup` was answered with
+a yes ([ADR-0058](./0058-the-assistants-consent-is-a-file-every-request-looks-for.md)). No other part of adlab imports
+it, which the import rules check. It names no vendor: any client that speaks MCP over stdio can use it.

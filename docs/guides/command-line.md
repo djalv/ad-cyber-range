@@ -32,7 +32,8 @@ errors go to the standard error, so the two never mix.
 | `adlab validate` | `valid`, `files[]`: `path`, `errors[]` |
 | `adlab plan` | `run_id`, `scenario`, `revision`, `domain`, `minutes`, `memory[]` for each node, `room`: `fits` (`null` when nobody can tell) and `note`, `vms[]` |
 | `adlab status` | `null` with no active run; otherwise `run_id`, `mode`, `scenario`, `state`, `access`, `failure`, `resumable`, `history[]`, `gates[]`, `steps[]`: `name`, `started_at`, `ended_at` (`null` if it never ended), `failure`, `code`; `images` and `tools` (name to VM id, name to version), `used_resources[]` |
-| `adlab diagnostics show` | `operation`, or `null` ([schema](../../schemas/operation.schema.json)); `diagnostics[]` ([schema](../../schemas/diagnostic.schema.json)) |
+| `adlab diagnostics show` | `operation`, or `null` ([schema](../../schemas/operation.schema.json)), whose `retry` says whether it may be tried again; `diagnostics[]` ([schema](../../schemas/diagnostic.schema.json)) |
+| `adlab assistant status` | `roles[]`: `role`, `enabled`, `mode`, `enabled_at`, `configs[]`, `last_call`: `at`, `client`, `operation`, `is_error`; `request`: what waits for `adlab approve`, or `null` |
 | `adlab runs` | `runs[]`, the newest first: `run_id`, `mode`, `scenario`, `variant`, `state`, `outcome`, `started_at`, `minutes_to_ready` (`null` if it never was), `minutes` |
 | `adlab logs RUN` | `run_id`, `logs[]`: `phase`, `updated_at` |
 | `adlab logs RUN PHASE` | `run_id`, `phase`, `text` |
@@ -429,6 +430,17 @@ your installation ([ADR-0055](../adr/0055-a-diagnostic-has-a-code-and-leaves-cle
 filter does not know every secret. Nothing is sent by itself.
 
 In the blind and exam modes it names no phase, no check and no reason.
+
+For an issue, take the whole as one file:
+
+```bash
+adlab diagnostics export          # shows every line, asks, and writes adlab-diagnostics.json
+```
+
+It has the versions, the profile, the last operation with its code and phase, and the same diagnostics. A file that
+exists is not replaced. Attach it yourself, if you agree with every line.
+
+An AI client can ask for the same by itself, if you let it: [the assistant](./assistant.md).
 
 ## What stays of a run
 

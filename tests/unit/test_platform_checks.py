@@ -89,6 +89,18 @@ def test_credentials_of_another_host_fail(target):
     assert "pve02.example.test" in finding.detail
 
 
+@pytest.mark.parametrize("version", ["8.4.1", "7.4-17"])
+def test_proxmox_without_the_rights_the_engine_needs_fails(target, version):
+    finding = check_api(target, replace(API, version=version), NOW)
+
+    assert finding == (Verdict.FAIL, f"Proxmox VE {version}; the lab needs 9 or later")
+
+
+@pytest.mark.parametrize("version", ["9.0.3", "10.1.2"])
+def test_later_proxmox_is_not_judged_here(target, version):
+    assert check_api(target, replace(API, version=version), NOW).verdict is Verdict.PASS
+
+
 def test_exact_rights_pass(target):
     assert check_rights(target, RIGHTS).verdict is Verdict.PASS
 

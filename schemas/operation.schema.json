@@ -5,7 +5,7 @@
   "description": "The last thing that was done to a run, as its record says.",
   "type": "object",
   "additionalProperties": false,
-  "required": ["id", "state", "phase", "result"],
+  "required": ["id", "state", "phase", "result", "retry"],
   "properties": {
     "schema_version": { "const": 1 },
     "id": {
@@ -28,6 +28,10 @@
       "pattern": "^((check|error|gate)\\.[a-z0-9]+(-[a-z0-9]+)*)?$",
       "maxLength": 60,
       "description": "The code of what stopped it; empty if nothing did."
+    },
+    "retry": {
+      "enum": ["not needed", "after approval", "correct first", "reconcile first", "never"],
+      "description": "Whether it may be tried again, which the engine decides. Only a person starts it again."
     },
     "report": {
       "type": "string",

@@ -12,6 +12,7 @@ Evidence of a training run (a scenario's gates, a student's work) does not belon
 to the git-ignored `runs/` and `evidence/` directories ([evaluation.md](../evaluation.md)).
 
 [M1.md](./M1.md) puts them together: what the first release still needs.
+[M1-AB.md](./M1-AB.md) does the same for the optional AI assistant.
 [review-calibration.md](./review-calibration.md) says how far the AI reviewer can be trusted: not yet.
 
 | Date | Gate | Subject | Result |
