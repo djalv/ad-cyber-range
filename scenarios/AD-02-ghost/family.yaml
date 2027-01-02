@@ -66,5 +66,6 @@ phases:
 # one, `default`, joins this list when its tasks are written (roles/scenario_ad02/README.md).
 variants:
   - hardened     # the baseline stands, and every program of the firm can log on
+  - default      # one Operations account is still excused from the Kerberos proof
 
 # The engagement contract (ADR-0021) lives next to this file, in engagement.yaml.
