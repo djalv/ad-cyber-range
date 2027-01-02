@@ -1,0 +1,34 @@
+---
+# AD-07 Legacy — variant `default`: an ordinary session can change what the test planner runs.
+#
+# WHY A COMPANY ENDS UP HERE
+#   The test copy of the round planner was installed from the same package as the production one, but its
+#   folder was left writable so that drivers could "try things quickly". Anybody who logs on to the server
+#   can replace its program. The test service was later given read access to the milk payments for a
+#   one-off reconciliation, and the right was never removed.
+#
+# WHAT IT LEAVES ALONE
+#   - both planners plan the next morning, TankReadings keeps recording and MilkPrice answers (G4)
+#   - who may operate TankReadings and correct its results (G5)
+#   - the records of service changes and the auditing of the payments (G5)
+#
+# THE FIX is the `hardened` variant.
+
+# The test planner's program and its wrapper configuration can be changed by anybody who opens a session.
+- name: The test planner's folder is writable for ordinary sessions
+  ansible.windows.win_acl:
+    path: 'C:\Program Files\Cooperative\RoundPlannerTest'
+    user: BUILTIN\Users
+    rights: Modify
+    type: allow
+    inherit: ContainerInherit, ObjectInherit
+
+# The test service reads the milk payments when its replaced program asks, because it kept the access
+# given for a one-off reconciliation.
+- name: The test planner's service account may still read the milk payments
+  ansible.windows.win_acl:
+    path: "{{ target_artifact_dir }}"
+    user: NT SERVICE\RoundPlannerTest
+    rights: ReadAndExecute
+    type: allow
+    inherit: ContainerInherit, ObjectInherit
