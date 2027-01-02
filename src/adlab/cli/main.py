@@ -616,6 +616,30 @@ def show_diagnostics(
         print_diagnosis(diagnosis)
 
 
+@diagnostics_app.command("export")
+def export_diagnostics(
+    run_id: str | None = typer.Argument(None, help="Run id; current run if omitted."),
+    output: Path = typer.Option(
+        Path("adlab-diagnostics.json"), "--output", "-o", help="The file to write; a new one."
+    ),
+    accepts: bool = typer.Option(False, "--yes", help="Write it without asking."),
+) -> None:
+    """Show the bundle for an issue, line by line, and write it if you agree. Nothing is sent."""
+    try:
+        bundle = service.build_bundle(run_id)
+        print_json(bundle)
+        if not accepts:
+            typer.confirm(f"Write exactly this to {output}?", abort=True, err=True)
+        service.write_bundle(bundle, output)
+    except AdlabError as exc:
+        _abort(exc)
+    errors.print(
+        f"{escape(str(output))} is written, and nothing was sent. Read it once more before you "
+        "attach it to an issue.",
+        soft_wrap=True,
+    )
+
+
 @vpn_app.command("export")
 def vpn_export(
     run_id: str = typer.Argument(..., help="Run id."),

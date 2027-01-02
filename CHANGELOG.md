@@ -8,6 +8,12 @@ uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 ## [Unreleased]
 
 ### Added
+- **A failed operation says whether it may be tried again** (plan day 106): `retry` in `adlab diagnostics show` is a
+  rule of the engine, and a client of the assistant has nothing to guess. `get_summary` closes a conversation with the
+  state, what passed, what is pending and the next step
+  ([ADR-0060](./docs/adr/0060-the-engine-says-whether-to-try-again.md)).
+- `adlab diagnostics export` shows the bundle of an issue, asks, and writes it to a file. Nothing is sent.
+- `error.credentials`: Proxmox or the gateway refuses the engine's account. It was `error.provider` before.
 - **An AI client can ask for a deployment, and only a person can allow it** (plan day 105): with
   `adlab assistant setup --allow-requests` the client gets `request_operation`, which starts nothing. `adlab approve`
   shows the plan at the terminal, and a yes deploys exactly that plan, once. Another plan, a late answer, a blocked plan

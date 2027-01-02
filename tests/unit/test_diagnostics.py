@@ -12,7 +12,7 @@ from typer.testing import CliRunner
 from adlab import service
 from adlab.cli.main import app
 from adlab.errors import DeploymentError, ManifestError, ProviderError, RunError
-from adlab.models import Diagnostic, Mode, Operation, OperationResult, Verdict
+from adlab.models import Diagnostic, Mode, Operation, OperationResult, Retry, Verdict
 from adlab.preflight import Check
 from adlab.service import DeploymentRequest
 from adlab.settings import SCHEMAS_DIR
@@ -86,6 +86,7 @@ def test_step_that_stopped_has_its_code_and_a_reference_to_its_log(deploy):
         phase="ad_ds",
         result=OperationResult.FAILED,
         error="error.provider",
+        retry=Retry.AFTER_APPROVAL,
         report=f"{RUN_ID}/logs/ad_ds.log",
     )
     (stop,) = find("error.provider", diagnosis)
@@ -127,6 +128,7 @@ def test_process_that_died_is_not_taken_for_one_that_ended(lab, deploy):
     operation = service.collect_diagnostics().operation
 
     assert (operation.phase, operation.result) == ("ad_ds", OperationResult.NOT_ENDED)
+    assert operation.retry is Retry.RECONCILE_FIRST
 
 
 @pytest.mark.usefixtures("lab")
@@ -280,6 +282,7 @@ OPERATION = {
     "phase": "ad_ds",
     "result": "failed",
     "error": "error.provider",
+    "retry": "after approval",
     "report": "",
 }
 
@@ -305,6 +308,7 @@ OPERATION = {
         (Operation, "operation", OPERATION, {"error": ""}),
         (Operation, "operation", OPERATION, {"error": "broken"}),
         (Operation, "operation", OPERATION, {"result": "running"}),
+        (Operation, "operation", OPERATION, {"retry": "yes"}),
         (Operation, "operation", OPERATION, {"id": "../x"}),
         (Operation, "operation", OPERATION, {"url": "http://x"}),
     ],

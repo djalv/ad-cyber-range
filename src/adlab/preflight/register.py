@@ -418,6 +418,11 @@ REGISTER = MappingProxyType(
                 _RESUME_RUN,
             ),
         ),
+        "error.credentials": Entry(
+            "account at a provider",
+            "Proxmox or the gateway does not accept the engine's account, or a right is missing.",
+            (_CHECK_ACCOUNT, _CHECK_GATEWAY_USER),
+        ),
         "error.hosts-unreachable": Entry(
             "machines of the run",
             "A machine of the run did not answer.",

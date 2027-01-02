@@ -16,3 +16,9 @@ Assistant operations are **typed**, run with **least privilege** and come from a
 
 - (+) Authority flows one way (client → MCP → service → engine); no exploitation tooling is exposed.
 - (−) The operations contract must be versioned and reviewed.
+
+## Update — 2027-01-02 (plan day 106): what was built
+
+Plans are made again and not stored ([ADR-0057](./0057-a-plan-is-made-again-and-not-stored.md)). A client may ask for
+one action, `deploy`, if the operator agreed to that. Only `adlab approve`, at a terminal, allows it
+([ADR-0059](./0059-a-client-asks-and-a-person-at-the-terminal-allows.md)).

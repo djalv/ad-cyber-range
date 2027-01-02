@@ -107,6 +107,7 @@ from adlab.service.runs import (
     find_run_status,
     list_past_runs,
 )
+from adlab.service.sessions import build_bundle, summarize_session, write_bundle
 from adlab.service.switches import next_run
 from adlab.service.uninstall import apply_uninstallation, plan_uninstallation
 from adlab.service.upgrade import apply_upgrade, plan_upgrade
@@ -178,6 +179,7 @@ __all__ = [
     "apply_uninstallation",
     "apply_upgrade",
     "approve_request",
+    "build_bundle",
     "check_configuration",
     "check_environment",
     "check_fit",
@@ -252,6 +254,8 @@ __all__ = [
     "store_secrets",
     "submit_report",
     "suggest_answers",
+    "summarize_session",
     "validate_manifests",
+    "write_bundle",
     "write_identities",
 ]

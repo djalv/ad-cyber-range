@@ -84,6 +84,16 @@ class OperationResult(StrEnum):
     NOT_ENDED = "not ended"  # it is under way, or its process died
 
 
+class Retry(StrEnum):
+    """Whether an operation may be tried again, and what has to come first."""
+
+    NOT_NEEDED = "not needed"
+    AFTER_APPROVAL = "after approval"  # it continues where it stopped, if a person starts it
+    CORRECT_FIRST = "correct first"  # the same again would end the same
+    RECONCILE_FIRST = "reconcile first"  # nobody knows yet how it ended
+    NEVER = "never"  # the run was quarantined
+
+
 class Operation(BaseModel):
     """The last thing that was done to a run.
 
@@ -93,6 +103,7 @@ class Operation(BaseModel):
         phase: The step that started last; empty if none did.
         error: The code of what stopped it; empty if nothing did, or if the record is older than
             the codes.
+        retry: Whether it may be tried again. It is a rule of the engine, and no advice.
         report: Where this installation keeps what the step said, below the directory of the runs;
             empty if the run's mode hides it. It is a name for the operator and opens nothing.
     """
@@ -105,6 +116,7 @@ class Operation(BaseModel):
     phase: ShortText
     result: OperationResult
     error: Code | Literal[""] = ""
+    retry: Retry
     report: ShortText = ""
 
 

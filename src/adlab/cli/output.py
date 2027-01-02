@@ -17,6 +17,7 @@ from rich.console import Console
 from rich.markup import escape
 from rich.table import Table
 
+from adlab.models import Retry
 from adlab.service import Fit, describe_change
 
 if TYPE_CHECKING:
@@ -242,6 +243,8 @@ def print_diagnosis(diagnosis: Diagnosis) -> None:
     if operation := diagnosis.operation:
         step = f"its step {operation.phase}: {operation.result.value}"
         console.print(f"{operation.id} is {operation.state}; {step}", soft_wrap=True)
+        if operation.retry is not Retry.NOT_NEEDED:
+            console.print(f"try it again: {operation.retry.value}")
     table = Table(title="adlab diagnostics")
     for column in ("Code", "Verdict", "Of", "Evidence"):
         table.add_column(column)

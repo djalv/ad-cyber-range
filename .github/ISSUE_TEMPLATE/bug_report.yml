@@ -16,6 +16,15 @@ body:
         1. adlab ...
         2. ...
     validations: {required: true}
+  - type: textarea
+    id: bundle
+    attributes:
+      label: Diagnostic bundle
+      description: >-
+        The content of the file that `adlab diagnostics export` writes. Read it first: it is sanitized, but a filter
+        does not know every secret.
+      render: json
+    validations: {required: false}
   - type: input
     id: version
     attributes:
