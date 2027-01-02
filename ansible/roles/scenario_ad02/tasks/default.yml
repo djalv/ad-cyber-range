@@ -15,12 +15,17 @@
 # THE FIX is the `hardened` variant.
 
 # The first active Operations user is excused from Kerberos pre-authentication. The account exists already,
-# so this only changes the control.
+# so this only changes the one flag, as tasks/exceptions.yml does for the in-order exceptions.
 - name: An Operations account still needs no proof to get a ticket
-  microsoft.ad.user:
-    identity: "{{ (scenario_ad02_org.users | selectattr('department', 'equalto', 'Operations') | first).sam }}"
-    attributes:
-      set:
-        userAccountControl:
-          type: int
-          value: 4194304
+  ansible.windows.win_powershell:
+    error_action: stop
+    parameters:
+      Account: "{{ (scenario_ad02_org.users | selectattr('department', 'equalto', 'Operations') | first).sam }}"
+    script: |
+      param([string]$Account)
+      $Ansible.Changed = $false
+      Import-Module ActiveDirectory
+      if (-not (Get-ADUser $Account -Properties DoesNotRequirePreAuth).DoesNotRequirePreAuth) {
+          Set-ADAccountControl $Account -DoesNotRequirePreAuth $true
+          $Ansible.Changed = $true
+      }
