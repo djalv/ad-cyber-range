@@ -65,7 +65,7 @@ exactly that, once, in this terminal. Nothing on the screen was written by the c
 | If | Then |
 |---|---|
 | the plan, the installation or the version changed | the request is refused; ask the client for a new plan |
-| an hour passed, or the client asked for another plan | the request is gone |
+| an hour passed, the client asked for another plan, or you ran `setup` again | the request is gone |
 | the boundary of the lab leaks | the run is quarantined, like after `adlab deploy` |
 
 Only the `hardened` variant can be asked for, with the names and addresses the plan shows. For an exercise, another mode

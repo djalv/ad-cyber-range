@@ -55,14 +55,14 @@ def approve(request_id):
 
 
 def age(name, seconds):
-    """Let a request grow old."""
-    path = assistant_dir() / name
-    document = json.loads(path.read_text())
-    for key in ("requested_at", "expires_at"):
-        document[key] = (
-            datetime.fromisoformat(document[key]) - timedelta(seconds=seconds)
-        ).isoformat()
-    path.write_text(json.dumps(document))
+    """Let a request grow old, and the consent it was made under."""
+    for file, keys in ((name, ("requested_at", "expires_at")), ("operator.json", ("enabled_at",))):
+        path = assistant_dir() / file
+        document = json.loads(path.read_text())
+        for key in keys:
+            then = datetime.fromisoformat(document[key]) - timedelta(seconds=seconds)
+            document[key] = then.isoformat()
+        path.write_text(json.dumps(document))
 
 
 # ── the day's goal ──────────────────────────────────────────────────────────────────────
@@ -279,6 +279,26 @@ def test_taking_the_choice_back_takes_the_request_back_too():
 
     with pytest.raises(ApprovalError):
         service.find_request(asked["request_id"])
+
+
+@pytest.mark.parametrize("may_request", [True, False])
+def test_request_that_was_on_its_way_while_the_choice_changed_is_worth_nothing(
+    lab, backend, may_request
+):
+    asked = request()
+    path = assistant_dir() / "request.json"
+    late = path.read_bytes()
+    approval = service.approve_request(service.find_request(asked["request_id"]))
+
+    service.enable_assistant(may_request=may_request)
+    path.write_bytes(late)  # the client's process was between its check and its write
+
+    assert service.find_assistant_status().request is None
+    with pytest.raises(ApprovalError):
+        service.find_request(asked["request_id"])
+    with pytest.raises(ApprovalError):
+        service.run_approved(approval, backend)
+    assert lab.calls == []
 
 
 def test_same_plan_is_the_same_request_and_another_one_takes_its_place():

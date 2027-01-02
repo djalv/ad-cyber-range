@@ -29,7 +29,8 @@ and what makes sure that the thing built is the thing shown.
    request and answers with what the operator has to type. It starts nothing. A plan that is blocked cannot be asked
    for.
 2. The operation exists only after `adlab assistant setup --allow-requests`, which is a choice of its own. A student's
-   client never has it.
+   client never has it. A request is valid only under the consent it was made under, which is compared each time the
+   request is read. So changing the consent is one write, and a client that was asking at that moment gains nothing.
 3. One request waits at a time, for one hour. The same plan is the same request. Another plan takes its place under
    another id, so an approval never lands on something that was swapped.
 4. `adlab approve` needs a terminal and has no option that says yes. It makes the plan again and shows it with its real

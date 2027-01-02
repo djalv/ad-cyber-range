@@ -27,7 +27,8 @@ from adlab.models.assistant import (
     AssistantStatus,
 )
 from adlab.models.roles import Role
-from adlab.service.approvals import find_pending_request, withdraw_request
+from adlab.service.approvals import find_pending_request
+from adlab.service.consents import consent_path, load_consent
 from adlab.service.files import read_file, replace_file
 from adlab.settings import ASSISTANT_LAUNCHER, assistant_dir
 
@@ -146,9 +147,7 @@ def enable_assistant(
         msg = "a student's client may only ask for the briefing, and not for an operation"
         raise AssistantConfigError(msg)
     described = describe_client(role, ssh_host)
-    if role is Role.OPERATOR and not may_request:
-        withdraw_request()
-    before = _load(_consent_path(role), AssistantConsent)
+    before = load_consent(role)
     configs = before.configs if before else ()
     if config is not None:
         target = config.expanduser().resolve()  # a link to a file somewhere else stays a link
@@ -159,9 +158,9 @@ def enable_assistant(
     )
     try:
         assistant_dir().mkdir(mode=PRIVATE_DIR, parents=True, exist_ok=True)
-        replace_file(_consent_path(role), consent.model_dump_json(indent=2) + "\n")
+        replace_file(consent_path(role), consent.model_dump_json(indent=2) + "\n")
     except OSError as exc:
-        msg = f"cannot write {_consent_path(role)}: {exc}"
+        msg = f"cannot write {consent_path(role)}: {exc}"
         raise AssistantConfigError(msg) from exc
     return described
 
@@ -175,7 +174,7 @@ def require_assistant(role: Role) -> None:
     Raises:
         AssistantOffError: If the assistant is off for this identity.
     """
-    if _load(_consent_path(role), AssistantConsent) is None:
+    if load_consent(role) is None:
         msg = (
             f"the assistant is off for the {role.value}; adlab assistant setup says what would "
             "leave, and turns it on"
@@ -192,7 +191,7 @@ def may_request(role: Role) -> bool:
     Returns:
         Whether the operator agreed to that as well.
     """
-    consent = _load(_consent_path(role), AssistantConsent)
+    consent = load_consent(role)
     return consent is not None and consent.may_request
 
 
@@ -209,7 +208,7 @@ def record_call(role: Role, client: str, operation: str, *, is_error: bool) -> N
         operation: What it asked; empty if there is no such operation.
         is_error: Whether it got an error.
     """
-    if _load(_consent_path(role), AssistantConsent) is None:
+    if load_consent(role) is None:
         return
     name = "".join(character for character in client if character.isprintable())
     call = AssistantCall(
@@ -244,7 +243,7 @@ def disable_assistant() -> tuple[str, ...]:
     Raises:
         AssistantConfigError: If the consent itself cannot be removed.
     """
-    consents = [_load(_consent_path(role), AssistantConsent) for role in Role]
+    consents = [load_consent(role) for role in Role]
     try:
         # First: whatever happens to the clients' files, nobody gets an answer any more.
         shutil.rmtree(assistant_dir())
@@ -269,7 +268,7 @@ def _list_options(role: Role) -> list[str]:
 
 
 def _find_access(role: Role) -> AssistantAccess:
-    consent = _load(_consent_path(role), AssistantConsent)
+    consent = load_consent(role)
     if consent is None:
         return AssistantAccess(role=role, enabled=False)
     return AssistantAccess(
@@ -280,10 +279,6 @@ def _find_access(role: Role) -> AssistantAccess:
         configs=consent.configs,
         last_call=_load(_call_path(role), AssistantCall),
     )
-
-
-def _consent_path(role: Role) -> Path:
-    return assistant_dir() / f"{role.value}.json"
 
 
 def _call_path(role: Role) -> Path:

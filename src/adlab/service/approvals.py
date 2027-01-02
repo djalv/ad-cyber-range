@@ -23,6 +23,7 @@ from adlab.errors import ApprovalError, PlanBlockedError, PlanChangedError
 from adlab.models import HARDENED_VARIANT
 from adlab.models.approval import Action, Approval, OperationRequest, RequestReceipt
 from adlab.models.roles import Role
+from adlab.service.consents import load_consent
 from adlab.service.deployments import deploy_run
 from adlab.service.files import replace_file
 from adlab.service.planning import find_plan, measure_cost, name_plan
@@ -115,19 +116,6 @@ def find_pending_request() -> OperationRequest | None:
     return None if request is None or request.expires_at <= datetime.now(UTC) else request
 
 
-def withdraw_request() -> None:
-    """Forget the request that waits, because clients may not ask any more.
-
-    Raises:
-        ApprovalError: If it cannot be removed.
-    """
-    try:
-        _request_path().unlink(missing_ok=True)
-    except OSError as exc:
-        msg = f"cannot remove {_request_path()}: {exc}"
-        raise ApprovalError(msg) from exc
-
-
 def find_request(request_id: str) -> OpenRequest:
     """Look again at what was asked for, before somebody decides.
 
@@ -145,8 +133,8 @@ def find_request(request_id: str) -> OpenRequest:
     request = _load_request()
     if request is None or request.request_id != request_id:
         msg = (
-            "there is no such request: another one took its place, it was used, or the assistant "
-            "was turned off"
+            "there is no such request: another one took its place, it was used, or adlab assistant "
+            "was set up again or turned off"
         )
         raise ApprovalError(msg)
     _require_time_left(request.expires_at, request.request_id)
@@ -259,10 +247,18 @@ def _use_up(approval: Approval) -> None:
 
 
 def _load_request() -> OperationRequest | None:
+    """Read the request, if it was made under the consent of this moment.
+
+    A client's process can write while somebody changes the consent, so the file alone says nothing.
+    """
+    consent = load_consent(Role.OPERATOR)
+    if consent is None or not consent.may_request:
+        return None
     try:
-        return OperationRequest.model_validate_json(_request_path().read_bytes())
+        request = OperationRequest.model_validate_json(_request_path().read_bytes())
     except (OSError, ValidationError):
         return None  # a request that cannot be read was never made
+    return request if request.requested_at >= consent.enabled_at else None
 
 
 def _request_path() -> Path:
