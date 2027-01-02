@@ -1,9 +1,25 @@
 ---
-# The internal application: a small static intranet site on IIS (Server Core).
-app_iis_site_name: Helios Intranet
+# The internal application: a small static intranet site on IIS (Server Core). Each kind of server has its
+# own, and its page is templates/<kind>.html.j2.
+app_iis_sites:
+  app:
+    name: Helios Intranet
+    path: 'C:\inetpub\helios'
+    pool: HeliosAppPool
+  roster_server:
+    name: Crew Roster
+    path: 'C:\inetpub\roster'
+    pool: RosterAppPool
+app_iis_site: "{{ app_iis_sites[adlab_role] }}"
+app_iis_site_name: "{{ app_iis_site.name }}"
 app_iis_site_port: 80
-app_iis_physical_path: 'C:\inetpub\helios'
-app_iis_pool_name: HeliosAppPool
+app_iis_physical_path: "{{ app_iis_site.path }}"
+app_iis_pool_name: "{{ app_iis_site.pool }}"
+
+# What the pages say about the people who work there. The roster has the dates of account_lifecycle (a test
+# compares them).
+app_iis_org: "{{ lookup('ansible.builtin.file', adlab_run_dir ~ '/identities.json') | from_json }}"
+app_iis_season_end: "{{ now(utc=true).year + (1 if now(utc=true).month > 8 else 0) }}-09-30"
 
 # The application-pool identity. By DEFAULT the pool runs as the gMSA (service_accounts role):
 # a managed password Active Directory rotates, that no one knows. This is secure by design.

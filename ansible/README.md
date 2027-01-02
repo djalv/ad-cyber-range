@@ -231,6 +231,32 @@ their names (`runas` with `logon_type=new_credentials`), so nobody logs on at th
 Both variants were accepted on the lab on day 70, and a second pass of these four phases changed nothing
 ([record](../docs/acceptance/2027-01-01-ad04-both-variants.md)). The gate was also tried against stand-ins with one fault at a time.
 
+## AD-05 Sentinel (plan day 73)
+
+After the same baseline, AD-05 has these phases:
+
+| Role | Host | Does |
+|---|---|---|
+| `account_lifecycle` | `dc[0]`, and the auditing on every host | the units `Temporary`, `Services` and `Departed`; the domain's password and lockout rules, written in the Default Domain Policy; a stricter policy for the group `SG-PROGRAMS`; the accounts that the seasons leave behind, each disabled, with an end or with an owner; and the records of logons, failures included |
+| `service_accounts` | `dc[0]` | the same managed account as in AD-01, for the roster's web server |
+| `app_iis` | `app01` | the crew roster: who is at work, in which function and until when |
+| `target_artifact` | `app01` | the crew records, in the share `CrewRecords`, for Operations |
+| `background_activity` | `dc[0]`, `app01`, `ws01` | the same shared devices as in AD-01, which look at the roster |
+| `scenario_ad05` | `dc[0]` | the variant. Only `hardened` exists; the maintainer writes `default` ([its README](./roles/scenario_ad05/README.md)) |
+
+`account_lifecycle` is for any family that needs more accounts than its staff. The accounts come from the
+run's seed (`life_cycle` in `identities.json`), and what to change of the rules is in its
+`defaults/main.yml`. It writes them in the policy and not only in the domain's attributes, because the
+domain controller copies the first over the second at every refresh.
+
+`playbooks/gate_ad05.yml` checks the result for gates G4 and G5 by logging on: every account of the life
+cycle, somebody of each department and the assessor ask for the roster and for a crew record, in the same
+way as in AD-04, and the answer is compared with the plan, the reason of a refusal included. An account
+made for the purpose tries the password and lockout rules, and is deleted.
+
+**These roles have not run on the lab yet.** They were tried twice in a row against stand-ins for the
+Windows modules and cmdlets, and the gate and the retest against a directory with one fault at a time.
+
 ## Linting
 
 `ansible-lint` (production profile, strict) runs from the repository root, where

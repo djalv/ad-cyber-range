@@ -1,0 +1,9 @@
+---
+# A directory whose accounts end with the work they were made for, and the rules that protect them (plan
+# day 73):
+#   ansible/run-playbook.sh RUN_ID playbooks/account_lifecycle.yml
+- name: Keep the accounts, their rules and their records
+  hosts: windows
+  gather_facts: false
+  roles:
+    - role: account_lifecycle

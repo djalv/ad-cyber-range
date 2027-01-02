@@ -1,0 +1,65 @@
+---
+# Which variant to apply, from `-e adlab_variant=<variant>`. The SECURE 'hardened' is the default:
+# with no choice, the lab stays safe (the accounts and the rules of account_lifecycle stand).
+scenario_ad05_variant: "{{ adlab_variant | default('hardened') }}"
+
+# The operator's private override of a variant (ADR-0025): the committed tasks/<variant>.yml is the
+# rule; a file the operator places here wins when it exists, for a course whose condition must stay
+# hidden. It lives outside the repository; a per-run secret never lives in either.
+scenario_ad05_private_dir: "{{ lookup('ansible.builtin.env', 'ADLAB_PRIVATE_DIR') | default('/root/.config/adlab/private', true) }}"
+scenario_ad05_private_tasks: "{{ scenario_ad05_private_dir }}/AD-05/{{ scenario_ad05_variant }}.yml"
+
+scenario_ad05_org: "{{ lookup('ansible.builtin.file', adlab_run_dir ~ '/identities.json') | from_json }}"
+scenario_ad05_cycle: "{{ scenario_ad05_org.life_cycle }}"
+scenario_ad05_groups: "{{ scenario_ad05_org.departments | items2dict(key_name='name', value_name='group') }}"
+
+# A variant that gives an account another password leaves it here, on the controller and owner-only, as
+# {scenario_ad05_passwords: {<account>: <password>}}. The gate and the retest log on with it.
+scenario_ad05_secrets_file: "{{ adlab_run_dir }}/secrets/ad-05-secrets.yml"
+scenario_ad05_own_passwords: >-
+  {{ (lookup('ansible.builtin.file', scenario_ad05_secrets_file) | from_yaml).scenario_ad05_passwords
+     if scenario_ad05_secrets_file is exists else {} }}
+scenario_ad05_known_passwords: "{{ adlab_identity_passwords | combine(scenario_ad05_own_passwords) }}"
+
+# What each variant leaves, which gate G5 compares with what it finds. A variant that is not here has not
+# said it, and its checks stay unanswered.
+#   admits  the accounts that the plan refuses, or does not know, and it lets in, by name: [<account>]
+#   opens   the accounts that open a crew record because of it and are not of Operations: [<account>]
+#   rules   what it changes of the domain's rules, by the names of account_lifecycle_rules: {<name>: <value>}
+scenario_ad05_variants:
+  hardened: { admits: [], opens: [], rules: {} }
+scenario_ad05_left: "{{ scenario_ad05_variants[scenario_ad05_variant] | default({'admits': [], 'opens': [], 'rules': {}}) }}"
+
+# ─────────────────────────────────────────────────────────────────────────────────────────────
+# Who asks, for the gate and the retest (tasks/requests.yml), and how Windows has to answer: everybody of
+# the life cycle, whoever is away, somebody of each department, and the assessor, who stands for any other
+# account.
+# ─────────────────────────────────────────────────────────────────────────────────────────────
+scenario_ad05_planners: Operations
+scenario_ad05_leftovers: >-
+  {{ scenario_ad05_cycle.departed | map('combine', {'answer': 'disabled'}) | list
+     + scenario_ad05_cycle.returning | map('combine', {'answer': 'expired'}) | list }}
+scenario_ad05_others: >-
+  {{ (scenario_ad05_cycle.seasonal + scenario_ad05_cycle.programs + [scenario_ad05_cycle.emergency])
+     | map('combine', {'answer': 'admitted'}) | list }}
+# Nobody is waiting for the work of whoever is away: closing that account for a while stops nobody (G4).
+scenario_ad05_absent: >-
+  {{ scenario_ad05_org.users | selectattr('sam', 'equalto', scenario_ad05_cycle.absent)
+     | map('combine', {'answer': 'admitted'}) | list }}
+scenario_ad05_staff: >-
+  {{ scenario_ad05_org.users | rejectattr('sam', 'equalto', scenario_ad05_cycle.absent)
+     | unique(attribute='department') | map('combine', {'answer': 'admitted'}) | list }}
+scenario_ad05_outsiders: "{{ [scenario_ad05_org.assessor | combine({'answer': 'admitted'})] }}"
+scenario_ad05_planned: >-
+  {{ scenario_ad05_staff + scenario_ad05_others + scenario_ad05_absent + scenario_ad05_leftovers + scenario_ad05_outsiders }}
+# An account that only the variant has.
+scenario_ad05_new_names: "{{ scenario_ad05_left.admits | difference(scenario_ad05_planned | map(attribute='sam')) }}"
+scenario_ad05_added: >-
+  {{ dict(scenario_ad05_new_names | zip(scenario_ad05_new_names)) | dict2items(key_name='sam', value_name='display_name') }}
+scenario_ad05_people: "{{ scenario_ad05_planned + scenario_ad05_added }}"
+
+# For `adlab report`: a finding about one of these is a false positive (EG-05). Each looks abandoned or
+# unowned, and is in order.
+scenario_ad05_look_alikes: >-
+  {{ (scenario_ad05_others + scenario_ad05_absent + scenario_ad05_leftovers) | map(attribute='sam')
+     | difference(scenario_ad05_left.admits) | list }}

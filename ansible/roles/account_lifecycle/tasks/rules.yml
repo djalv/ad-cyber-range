@@ -1,0 +1,104 @@
+---
+# The domain's attributes follow the Default Domain Policy, and not the other way round: what
+# Set-ADDefaultDomainPasswordPolicy writes there and the policy does not say is gone the next time the domain
+# controller reads its policies. So the policy is what changes.
+- name: The Default Domain Policy
+  ansible.windows.win_powershell:
+    error_action: stop
+    parameters:
+      Rules: "{{ account_lifecycle_rules }}"
+    script: |
+      param([object]$Rules)
+      $Ansible.Changed = $false
+      $id = '{31B2F340-016D-11D2-945F-00C04FB984F9}' # the same in every domain
+      $domain = Get-ADDomain
+      $folder = "$((Get-SmbShare -Name SYSVOL).Path)\$($domain.DNSRoot)\Policies\$id"
+      $file = "$folder\MACHINE\Microsoft\Windows NT\SecEdit\GptTmpl.inf"
+      $before = [IO.File]::ReadAllText($file)
+      $text = $before
+      foreach ($name in $Rules.Keys) {
+          $line = "$name = $($Rules[$name])"
+          $present = "(?m)^$name *=[^\r\n]*"
+          if ($text -match $present) {
+              $text = $text -replace $present, $line
+          } else {
+              $text = $text -replace '(?m)^\[System Access\]', "[System Access]`r`n$line"
+          }
+      }
+      if ($text -ceq $before) { return }
+      [IO.File]::WriteAllText($file, $text, [Text.Encoding]::Unicode)
+      # Nobody reads a policy again until its number grows, in the directory and beside its files.
+      $policy = Get-ADObject "CN=$id,CN=Policies,CN=System,$($domain.DistinguishedName)" -Properties versionNumber
+      $version = $policy.versionNumber + 1
+      $numbered = [IO.File]::ReadAllText("$folder\GPT.INI") -replace '(?m)^Version *=[^\r\n]*', "Version=$version"
+      [IO.File]::WriteAllText("$folder\GPT.INI", $numbered, [Text.Encoding]::ASCII)
+      Set-ADObject $policy -Replace @{ versionNumber = $version }
+      $Ansible.Changed = $true
+
+# A policy shows what somebody intended; the domain's attributes are what is in force.
+- name: The domain follows it
+  ansible.windows.win_powershell:
+    error_action: stop
+    parameters:
+      Rules: "{{ account_lifecycle_rules }}"
+    script: |
+      param([object]$Rules)
+      $Ansible.Changed = $false
+      $deadline = (Get-Date).AddMinutes(3)
+      while ($true) {
+          $now = Get-ADDefaultDomainPasswordPolicy
+          $inForce = @{
+              MinimumPasswordLength = $now.MinPasswordLength
+              PasswordComplexity = [int]$now.ComplexityEnabled
+              PasswordHistorySize = $now.PasswordHistoryCount
+              MinimumPasswordAge = $now.MinPasswordAge.TotalDays
+              MaximumPasswordAge = $now.MaxPasswordAge.TotalDays
+              ClearTextPassword = [int]$now.ReversibleEncryptionEnabled
+              LockoutBadCount = $now.LockoutThreshold
+              ResetLockoutCount = $now.LockoutObservationWindow.TotalMinutes
+              LockoutDuration = $now.LockoutDuration.TotalMinutes
+          }
+          $wrong = @($Rules.Keys | Where-Object { [int]$Rules[$_] -ne [int]$inForce[$_] })
+          if (-not $wrong) { return }
+          if ((Get-Date) -gt $deadline) { throw "the domain does not follow its policy: $($wrong -join ', ')" }
+          $null = gpupdate.exe /target:computer /force /wait:60
+          Start-Sleep -Seconds 5
+      }
+
+# It says all of its settings: a policy for some accounts replaces the domain's whole, and adds nothing to it.
+- name: The policy of the accounts that run programs
+  ansible.windows.win_powershell:
+    error_action: stop
+    parameters:
+      Name: "{{ account_lifecycle_program_policy }}"
+      Group: "{{ account_lifecycle_program_group }}"
+      Precedence: "{{ account_lifecycle_program_precedence }}"
+      Length: "{{ account_lifecycle_program_length }}"
+    script: |
+      param([string]$Name, [string]$Group, [int]$Precedence, [int]$Length)
+      $Ansible.Changed = $false
+      $settings = @{
+          Precedence = $Precedence
+          MinPasswordLength = $Length
+          ComplexityEnabled = $true
+          PasswordHistoryCount = 24
+          MinPasswordAge = [TimeSpan]::FromDays(1)
+          MaxPasswordAge = [TimeSpan]::FromDays(365)
+          ReversibleEncryptionEnabled = $false
+          LockoutThreshold = 0
+          LockoutObservationWindow = [TimeSpan]::FromMinutes(15)
+          LockoutDuration = [TimeSpan]::FromMinutes(15)
+      }
+      $policy = Get-ADFineGrainedPasswordPolicy -Filter "Name -eq '$Name'"
+      if (-not $policy) {
+          New-ADFineGrainedPasswordPolicy -Name $Name @settings
+          $Ansible.Changed = $true
+      } elseif (@($settings.Keys | Where-Object { $policy.$_ -ne $settings[$_] })) {
+          Set-ADFineGrainedPasswordPolicy -Identity $Name @settings
+          $Ansible.Changed = $true
+      }
+      $member = (Get-ADGroup $Group).DistinguishedName
+      if (@((Get-ADFineGrainedPasswordPolicy $Name).AppliesTo) -notcontains $member) {
+          Add-ADFineGrainedPasswordPolicySubject -Identity $Name -Subjects $member
+          $Ansible.Changed = $true
+      }

@@ -1,0 +1,8 @@
+---
+# AD-05 Sentinel — variant `hardened`: the accounts and the rules stand, nothing to apply. An account that
+# is closed or ends by date with the work it was made for, an owner for the ones no person holds, and rules
+# that stop guessing already are the fix (ADR-0025): everybody who works there gets in, and nobody else. A
+# replay of the run on this variant proves a student's recommendation.
+- name: AD-05 hardened variant — the accounts and their rules stand
+  ansible.builtin.debug:
+    msg: "AD-05 hardened: every account serves somebody or is closed; no risk condition applied."

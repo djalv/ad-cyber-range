@@ -47,4 +47,5 @@ background_activity_documents:
     Paper is in the cupboard, ask Martin for the key (he left, ask the front desk).
 
 # What a station does each time: it opens its file and, where the company has one, the intranet.
-background_activity_intranet: "{{ 'http://' ~ groups['app'][0] ~ '.' ~ adlab_domain ~ '/' if 'app' in groups else '' }}"
+background_activity_sites: "{{ groups['app'] | default([]) + groups['roster_server'] | default([]) }}"
+background_activity_intranet: "{{ 'http://' ~ background_activity_sites[0] ~ '.' ~ adlab_domain ~ '/' if background_activity_sites else '' }}"

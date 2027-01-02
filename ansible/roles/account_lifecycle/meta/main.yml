@@ -1,0 +1,15 @@
+---
+galaxy_info:
+  role_name: account_lifecycle
+  namespace: adlab
+  author: AD Cyber Range maintainers
+  description: >-
+    A directory whose accounts end with the work they were made for: a place for the ones that are not
+    staff's, a password and lockout policy for the domain and another for programs, the accounts that
+    people who come and go leave behind, and a record of every failed logon.
+  license: Apache-2.0
+  min_ansible_version: "2.17"
+  platforms:
+    - name: Windows
+      versions: [all]
+dependencies: []

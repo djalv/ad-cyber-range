@@ -1,0 +1,58 @@
+---
+# For the gate and the retest, from a workstation; it leaves nothing behind. Nobody reads the state of an
+# account and concludes that it works: each one asks for the roster and for a crew record, and the servers
+# answer.
+#
+# Only the requests to the network are theirs (new_credentials): nobody logs on at the workstation, and no
+# profile of theirs stays on it.
+- name: Ask for the roster and a record with every account
+  ansible.windows.win_powershell:
+    parameters:
+      Account: "{{ scenario_ad05_person.sam }}"
+      Site: "http://{{ groups['roster_server'][0] }}.{{ adlab_domain }}/"
+      Record: "\\\\{{ groups['roster_server'][0] }}.{{ adlab_domain }}\\{{ target_artifact_share }}\\{{ target_artifact_file }}"
+    script: |
+      param([string]$Account, [string]$Site, [string]$Record)
+      $Ansible.Changed = $false
+      # Why Windows refuses a logon. Any other error is no answer: a server that is away must not pass for
+      # an account that is closed.
+      $reasons = @{
+          1326 = 'refused: wrong name or password'
+          1330 = 'refused: its password expired'
+          1331 = 'disabled'
+          1793 = 'expired'
+          1907 = 'refused: it must change its password'
+          1909 = 'locked'
+      }
+      $roster = try {
+          [int](Invoke-WebRequest $Site -UseBasicParsing -UseDefaultCredentials -TimeoutSec 30).StatusCode
+      } catch {
+          if (-not $_.Exception.Response) { throw }
+          [int]$_.Exception.Response.StatusCode
+      }
+      $answer = 'admitted'
+      $opened = $false
+      try {
+          [IO.File]::OpenRead($Record).Dispose()
+          $opened = $true
+      } catch {
+          $cause = $_.Exception.GetBaseException()
+          if ($cause -isnot [UnauthorizedAccessException]) {
+              $answer = $reasons[$cause.HResult -band 0xFFFF]
+              if (-not $answer) { throw }
+          }
+      }
+      @{ account = $Account; answer = $answer; roster = $roster; opened = $opened }
+  register: scenario_ad05_requests
+  failed_when: false
+  become: true
+  become_method: ansible.builtin.runas
+  become_user: "{{ adlab_domain.split('.')[0] | upper }}\\{{ scenario_ad05_person.sam }}"
+  become_flags: logon_type=new_credentials logon_flags=netcredentials_only
+  vars:
+    ansible_become_password: "{{ scenario_ad05_known_passwords[scenario_ad05_person.sam] | default('') }}"
+    target_artifact_document: "{{ target_artifact_documents.roster_server }}"
+  loop: "{{ scenario_ad05_people }}"
+  loop_control:
+    loop_var: scenario_ad05_person
+    label: "{{ scenario_ad05_person.sam }}"

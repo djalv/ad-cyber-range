@@ -1,0 +1,45 @@
+---
+# Written by the engine from the run's seed into its directory (no secret).
+account_lifecycle_org: "{{ lookup('ansible.builtin.file', adlab_run_dir ~ '/identities.json') | from_json }}"
+account_lifecycle_cycle: "{{ account_lifecycle_org.life_cycle }}"
+# Random per run, from identity-passwords.yml.
+account_lifecycle_passwords: "{{ adlab_identity_passwords }}"
+account_lifecycle_domain_dn: "DC={{ adlab_domain.split('.') | join(',DC=') }}"
+account_lifecycle_groups: "{{ account_lifecycle_org.departments | items2dict(key_name='name', value_name='group') }}"
+account_lifecycle_staff: "{{ account_lifecycle_org.users | items2dict(key_name='sam', value_name='display_name') }}"
+
+# The places of the accounts that are not the staff's. Who is in the wrong one is easy to see.
+account_lifecycle_places:
+  temporary: { name: Temporary, description: People with a contract that ends. Every account has an end date }
+  services: { name: Services, description: Accounts that no person holds. Every account has an owner }
+  departed: { name: Departed, description: 'Accounts of people who left: disabled, and waiting for deletion' }
+
+# The password and lockout policy of the domain, by the names that the Default Domain Policy gives its
+# settings (ages in days, lockout in minutes). Ten wrong passwords are more than a person needs, and the
+# lock ends by itself: nobody is stopped for long, and nobody guesses for long.
+account_lifecycle_rules:
+  MinimumPasswordLength: 14
+  PasswordComplexity: 1
+  PasswordHistorySize: 24
+  MinimumPasswordAge: 1
+  MaximumPasswordAge: 365
+  ClearTextPassword: 0
+  LockoutBadCount: 10
+  ResetLockoutCount: 15
+  LockoutDuration: 15
+
+# The policy of the accounts that run programs: twice as long, because nobody types it, and no lock, so that
+# a stranger cannot stop a program with wrong passwords.
+account_lifecycle_program_group: SG-PROGRAMS
+account_lifecycle_program_policy: Programs
+account_lifecycle_program_precedence: 10
+account_lifecycle_program_length: 25
+
+# The season ends on the same day every year. A contract ends more than a month from now or ended more than a
+# month ago, whenever the run is built. app_iis writes the same dates in the roster (a test compares them).
+account_lifecycle_next_end: "{{ now(utc=true).year + (1 if now(utc=true).month > 8 else 0) }}-09-30"
+account_lifecycle_last_end: "{{ now(utc=true).year - (1 if now(utc=true).month < 11 else 0) }}-09-30"
+
+# Who checks a logon, and who changes an account, leaves a record, failures included.
+account_lifecycle_records: [Logon, Account Lockout]
+account_lifecycle_directory_records: [Kerberos Authentication Service, Credential Validation, User Account Management]

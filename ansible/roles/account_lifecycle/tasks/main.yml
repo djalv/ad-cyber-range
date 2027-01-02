@@ -1,0 +1,15 @@
+---
+- name: The places, in the directory
+  ansible.builtin.include_tasks: places.yml
+  when: inventory_hostname == groups['dc'][0]
+
+- name: The rules, before the accounts they are for
+  ansible.builtin.include_tasks: rules.yml
+  when: inventory_hostname == groups['dc'][0]
+
+- name: The accounts that the work leaves behind
+  ansible.builtin.include_tasks: accounts.yml
+  when: inventory_hostname == groups['dc'][0]
+
+- name: The records of logons and accounts
+  ansible.builtin.include_tasks: records.yml

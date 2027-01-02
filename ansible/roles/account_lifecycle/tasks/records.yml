@@ -1,0 +1,17 @@
+---
+- name: Failed logons are recorded where they are tried
+  ansible.windows.win_audit_policy_system:
+    subcategory: "{{ account_lifecycle_record }}"
+    audit_type: success, failure
+  loop: "{{ account_lifecycle_records }}"
+  loop_control:
+    loop_var: account_lifecycle_record
+
+- name: The domain controller records the passwords it checks and the accounts that change
+  ansible.windows.win_audit_policy_system:
+    subcategory: "{{ account_lifecycle_record }}"
+    audit_type: success, failure
+  when: inventory_hostname in groups['dc']
+  loop: "{{ account_lifecycle_directory_records }}"
+  loop_control:
+    loop_var: account_lifecycle_record

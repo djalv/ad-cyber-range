@@ -20,7 +20,7 @@ vms:
     memory_gb: 2
     disk_gb: 50
   app01:                   # the crew roster, an internal web service
-    role: app
+    role: roster_server
     template: ws2022-core
     segment: LAB-SERVER
     cpu: 2
@@ -41,18 +41,31 @@ segments:
   - LAB-SERVER     # VLAN 20, the internal service
   - LAB-CLIENT     # VLAN 10, the workstation
 
-# The Ansible phases that configure the family, in order. These four are the shared baseline. The lab
-# adds the family's own after them: the life cycle of the accounts, the password and lockout rules,
-# the crew roster, the audited record, the activity of the company and the variant.
+# The Ansible phases that configure the family, in order. The first four are the shared baseline. The
+# rest belong to this family:
+#   account_lifecycle    — a place for the accounts that are not the staff's, the password and lockout
+#                          rules, the accounts that the seasons leave behind, and the records of logons.
+#   service_accounts     — the managed account that runs the roster's web server.
+#   app_iis              — the crew roster, for everybody who works there.
+#   target_artifact      — the crew records, for those who plan: one file with the run's identifier, and
+#                          its auditing.
+#   background_activity  — shared devices that log on, open the common files and look at the roster.
+#   scenario_ad05        — the variant chosen with adlab_variant.
 phases:
   - common
   - ad_ds
   - synthetic_identities
   - domain_member
+  - account_lifecycle
+  - service_accounts
+  - app_iis
+  - target_artifact
+  - background_activity
+  - scenario_ad05
 
-# The variants a run may select, with -e adlab_variant=<variant>. hardened is the default.
+# The variants a run may select, with -e adlab_variant=<variant>. hardened is the default. The other
+# one, `default`, joins this list when its tasks are written (roles/scenario_ad05/README.md).
 variants:
   - hardened     # the baseline stands, and everybody who works here can work
-  - default      # the condition the briefing asks the student to assess
 
 # The engagement contract (ADR-0021) lives next to this file, in engagement.yaml.

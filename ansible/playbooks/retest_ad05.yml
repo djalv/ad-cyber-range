@@ -1,0 +1,89 @@
+---
+# Whether AD-05's exposure is gone, for `adlab retest` (ADR-0047). It leaves nothing behind: the last play
+# writes the answers to gate-scenario.json in the run's directory, where `adlab` reads them.
+#   ansible/run-playbook.sh RUN_ID playbooks/retest_ad05.yml -e adlab_variant=<variant>
+#
+# More than one fix is right: an account that serves nobody may be disabled, have an end or be deleted. What
+# counts is that it is closed in the directory and refused when it asks. Another password closes nothing.
+- name: Look at the directory
+  hosts: dc[0]
+  gather_facts: false
+  ignore_unreachable: true
+  vars_files: [../roles/account_lifecycle/defaults/main.yml, ../roles/scenario_ad05/defaults/main.yml]
+  tasks:
+    - name: Read which accounts of nobody are still open
+      ansible.windows.win_powershell:
+        error_action: stop
+        parameters:
+          Accounts: "{{ (scenario_ad05_leftovers | map(attribute='sam') | list + scenario_ad05_left.admits) | unique }}"
+        script: |
+          param([string[]]$Accounts)
+          $Ansible.Changed = $false
+          $open = foreach ($name in $Accounts) {
+              $found = Get-ADUser -Filter "SamAccountName -eq '$name'" -Properties AccountExpirationDate
+              if (-not $found -or -not $found.Enabled) { continue }
+              if ($found.AccountExpirationDate -and $found.AccountExpirationDate -le (Get-Date)) { continue }
+              $name
+          }
+          @{ open = @($open) }
+      register: retest_ad05_accounts
+      failed_when: false
+
+    - name: Try the rules
+      ansible.builtin.include_tasks: ../roles/scenario_ad05/tasks/rules.yml
+      vars:
+        scenario_ad05_expected_rules: "{{ account_lifecycle_rules }}"
+
+- name: Ask for the roster from where people work
+  hosts: workstation[0]
+  gather_facts: false
+  ignore_unreachable: true
+  vars_files: [../roles/target_artifact/defaults/main.yml, ../roles/scenario_ad05/defaults/main.yml]
+  tasks:
+    - name: Ask with every account, and with two people of each department
+      ansible.builtin.include_tasks: ../roles/scenario_ad05/tasks/requests.yml
+      vars:
+        scenario_ad05_people: >-
+          {{ (scenario_ad05_staff + scenario_ad05_org.users | reverse | unique(attribute='department') | list
+              + scenario_ad05_others + scenario_ad05_leftovers + scenario_ad05_added + scenario_ad05_outsiders)
+             | unique(attribute='sam') }}
+
+- name: Write the answers down
+  hosts: localhost
+  connection: local
+  gather_facts: false
+  vars_files: [../roles/scenario_ad05/defaults/main.yml]
+  vars:
+    retest_ad05_unknown: { passed: null, evidence: nobody answered }
+    retest_ad05_dc: "{{ groups['dc'][0] }}"
+    retest_ad05_requests: "{{ (hostvars[groups['workstation'][0]].scenario_ad05_requests | default({})).results | default([]) }}"
+    retest_ad05_state: "{{ (hostvars[retest_ad05_dc].retest_ad05_accounts | default({})).output | default([]) }}"
+    retest_ad05_rules: "{{ (hostvars[retest_ad05_dc].scenario_ad05_rules | default({})).output | default([]) }}"
+  tasks:
+    - name: Write gate-scenario.json
+      ansible.builtin.copy:
+        content: |
+          {% set answers = {'services': {}, 'curriculum': {}, 'exposure': {}} %}
+          {% set seen = retest_ad05_requests | map(attribute='output', default=[]) | flatten | list %}
+          {% set closed = (scenario_ad05_leftovers + scenario_ad05_added) | map(attribute='sam') | list %}
+          {% set planners = scenario_ad05_org.users | selectattr('department', 'equalto', scenario_ad05_planners) | map(attribute='sam') | list
+                            + [scenario_ad05_cycle.emergency.sam] %}
+          {% set admitted = seen | selectattr('account', 'in', closed) | selectattr('answer', 'equalto', 'admitted') | map(attribute='account') | list %}
+          {% set open = (retest_ad05_state | map(attribute='open') | flatten + admitted) | unique | sort %}
+          {% set silent = closed | difference(seen | map(attribute='account') | list) %}
+          {% set _ = answers.exposure.update({'exposure-accounts':
+               {'passed': false, 'evidence': 'still open: ' ~ open | join(', ')} if open
+               else retest_ad05_unknown if silent or not retest_ad05_state
+               else {'passed': true, 'evidence': 'every account that serves nobody is closed'}}) %}
+          {% set reached = seen | selectattr('opened') | rejectattr('account', 'in', planners) | map(attribute='account') | list %}
+          {% set _ = answers.exposure.update({'exposure-records':
+               {'passed': false, 'evidence': 'a record is still opened by ' ~ reached | join(', ')} if reached
+               else retest_ad05_unknown if silent or seen | length < retest_ad05_requests | length
+               else {'passed': true, 'evidence': 'only those who plan the crews open a record'}}) %}
+          {% for output in retest_ad05_rules or [{}] %}
+          {% set _ = answers.exposure.update({'exposure-rules': retest_ad05_unknown if 'weak' not in output else {
+               'passed': not output.weak, 'evidence': output.weak | join('; ') or 'guessing is stopped'}}) %}
+          {% endfor %}
+          {{ answers | to_json }}
+        dest: "{{ adlab_run_dir }}/gate-scenario.json"
+        mode: "0600"
