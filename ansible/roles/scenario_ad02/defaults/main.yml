@@ -27,6 +27,11 @@ scenario_ad02_known_passwords: "{{ adlab_identity_passwords | combine(scenario_a
 #   opens    which of them open the target document: [<account>]
 scenario_ad02_variants:
   hardened: { answers: [], opens: [] }
+  default:
+    answers:
+      - "{{ (scenario_ad02_org.users | selectattr('department', 'equalto', 'Operations') | first).sam }}"
+    opens:
+      - "{{ (scenario_ad02_org.users | selectattr('department', 'equalto', 'Operations') | first).sam }}"
 scenario_ad02_left: "{{ scenario_ad02_variants[scenario_ad02_variant] | default({'answers': [], 'opens': []}) }}"
 
 # ─────────────────────────────────────────────────────────────────────────────────────────────

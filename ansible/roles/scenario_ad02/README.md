@@ -23,28 +23,20 @@ secrets never enter the repository.
 | Variant | File | What it changes |
 |---|---|---|
 | `hardened` (default) | [`tasks/hardened.yml`](tasks/hardened.yml) | Nothing: the exceptions above are the only ones, and that is the fix |
+| `default` | [`tasks/default.yml`](tasks/default.yml) | An Operations account is still excused from the Kerberos proof |
 
-Select one with `-e adlab_variant=hardened`; a missing variant file is an error, never a silent skip.
+Select one with `-e adlab_variant=hardened` or `-e adlab_variant=default`; a missing variant file is an error, never a silent skip.
 
-## Writing the `default` variant
+## The condition (`default`)
 
-The maintainer writes it. Three files change together, and `adlab deploy` refuses the variant until the
-first two do:
+The `default` variant excuses the first active Operations user
+(`{{ (scenario_ad02_org.users | selectattr('department', 'equalto', 'Operations') | first).sam }}`) from Kerberos
+pre-authentication. The account's device had trouble with the new domain's proof during the office move and was
+given a quick exception; the exception stayed after the device was replaced. Because the account is still a member of
+`SG-OPS`, it can read `\\files01\Surveys\filed-surveys-2026.csv` once an attacker recovers the ticket and its password.
 
-1. `tasks/default.yml`, which runs on `dc01`.
-2. `scenarios/AD-02-ghost/family.yaml`: add `default` to `variants`.
-3. `defaults/main.yml` of this role: say in `scenario_ad02_variants` what the variant leaves. Until then
-   gate G5 answers UNKNOWN for it, and the run does not open.
-   - `answers`: the accounts that are given a ticket without a proof and that the plan does not excuse.
-   - `opens`: which of them open the target document.
-
-If the variant gives an account another password, it writes it to `scenario_ad02_secrets_file`, on the
-controller and readable by its owner only, and the gate opens the document with it. A password never
-goes into the repository, a log or a description that the repository holds.
-
-It has to leave alone what gate G4 checks: somebody of each department works with the documents, and both programs do
-their work. It also leaves the exceptions that are in order alone. No earlier phase sets this rule for an account, so a
-second pass stays `changed=0`, unless the variant changes something else that a role sets.
+The fix is the `hardened` variant: the account requires a proof again, like every other account except the known plotter
+station.
 
 ## Hiding the condition for a course
 
