@@ -4,14 +4,14 @@ from __future__ import annotations
 
 import os
 import stat
+import tempfile
+from pathlib import Path
 from typing import TYPE_CHECKING, TypeVar
 
 import yaml
 from pydantic import BaseModel
 
 if TYPE_CHECKING:
-    from pathlib import Path
-
     from adlab.errors import AdlabError
 
 ModelT = TypeVar("ModelT", bound=BaseModel)
@@ -71,20 +71,27 @@ def write_private(path: Path, text: str) -> None:
 def replace_file(path: Path, text: str) -> None:
     """Replace a file at once: an interruption leaves the old one or the new one.
 
+    The directory may belong to somebody else, who could put a link where the draft goes. So the
+    draft has a name nobody can guess, is new, and is only changed through its descriptor.
+
     Args:
         path: The file. It keeps its owner and permissions; a new one is for its owner only.
         text: Its new content.
     """
-    draft = path.with_name(f".{path.name}.{os.getpid()}.draft")
     before = path.stat() if path.exists() else None
+    fd, name = tempfile.mkstemp(prefix=f".{path.name}.", suffix=".draft", dir=path.parent)
     try:
-        write_private(draft, text)
-        if before is not None:
-            os.chown(draft, before.st_uid, before.st_gid)
-            draft.chmod(stat.S_IMODE(before.st_mode))
-        draft.replace(path)
-    finally:
-        draft.unlink(missing_ok=True)
+        with os.fdopen(fd, "w", encoding="utf-8") as draft:
+            draft.write(text)
+            draft.flush()
+            if before is not None:
+                os.fchown(fd, before.st_uid, before.st_gid)
+                os.fchmod(fd, stat.S_IMODE(before.st_mode))
+            os.fsync(fd)
+        Path(name).replace(path)
+    except BaseException:
+        Path(name).unlink(missing_ok=True)
+        raise
 
 
 def write_private_bytes(path: Path, content: bytes) -> None:

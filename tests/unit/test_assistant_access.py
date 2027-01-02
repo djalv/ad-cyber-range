@@ -180,11 +180,41 @@ def test_configuration_stays_with_its_owner(tmp_path, monkeypatch):
     config = tmp_path / "mcp.json"
     config.write_text("{}")
     owners = []
-    monkeypatch.setattr("adlab.service.files.os.chown", lambda *given: owners.append(given[1:]))
+    monkeypatch.setattr("adlab.service.files.os.fchown", lambda *given: owners.append(given[1:]))
 
     run("setup", "--yes", "--config", str(config))
 
     assert owners == [(config.stat().st_uid, config.stat().st_gid)]
+
+
+def test_planted_link_is_not_written_through(tmp_path):
+    victim = tmp_path / "victim"
+    victim.write_text("root's")
+    folder = tmp_path / "home"
+    folder.mkdir()
+    config = folder / "mcp.json"
+    config.write_text("{}")
+    (folder / f".mcp.json.{os.getpid()}.draft").symlink_to(victim)
+
+    assert run("setup", "--yes", "--config", str(config)).exit_code == 0
+
+    assert victim.read_text() == "root's"
+    assert "adlab" in config.read_text()
+
+
+def test_interrupted_change_leaves_the_old_file_and_no_draft(tmp_path, monkeypatch):
+    config = tmp_path / "mcp.json"
+    config.write_text("{}")
+
+    def _fail(*_args):
+        raise OSError("disk full")
+
+    monkeypatch.setattr("adlab.service.files.os.fsync", _fail)
+
+    assert run("setup", "--yes", "--config", str(config)).exit_code == 2
+
+    assert config.read_text() == "{}"
+    assert [path.name for path in tmp_path.iterdir()] == ["mcp.json"]
 
 
 def test_linked_configuration_stays_a_link(tmp_path):
