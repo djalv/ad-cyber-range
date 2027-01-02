@@ -1,0 +1,31 @@
+---
+# AD-06 Locksmith — variant `default`: the external assessor's group may change who reads the tenancy agreements.
+#
+# WHY A COMPANY ENDS UP HERE
+#   During the evening-shift contract an outside firm had to add its own people to the tenancies read
+#   group for a nightly report. The group was given membership control of FS-Tenancies-Read, and the
+#   right was never removed when the contract ended. The external assessors' group inherited the entry.
+#
+# WHAT IT LEAVES ALONE
+#   - the help desk does all of its agreed work in every department (G4)
+#   - each department opens its own documents (G4)
+#   - what only looks wrong: the staff-news list, the deleted evening-shift entry and the adminCount mark (G5)
+#   - the records of directory changes and the auditing of the tenancy agreements (G5)
+#
+# THE FIX is the `hardened` variant.
+
+# The entry lives on the group that stands for the read right, so a person who is only in SG-EXTERNAL
+# can add members to it. Because class is empty, the right is over the group itself and nothing below it.
+- name: The external group may still decide who reads the tenancy agreements
+  ansible.builtin.include_role:
+    name: delegation
+    tasks_from: entries
+  vars:
+    delegation_plan:
+      - group: SG-EXTERNAL
+        work: Left over from the evening-shift contract; decides who reads the tenancies
+        rights: [member]
+        class: ''
+        places: ["CN=FS-Tenancies-Read,OU=File Access,{{ scenario_ad06_domain_dn }}"]
+        agreed_with: nobody
+        until: removed

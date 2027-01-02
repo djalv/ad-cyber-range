@@ -20,6 +20,9 @@ scenario_ad06_company_dn: "OU={{ scenario_ad06_org.company }},{{ scenario_ad06_d
 #          the account of the assessor, the group is SG-EXTERNAL.
 scenario_ad06_variants:
   hardened: { gives: {} }
+  default:
+    gives:
+      SG-EXTERNAL: ["CN=FS-Tenancies-Read,OU=File Access"]
 scenario_ad06_left: "{{ scenario_ad06_variants[scenario_ad06_variant] | default({'gives': {}}) }}"
 
 # ─────────────────────────────────────────────────────────────────────────────────────────────
