@@ -1,0 +1,22 @@
+---
+# AD-05 Sentinel — variant `default`: an account of somebody who left was re-enabled for the new season.
+#
+# WHY A COMPANY ENDS UP HERE
+#   The crew office asked IT to "reopen the old coordinator's account for the new season". IT did it from
+#   the departure list without checking whether the person had actually left. The account is still in the
+#   Operations group, so it opens the crew records.
+#
+# WHAT IT LEAVES ALONE
+#   - everybody who works there opens the roster, and the planners open a record (G4)
+#   - every other account of the life cycle (G5)
+#   - the auditing of logons and of the crew records (G5)
+#
+# THE FIX is the `hardened` variant.
+
+# The baseline disabled this account and left it in its department group. Re-enabling it is enough,
+# because the group already admits the roster and the records.
+- name: The first departed account was re-enabled for the new season
+  microsoft.ad.user:
+    identity: "{{ scenario_ad05_cycle.departed[0].sam }}"
+    enabled: true
+    state: present

@@ -28,6 +28,10 @@ scenario_ad05_known_passwords: "{{ adlab_identity_passwords | combine(scenario_a
 #   rules   what it changes of the domain's rules, by the names of account_lifecycle_rules: {<name>: <value>}
 scenario_ad05_variants:
   hardened: { admits: [], opens: [], rules: {} }
+  default:
+    admits: ["{{ scenario_ad05_cycle.departed[0].sam }}"]
+    opens: []
+    rules: {}
 scenario_ad05_left: "{{ scenario_ad05_variants[scenario_ad05_variant] | default({'admits': [], 'opens': [], 'rules': {}}) }}"
 
 # ─────────────────────────────────────────────────────────────────────────────────────────────

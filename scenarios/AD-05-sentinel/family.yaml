@@ -67,5 +67,6 @@ phases:
 # one, `default`, joins this list when its tasks are written (roles/scenario_ad05/README.md).
 variants:
   - hardened     # the baseline stands, and everybody who works here can work
+  - default      # an account of somebody who left was re-enabled for the new season
 
 # The engagement contract (ADR-0021) lives next to this file, in engagement.yaml.
