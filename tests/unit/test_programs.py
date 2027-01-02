@@ -150,6 +150,16 @@ def test_ticket_that_is_given_is_thrown_away():
     assert "Out-File" not in script
 
 
+def test_answers_are_given_for_every_account_or_for_none():
+    # Ansible returns what a script wrote before it failed. Half a list would pass for accounts
+    # that are gone, which the retest accepts as a fix.
+    (task,) = tasks_of("scenario_ad02", "answers")
+    lines = task["ansible.windows.win_powershell"]["script"].rstrip().split("\n")
+
+    assert lines[-1] == "$answers"
+    assert any(line.startswith("$answers = foreach ($account in ") for line in lines)
+
+
 @pytest.mark.parametrize(
     ("answer", "passed"),
     [("ticket", False), ("proof", True), ("closed", True), ("error 68", None), (None, True)],

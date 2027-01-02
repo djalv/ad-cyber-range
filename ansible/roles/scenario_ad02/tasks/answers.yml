@@ -78,8 +78,10 @@
               default { "error $code" }
           }
       }
-      foreach ($account in Get-ADObject -LDAPFilter '(&(objectClass=user)(sAMAccountName=*))' -Properties sAMAccountName) {
+      # All of them or none: an account that was not asked about must not look like one that is gone.
+      $answers = foreach ($account in Get-ADObject -LDAPFilter '(&(objectClass=user)(sAMAccountName=*))' -Properties sAMAccountName) {
           @{ name = $account.sAMAccountName; answer = Get-Answer (Request-Ticket $account.sAMAccountName) }
       }
+      $answers
   register: scenario_ad02_answers
   failed_when: false
