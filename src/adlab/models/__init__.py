@@ -11,6 +11,7 @@ from adlab.models.diagnostic import (
     Operation,
     OperationResult,
     Preflight,
+    RemediationOptions,
     Remedy,
     Verdict,
 )
@@ -23,6 +24,14 @@ from adlab.models.family import (
     Segment,
 )
 from adlab.models.installation import Installation, Node, ProtectedHost
+from adlab.models.planning import (
+    Briefing,
+    ConfigurationCheck,
+    Cost,
+    Plan,
+    Profile,
+    Recommendation,
+)
 from adlab.models.report import Report
 from adlab.models.scenario import (
     Assessment,
@@ -42,8 +51,11 @@ from adlab.models.scenario import (
 __all__ = [
     "HARDENED_VARIANT",
     "Assessment",
+    "Briefing",
     "Capabilities",
     "Catalog",
+    "ConfigurationCheck",
+    "Cost",
     "Diagnosis",
     "Diagnostic",
     "Egress",
@@ -63,9 +75,13 @@ __all__ = [
     "Operation",
     "OperationResult",
     "Placement",
+    "Plan",
     "Policy",
     "Preflight",
+    "Profile",
     "ProtectedHost",
+    "Recommendation",
+    "RemediationOptions",
     "Remedy",
     "Report",
     "Requirements",

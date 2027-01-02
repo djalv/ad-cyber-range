@@ -10,6 +10,7 @@ from typing import TYPE_CHECKING
 from adlab.engine.disclosure import hides_family
 from adlab.engine.runs import RunRegistry
 from adlab.engine.states import RunState
+from adlab.errors import RunError
 from adlab.service.engagements import find_report_due, find_window
 from adlab.service.gates import load_gate_results
 from adlab.service.steps import COMMON_STEPS
@@ -131,6 +132,30 @@ def list_past_runs(root: Path | None = None, now: datetime | None = None) -> tup
     records = RunRegistry(root or runs_dir()).list_runs()
     runs = [_summarize(record, now or datetime.now(UTC)) for record in records]
     return tuple(sorted(runs, key=lambda run: run.started_at, reverse=True))
+
+
+def find_record(run_id: str | None = None) -> RunRecord | None:
+    """Find a run's record for an answer that leaves the controller.
+
+    Args:
+        run_id: The run; the active one if omitted.
+
+    Returns:
+        The record, or ``None`` when no id was given and no run is active.
+
+    Raises:
+        RunError: If the given run is unknown, which names it, or if a record is unusable. What is
+            wrong in a record is not said: it may be the family, and nobody can tell whether the
+            mode hides it.
+    """
+    registry = RunRegistry(runs_dir())
+    try:
+        return registry.find_active() if run_id is None else registry.get(run_id)
+    except RunError:
+        if run_id is not None and not (registry.root / run_id).exists():
+            raise
+        msg = "the record of the run cannot be read; adlab status says more"
+        raise RunError(msg) from None
 
 
 def find_run_status(

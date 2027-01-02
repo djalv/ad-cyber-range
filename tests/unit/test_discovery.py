@@ -268,7 +268,8 @@ def test_newest_release_of_an_image_is_proposed(propose, answers):
 @pytest.mark.parametrize(
     ("change", "name", "verdict"),
     [
-        (lambda a: a["/version"].update(version="8.4.1"), "proxmox version", Verdict.WARN),
+        (lambda a: a["/version"].update(version="8.4.1"), "proxmox version", Verdict.FAIL),
+        (lambda a: a["/version"].update(version="9.4.0"), "proxmox version", Verdict.WARN),
         (
             lambda a: a["/nodes"].append({"node": "pve02", "status": "offline"}),
             "topology",

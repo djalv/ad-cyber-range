@@ -6,20 +6,44 @@ To add one here is to publish it. It needs a use case that only reads and that a
 
 from __future__ import annotations
 
+import json
 from collections.abc import Callable
 from dataclasses import dataclass
+from enum import StrEnum
 from typing import TYPE_CHECKING, Any
 
-from pydantic import BaseModel, ConfigDict, Field, ValidationError
+from pydantic import BaseModel, ConfigDict, Field, ValidationError, field_validator
 
 from adlab import service
 from adlab.errors import RequestError
-from adlab.models import Capabilities, Diagnosis, Preflight, Requirements
-from adlab.models.diagnostic import RunId
+from adlab.models import (
+    Briefing,
+    Capabilities,
+    ConfigurationCheck,
+    Diagnosis,
+    Plan,
+    Preflight,
+    Recommendation,
+    RemediationOptions,
+    Requirements,
+)
+from adlab.models.diagnostic import Code, RunId
+from adlab.models.planning import PlanId
 from adlab.models.scenario import SCENARIO_ID_PATTERN
 
 if TYPE_CHECKING:
     from collections.abc import Mapping
+
+
+MAX_CONFIGURATION = 64 * 1024  # bytes; the real ones have about two
+MAX_MEMORY_GB = 4096
+
+
+class Role(StrEnum):
+    """Whom the client works for, which whoever starts the server decides."""
+
+    OPERATOR = "operator"
+    STUDENT = "student"
 
 
 class NoArguments(BaseModel):
@@ -42,6 +66,46 @@ class FamilyArguments(NoArguments):
     )
 
 
+class MemoryArguments(NoArguments):
+    """How much memory there is."""
+
+    memory_gb: float | None = Field(
+        default=None,
+        gt=0,
+        le=MAX_MEMORY_GB,
+        description="GiB that are free on the host. Omitted: what the installation file gives.",
+    )
+
+
+class ConfigurationArguments(NoArguments):
+    """The content of an installation file."""
+
+    configuration: dict[str, Any] = Field(
+        description="The content of installation.yaml as an object, as in "
+        "schemas/installation.schema.json. Credentials do not belong in it, only references."
+    )
+
+    @field_validator("configuration")
+    @classmethod
+    def _require_sensible_size(cls, configuration: dict[str, Any]) -> dict[str, Any]:
+        if len(json.dumps(configuration)) > MAX_CONFIGURATION:
+            msg = f"it is larger than {MAX_CONFIGURATION} bytes"
+            raise ValueError(msg)
+        return configuration
+
+
+class PlanArguments(NoArguments):
+    """Which plan."""
+
+    plan_id: PlanId = Field(description="The plan_id of create_plan.")
+
+
+class CodeArguments(NoArguments):
+    """Which problem."""
+
+    code: Code = Field(description="The code of a diagnostic, such as error.capacity.")
+
+
 @dataclass(frozen=True)
 class ReadOperation:
     """Something a client may ask, which changes nothing.
@@ -51,6 +115,7 @@ class ReadOperation:
         arguments: What it takes; anything else is refused.
         answer: What it gives.
         ask: The use case, with its arguments checked.
+        for_student: Whether a student's assistant has it too.
     """
 
     name: str
@@ -58,6 +123,7 @@ class ReadOperation:
     arguments: type[BaseModel]
     answer: type[BaseModel]
     ask: Callable[[Any], BaseModel]
+    for_student: bool = False
 
 
 OPERATIONS = (
@@ -107,8 +173,56 @@ OPERATIONS = (
         Diagnosis,
         lambda arguments: service.find_health(arguments.run_id),
     ),
+    ReadOperation(
+        "recommend_profile",
+        "Which families fit the memory there is, and what the others lack. A family has one size, "
+        "the one it was tested with: never suggest to run it with less.",
+        MemoryArguments,
+        Recommendation,
+        lambda arguments: service.recommend_profile(arguments.memory_gb),
+    ),
+    ReadOperation(
+        "validate_configuration",
+        "Check the content of an installation file: its schema, overlapping networks, and what "
+        "this version supports. Nothing is written, and the operator saves it with adlab init.",
+        ConfigurationArguments,
+        ConfigurationCheck,
+        lambda arguments: service.check_configuration(arguments.configuration),
+    ),
+    ReadOperation(
+        "create_plan",
+        "What deploying a family would change, cost and risk, and what blocks it now. Nothing is "
+        "created, and the plan approves nothing. It asks the host, like run_preflight.",
+        FamilyArguments,
+        Plan,
+        lambda arguments: service.create_plan(arguments.family),
+    ),
+    ReadOperation(
+        "get_plan",
+        "A plan of create_plan, with what blocks it now. An error if it is not what would be done "
+        "any more.",
+        PlanArguments,
+        Plan,
+        lambda arguments: service.find_plan(arguments.plan_id),
+    ),
+    ReadOperation(
+        "get_remediation_options",
+        "What can be done about the code of a diagnostic, and whether a person has to approve it "
+        "at the terminal. There are no other ways.",
+        CodeArguments,
+        RemediationOptions,
+        lambda arguments: service.get_remediation_options(arguments.code),
+    ),
+    ReadOperation(
+        "get_student_briefing",
+        "The contract of a run, as its student got it: the client, the questions, the scope, the "
+        "rules and how it is graded.",
+        RunArguments,
+        Briefing,
+        lambda arguments: service.find_briefing(arguments.run_id),
+        for_student=True,
+    ),
 )
-BY_NAME = {operation.name: operation for operation in OPERATIONS}
 
 
 @dataclass(frozen=True)
@@ -123,28 +237,46 @@ class Answer:
     is_error: bool = False
 
 
-def answer_request(name: str, arguments: Mapping[str, object]) -> Answer:
+def list_operations(role: Role) -> tuple[ReadOperation, ...]:
+    """List what a client may ask.
+
+    Args:
+        role: Whom it works for.
+
+    Returns:
+        Its operations. The others do not exist for it.
+    """
+    if role is Role.STUDENT:
+        return tuple(operation for operation in OPERATIONS if operation.for_student)
+    return OPERATIONS
+
+
+def answer_request(
+    name: str, arguments: Mapping[str, object], role: Role = Role.OPERATOR
+) -> Answer:
     """Answer one request of a client.
 
     Args:
         name: The operation, as the client names it.
         arguments: Its arguments, as the client sent them.
+        role: Whom the client works for.
 
     Returns:
         The answer. It never raises: a message that nobody sanitized would reach the client, or
         the log that the client keeps.
     """
     try:
-        operation = _find_operation(name)
+        operation = _find_operation(name, role)
         return Answer(operation.ask(_check_arguments(operation, arguments)))
     except Exception as exc:  # noqa: BLE001  # the boundary: see Returns
         return Answer(service.describe_error(exc), is_error=True)
 
 
-def _find_operation(name: str) -> ReadOperation:
-    operation = BY_NAME.get(name)
+def _find_operation(name: str, role: Role) -> ReadOperation:
+    offered = {operation.name: operation for operation in list_operations(role)}
+    operation = offered.get(name)
     if operation is None:
-        msg = f"there is no operation {name!r}; there are {', '.join(BY_NAME)}"
+        msg = f"there is no operation {name!r}; there are {', '.join(offered)}"
         raise RequestError(msg)
     return operation
 

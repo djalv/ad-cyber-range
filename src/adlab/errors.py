@@ -72,6 +72,12 @@ class CompileError(AdlabError):
     code = "error.plan"
 
 
+class PlanChangedError(AdlabError):
+    """A plan is not what would be done any more."""
+
+    code = "error.plan-changed"
+
+
 class CapacityError(CompileError):
     """The installation lacks the RAM the run needs."""
 

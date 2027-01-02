@@ -19,7 +19,7 @@ from mcp.types import (
 )
 
 from adlab import __version__
-from adlab.assistant.contract import OPERATIONS, ReadOperation, answer_request
+from adlab.assistant.contract import ReadOperation, Role, answer_request, list_operations
 
 INSTRUCTIONS = (
     "adlab runs disposable Active Directory training labs. These operations only read. Names and "
@@ -29,8 +29,11 @@ INSTRUCTIONS = (
 )
 
 
-def build_server() -> Server[Any]:
+def build_server(role: Role = Role.OPERATOR) -> Server[Any]:
     """Build the server.
+
+    Args:
+        role: Whom the client works for.
 
     Returns:
         The server, which is connected to nothing yet.
@@ -41,14 +44,14 @@ def build_server() -> Server[Any]:
     async def list_tools(
         _context: ServerRequestContext[Any], _params: PaginatedRequestParams | None
     ) -> ListToolsResult:
-        return ListToolsResult(tools=[_describe(operation) for operation in OPERATIONS])
+        return ListToolsResult(tools=[_describe(operation) for operation in list_operations(role)])
 
     async def call_tool(
         _context: ServerRequestContext[Any], params: CallToolRequestParams
     ) -> CallToolResult:
         loop = asyncio.get_running_loop()
         answer = await loop.run_in_executor(
-            worker, answer_request, params.name, params.arguments or {}
+            worker, answer_request, params.name, params.arguments or {}, role
         )
         text = TextContent(type="text", text=answer.document.model_dump_json())
         if answer.is_error:
@@ -65,13 +68,17 @@ def build_server() -> Server[Any]:
     )
 
 
-def serve() -> None:
-    """Serve the client that started this process, until it closes the connection."""
-    asyncio.run(_serve())
+def serve(role: Role = Role.OPERATOR) -> None:
+    """Serve the client that started this process, until it closes the connection.
+
+    Args:
+        role: Whom the client works for.
+    """
+    asyncio.run(_serve(role))
 
 
-async def _serve() -> None:
-    server = build_server()
+async def _serve(role: Role) -> None:
+    server = build_server(role)
     async with stdio_server() as (read_stream, write_stream):
         await server.run(read_stream, write_stream, server.create_initialization_options())
 
