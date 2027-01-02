@@ -599,14 +599,18 @@ def test_leaving_changes_nothing_on_the_host(monkeypatch):
     assert "nothing was changed on the host" in result.output
 
 
-def test_approved_plan_is_applied_and_validated(terminal, signed_in, host, monkeypatch):  # noqa: ARG001
+@pytest.mark.parametrize(
+    ("answer", "is_on"), [("n\n", False), ("\n", False), ("y\nn\n", False), ("y\ny\n", True)]
+)
+@pytest.mark.usefixtures("terminal", "signed_in")
+def test_approved_plan_is_applied_and_validated(host, monkeypatch, answer, is_on):
     async def _approve(player):
         await player.reach("approval")
         await player.go_on()
 
     monkeypatch.setattr("adlab.tui.wizard.open_wizard", lambda **_: play(_approve))
 
-    result = runner.invoke(app, ["wizard"])
+    result = runner.invoke(app, ["wizard"], input=answer)
 
     assert result.exit_code == EXIT_FAILED, "this process has no environment loaded"
     text = flat(result.output)
@@ -615,6 +619,10 @@ def test_approved_plan_is_applied_and_validated(terminal, signed_in, host, monke
     assert "Step 9 of 9: Validation" in text
     assert "proxmox api" in text
     assert host.changes
+    assert text.index("Step 9 of 9") < text.index("Optional: an AI assistant")
+    assert service.find_assistant_status().roles[0].enabled is is_on
+    assert ("Left off" in text) is not is_on
+    assert "Aborted" not in text
 
 
 @pytest.mark.usefixtures("terminal")
@@ -633,6 +641,7 @@ def test_plan_nobody_approved_is_only_shown(signed_in, host, monkeypatch):  # no
 
     assert result.exit_code == EXIT_FAILED
     assert "blocked: the installation is on pve09" in flat(result.output)
+    assert "assistant" not in result.output
     assert host.changes == []
 
 

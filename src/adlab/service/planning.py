@@ -51,6 +51,7 @@ if TYPE_CHECKING:
     from adlab.engine.compiler import CompiledRun
     from adlab.engine.sanitizer import Sanitizer
     from adlab.models import Diagnostic, Family, Installation
+    from adlab.models.planning import Limit
 
 PLAN_DIGITS = 12
 RISKS = (
@@ -78,14 +79,16 @@ def recommend_profile(memory_gb: float | None = None) -> Recommendation:
         RunError: If the pseudonyms have no key.
     """
     sanitizer, installation = build_sanitizer(), _find_installation()
-    budget = _find_budget(memory_gb, installation)
+    budget, limit = _find_budget(memory_gb, installation)
     profiles = tuple(
         _compare(family, budget, sanitizer, is_described=installation is not None)
         for family in list_families()
         if family.status is not FamilyStatus.planned
     )
     recommended = next((profile.family for profile in profiles if profile.fits), None)
-    return Recommendation(available_mb=budget, recommended=recommended, profiles=profiles)
+    return Recommendation(
+        available_mb=budget, limited_by=limit, recommended=recommended, profiles=profiles
+    )
 
 
 def check_configuration(document: object) -> ConfigurationCheck:
@@ -187,15 +190,17 @@ def _find_installation() -> Installation | None:
         return None  # the note of each family says why
 
 
-def _find_budget(memory_gb: float | None, installation: Installation | None) -> int | None:
+def _find_budget(
+    memory_gb: float | None, installation: Installation | None
+) -> tuple[int | None, Limit | None]:
     """Find what a run may take, in MiB: the least of what was given and what is declared."""
-    budgets = []
+    budgets: list[tuple[int, Limit]] = []
     if memory_gb is not None:
-        budgets.append(int(memory_gb * (1 - SAFETY_MARGIN) * MIB_PER_GIB))
+        budgets.append((int(memory_gb * (1 - SAFETY_MARGIN) * MIB_PER_GIB), "free memory"))
     if installation is not None:
         # A run lives on one node, the first one (ADR-0024 is not accepted yet).
-        budgets.append(available_mb(installation.resources.nodes[0]))
-    return min(budgets, default=None)
+        budgets.append((available_mb(installation.resources.nodes[0]), "installation file"))
+    return min(budgets, default=(None, None))
 
 
 def _compare(

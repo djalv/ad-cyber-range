@@ -143,6 +143,8 @@ def test_package_reaches_only_what_reads():
         "find_plan",
         "get_remediation_options",
         "recommend_profile",
+        "record_call",  # the one thing it writes: who asked last, for the operator
+        "require_assistant",
         "run_preflight",
     }
     assert not {name.split(".")[0] for name in imported} & {"os", "pathlib", "shutil", "io"}
@@ -374,7 +376,7 @@ def digest(directory):
     return {
         str(path.relative_to(directory)): hashlib.sha256(path.read_bytes()).hexdigest()
         for path in sorted(directory.rglob("*"))
-        if path.is_file()
+        if path.is_file() and "last-call" not in path.name  # who asked last, for the operator
     }
 
 
@@ -386,6 +388,7 @@ def send(process, message):
 def test_client_that_dies_half_way_changes_nothing(deploy, tmp_path):
     deploy("the forest did not answer")
     service.find_operation()  # draws the key of the pseudonyms, as the first answer does
+    service.enable_assistant()
     before = digest(tmp_path)
     with socket.create_server(("127.0.0.1", 0)) as provider:
         provider.settimeout(30)

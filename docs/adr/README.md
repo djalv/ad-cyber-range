@@ -69,3 +69,4 @@ The format is inspired by [MADR](https://adr.github.io/madr/). To add a decision
 | [0055](./0055-a-diagnostic-has-a-code-and-leaves-clean.md) | A diagnostic has a code, and leaves the controller clean | Accepted |
 | [0056](./0056-the-assistants-server-is-a-table-of-questions.md) | The assistant's server is a table of questions | Accepted |
 | [0057](./0057-a-plan-is-made-again-and-not-stored.md) | A plan is made again, and not stored | Accepted |
+| [0058](./0058-the-assistants-consent-is-a-file-every-request-looks-for.md) | The assistant's consent is a file that every request looks for | Accepted |

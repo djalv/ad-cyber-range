@@ -19,7 +19,8 @@ from mcp.types import (
 )
 
 from adlab import __version__
-from adlab.assistant.contract import ReadOperation, Role, answer_request, list_operations
+from adlab.assistant.contract import ReadOperation, answer_request, list_operations
+from adlab.models import Role
 
 INSTRUCTIONS = (
     "adlab runs disposable Active Directory training labs. These operations only read. Names and "
@@ -47,11 +48,13 @@ def build_server(role: Role = Role.OPERATOR) -> Server[Any]:
         return ListToolsResult(tools=[_describe(operation) for operation in list_operations(role)])
 
     async def call_tool(
-        _context: ServerRequestContext[Any], params: CallToolRequestParams
+        context: ServerRequestContext[Any], params: CallToolRequestParams
     ) -> CallToolResult:
+        about = context.session.client_params
+        client = about.client_info.name if about else ""
         loop = asyncio.get_running_loop()
         answer = await loop.run_in_executor(
-            worker, answer_request, params.name, params.arguments or {}, role
+            worker, answer_request, params.name, params.arguments or {}, role, client
         )
         text = TextContent(type="text", text=answer.document.model_dump_json())
         if answer.is_error:

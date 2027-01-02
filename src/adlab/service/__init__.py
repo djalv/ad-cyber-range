@@ -13,6 +13,15 @@ from adlab.preflight import Check
 from adlab.scoring.facts import Fact
 from adlab.service.access import Handover, StudentAccount, export_access, revoke_access
 from adlab.service.admission import Fit, check_room
+from adlab.service.assistant_access import (
+    describe_exposure,
+    disable_assistant,
+    enable_assistant,
+    find_assistant_status,
+    limit_key,
+    record_call,
+    require_assistant,
+)
 from adlab.service.briefings import find_briefing
 from adlab.service.capabilities import describe_capabilities, describe_requirements
 from adlab.service.catalog import check_fit, list_families
@@ -175,12 +184,16 @@ __all__ = [
     "describe_capabilities",
     "describe_change",
     "describe_error",
+    "describe_exposure",
     "describe_requirements",
     "destroy_run",
+    "disable_assistant",
     "draft_configuration",
+    "enable_assistant",
     "environment_ready",
     "export_access",
     "export_evidence",
+    "find_assistant_status",
     "find_briefing",
     "find_health",
     "find_operation",
@@ -190,6 +203,7 @@ __all__ = [
     "get_remediation_options",
     "get_removable_image",
     "install_configuration",
+    "limit_key",
     "list_families",
     "list_images",
     "list_missing_secrets",
@@ -209,7 +223,9 @@ __all__ = [
     "propose_installation",
     "read_run_log",
     "recommend_profile",
+    "record_call",
     "remove_image",
+    "require_assistant",
     "require_replaceable",
     "reset_run",
     "restore_gateway",

@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from typing import Annotated
+from typing import Annotated, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints
 
@@ -38,11 +38,16 @@ class Profile(BaseModel):
     note: Evidence = ""
 
 
+Limit = Literal["free memory", "installation file"]
+
+
 class Recommendation(BaseModel):
     """Which families can be deployed.
 
     Attributes:
         available_mb: What a run may take; ``None`` when nobody can tell.
+        limited_by: Which of the two said so, because the least counts: the memory that is free,
+            or what the installation file gives to a run.
         recommended: The first one of the catalog that fits; empty if none does.
         profiles: Every family whose lab is built, in the catalog's order.
     """
@@ -50,6 +55,7 @@ class Recommendation(BaseModel):
     model_config = ConfigDict(extra="forbid", frozen=True)
 
     available_mb: int | None
+    limited_by: Limit | None = None
     recommended: FamilyId | None
     profiles: tuple[Profile, ...]
 

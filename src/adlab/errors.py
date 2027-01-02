@@ -72,6 +72,18 @@ class CompileError(AdlabError):
     code = "error.plan"
 
 
+class AssistantOffError(AdlabError):
+    """Nobody agreed to an AI client, or somebody took it back."""
+
+    code = "error.assistant-off"
+
+
+class AssistantConfigError(AdlabError):
+    """An AI client cannot be given, or rid of, the address of the server."""
+
+    code = "error.assistant-config"
+
+
 class PlanChangedError(AdlabError):
     """A plan is not what would be done any more."""
 

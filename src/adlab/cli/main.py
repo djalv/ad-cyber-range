@@ -11,6 +11,7 @@ import signal
 import sys
 from contextlib import contextmanager
 from functools import partial
+from importlib.util import find_spec
 from pathlib import Path
 from typing import TYPE_CHECKING, NoReturn
 
@@ -25,6 +26,7 @@ from adlab.cli.output import (
     describe_plan,
     display_path,
     errors,
+    print_assistant,
     print_catalog,
     print_checks,
     print_deployed,
@@ -52,7 +54,7 @@ from adlab.errors import (
     GateError,
     ProviderError,
 )
-from adlab.models import HARDENED_VARIANT, Mode, Placement, TrainingLevel
+from adlab.models import HARDENED_VARIANT, Mode, Placement, Role, TrainingLevel
 
 if TYPE_CHECKING:
     from collections.abc import Iterator
@@ -211,6 +213,8 @@ def wizard(
     console.print("\n[bold]Step 9 of 9: Validation[/]")
     checks = service.check_environment()
     print_checks(checks)
+    if not (plan.blockers or plan.changes):
+        _offer_assistant()
     if plan.blockers or plan.changes or not service.environment_ready(checks):
         raise typer.Exit(code=EXIT_FAILED)
 
@@ -786,11 +790,14 @@ def debrief(
         _abort(exc)
 
 
+STUDENT_OPTION = typer.Option(
+    False, "--student", help="For a student's client, which may only ask for the briefing."
+)
+
+
 @assistant_app.command("serve")
 def assistant_serve(
-    for_student: bool = typer.Option(
-        False, "--student", help="Offer only what a student may ask: the briefing."
-    ),
+    for_student: bool = STUDENT_OPTION,
 ) -> None:
     """Answer the AI client that started this command, over its stdin and stdout."""
     if _has_terminal():
@@ -800,33 +807,57 @@ def assistant_serve(
         )
         raise typer.Exit(code=EXIT_ERROR)
     try:
-        from adlab.assistant.contract import Role  # noqa: PLC0415  # an optional extra
-        from adlab.assistant.server import serve  # noqa: PLC0415
+        from adlab.assistant.server import serve  # noqa: PLC0415  # an optional extra
     except ModuleNotFoundError as exc:
-        errors.print(f"[red]error:[/] the assistant needs the MCP SDK: {_install('assistant')}")
-        raise typer.Exit(code=EXIT_ERROR) from exc
-    serve(Role.STUDENT if for_student else Role.OPERATOR)
-
-
-# ── interface stubs: arguments are the specified contract; behavior lands per milestone ──
+        _refuse_without_sdk(exc)
+    role = _choose_role(for_student=for_student)
+    try:
+        service.require_assistant(role)
+    except AdlabError as exc:
+        _abort(exc)
+    serve(role)
 
 
 @assistant_app.command("setup")
-def assistant_setup() -> None:
-    """Configure the local MCP integration (read-only)."""
-    _not_implemented("M1-A")
+def assistant_setup(
+    for_student: bool = STUDENT_OPTION,
+    ssh: str | None = typer.Option(
+        None, "--ssh", metavar="USER@HOST", help="The client runs on another machine: start it so."
+    ),
+    config: Path | None = typer.Option(
+        None, "--config", metavar="FILE", help="Add the server to this client's JSON file."
+    ),
+    accepts: bool = typer.Option(False, "--yes", help="Agree to what leaves, without asking."),
+) -> None:
+    """Say what an AI client would get, ask, and let it ask questions. It only reads."""
+    if not _has_sdk():
+        _refuse_without_sdk()
+    role = _choose_role(for_student=for_student)
+    if not _agree_to_assistant(role, accepts=accepts):
+        raise typer.Abort
+    _turn_assistant_on(role, config=config, ssh_host=ssh)
 
 
 @assistant_app.command("status")
-def assistant_status() -> None:
-    """Show assistant availability and exposure policy."""
-    _not_implemented("M1-A")
+def assistant_status(as_json: bool = JSON_OPTION) -> None:
+    """Show who may ask, and who asked last."""
+    status = service.find_assistant_status()
+    if as_json:
+        print_json(status)
+    else:
+        print_assistant(status)
 
 
 @assistant_app.command("disable")
 def assistant_disable() -> None:
-    """Revoke the adapter's access."""
-    _not_implemented("M1-A")
+    """Take the consent back at once, also from a client that is connected. Runs go on."""
+    try:
+        left = service.disable_assistant()
+    except AdlabError as exc:
+        _abort(exc)
+    console.print("The assistant is off: no client gets an answer.")
+    for path in left:
+        console.print(f"Remove adlab from {escape(path)} yourself.", soft_wrap=True)
 
 
 # ── helpers ─────────────────────────────────────────────────────────────────────────────
@@ -845,21 +876,64 @@ def _require_consent(what: str, recipient: str, *, accepts: bool) -> None:
         typer.confirm("Send them?", abort=True, err=True)
 
 
+def _choose_role(*, for_student: bool) -> Role:
+    return Role.STUDENT if for_student else Role.OPERATOR
+
+
+def _has_sdk() -> bool:
+    return find_spec("mcp") is not None
+
+
+def _refuse_without_sdk(cause: Exception | None = None) -> NoReturn:
+    errors.print(f"[red]error:[/] the assistant needs the MCP SDK: {_install('assistant')}")
+    raise typer.Exit(code=EXIT_ERROR) from cause
+
+
+def _agree_to_assistant(role: Role, *, accepts: bool = False) -> bool:
+    """Say what leaves the controller, and ask unless it was accepted."""
+    errors.print(escape(service.describe_exposure(role)), soft_wrap=True)
+    return accepts or typer.confirm("Turn the assistant on?", err=True)
+
+
+def _turn_assistant_on(
+    role: Role, *, config: Path | None = None, ssh_host: str | None = None
+) -> None:
+    """Keep the consent, and say what the client needs."""
+    try:
+        described = service.enable_assistant(role, config=config, ssh_host=ssh_host)
+    except AdlabError as exc:
+        _abort(exc)
+    if config is None:
+        errors.print("On. Add this to the client's configuration:")
+        print_json(described)
+    else:
+        errors.print(f"On, and added to {escape(str(config))}.", soft_wrap=True)
+    if ssh_host is not None:
+        errors.print(
+            "Give this client a key for ssh of its own. In authorized_keys on the controller, put "
+            "this before it, and the key can start the assistant and nothing else:",
+            soft_wrap=True,
+        )
+        errors.print(service.limit_key(role), markup=False, soft_wrap=True)
+
+
+def _offer_assistant() -> None:
+    """The wizard's last question, which an installation does not depend on."""
+    console.print("\n[bold]Optional: an AI assistant[/]")
+    if not _has_sdk():
+        console.print(f"It needs {_install('assistant')}, then adlab assistant setup.")
+    elif typer.confirm("See what it would get, and decide?") and _agree_to_assistant(Role.OPERATOR):
+        _turn_assistant_on(Role.OPERATOR)
+    else:
+        console.print("Left off. adlab assistant setup turns it on later.")
+
+
 def _install(extra: str) -> str:
     return escape(f"pip install -e '.[{extra}]'")  # Rich would take the brackets for a style
 
 
 def _has_terminal() -> bool:
     return sys.stdin.isatty()
-
-
-def _not_implemented(milestone: str) -> None:
-    # Exit 0: calling a specified-but-unwired command is not an error for scripts probing it.
-    console.print(
-        f"[yellow]Not implemented yet[/] — specified for milestone {milestone}. "
-        "See docs/roadmap.md. The interface is stable; the behavior is not wired."
-    )
-    raise typer.Exit(code=0)
 
 
 def _refuse_deploy_options() -> NoReturn:

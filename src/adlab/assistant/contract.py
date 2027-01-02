@@ -9,7 +9,6 @@ from __future__ import annotations
 import json
 from collections.abc import Callable
 from dataclasses import dataclass
-from enum import StrEnum
 from typing import TYPE_CHECKING, Any
 
 from pydantic import BaseModel, ConfigDict, Field, ValidationError, field_validator
@@ -26,6 +25,7 @@ from adlab.models import (
     Recommendation,
     RemediationOptions,
     Requirements,
+    Role,
 )
 from adlab.models.diagnostic import Code, RunId
 from adlab.models.planning import PlanId
@@ -37,13 +37,6 @@ if TYPE_CHECKING:
 
 MAX_CONFIGURATION = 64 * 1024  # bytes; the real ones have about two
 MAX_MEMORY_GB = 4096
-
-
-class Role(StrEnum):
-    """Whom the client works for, which whoever starts the server decides."""
-
-    OPERATOR = "operator"
-    STUDENT = "student"
 
 
 class NoArguments(BaseModel):
@@ -252,7 +245,7 @@ def list_operations(role: Role) -> tuple[ReadOperation, ...]:
 
 
 def answer_request(
-    name: str, arguments: Mapping[str, object], role: Role = Role.OPERATOR
+    name: str, arguments: Mapping[str, object], role: Role = Role.OPERATOR, client: str = ""
 ) -> Answer:
     """Answer one request of a client.
 
@@ -260,16 +253,22 @@ def answer_request(
         name: The operation, as the client names it.
         arguments: Its arguments, as the client sent them.
         role: Whom the client works for.
+        client: What the client calls itself.
 
     Returns:
         The answer. It never raises: a message that nobody sanitized would reach the client, or
         the log that the client keeps.
     """
+    known = ""
     try:
+        service.require_assistant(role)
         operation = _find_operation(name, role)
-        return Answer(operation.ask(_check_arguments(operation, arguments)))
+        known = operation.name
+        answer = Answer(operation.ask(_check_arguments(operation, arguments)))
     except Exception as exc:  # noqa: BLE001  # the boundary: see Returns
-        return Answer(service.describe_error(exc), is_error=True)
+        answer = Answer(service.describe_error(exc), is_error=True)
+    service.record_call(role, client, known, is_error=answer.is_error)
+    return answer
 
 
 def _find_operation(name: str, role: Role) -> ReadOperation:
