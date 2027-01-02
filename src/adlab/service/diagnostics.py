@@ -11,6 +11,7 @@ from typing import TYPE_CHECKING
 
 from adlab.engine.disclosure import hides_family
 from adlab.engine.logs import LOG_SUFFIX
+from adlab.engine.recovery import judge_retry
 from adlab.engine.runs import LOGS_DIR
 from adlab.errors import AdlabError, RequestError, find_code
 from adlab.models import (
@@ -252,5 +253,6 @@ def _describe_operation(status: RunStatus) -> Operation | None:
         phase=last.name,
         result=result,
         error=last.code,
+        retry=judge_retry(status.state, status.steps),
         report="" if is_hidden else f"{status.run_id}/{LOGS_DIR}/{last.name}{LOG_SUFFIX}",
     )

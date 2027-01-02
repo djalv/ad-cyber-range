@@ -29,6 +29,7 @@ from adlab.models import (
     RequestReceipt,
     Requirements,
     Role,
+    SessionSummary,
 )
 from adlab.models.diagnostic import Code, RunId
 from adlab.models.planning import PlanId
@@ -177,6 +178,14 @@ OPERATIONS = (
         RunArguments,
         Diagnosis,
         lambda arguments: service.find_health(arguments.run_id),
+    ),
+    Operation(
+        "get_summary",
+        "Where a run is, to close a conversation: its profile and state, the gates that passed, "
+        "what is pending, the next steps, what waits for the operator and where the briefing is.",
+        RunArguments,
+        SessionSummary,
+        lambda arguments: service.summarize_session(arguments.run_id),
     ),
     Operation(
         "recommend_profile",

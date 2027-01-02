@@ -132,6 +132,12 @@ class ProviderError(AdlabError):
     code = "error.provider"
 
 
+class CredentialsError(ProviderError):
+    """A provider does not know the account, or the account may not do this."""
+
+    code = "error.credentials"
+
+
 class HostsUnreachableError(ProviderError):
     """A host of the run did not answer; nothing else went wrong."""
 

@@ -15,6 +15,7 @@ from typer.testing import CliRunner
 
 from adlab import service
 from adlab.cli.main import app
+from adlab.engine.states import RunState
 from adlab.errors import DeploymentError, ProviderError
 from adlab.models import Mode, Verdict
 from adlab.preflight import Check
@@ -33,6 +34,7 @@ ARGUMENTS = {
     "get_diagnostics": {},
     "get_operation": {},
     "get_health": {},
+    "get_summary": {},
 }
 PLANNING = {  # tests/unit/test_assistant_planning.py
     "recommend_profile",
@@ -42,7 +44,7 @@ PLANNING = {  # tests/unit/test_assistant_planning.py
     "get_remediation_options",
     "get_student_briefing",
 }
-OF_A_RUN = ("get_diagnostics", "get_operation", "get_health")
+OF_A_RUN = ("get_diagnostics", "get_operation", "get_health", "get_summary")
 COMMAND = "from adlab.cli.main import app; app()"
 runner = CliRunner()
 
@@ -109,6 +111,7 @@ def test_arguments_are_part_of_the_contract():
         "get_diagnostics": ["run_id"],
         "get_operation": ["run_id"],
         "get_health": ["run_id"],
+        "get_summary": ["run_id"],
         "recommend_profile": ["memory_gb"],
         "validate_configuration": ["configuration"],
         "create_plan": ["family"],
@@ -147,6 +150,7 @@ def test_package_reaches_only_what_reads():
         "record_call",  # it writes who asked last, for the operator
         "request_operation",  # it writes what waits for a person, who alone can approve it
         "require_assistant",
+        "summarize_session",
         "run_preflight",
     }
     assert not {name.split(".")[0] for name in imported} & {"os", "pathlib", "shutil", "io"}
@@ -387,6 +391,23 @@ def send(process, message):
     process.stdin.flush()
 
 
+def connect(settings=None):
+    """Start the real server, as a client does, and say hello."""
+    process = subprocess.Popen(  # noqa: S603  # our own command
+        [sys.executable, "-c", COMMAND, "assistant", "serve"],
+        stdin=subprocess.PIPE,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.PIPE,
+        env={**os.environ, **(settings or {}), "PYTHONPATH": str(REPO_ROOT / "src")},
+    )
+    client = {"name": "test", "version": "1"}
+    opening = {"protocolVersion": "2025-06-18", "capabilities": {}, "clientInfo": client}
+    send(process, {"id": 1, "method": "initialize", "params": opening})
+    assert json.loads(process.stdout.readline())["result"]["serverInfo"]["name"] == "adlab"
+    send(process, {"method": "notifications/initialized"})
+    return process
+
+
 def test_client_that_dies_half_way_changes_nothing(deploy, tmp_path):
     deploy("the forest did not answer")
     service.find_operation()  # draws the key of the pseudonyms, as the first answer does
@@ -399,18 +420,7 @@ def test_client_that_dies_half_way_changes_nothing(deploy, tmp_path):
             "PROXMOX_VE_ENDPOINT": f"https://127.0.0.1:{port}/",
             "PROXMOX_VE_API_TOKEN": "adlab@pve!test=0b1c-planted-token",
         }
-        process = subprocess.Popen(  # noqa: S603  # our own command
-            [sys.executable, "-c", COMMAND, "assistant", "serve"],
-            stdin=subprocess.PIPE,
-            stdout=subprocess.PIPE,
-            stderr=subprocess.PIPE,
-            env={**os.environ, **settings, "PYTHONPATH": str(REPO_ROOT / "src")},
-        )
-        client = {"name": "test", "version": "1"}
-        opening = {"protocolVersion": "2025-06-18", "capabilities": {}, "clientInfo": client}
-        send(process, {"id": 1, "method": "initialize", "params": opening})
-        assert json.loads(process.stdout.readline())["result"]["serverInfo"]["name"] == "adlab"
-        send(process, {"method": "notifications/initialized"})
+        process = connect(settings)
         call = {"name": "run_preflight", "arguments": {}}
         send(process, {"id": 2, "method": "tools/call", "params": call})
         connection, _ = provider.accept()  # the check is under way, and waits for an answer
@@ -427,3 +437,24 @@ def test_client_that_dies_half_way_changes_nothing(deploy, tmp_path):
 
     assert digest(tmp_path) == before
     assert "planted" not in said
+
+
+def test_client_that_dies_while_a_deployment_goes_on_stops_nothing(lab, deploy):
+    service.enable_assistant(may_request=True)
+    process = connect()
+    killed = []
+
+    def _kill(playbook):
+        if playbook == "ad_ds":
+            process.kill()
+            process.communicate(timeout=60)
+            killed.append(playbook)
+
+    lab.on_playbook = _kill
+    deploy()
+
+    assert killed == ["ad_ds"]
+    status = service.find_run_status(RUN_ID)
+    assert status.state is RunState.READY
+    assert {result.verdict for result in status.gates} == {Verdict.PASS}
+    assert service.summarize_session().pending == ()

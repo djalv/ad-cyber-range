@@ -14,7 +14,7 @@ from urllib.parse import parse_qs, urlsplit
 import pytest
 
 from adlab.engine.ports import BlockedTraffic, TunnelEndpoint
-from adlab.errors import ProviderError
+from adlab.errors import CredentialsError, ProviderError
 from adlab.networking.opnsense import OpnsenseGateway
 
 URL = "https://gateway.example.test"
@@ -280,10 +280,11 @@ def test_key_the_gateway_did_not_take_opens_nothing(fake, gateway):
 # ── the API ─────────────────────────────────────────────────────────────────────────────
 
 
-def test_refusal_names_the_request_and_never_the_secret(fake, gateway):
-    fake.status = 403
+@pytest.mark.parametrize("status", [302, 401, 403])
+def test_refused_access_names_the_request_and_never_the_secret(fake, gateway, status):
+    fake.status = status
 
-    with pytest.raises(ProviderError, match=r"refused POST .*ADMIN_OPEN: 403") as caught:
+    with pytest.raises(CredentialsError, match=rf"refused POST .*ADMIN_OPEN: {status}") as caught:
         gateway.open_admin_path()
 
     assert SECRET not in str(caught.value)

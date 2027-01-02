@@ -10,7 +10,7 @@ import pytest
 
 from adlab.engine.compiler import CompiledVm
 from adlab.engine.ports import Bridge, InventoryItem, VmFacts
-from adlab.errors import ProviderError
+from adlab.errors import CredentialsError, ProviderError
 from adlab.models.family import ImageTemplate, Segment
 from adlab.providers.proxmox import ProxmoxProvisioner
 from adlab.providers.proxmox_api import ProxmoxApi
@@ -245,7 +245,7 @@ def test_failed_restart_reports_the_task_result(proxmox, provisioner):
 def test_refused_request_names_the_reason_and_never_the_token(proxmox, provisioner):
     proxmox.status = 403
 
-    with pytest.raises(ProviderError, match="403 Permission check failed") as caught:
+    with pytest.raises(CredentialsError, match="403 Permission check failed") as caught:
         provisioner.remove_bootstrap_media(RUN_ID, VMS, ListLog())
 
     assert "0000-abcd" not in str(caught.value)

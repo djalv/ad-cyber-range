@@ -17,6 +17,7 @@ The furthest it goes is a plan, which approves nothing. If you allow it, it can 
 | `get_diagnostics` | `run_id`, optional | the same checks, the gates of a run and what stopped it | `adlab diagnostics show` |
 | `get_operation` | `run_id`, optional | the last step of a run, and why it failed | the same, in part |
 | `get_health` | `run_id`, optional | the recorded verdict of each gate; the machines are not asked again | the same, in part |
+| `get_summary` | `run_id`, optional | where the run is: what passed, what is pending, what comes next, where the briefing is | `adlab status` |
 | `get_remediation_options` | `code` | what can be done about one problem, and whether a person has to approve it | the same, in part |
 | `recommend_profile` | `memory_gb`, optional | each built family against the memory there is, and what it lacks | `adlab catalog` |
 | `validate_configuration` | `configuration` | what is wrong in the content of an installation file, which is not written | `adlab init --config` |
@@ -74,6 +75,21 @@ or other names, use `adlab deploy` yourself. Every yes is kept in `approvals.jso
 
 A client that has a shell on the controller, like a coding agent, can type any command there, this one included. Run it
 on another machine, with [a key that opens no shell](#a-client-on-another-machine).
+
+## When something failed
+
+The answer about an operation says in `retry` whether it may be tried again. The engine decides it by a rule, and a
+client has nothing to judge ([ADR-0060](../adr/0060-the-engine-says-whether-to-try-again.md)):
+
+| `retry` | What you do |
+|---|---|
+| `after approval` | read the cause, then `adlab deploy --resume <run-id>`, or `adlab destroy <run-id>` if it stopped there |
+| `correct first` | access was refused, there is no room, or it stopped three times in the same way: change that first |
+| `reconcile first` | `adlab status` says whether it goes on. If its process died, `adlab deploy --resume <run-id>` continues |
+| `never` | the run was quarantined: close the open way, and destroy it |
+
+Ask the client for a summary before you close the conversation. It gives the profile, the state, the gates that passed,
+what is pending and the next step.
 
 ## Two identities
 

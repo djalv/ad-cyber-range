@@ -71,3 +71,4 @@ The format is inspired by [MADR](https://adr.github.io/madr/). To add a decision
 | [0057](./0057-a-plan-is-made-again-and-not-stored.md) | A plan is made again, and not stored | Accepted |
 | [0058](./0058-the-assistants-consent-is-a-file-every-request-looks-for.md) | The assistant's consent is a file that every request looks for | Accepted |
 | [0059](./0059-a-client-asks-and-a-person-at-the-terminal-allows.md) | A client asks, and a person at the terminal allows exactly that | Accepted |
+| [0060](./0060-the-engine-says-whether-to-try-again.md) | The engine says whether to try again, and nobody guesses | Accepted |

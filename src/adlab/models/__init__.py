@@ -20,6 +20,7 @@ from adlab.models.diagnostic import (
     Preflight,
     RemediationOptions,
     Remedy,
+    Retry,
     Verdict,
 )
 from adlab.models.engagement import Engagement
@@ -55,6 +56,7 @@ from adlab.models.scenario import (
     TrainingLevel,
     level_of,
 )
+from adlab.models.session import DiagnosticBundle, SessionSummary
 
 __all__ = [
     "HARDENED_VARIANT",
@@ -72,6 +74,7 @@ __all__ = [
     "Cost",
     "Diagnosis",
     "Diagnostic",
+    "DiagnosticBundle",
     "Egress",
     "Engagement",
     "Family",
@@ -102,9 +105,11 @@ __all__ = [
     "RequestReceipt",
     "Requirements",
     "ResetStrategy",
+    "Retry",
     "Role",
     "ScenarioManifest",
     "Segment",
+    "SessionSummary",
     "Topology",
     "TrainingLevel",
     "Verdict",
