@@ -24,12 +24,11 @@ if TYPE_CHECKING:
 
     from rich.console import JustifyMethod
 
-    from adlab.models import Family
+    from adlab.models import Diagnosis, Family
     from adlab.service import (
         Check,
         CompiledRun,
         DeployedRun,
-        Diagnosis,
         Fact,
         FactSheet,
         Fit,

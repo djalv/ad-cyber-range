@@ -132,6 +132,12 @@ class DestructionError(AdlabError):
     code = "error.destruction"
 
 
+class RequestError(AdlabError):
+    """A request of the assistant's client is not in the contract."""
+
+    code = "error.request"
+
+
 def find_code(cause: BaseException) -> str:
     """Find the code of what stopped an operation.
 

@@ -3,8 +3,17 @@
 This is the lowest layer: it imports nothing else from ``adlab`` except the shared kernel.
 """
 
+from adlab.models.capabilities import Capabilities, ListedFamily, Machine, Requirements
 from adlab.models.catalog import Catalog, Family, FamilyStatus
-from adlab.models.diagnostic import Diagnostic, Operation, OperationResult, Remedy, Verdict
+from adlab.models.diagnostic import (
+    Diagnosis,
+    Diagnostic,
+    Operation,
+    OperationResult,
+    Preflight,
+    Remedy,
+    Verdict,
+)
 from adlab.models.engagement import Engagement
 from adlab.models.family import (
     HARDENED_VARIANT,
@@ -33,7 +42,9 @@ from adlab.models.scenario import (
 __all__ = [
     "HARDENED_VARIANT",
     "Assessment",
+    "Capabilities",
     "Catalog",
+    "Diagnosis",
     "Diagnostic",
     "Egress",
     "Engagement",
@@ -44,6 +55,8 @@ __all__ = [
     "Identity",
     "ImageTemplate",
     "Installation",
+    "ListedFamily",
+    "Machine",
     "ManifestVisibility",
     "Mode",
     "Node",
@@ -51,9 +64,11 @@ __all__ = [
     "OperationResult",
     "Placement",
     "Policy",
+    "Preflight",
     "ProtectedHost",
     "Remedy",
     "Report",
+    "Requirements",
     "ResetStrategy",
     "ScenarioManifest",
     "Segment",

@@ -193,7 +193,7 @@ def wizard(
     try:
         from adlab.tui.wizard import open_wizard  # noqa: PLC0415  # an optional extra
     except ModuleNotFoundError as exc:
-        errors.print("[red]error:[/] the wizard needs Textual: pip install -e '.[tui]'")
+        errors.print(f"[red]error:[/] the wizard needs Textual: {_install('tui')}")
         raise typer.Exit(code=EXIT_ERROR) from exc
     try:
         service.require_replaceable(replace=replace)
@@ -786,6 +786,23 @@ def debrief(
         _abort(exc)
 
 
+@assistant_app.command("serve")
+def assistant_serve() -> None:
+    """Answer the AI client that started this command, over its stdin and stdout."""
+    if _has_terminal():
+        errors.print(
+            "[red]error:[/] an AI client starts this command and talks to it; in a terminal, use "
+            "adlab diagnostics show"
+        )
+        raise typer.Exit(code=EXIT_ERROR)
+    try:
+        from adlab.assistant.server import serve  # noqa: PLC0415  # an optional extra
+    except ModuleNotFoundError as exc:
+        errors.print(f"[red]error:[/] the assistant needs the MCP SDK: {_install('assistant')}")
+        raise typer.Exit(code=EXIT_ERROR) from exc
+    serve()
+
+
 # ── interface stubs: arguments are the specified contract; behavior lands per milestone ──
 
 
@@ -821,6 +838,14 @@ def _require_consent(what: str, recipient: str, *, accepts: bool) -> None:
     )
     if not accepts:
         typer.confirm("Send them?", abort=True, err=True)
+
+
+def _install(extra: str) -> str:
+    return escape(f"pip install -e '.[{extra}]'")  # Rich would take the brackets for a style
+
+
+def _has_terminal() -> bool:
+    return sys.stdin.isatty()
 
 
 def _not_implemented(milestone: str) -> None:
