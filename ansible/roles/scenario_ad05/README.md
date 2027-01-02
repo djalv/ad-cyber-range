@@ -26,31 +26,18 @@ the repository.
 | Variant | File | What it changes |
 |---|---|---|
 | `hardened` (default) | [`tasks/hardened.yml`](tasks/hardened.yml) | Nothing: the accounts and their rules are the fix |
+| `default` | [`tasks/default.yml`](tasks/default.yml) | An account of somebody who left is re-enabled for the new season |
 
-Select one with `-e adlab_variant=hardened`; a missing variant file is an error, never a silent skip.
+Select one with `-e adlab_variant=hardened` or `-e adlab_variant=default`; a missing variant file is an error, never a silent skip.
 
-## Writing the `default` variant
+## The condition (`default`)
 
-The maintainer writes it. Three files change together, and `adlab deploy` refuses the variant until the
-first two do:
+The `default` variant re-enables the first account in the `Departed` OU (`{{ scenario_ad05_cycle.departed[0].sam }}`).
+The crew office asked IT to "reopen the old coordinator's account for the new season"; IT did it from the departure
+list without checking that the person had actually left. Because the account is still in the `Operations` group, it can
+open the crew records in `\\app01\CrewRecords`.
 
-1. `tasks/default.yml`, which runs on `dc01`.
-2. `scenarios/AD-05-sentinel/family.yaml`: add `default` to `variants`.
-3. `defaults/main.yml` of this role: say in `scenario_ad05_variants` what the variant leaves. Until then
-   gate G5 answers UNKNOWN for it, and the run does not open.
-   - `admits`: the accounts that the plan refuses, or does not know, and the variant lets in.
-   - `opens`: the accounts that open a crew record because of it and are not of Operations.
-   - `rules`: what it changes of the domain's rules, by the names of `account_lifecycle_rules`.
-
-If the variant gives an account another password, it writes it to `scenario_ad05_secrets_file`, on the
-controller and readable by its owner only, and the gate and the retest log on with it. A password never
-goes into the repository, a log or a description that the repository holds.
-
-It has to leave alone what gate G4 checks: everybody who works there gets in, and the planners open the
-records. It also leaves the distractors alone, except the account that it names in `admits`. Where it
-changes something that `account_lifecycle` sets, the phases run again would put it back, and the variant,
-which runs last, would change it once more: a second pass is then not `changed=0`, and the pull request
-should say so.
+The fix is the `hardened` variant: the account stays disabled, as `account_lifecycle` made it.
 
 ## Hiding the condition for a course
 
