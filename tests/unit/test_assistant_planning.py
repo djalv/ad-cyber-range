@@ -19,28 +19,15 @@ from adlab.engine.ports import ApiFacts, NodeMemory, Route
 from adlab.models import Mode, Role
 from adlab.preflight.register import REGISTER
 from adlab.service import DeploymentRequest
-from adlab.service.environment import Platform
 from adlab.settings import REPO_ROOT, SCHEMAS_DIR
 from adlab.validation.manifest_check import load_schema_validator
 from tests.clients import ask, list_tools
 from tests.fakes import SEED, FakeLab
-from tests.platforms import FakePlatform
 
 RUN_ID = FakeLab.RUN_ID
 KEY = b64encode(b"student-" * 4).decode()
 BUILT = ["AD-01", "AD-02", "AD-03", "AD-04", "AD-05", "AD-06", "AD-07"]
 runner = CliRunner()
-
-
-@pytest.fixture
-def platform(monkeypatch, lab):  # noqa: ARG001  # the lab has the installation and its templates
-    """A healthy platform, which answers the checks and the question for room."""
-    fake = FakePlatform()
-    built = Platform(provider=lambda: fake, gateway=lambda: fake, controller=fake)
-    monkeypatch.setattr("adlab.service.environment.build_platform", lambda: built)
-    monkeypatch.setattr("adlab.service.admission.build_api", lambda: None)
-    monkeypatch.setattr("adlab.service.admission.ProxmoxSurvey", lambda _api: fake)
-    return fake
 
 
 def ask_one(name, **arguments):
@@ -486,6 +473,7 @@ def test_record_that_cannot_be_read_does_not_name_the_family(engage, lab, name, 
 
 def test_student_is_offered_the_briefing_and_nothing_else():
     assert [tool.name for tool in list_tools(role=Role.STUDENT)] == ["get_student_briefing"]
+    service.enable_assistant(may_request=True)
     assert {tool.name for tool in list_tools()} == {operation.name for operation in OPERATIONS}
 
 

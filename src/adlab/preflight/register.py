@@ -328,6 +328,30 @@ REGISTER = MappingProxyType(
                 ),
             ),
         ),
+        "error.approval": Entry(
+            "approval",
+            "Nothing was started: no person allowed exactly this, now.",
+            (
+                Remedy(
+                    id="ask-and-approve-again",
+                    text="have the client ask again, and look at the plan at the terminal: "
+                    "adlab approve, with the new request",
+                    guide=ASSISTANT,
+                    needs_approval=True,
+                ),
+            ),
+        ),
+        "error.plan-blocked": Entry(
+            "plan",
+            "It cannot be asked for, and not be approved either.",
+            (
+                Remedy(
+                    id="remove-what-blocks-the-plan",
+                    text="solve each blocker of get_plan first; adlab doctor shows the same checks",
+                    guide=ASSISTANT,
+                ),
+            ),
+        ),
         "error.plan-changed": Entry(
             "plan",
             "What was looked at is not what would be done now.",

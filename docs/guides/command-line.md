@@ -33,7 +33,7 @@ errors go to the standard error, so the two never mix.
 | `adlab plan` | `run_id`, `scenario`, `revision`, `domain`, `minutes`, `memory[]` for each node, `room`: `fits` (`null` when nobody can tell) and `note`, `vms[]` |
 | `adlab status` | `null` with no active run; otherwise `run_id`, `mode`, `scenario`, `state`, `access`, `failure`, `resumable`, `history[]`, `gates[]`, `steps[]`: `name`, `started_at`, `ended_at` (`null` if it never ended), `failure`, `code`; `images` and `tools` (name to VM id, name to version), `used_resources[]` |
 | `adlab diagnostics show` | `operation`, or `null` ([schema](../../schemas/operation.schema.json)); `diagnostics[]` ([schema](../../schemas/diagnostic.schema.json)) |
-| `adlab assistant status` | `roles[]`: `role`, `enabled`, `mode`, `enabled_at`, `configs[]`, `last_call`: `at`, `client`, `operation`, `is_error` |
+| `adlab assistant status` | `roles[]`: `role`, `enabled`, `mode`, `enabled_at`, `configs[]`, `last_call`: `at`, `client`, `operation`, `is_error`; `request`: what waits for `adlab approve`, or `null` |
 | `adlab runs` | `runs[]`, the newest first: `run_id`, `mode`, `scenario`, `variant`, `state`, `outcome`, `started_at`, `minutes_to_ready` (`null` if it never was), `minutes` |
 | `adlab logs RUN` | `run_id`, `logs[]`: `phase`, `updated_at` |
 | `adlab logs RUN PHASE` | `run_id`, `phase`, `text` |

@@ -136,7 +136,7 @@ def create_plan(scenario: str) -> Plan:
     if all(blocker.code != "check.proxmox-api" for blocker in blockers):
         blockers += _ask_for_room(run, sanitizer)  # else it would wait for the same time-out
     return Plan(
-        plan_id=_name_plan(run),
+        plan_id=name_plan(run),
         family=run.scenario,
         revision=run.revision,
         run_id=run.run_id,
@@ -151,12 +151,7 @@ def create_plan(scenario: str) -> Plan:
             for vm in run.vms
         ),
         changes=tuple(map(sanitizer.apply, _list_changes(run))),
-        cost=Cost(
-            memory_mb=sum(load.needed_mb for load in run.loads),
-            disk_gb=sum(vm.disk_gb for vm in run.vms),
-            minutes=round(run.estimated_time / timedelta(minutes=1)),
-            cloud_usd=0,  # the host is the operator's own
-        ),
+        cost=measure_cost(run),
         risks=RISKS,
         ready=not blockers,
         blockers=tuple(blockers),
@@ -181,6 +176,41 @@ def find_plan(plan_id: str) -> Plan:
         msg = f"{plan_id} is not the plan of {plan.family} any more"
         raise PlanChangedError(msg)
     return plan
+
+
+def name_plan(run: CompiledRun) -> str:
+    """Name a plan after everything it stands for, so that an approval cannot outlive it.
+
+    Args:
+        run: The compiled run.
+
+    Returns:
+        The id. It follows the version of adlab and the installation too.
+
+    Raises:
+        InstallationError: If there is no valid installation file.
+        RunError: If the pseudonyms have no key.
+    """
+    installation = load_installation(installation_path()).model_dump(mode="json")
+    content = json.dumps([__version__, asdict(run), installation], sort_keys=True, default=str)
+    return f"{run.scenario.lower()}-{sign_content(content)[:PLAN_DIGITS]}"
+
+
+def measure_cost(run: CompiledRun) -> Cost:
+    """Add up what a run takes while it exists.
+
+    Args:
+        run: The compiled run.
+
+    Returns:
+        Its cost.
+    """
+    return Cost(
+        memory_mb=sum(load.needed_mb for load in run.loads),
+        disk_gb=sum(vm.disk_gb for vm in run.vms),
+        minutes=round(run.estimated_time / timedelta(minutes=1)),
+        cloud_usd=0,  # the host is the operator's own
+    )
 
 
 def _find_installation() -> Installation | None:
@@ -243,10 +273,3 @@ def _list_changes(run: CompiledRun) -> Iterator[str]:
         yield f"{len(roles)} machines are created on {load.node}: {', '.join(roles)}"
     yield "the gateway lets the controller into the lab while it configures them, and only then"
     yield f"{len(run.probes)} small machines that test the containment are created and removed"
-
-
-def _name_plan(run: CompiledRun) -> str:
-    """Name a plan after everything it stands for, so that an approval cannot outlive it."""
-    installation = load_installation(installation_path()).model_dump(mode="json")
-    content = json.dumps([__version__, asdict(run), installation], sort_keys=True, default=str)
-    return f"{run.scenario.lower()}-{sign_content(content)[:PLAN_DIGITS]}"

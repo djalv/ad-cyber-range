@@ -4,7 +4,8 @@ An AI client can ask adlab what it supports and what is wrong, through a local M
 answers is also a command, and no command needs it ([ADR-0015](../adr/0015-optional-vendor-neutral-ai.md)).
 
 It only reads. There is no operation that deploys, changes or destroys, and none that runs a command or opens a file.
-The furthest it goes is a plan, which is stored nowhere and approves nothing.
+The furthest it goes is a plan, which approves nothing. If you allow it, it can also ask you to carry a plan out
+([below](#let-it-ask-for-a-deployment)).
 
 ## What a client can ask
 
@@ -22,6 +23,7 @@ The furthest it goes is a plan, which is stored nowhere and approves nothing.
 | `create_plan` | `family` | what a deployment would change, cost and risk, and what blocks it now | `adlab plan AD-01`, `adlab doctor` |
 | `get_plan` | `plan_id` | the same plan again, if it is still what would be done | the same |
 | `get_student_briefing` | `run_id`, optional | the contract of the run, as its student got it | – |
+| `request_operation` | `action`, `plan_id` | only if you allow it: a request, and what you have to type to approve it | `adlab deploy AD-01` |
 
 Without `run_id`, the answer is about the active run. Anything that is not in this table is an error: another name,
 another type or one field too many.
@@ -41,6 +43,37 @@ The `plan_id` follows everything that would be built and the installation it wou
 answers at the moment. When one of them changes, `get_plan` refuses the old one
 ([ADR-0057](../adr/0057-a-plan-is-made-again-and-not-stored.md)). To deploy, a person runs `adlab deploy` at the
 terminal.
+
+## Let it ask for a deployment
+
+This is a choice of its own, and it is off:
+
+```bash
+adlab assistant setup --allow-requests      # without the option, setup takes it back
+```
+
+The client gets one more operation after it starts again. It asks for a plan that is ready, and tells you what to type:
+
+```bash
+adlab assistant status                      # shows the request that waits for you
+adlab approve req-5f0c1b7a93de
+```
+
+`adlab approve` shows the plan with its real names and addresses, the most it may take, and the risks. A yes deploys
+exactly that, once, in this terminal. Nothing on the screen was written by the client.
+
+| If | Then |
+|---|---|
+| the plan, the installation or the version changed | the request is refused; ask the client for a new plan |
+| an hour passed, the client asked for another plan, or you ran `setup` again | the request is gone |
+| the boundary of the lab leaks | the run is quarantined, like after `adlab deploy` |
+
+Only the `hardened` variant can be asked for, with the names and addresses the plan shows. For an exercise, another mode
+or other names, use `adlab deploy` yourself. Every yes is kept in `approvals.jsonl`, next to the runs
+([ADR-0059](../adr/0059-a-client-asks-and-a-person-at-the-terminal-allows.md)).
+
+A client that has a shell on the controller, like a coding agent, can type any command there, this one included. Run it
+on another machine, with [a key that opens no shell](#a-client-on-another-machine).
 
 ## Two identities
 

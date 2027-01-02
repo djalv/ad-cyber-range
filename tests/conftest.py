@@ -1,12 +1,16 @@
 """Shared test fixtures."""
 
 import copy
+import sys
+from types import SimpleNamespace
 
 import pytest
 import yaml
 
 from adlab.service.backends import Backend
+from adlab.service.environment import Platform
 from tests.fakes import FakeLab
+from tests.platforms import FakePlatform
 from tests.templates import record_templates
 
 VALID_MANIFEST = {
@@ -170,3 +174,29 @@ def backend(lab):
         versions=lambda: {"adlab": "0.0.0", "terraform": "1.9.5"},
         secrets=("api-Hunter2",),
     )
+
+
+@pytest.fixture
+def platform(monkeypatch, lab):  # noqa: ARG001  # the lab has the installation and its templates
+    """A healthy platform, which answers the checks and the question for room."""
+    fake = FakePlatform()
+    built = Platform(provider=lambda: fake, gateway=lambda: fake, controller=fake)
+    monkeypatch.setattr("adlab.service.environment.build_platform", lambda: built)
+    monkeypatch.setattr("adlab.service.admission.build_api", lambda: None)
+    monkeypatch.setattr("adlab.service.admission.ProxmoxSurvey", lambda _api: fake)
+    return fake
+
+
+@pytest.fixture
+def terminal(monkeypatch):
+    """Pretend that the command runs in a terminal."""
+
+    class _Terminal:
+        def __getattr__(self, name):
+            return getattr(sys.__stdin__, name)
+
+        def isatty(self):
+            return True
+
+    streams = SimpleNamespace(stdin=_Terminal(), stdout=_Terminal())
+    monkeypatch.setattr("adlab.cli.main.sys", streams)

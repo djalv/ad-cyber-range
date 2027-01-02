@@ -39,6 +39,7 @@ from adlab.cli.output import (
     print_json,
     print_logs,
     print_plan,
+    print_request,
     print_retest,
     print_review,
     print_runs,
@@ -790,6 +791,29 @@ def debrief(
         _abort(exc)
 
 
+@app.command()
+def approve(
+    request_id: str = typer.Argument(..., metavar="REQUEST", help="What the client was given."),
+) -> None:
+    """Show what an AI client asked for, and carry out exactly that plan if you say yes."""
+    if not (sys.stdin.isatty() and sys.stdout.isatty()):
+        errors.print(
+            "[red]error:[/] a person approves at a terminal; a script uses adlab deploy, in its "
+            "own name"
+        )
+        raise typer.Exit(code=EXIT_ERROR)
+    try:
+        opened = service.find_request(request_id)
+        print_request(opened)
+        typer.confirm(f"Deploy {opened.request.family}, exactly like this?", abort=True)
+        approval = service.approve_request(opened)
+    except AdlabError as exc:
+        _abort(exc)
+    with _changing_a_run():
+        run = service.run_approved(approval, on_step=_print_step)
+    print_deployed(run)
+
+
 STUDENT_OPTION = typer.Option(
     False, "--student", help="For a student's client, which may only ask for the briefing."
 )
@@ -827,15 +851,18 @@ def assistant_setup(
     config: Path | None = typer.Option(
         None, "--config", metavar="FILE", help="Add the server to this client's JSON file."
     ),
+    may_request: bool = typer.Option(
+        False, "--allow-requests", help="Let it ask for a deployment, which you approve here."
+    ),
     accepts: bool = typer.Option(False, "--yes", help="Agree to what leaves, without asking."),
 ) -> None:
     """Say what an AI client would get, ask, and let it ask questions. It only reads."""
     if not _has_sdk():
         _refuse_without_sdk()
     role = _choose_role(for_student=for_student)
-    if not _agree_to_assistant(role, accepts=accepts):
+    if not _agree_to_assistant(role, may_request=may_request, accepts=accepts):
         raise typer.Abort
-    _turn_assistant_on(role, config=config, ssh_host=ssh)
+    _turn_assistant_on(role, config=config, ssh_host=ssh, may_request=may_request)
 
 
 @assistant_app.command("status")
@@ -889,18 +916,25 @@ def _refuse_without_sdk(cause: Exception | None = None) -> NoReturn:
     raise typer.Exit(code=EXIT_ERROR) from cause
 
 
-def _agree_to_assistant(role: Role, *, accepts: bool = False) -> bool:
+def _agree_to_assistant(role: Role, *, may_request: bool = False, accepts: bool = False) -> bool:
     """Say what leaves the controller, and ask unless it was accepted."""
-    errors.print(escape(service.describe_exposure(role)), soft_wrap=True)
+    exposure = service.describe_exposure(role, may_request=may_request)
+    errors.print(escape(exposure), soft_wrap=True)
     return accepts or typer.confirm("Turn the assistant on?", err=True)
 
 
 def _turn_assistant_on(
-    role: Role, *, config: Path | None = None, ssh_host: str | None = None
+    role: Role,
+    *,
+    config: Path | None = None,
+    ssh_host: str | None = None,
+    may_request: bool = False,
 ) -> None:
     """Keep the consent, and say what the client needs."""
     try:
-        described = service.enable_assistant(role, config=config, ssh_host=ssh_host)
+        described = service.enable_assistant(
+            role, config=config, ssh_host=ssh_host, may_request=may_request
+        )
     except AdlabError as exc:
         _abort(exc)
     if config is None:

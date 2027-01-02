@@ -4,7 +4,6 @@ import asyncio
 import copy
 import sys
 from ipaddress import IPv4Address, IPv4Network
-from types import SimpleNamespace
 
 import pytest
 import yaml
@@ -544,21 +543,6 @@ def test_license_terms_are_accepted_one_by_one(signed_in, store, host):  # noqa:
 
 
 # ── the command ─────────────────────────────────────────────────────────────────────────
-
-
-@pytest.fixture
-def terminal(monkeypatch):
-    """Pretend that the command runs in a terminal."""
-
-    class _Terminal:
-        def __getattr__(self, name):
-            return getattr(sys.__stdin__, name)
-
-        def isatty(self):
-            return True
-
-    streams = SimpleNamespace(stdin=_Terminal(), stdout=_Terminal())
-    monkeypatch.setattr("adlab.cli.main.sys", streams)
 
 
 def test_command_needs_a_terminal():

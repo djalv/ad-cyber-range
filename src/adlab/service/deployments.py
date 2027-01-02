@@ -64,7 +64,7 @@ from adlab.service.vault import RunVault
 from adlab.settings import installation_path, runs_dir
 
 if TYPE_CHECKING:
-    from collections.abc import Iterable, Iterator, Mapping
+    from collections.abc import Callable, Iterable, Iterator, Mapping
     from pathlib import Path
 
     from adlab.engine.compiler import CompiledRun
@@ -107,6 +107,7 @@ def deploy_run(
     request: DeploymentRequest,
     backend: Backend | None = None,
     on_step: StepListener | None = None,
+    require: Callable[[CompiledRun], None] | None = None,
 ) -> DeployedRun:
     """Provision and configure a new run, up to its gates.
 
@@ -114,6 +115,7 @@ def deploy_run(
         request: What the operator chose.
         backend: The adapters; the installation's own if ``None``.
         on_step: Called with the run's id and the name of each step that starts.
+        require: Called with what would be built, before anything is created; it raises to refuse.
 
     Returns:
         The run, READY for its student.
@@ -132,6 +134,8 @@ def deploy_run(
         require_key(backend.instructor)
         run_id = registry.next_run_id(installation.installation_id)
         run = compile_run(run_id, manifest, family, installation, manifest.topology.placement)
+        if require is not None:
+            require(run)
         room = Room(installation, backend.survey, registry.find_active())
         variant = choose_variant(request, family, manifest.mode)
         record = writer.create(run_id, manifest, variant, room.reserve(run))
