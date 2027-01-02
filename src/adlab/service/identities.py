@@ -11,7 +11,7 @@ import json
 from dataclasses import dataclass
 from typing import TYPE_CHECKING
 
-from adlab.engine.identities import ASSESSOR, generate
+from adlab.engine.identities import ASSESSOR, generate, list_life_cycle
 from adlab.engine.naming import domain_name
 from adlab.engine.runs import SECRETS_DIR
 from adlab.errors import ManifestError, RunError
@@ -26,6 +26,7 @@ if TYPE_CHECKING:
 IDENTITIES_FILE = "identities.json"
 PASSWORDS_FILE = "identity-passwords.yml"
 PASSWORDS_VARIABLE = "adlab_identity_passwords"
+PROGRAM_PASSWORD_LENGTH = 30  # nobody types it, and the programs' own policy asks for it
 
 
 @dataclass(frozen=True)
@@ -74,8 +75,8 @@ def create_identities(manifest: ScenarioManifest, run_dir: Path) -> Mapping[str,
         run_dir: The run's directory; it must exist.
 
     Returns:
-        Every account's password, by its name: the users', the student's and those of the
-        background activity.
+        Every account's password, by its name: the users', the student's, and those of the
+        background activity and of the life cycle.
 
     Raises:
         RunError: If the run's password file cannot be read.
@@ -83,10 +84,12 @@ def create_identities(manifest: ScenarioManifest, run_dir: Path) -> Mapping[str,
     identities = generate(manifest.seed, manifest.identity.user_count, domain_name(manifest.seed))
     write_private(run_dir / IDENTITIES_FILE, json.dumps(identities, indent=2) + "\n")
     background: dict[str, list[dict[str, str]]] = identities["background"]  # type: ignore[assignment]
+    path = run_dir / SECRETS_DIR / PASSWORDS_FILE
+    programs = [account["sam"] for account in identities["life_cycle"]["programs"]]  # type: ignore[index]
+    load_or_create_passwords(path, PASSWORDS_VARIABLE, programs, PROGRAM_PASSWORD_LENGTH)
     # A disabled account gets one too: without it, the directory says that it needs none.
     accounts = [*identities["users"], *background["stations"], *background["forgotten"]]  # type: ignore[misc]
-    names = [str(account["sam"]) for account in accounts]
-    path = run_dir / SECRETS_DIR / PASSWORDS_FILE
+    names = [str(account["sam"]) for account in (*accounts, *list_life_cycle(identities))]
     return load_or_create_passwords(path, PASSWORDS_VARIABLE, [*names, ASSESSOR])
 
 

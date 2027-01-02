@@ -1,16 +1,23 @@
 """Unit tests for the seed-driven synthetic identities and the use case that writes them."""
 
 import json
+import re
 import stat
 
 import pytest
 from typer.testing import CliRunner
 
 from adlab.cli.main import EXIT_ERROR, app
-from adlab.engine.identities import DEPARTMENTS, SAM_MAX, generate
+from adlab.engine.identities import DEPARTMENTS, SAM_MAX, generate, list_life_cycle
 from adlab.engine.runs import SECRETS_DIR
 from adlab.errors import ManifestError
-from adlab.service.identities import IDENTITIES_FILE, PASSWORDS_FILE, write_identities
+from adlab.service.identities import (
+    IDENTITIES_FILE,
+    PASSWORDS_FILE,
+    PROGRAM_PASSWORD_LENGTH,
+    write_identities,
+)
+from adlab.service.run_secrets import PASSWORD_LENGTH, load_passwords
 
 runner = CliRunner()
 
@@ -89,6 +96,47 @@ def test_stations_work_at_times_of_their_seed():
     assert all(7 <= every <= 29 and first < every for first, every in times(82914))
 
 
+@pytest.mark.parametrize("seed", [1, 50923, 829_140_517_263])
+def test_accounts_of_the_life_cycle_are_nobodys_who_works_there(seed):
+    org = generate(seed, 30, "nimbus.test")
+    names = [account["sam"] for account in list_life_cycle(org)]
+    people = [*org["users"], *(org["life_cycle"][kind][0] for kind in ("departed", "returning"))]
+    background = org["background"]
+    others = [*org["users"], org["assessor"], *background["stations"], *background["forgotten"]]
+
+    assert len(names) == len(set(names))
+    assert not {name.lower() for name in names} & {account["sam"].lower() for account in others}
+    assert all(len(name) <= SAM_MAX for name in names)
+    assert len({person["display_name"] for person in people}) == len(people)
+
+
+@pytest.mark.parametrize("seed", [1, 50923, 829_140_517_263])
+def test_every_account_without_a_person_has_an_owner_who_works_there(seed):
+    org = generate(seed, 30, "nimbus.test")
+    staff = {user["sam"] for user in org["users"]}
+    cycle = org["life_cycle"]
+
+    owners = [account["owner"] for account in (*cycle["programs"], cycle["emergency"])]
+
+    assert set(owners) <= staff
+    assert cycle["absent"] in staff - set(owners)
+
+
+def test_somebody_who_left_planned_the_work_of_the_others():
+    cycle = generate(50923, 30, "nimbus.test")["life_cycle"]
+
+    assert cycle["departed"][0]["department"] == "Operations"
+    days = [account["left"] for account in cycle["departed"]]
+    assert all(re.fullmatch(r"\d\d-\d\d", day) for day in days)
+    assert len(set(days)) == len(days)
+
+
+def test_a_company_of_one_has_a_life_cycle_too():
+    org = generate(1, 1, "nimbus.test")
+
+    assert org["life_cycle"]["emergency"]["owner"] == org["users"][0]["sam"]
+
+
 def test_more_users_than_names_still_get_unique_names():
     users = generate(5, 2500, "polaris.test")["users"]
     assert len({(u["given_name"], u["surname"]) for u in users}) == 2500
@@ -106,8 +154,9 @@ def test_write_identities_keeps_passwords_across_reruns(tmp_path, write_manifest
     passwords = first.passwords_path.read_text()
     second = write_identities(manifest, tmp_path)
 
-    background = json.loads(first.identities_path.read_text())["background"]
-    others = [*background["stations"], *background["forgotten"], "the student's"]
+    org = json.loads(first.identities_path.read_text())
+    background = org["background"]
+    others = [*background["stations"], *background["forgotten"], *list_life_cycle(org), "student"]
     assert first.new_passwords == first.users + len(others)
     assert second.new_passwords == 0
     assert first.passwords_path == tmp_path / SECRETS_DIR / PASSWORDS_FILE
@@ -125,6 +174,18 @@ def test_write_identities_adds_passwords_for_new_users(tmp_path, write_manifest,
     result = write_identities(write_manifest(bigger, name="bigger.yaml"), tmp_path)
 
     assert result.new_passwords == 30 - valid_manifest["identity"]["user_count"]
+
+
+def test_programs_get_longer_passwords_than_people(tmp_path, write_manifest, valid_manifest):
+    result = write_identities(write_manifest(valid_manifest), tmp_path)
+    org = json.loads(result.identities_path.read_text())
+    passwords = load_passwords(result.passwords_path, "adlab_identity_passwords")
+    programs = {account["sam"] for account in org["life_cycle"]["programs"]}
+
+    lengths = {name: len(password) for name, password in passwords.items()}
+
+    assert {lengths.pop(name) for name in programs} == {PROGRAM_PASSWORD_LENGTH}
+    assert set(lengths.values()) == {PASSWORD_LENGTH}
 
 
 def test_write_identities_rejects_a_bad_manifest(tmp_path):

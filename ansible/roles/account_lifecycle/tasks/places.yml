@@ -1,0 +1,18 @@
+---
+- name: An OU for each kind of account
+  microsoft.ad.ou:
+    name: "{{ account_lifecycle_place.name }}"
+    path: "{{ account_lifecycle_domain_dn }}"
+    description: "{{ account_lifecycle_place.description }}"
+  loop: "{{ account_lifecycle_places.values() | list }}"
+  loop_control:
+    loop_var: account_lifecycle_place
+    label: "{{ account_lifecycle_place.name }}"
+
+- name: The group of the accounts that run programs
+  microsoft.ad.group:
+    name: "{{ account_lifecycle_program_group }}"
+    scope: global
+    category: security
+    description: Accounts that run programs. They have a password policy of their own
+    path: "OU={{ account_lifecycle_places.services.name }},{{ account_lifecycle_domain_dn }}"

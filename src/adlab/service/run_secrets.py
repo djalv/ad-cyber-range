@@ -9,6 +9,7 @@ from __future__ import annotations
 import json
 import secrets
 import string
+from functools import partial
 from typing import TYPE_CHECKING, Any
 
 import yaml
@@ -35,7 +36,9 @@ SYMBOLS = "!#%*+-=?@^_"  # no quote, backslash, dollar, ampersand, brace or spac
 HEADER = "# A run's secrets: random, never derived from the seed. Owner-only; copy it nowhere."
 
 
-def load_or_create_passwords(path: Path, variable: str, names: Iterable[str]) -> dict[str, str]:
+def load_or_create_passwords(
+    path: Path, variable: str, names: Iterable[str], length: int = PASSWORD_LENGTH
+) -> dict[str, str]:
     """Load a file of passwords, drawing the missing ones.
 
     An existing password is never replaced: the account it belongs to may already have it.
@@ -44,6 +47,7 @@ def load_or_create_passwords(path: Path, variable: str, names: Iterable[str]) ->
         path: The file, inside the run's ``secrets`` directory.
         variable: The Ansible variable the file defines.
         names: Who needs a password.
+        length: The length of the passwords it draws.
 
     Returns:
         Every password in the file, by name.
@@ -51,7 +55,7 @@ def load_or_create_passwords(path: Path, variable: str, names: Iterable[str]) ->
     Raises:
         RunError: If the file exists and cannot be read.
     """
-    return _load_or_create(path, variable, names, _new_password)
+    return _load_or_create(path, variable, names, partial(_new_password, length))
 
 
 def load_passwords(path: Path, variable: str) -> dict[str, str]:
@@ -194,11 +198,11 @@ def _new_artifact_id() -> str:
     return f"CR-{secrets.token_hex(6).upper()}"
 
 
-def _new_password() -> str:
+def _new_password(length: int) -> str:
     """A random password with every character class Windows' complexity rule asks for."""
     alphabet = string.ascii_letters + string.digits + SYMBOLS
     while True:
-        password = "".join(secrets.choice(alphabet) for _ in range(PASSWORD_LENGTH))
+        password = "".join(secrets.choice(alphabet) for _ in range(length))
         classes = (string.ascii_lowercase, string.ascii_uppercase, string.digits, SYMBOLS)
         if all(any(c in cls for c in password) for cls in classes):
             return password

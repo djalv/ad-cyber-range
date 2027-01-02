@@ -44,6 +44,17 @@ target_artifact_documents:
       - R-7301,Harbor Street Bakery,2025,41850
       - R-7302,Linden Dental Practice,2025,128400
       - R-7303,Orchard Lane Furniture,2025,76200
+  # What lies behind the page of the roster (role app_iis), for those who plan the crews.
+  roster_server:
+    share: CrewRecords
+    description: Crew records, for those who plan the crews
+    file: crew-records.csv
+    readers: SG-OPS
+    header: record_id,vessel,route,crew_on_board,relief_port
+    rows:
+      - K-4107,Fulmar Star,North Harbor to Gull Island,11,North Harbor
+      - K-4112,Fulmar Dawn,North Harbor to Skerry Point,9,Skerry Point
+      - K-4119,Island Tern,Gull Island to Skerry Point,7,Gull Island
 target_artifact_document: "{{ target_artifact_documents[adlab_role] }}"
 target_artifact_share: "{{ target_artifact_document.share }}"
 target_artifact_dir: 'C:\Shares\{{ target_artifact_share }}'

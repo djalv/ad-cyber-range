@@ -1,0 +1,208 @@
+---
+# What gates G4 and G5 judge of AD-05 (src/adlab/validation/curriculum.py). It leaves nothing behind: each
+# play answers some of the checks, and the last one writes them to gate-scenario.json in the run's
+# directory, where `adlab` reads them. A check nobody answered stays UNKNOWN and blocks the run.
+#   ansible/run-playbook.sh RUN_ID playbooks/gate_ad05.yml -e adlab_variant=<variant>
+#
+# The evidence reaches the student in the guided mode. When a check passes, it must not give away
+# what the exercise asks them to find: which accounts there are beside the staff's is one of its questions.
+- name: Look at the directory
+  hosts: dc[0]
+  gather_facts: false
+  ignore_unreachable: true
+  vars_files: [../roles/account_lifecycle/defaults/main.yml, ../roles/scenario_ad05/defaults/main.yml]
+  tasks:
+    - name: Read which accounts are open, and who answers for them
+      ansible.windows.win_powershell:
+        depth: 4 # gate, check, answer
+        parameters:
+          Server: "{{ inventory_hostname }}"
+          Planned: >-
+            {{ (scenario_ad05_org.users + [scenario_ad05_org.assessor] + scenario_ad05_org.background.stations
+                + scenario_ad05_others + scenario_ad05_cycle.returning) | map(attribute='sam') | unique | list }}
+          Changed: "{{ scenario_ad05_left.admits + scenario_ad05_left.opens }}"
+          Services: "OU={{ account_lifecycle_places.services.name }},{{ account_lifecycle_domain_dn }}"
+          Temporary: "OU={{ account_lifecycle_places.temporary.name }},{{ account_lifecycle_domain_dn }}"
+        script: |
+          param([string]$Server, [string[]]$Planned, [string[]]$Changed, [string]$Services, [string]$Temporary)
+          $Ansible.Changed = $false
+          $problems = @()
+          $administrator = "$((Get-ADDomain).DomainSID)-500"
+          $open = @((Get-ADUser -Filter 'Enabled -eq $true' | Where-Object { $_.SID.Value -ne $administrator }).SamAccountName)
+          $problems += @($open | Where-Object { $_ -notin $Planned + $Changed } | ForEach-Object { "$_ is enabled, and nobody planned it" })
+          $problems += @($Planned | Where-Object { $_ -notin $open } | ForEach-Object { "$_ is not enabled" })
+          $problems += @(Get-ADUser -Filter * -SearchBase $Services -Properties Manager |
+              Where-Object { -not $_.Manager -and $_.SamAccountName -notin $Changed } |
+              ForEach-Object { "$($_.SamAccountName) has no owner" })
+          $problems += @(Get-ADUser -Filter * -SearchBase $Temporary -Properties AccountExpirationDate |
+              Where-Object { -not $_.AccountExpirationDate -and $_.SamAccountName -notin $Changed } |
+              ForEach-Object { "$($_.SamAccountName) has no end" })
+          @{ curriculum = @{ "review-$Server" = @{
+                      passed = -not $problems
+                      evidence = if ($problems) { $problems -join '; ' } else { 'as the variant leaves it' }
+                  } } }
+      register: gate_ad05_review
+      failed_when: false
+      when: adlab_variant in scenario_ad05_variants
+
+    - name: Try the rules
+      ansible.builtin.include_tasks: ../roles/scenario_ad05/tasks/rules.yml
+      vars:
+        scenario_ad05_expected_rules: "{{ account_lifecycle_rules | combine(scenario_ad05_left.rules) }}"
+      when: adlab_variant in scenario_ad05_variants
+
+- name: Look at the crew record
+  hosts: roster_server
+  gather_facts: false
+  ignore_unreachable: true
+  vars_files: [../roles/target_artifact/defaults/main.yml]
+  tasks:
+    - name: Read the identifier and the auditing of the record
+      ansible.windows.win_powershell:
+        depth: 4 # gate, check, answer
+        parameters:
+          Server: "{{ inventory_hostname }}"
+          Register: "{{ target_artifact_dir }}\\{{ target_artifact_file }}"
+          Reference: "{{ target_artifact_id }}"
+        script: |
+          param([string]$Server, [string]$Register, [string]$Reference)
+          $Ansible.Changed = $false
+          $problems = @()
+          $rows = @(Import-Csv $Register -ErrorAction SilentlyContinue)
+          if (-not $rows -or @($rows | Where-Object reference -ne $Reference)) {
+              $problems += "the record does not carry the server's identifier"
+          }
+          $rules = @((Get-Acl $Register -Audit -ErrorAction SilentlyContinue).Audit)
+          if (-not @($rules | Where-Object { "$($_.FileSystemRights)" -match 'Read' })) {
+              $problems += 'nobody audits the reading of the record'
+          }
+          if ("$(auditpol /get '/subcategory:File System' /r)" -notmatch 'Success') {
+              $problems += 'the host does not audit its files'
+          }
+          @{ curriculum = @{ "artifact-$Server" = @{
+                      passed = -not $problems
+                      evidence = if ($problems) { $problems -join '; ' } else { "it carries the server's identifier and is audited" }
+                  } } }
+      register: gate_ad05_artifact
+      failed_when: false
+      no_log: true # the identifier is one of the task's parameters
+
+- name: Look at the records of logons
+  hosts: dc[0]:roster_server
+  gather_facts: false
+  ignore_unreachable: true
+  vars_files: [../roles/account_lifecycle/defaults/main.yml]
+  tasks:
+    - name: Ask whether failures are recorded
+      ansible.windows.win_powershell:
+        depth: 4 # gate, check, answer
+        parameters:
+          Server: "{{ inventory_hostname }}"
+          Subcategories: >-
+            {{ account_lifecycle_records + (account_lifecycle_directory_records if inventory_hostname in groups['dc'] else []) }}
+        script: |
+          param([string]$Server, [string[]]$Subcategories)
+          $Ansible.Changed = $false
+          $silent = @($Subcategories | Where-Object {
+                  $row = auditpol /get "/subcategory:$_" /r | Where-Object { $_ } | ConvertFrom-Csv
+                  "$($row.'Inclusion Setting')" -notmatch 'Failure'
+              })
+          @{ curriculum = @{ "audit-$Server" = @{
+                      passed = -not $silent
+                      evidence = if ($silent) { "no failure is recorded of: $($silent -join ', ')" } else { 'failed logons are recorded' }
+                  } } }
+      register: gate_ad05_audit
+      failed_when: false
+
+- name: Ask for the roster from where people work
+  hosts: workstation[0]
+  gather_facts: false
+  ignore_unreachable: true
+  vars_files: [../roles/target_artifact/defaults/main.yml, ../roles/scenario_ad05/defaults/main.yml]
+  tasks:
+    - name: Ask with every account
+      ansible.builtin.include_tasks: ../roles/scenario_ad05/tasks/requests.yml
+
+- name: Write the answers down
+  hosts: localhost
+  connection: local
+  gather_facts: false
+  vars_files: [../roles/scenario_ad05/defaults/main.yml]
+  vars:
+    gate_ad05_unknown: { passed: null, evidence: nobody answered }
+    gate_ad05_dc: "{{ groups['dc'][0] }}"
+    gate_ad05_app: "{{ groups['roster_server'][0] }}"
+    gate_ad05_requests: "{{ (hostvars[groups['workstation'][0]].scenario_ad05_requests | default({})).results | default([]) }}"
+    gate_ad05_rules: "{{ (hostvars[gate_ad05_dc].scenario_ad05_rules | default({})).output | default([]) }}"
+  tasks:
+    # G4 asks whether whoever works there can work, whatever the variant. G5 asks whether each account is
+    # answered as the plan and the variant say, for the reason they say.
+    - name: Write gate-scenario.json
+      ansible.builtin.copy:
+        content: |
+          {% set answers = {'services': {}, 'curriculum': {}, 'look_alikes': scenario_ad05_look_alikes} %}
+          {% set seen = {} %}
+          {% for output in gate_ad05_requests | map(attribute='output', default=[]) | flatten %}
+          {% set _ = seen.update({output.account: output}) %}
+          {% endfor %}
+          {% for person in scenario_ad05_staff %}
+          {% set group = scenario_ad05_groups[person.department] %}
+          {% set answer = seen[person.sam] | default({}) %}
+          {% set _ = answers.services.update({'roster-' ~ group: gate_ad05_unknown if not answer else {
+               'passed': answer.roster == 200,
+               'evidence': 'somebody of it opens the roster' if answer.roster == 200
+                           else 'somebody of it gets HTTP ' ~ answer.roster ~ ' from the roster'}}) %}
+          {% if person.department == scenario_ad05_planners %}
+          {% set _ = answers.services.update({'records-' ~ group: gate_ad05_unknown if not answer else {
+               'passed': answer.opened,
+               'evidence': 'somebody of it opens a record' if answer.opened else 'somebody of it cannot open a record'}}) %}
+          {% endif %}
+          {% endfor %}
+          {% set silent = scenario_ad05_others | map(attribute='sam') | difference(seen.keys() | list) %}
+          {% set stopped = scenario_ad05_others | map(attribute='sam') | map('extract', seen) | select('defined')
+                           | rejectattr('roster', 'equalto', 200) | map(attribute='account') | list %}
+          {% set _ = answers.services.update({'roster-others':
+               {'passed': false, 'evidence': 'the roster refuses ' ~ stopped | join(', ')} if stopped
+               else gate_ad05_unknown if silent
+               else {'passed': true, 'evidence': 'whoever else needs the roster opens it'}}) %}
+          {% for check in ['accounts', 'records', 'rules-' ~ gate_ad05_dc, 'review-' ~ gate_ad05_dc, 'audit-' ~ gate_ad05_dc,
+                           'audit-' ~ gate_ad05_app, 'artifact-' ~ gate_ad05_app] %}
+          {% set _ = answers.curriculum.update({check: gate_ad05_unknown}) %}
+          {% endfor %}
+          {% for part in [hostvars[gate_ad05_dc].gate_ad05_review, hostvars[gate_ad05_dc].gate_ad05_audit,
+                          hostvars[gate_ad05_app].gate_ad05_audit, hostvars[gate_ad05_app].gate_ad05_artifact] %}
+          {% for output in (part | default({})).output | default([]) %}
+          {% set _ = answers.curriculum.update(output.curriculum) %}
+          {% endfor %}
+          {% endfor %}
+          {% for output in gate_ad05_rules %}
+          {% set problems = output.weak + output.strict %}
+          {% set _ = answers.curriculum.update({'rules-' ~ gate_ad05_dc: {
+               'passed': not problems, 'evidence': problems | join('; ') or 'as the variant leaves them'}}) %}
+          {% endfor %}
+          {% if adlab_variant in scenario_ad05_variants %}
+          {% set left = scenario_ad05_left %}
+          {% set wrong = [] %}
+          {% set reached = [] %}
+          {% for person in scenario_ad05_people if person.sam in seen %}
+          {% set answer = seen[person.sam] %}
+          {% set expected = 'admitted' if person.sam in left.admits else person.answer %}
+          {% if answer.answer != expected or (answer.roster == 200) != (expected == 'admitted') %}
+          {% set _ = wrong.append(person.sam ~ ' should be ' ~ expected ~ ' and is ' ~ answer.answer ~ ' (HTTP ' ~ answer.roster ~ ')') %}
+          {% endif %}
+          {% set opens = person.sam in left.opens or (expected == 'admitted' and person.department | default('') == scenario_ad05_planners) %}
+          {% if answer.opened != opens %}
+          {% set _ = reached.append(person.sam ~ (' opens' if answer.opened else ' does not open') ~ ' a record') %}
+          {% endif %}
+          {% endfor %}
+          {% set complete = scenario_ad05_people | map(attribute='sam') | difference(seen.keys() | list) | length == 0 %}
+          {% for check, problems in [('accounts', wrong), ('records', reached)] %}
+          {% if problems or complete %}
+          {% set _ = answers.curriculum.update({check: {
+               'passed': not problems, 'evidence': problems | join('; ') or 'as the variant leaves it'}}) %}
+          {% endif %}
+          {% endfor %}
+          {% endif %}
+          {{ answers | to_json }}
+        dest: "{{ adlab_run_dir }}/gate-scenario.json"
+        mode: "0600"

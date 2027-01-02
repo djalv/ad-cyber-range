@@ -1,0 +1,17 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8">
+<title>Fulmar Island Ferries: crew roster</title></head>
+<body style="font-family:Segoe UI,sans-serif;margin:3rem">
+<h1>Fulmar Island Ferries: crew roster</h1>
+<p>Everybody who is at work, ashore and on board. Who is away is not on the list. Mistakes: tell the crew office.</p>
+<table cellpadding="6">
+<tr><th align="left">Name</th><th align="left">Department</th><th align="left">Function</th><th align="left">Until</th></tr>
+{% set season = (app_iis_season_end | to_datetime('%Y-%m-%d')).strftime('%d %B %Y') %}
+{% for person in app_iis_org.users | rejectattr('sam', 'equalto', app_iis_org.life_cycle.absent) %}
+<tr><td>{{ person.display_name }}</td><td>{{ person.department }}</td><td>{{ person.title }}</td><td></td></tr>
+{% endfor %}
+{% for person in app_iis_org.life_cycle.seasonal %}
+<tr><td>{{ person.display_name }}</td><td>{{ person.department }}</td><td>{{ person.title }}</td><td>{{ season }}</td></tr>
+{% endfor %}
+</table>
+<p>The records of each crew are for those who plan them (Operations): <code>\\{{ inventory_hostname }}\CrewRecords</code>.</p>
+</body></html>

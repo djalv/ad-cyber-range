@@ -8,6 +8,13 @@ uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 ## [Unreleased]
 
 ### Added
+- **AD-05 Sentinel's lab, without its exercise** (plan day 73): the reusable role `account_lifecycle` (a place for every
+  account that is not the staff's, an owner or an end for each, the domain's password and lockout policy, a stricter one
+  for the accounts that run programs, and the records of failed logons), the crew roster on `app01`, the crew records as
+  the target, the gate and the retest. Both log on as every one of these accounts and compare Windows' reason with the
+  plan. Only the `hardened` variant exists, and it was not deployed yet.
+- Every run's seed now also gives the accounts that a life cycle leaves behind: people who left, people who come for a
+  season, somebody on leave, two accounts that run programs and one for emergencies. Only AD-05 creates them.
 - Study text *Stored Credentials and Data Protection* for AD-08 Vault (`docs/learn/`, plan day 93), written before its lab:
   what a profile holds, where Windows and its programs keep credentials, how the Data Protection API protects them and
   for whom, what the domain can recover, what Credential Guard isolates and what it does not, why an entry is exposed as
@@ -42,8 +49,7 @@ uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   attributes can prove, which password and lockout rules reach an account, what lockout does not prevent, the review of
   accounts, and how to close them without stopping anybody's work.
 - AD-05's public design: `family.yaml` (a domain controller, an internal web server with the crew roster and a
-  workstation, 8.5 GB), the manifest, the briefing and the engagement contract with its four questions. The lab is not
-  written yet, so `adlab deploy` refuses it.
+  workstation, 8.5 GB), the manifest, the briefing and the engagement contract with its four questions.
 - **AD-04 Archive's lab and its exercise** (plan day 70): the reusable role `file_server` (one plan of access, a group for
   each right on each folder, folders and shares that name those groups, and documents from the seed), two folders that
   only look open, the gate and the retest. Both open every document and write in every folder as somebody of each

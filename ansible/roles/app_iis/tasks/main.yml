@@ -39,16 +39,9 @@
     state: directory
 
 - name: A believable landing page
-  ansible.windows.win_copy:
+  ansible.windows.win_template:
+    src: "{{ adlab_role }}.html.j2"
     dest: "{{ app_iis_physical_path }}\\index.html"
-    content: |
-      <!doctype html><html lang="en"><head><meta charset="utf-8">
-      <title>Helios Services — Intranet</title></head>
-      <body style="font-family:Segoe UI,sans-serif;margin:3rem">
-      <h1>Helios Services Ltd. — Intranet</h1>
-      <p>Internal application. Authorized staff only.</p>
-      <p>The contracts register is on the <code>\\{{ inventory_hostname }}\{{ target_artifact_share | default('Contracts') }}</code> file share.</p>
-      </body></html>
 
 # IIS modules are not in ansible.windows; configure the pool and site through WebAdministration,
 # idempotently. The pool runs as the managed identity (a gMSA by default): no password is set.

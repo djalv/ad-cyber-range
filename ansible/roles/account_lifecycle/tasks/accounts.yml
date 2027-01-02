@@ -1,0 +1,100 @@
+---
+# They keep the group of their department until somebody deletes them, as in most companies. Disabled, they
+# open nothing with it.
+- name: The accounts of the people who left
+  microsoft.ad.user:
+    name: "{{ account_lifecycle_person.display_name }}"
+    sam_account_name: "{{ account_lifecycle_person.sam }}"
+    upn: "{{ account_lifecycle_person.upn }}"
+    firstname: "{{ account_lifecycle_person.given_name }}"
+    surname: "{{ account_lifecycle_person.surname }}"
+    display_name: "{{ account_lifecycle_person.display_name }}"
+    company: "{{ account_lifecycle_org.company }}"
+    description: >-
+      Left on {{ (account_lifecycle_day | to_datetime('%Y-%m-%d')).strftime('%d %B %Y') }}. Kept until the yearly clean-up
+    path: "OU={{ account_lifecycle_places.departed.name }},{{ account_lifecycle_domain_dn }}"
+    password: "{{ account_lifecycle_passwords[account_lifecycle_person.sam] }}"
+    update_password: on_create
+    enabled: false
+    attributes:
+      set:
+        title: "{{ account_lifecycle_person.title }}"
+        department: "{{ account_lifecycle_person.department }}"
+    groups:
+      add:
+        - "{{ account_lifecycle_groups[account_lifecycle_person.department] }}"
+  vars:
+    account_lifecycle_day: "{{ now(utc=true).year - 1 }}-{{ account_lifecycle_person.left }}"
+  loop: "{{ account_lifecycle_cycle.departed }}"
+  loop_control:
+    loop_var: account_lifecycle_person
+    label: "{{ account_lifecycle_person.sam }}"
+
+# Their accounts end by date and nobody has to remember: the ones whose season is over are still enabled,
+# and open nothing until somebody gives them another end.
+- name: The accounts of the people who come for a season
+  microsoft.ad.user:
+    name: "{{ account_lifecycle_person.0.display_name }}"
+    sam_account_name: "{{ account_lifecycle_person.0.sam }}"
+    upn: "{{ account_lifecycle_person.0.upn }}"
+    firstname: "{{ account_lifecycle_person.0.given_name }}"
+    surname: "{{ account_lifecycle_person.0.surname }}"
+    display_name: "{{ account_lifecycle_person.0.display_name }}"
+    company: "{{ account_lifecycle_org.company }}"
+    description: >-
+      {{ account_lifecycle_person.1.says }}
+      {{ (account_lifecycle_person.1.end | to_datetime('%Y-%m-%d')).strftime('%d %B %Y') }}
+    path: "OU={{ account_lifecycle_places.temporary.name }},{{ account_lifecycle_domain_dn }}"
+    password: "{{ account_lifecycle_passwords[account_lifecycle_person.0.sam] }}"
+    update_password: on_create
+    enabled: true
+    attributes:
+      set:
+        title: "{{ account_lifecycle_person.0.title }}"
+        department: "{{ account_lifecycle_person.0.department }}"
+        accountExpires:
+          type: date_time
+          value: "{{ account_lifecycle_person.1.end }}T23:59:59.0000000Z"
+    groups:
+      add:
+        - "{{ account_lifecycle_groups[account_lifecycle_person.0.department] }}"
+  loop: >-
+    {{ account_lifecycle_cycle.seasonal | product([{'end': account_lifecycle_next_end, 'says': 'Contract until'}]) | list
+       + account_lifecycle_cycle.returning
+         | product([{'end': account_lifecycle_last_end, 'says': 'Returns every season. Last contract until'}]) | list }}
+  loop_control:
+    loop_var: account_lifecycle_person
+    label: "{{ account_lifecycle_person.0.sam }}"
+
+# `manager` is where the directory can say who answers for an account.
+- name: The accounts that no person holds, each with its owner
+  microsoft.ad.user:
+    name: "{{ account_lifecycle_account.0.display_name }}"
+    sam_account_name: "{{ account_lifecycle_account.0.sam }}"
+    upn: "{{ account_lifecycle_account.0.upn }}"
+    display_name: "{{ account_lifecycle_account.0.display_name }}"
+    description: "{{ account_lifecycle_account.0.purpose }}"
+    path: "OU={{ account_lifecycle_places.services.name }},{{ account_lifecycle_domain_dn }}"
+    password: "{{ account_lifecycle_passwords[account_lifecycle_account.0.sam] }}"
+    update_password: on_create
+    enabled: true
+    attributes:
+      set:
+        manager: "CN={{ account_lifecycle_staff[account_lifecycle_account.0.owner] }},OU={{ account_lifecycle_account.0.department }},\
+          OU={{ account_lifecycle_org.company }},{{ account_lifecycle_domain_dn }}"
+    groups:
+      add:
+        - "{{ account_lifecycle_account.1 }}"
+  loop: >-
+    {{ account_lifecycle_cycle.programs | product([account_lifecycle_program_group]) | list
+       + [[account_lifecycle_cycle.emergency, account_lifecycle_groups[account_lifecycle_cycle.emergency.department]]] }}
+  loop_control:
+    loop_var: account_lifecycle_account
+    label: "{{ account_lifecycle_account.0.sam }}"
+
+- name: Somebody of the staff is away for a while
+  microsoft.ad.user:
+    identity: "{{ account_lifecycle_cycle.absent }}"
+    description: >-
+      On leave until {{ (account_lifecycle_next_end | to_datetime('%Y-%m-%d')).strftime('%d %B %Y') }}, confirmed by Human Resources
+  when: account_lifecycle_cycle.absent | length > 0

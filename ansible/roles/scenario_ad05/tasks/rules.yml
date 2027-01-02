@@ -1,0 +1,80 @@
+---
+# For the gate and the retest, on the domain controller. Reading a policy does not prove that it protects
+# an account, so an account made for the purpose is used against the rules, and is gone when this ends.
+- name: Try the rules with an account made for it
+  ansible.windows.win_powershell:
+    error_action: stop
+    parameters:
+      Rules: "{{ scenario_ad05_expected_rules }}"
+      Group: "{{ account_lifecycle_program_group }}"
+      ProgramLength: "{{ account_lifecycle_program_length }}"
+    script: |
+      param([object]$Rules, [string]$Group, [int]$ProgramLength)
+      $Ansible.Changed = $false # the account does not outlive this task
+      Add-Type -AssemblyName System.DirectoryServices.Protocols
+      $domain = (Get-ADDomain).DNSRoot
+      $name = "check-$([guid]::NewGuid().ToString('N').Substring(0, 8))"
+
+      function New-Password([int]$Length) {
+          $text = 'Aa1-'
+          while ($text.Length -lt $Length) { $text += [guid]::NewGuid().ToString('N') }
+          $text.Substring(0, $Length)
+      }
+      function Test-Password([string]$Text) {
+          try {
+              Set-ADAccountPassword $name -Reset -NewPassword (ConvertTo-SecureString $Text -AsPlainText -Force)
+              $true
+          } catch [Microsoft.ActiveDirectory.Management.ADPasswordComplexityException] { $false }
+      }
+      function Test-Logon([string]$Text) {
+          $directory = [DirectoryServices.Protocols.LdapConnection]::new("$($env:COMPUTERNAME).$domain")
+          $directory.AuthType = 'Ntlm' # one attempt counts once
+          $directory.Credential = [Net.NetworkCredential]::new($name, $Text, $domain)
+          try { $directory.Bind(); $true } catch [DirectoryServices.Protocols.LdapException] {
+              if ($_.Exception.ErrorCode -ne 49) { throw } # 49: refused, and not out of reach
+              $false
+          } finally { $directory.Dispose() }
+      }
+
+      # What lets somebody guess, and what stops somebody who works there.
+      $weak = @()
+      $strict = @()
+      $shortest = [int]$Rules.MinimumPasswordLength
+      $limit = [int]$Rules.LockoutBadCount
+      New-ADUser $name -SamAccountName $name
+      try {
+          if ($shortest -gt 5 -and (Test-Password (New-Password ($shortest - 1)))) {
+              $weak += "a password of $($shortest - 1) characters is accepted"
+          }
+          if (-not (Test-Password (New-Password ([Math]::Max($shortest, 5))))) {
+              $strict += "a password of $shortest characters is refused"
+          }
+          $letters = -join (1..[Math]::Max($shortest, 20) | ForEach-Object { [char](Get-Random -Minimum 97 -Maximum 123) })
+          if ([int]$Rules.PasswordComplexity -and (Test-Password $letters)) {
+              $weak += 'a password of small letters only is accepted'
+          }
+          $right = New-Password 40
+          if (-not (Test-Password $right)) { throw 'no password is accepted' }
+          Enable-ADAccount $name
+          # A person who mistypes three times still gets in.
+          1..3 | ForEach-Object { $null = Test-Logon (New-Password 20) }
+          if (-not (Test-Logon $right)) { $strict += 'three wrong passwords stop somebody' }
+          $tries = if ($limit) { $limit } else { 12 }
+          1..$tries | ForEach-Object { $null = Test-Logon (New-Password 20) }
+          $stopped = -not (Test-Logon $right)
+          if ($limit -and -not $stopped) { $weak += "$limit wrong passwords stop nobody" }
+          if (-not $limit -and $stopped) { $strict += 'wrong passwords lock an account' }
+
+          Add-ADGroupMember $Group -Members $name
+          if (Test-Password (New-Password ($ProgramLength - 1))) {
+              $weak += "a program may have a password of $($ProgramLength - 1) characters"
+          }
+          if (-not (Test-Password (New-Password $ProgramLength))) {
+              $strict += "a program may not have a password of $ProgramLength characters"
+          }
+      } finally {
+          Remove-ADUser $name -Confirm:$false
+      }
+      @{ weak = $weak; strict = $strict }
+  register: scenario_ad05_rules
+  failed_when: false
