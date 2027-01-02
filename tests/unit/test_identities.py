@@ -173,6 +173,17 @@ def test_a_company_of_one_is_administered_too():
     assert people == {org["users"][0]["sam"]}
 
 
+@pytest.mark.parametrize("seed", [1, 57340, 829_140_517_263])
+def test_every_program_older_than_the_domain_has_an_owner_who_works_there(seed):
+    org = generate(seed, 30, "cygnus.test")
+    staff = {user["sam"]: user["department"] for user in org["users"]}
+
+    assert [program["sam"] for program in org["programs"]] == ["svc-nightcopy", "plotter"]
+    for program in org["programs"]:
+        assert program["sam"] not in staff
+        assert staff[program["owner"]] == program["department"]
+
+
 def test_more_users_than_names_still_get_unique_names():
     users = generate(5, 2500, "polaris.test")["users"]
     assert len({(u["given_name"], u["surname"]) for u in users}) == 2500
@@ -193,7 +204,7 @@ def test_write_identities_keeps_passwords_across_reruns(tmp_path, write_manifest
     org = json.loads(first.identities_path.read_text())
     background = org["background"]
     others = [*background["stations"], *background["forgotten"], "student"]
-    others += [*list_life_cycle(org), *list_administration(org)]
+    others += [*list_life_cycle(org), *list_administration(org), *org["programs"]]
     assert first.new_passwords == first.users + len(others)
     assert second.new_passwords == 0
     assert first.passwords_path == tmp_path / SECRETS_DIR / PASSWORDS_FILE
@@ -217,7 +228,7 @@ def test_programs_get_longer_passwords_than_people(tmp_path, write_manifest, val
     result = write_identities(write_manifest(valid_manifest), tmp_path)
     org = json.loads(result.identities_path.read_text())
     passwords = load_passwords(result.passwords_path, "adlab_identity_passwords")
-    programs = {account["sam"] for account in org["life_cycle"]["programs"]}
+    programs = {account["sam"] for account in (*org["life_cycle"]["programs"], *org["programs"])}
 
     lengths = {name: len(password) for name, password in passwords.items()}
 

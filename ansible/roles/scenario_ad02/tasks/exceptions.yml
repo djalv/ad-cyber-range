@@ -1,0 +1,20 @@
+---
+# Two accounts are excused from the proof and expose nothing: the one the briefing names, compensated as its
+# device allows, and one that is disabled.
+- name: Keep the exceptions that are in order
+  ansible.windows.win_powershell:
+    error_action: stop
+    parameters:
+      Needed: "{{ scenario_ad02_excused }}"
+      Forgotten: "{{ scenario_ad02_forgotten }}"
+    script: |
+      param([string]$Needed, [string]$Forgotten)
+      $Ansible.Changed = $false
+      Import-Module ActiveDirectory
+      if ((Get-ADUser $Forgotten).Enabled) { throw "$Forgotten is not disabled, and would be answered" }
+      foreach ($name in $Needed, $Forgotten) {
+          if (-not (Get-ADUser $name -Properties DoesNotRequirePreAuth).DoesNotRequirePreAuth) {
+              Set-ADAccountControl $name -DoesNotRequirePreAuth $true
+              $Ansible.Changed = $true
+          }
+      }

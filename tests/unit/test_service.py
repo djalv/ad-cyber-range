@@ -36,7 +36,7 @@ def test_family_that_does_not_fit_says_what_is_missing(lab, tmp_path, valid_inst
 
 @pytest.mark.usefixtures("lab")
 def test_nobody_can_tell_whether_a_planned_family_fits():
-    assert service.check_fit(find("AD-02")) == service.Fit(None, "not built yet")
+    assert service.check_fit(find("AD-42")) == service.Fit(None, "not built yet")
 
 
 def test_nobody_can_tell_what_fits_without_an_installation_file(tmp_path, monkeypatch):

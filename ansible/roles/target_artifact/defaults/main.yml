@@ -33,7 +33,7 @@ target_artifact_documents:
       - J-0311,2026-05-04,Office rent,4200,0
       - J-0312,2026-05-07,Fees receivable,12600,0
       - J-0313,2026-05-29,Salaries,38750,0
-  # These two are in folders of a file server's plan (role file_server), which says the same of them.
+  # These three are in folders of a file server's plan (role file_server), which says the same of them.
   document_server:
     share: Returns
     description: Tax returns filed for the firm's clients
@@ -54,6 +54,16 @@ target_artifact_documents:
       - T-6204,Quarry Row 2,household of 3,2026-02-01,640
       - T-6211,Mill Court 11,household of 1,2026-03-15,485
       - T-6218,Fern Terrace 8,household of 4,2026-05-01,715
+  survey_server:
+    share: Surveys
+    description: Surveys filed for the firm's customers
+    file: filed-surveys-2026.csv
+    readers: FS-Surveys-Read
+    header: survey_id,site,surveyed_on,area_m2,boundary_points
+    rows:
+      - S-8402,Weir Farm,2026-02-19,48200,31
+      - S-8409,Harbor Lane 12 to 20,2026-04-08,2640,14
+      - S-8415,Stonebridge Mill,2026-05-21,9750,22
   # What lies behind the page of the roster (role app_iis), for those who plan the crews.
   roster_server:
     share: CrewRecords

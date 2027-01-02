@@ -1,0 +1,8 @@
+---
+# The accounts of the company's programs and devices, before the file server's plan names them (plan day 80):
+#   ansible/run-playbook.sh RUN_ID playbooks/program_accounts.yml
+- name: Give each program an account, an owner and a purpose
+  hosts: dc[0]
+  gather_facts: false
+  roles:
+    - role: program_accounts

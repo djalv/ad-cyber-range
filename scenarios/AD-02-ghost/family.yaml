@@ -1,8 +1,7 @@
 # AD-02 — Ghost — the family's VMs, segments and roles.
 #
 # This file is PUBLIC: it describes the topology the engine builds, not the risk condition, which
-# lives in the scenario role (ADR-0025). It was written before the lab, with the study text
-# (docs/learn/ad-02-ghost/), and the lab implements it.
+# lives in the scenario role (ADR-0025).
 ---
 schema_version: 1
 family: AD-02
@@ -20,7 +19,7 @@ vms:
     memory_gb: 2
     disk_gb: 50
   files01:                 # the plans and reports of the firm
-    role: document_server
+    role: survey_server
     template: ws2022-core
     segment: LAB-SERVER
     cpu: 2
@@ -41,18 +40,31 @@ segments:
   - LAB-SERVER     # VLAN 20, the file server
   - LAB-CLIENT     # VLAN 10, the workstation
 
-# The Ansible phases that configure the family, in order. These four are the shared baseline. The lab
-# adds the family's own after them: the documents of the departments, the accounts of the firm's programs
-# and the exceptions they need, the audited document, the activity of the company and the variant.
+# The Ansible phases that configure the family, in order. The first four are the shared baseline. The
+# rest belong to this family:
+#   program_accounts     — an account for the nightly copy and one for the plotter station, each with an
+#                          owner, a purpose and a random password, and the record of every ticket.
+#   file_server          — a folder for each department, one for the surveys and one for the plotter, the
+#                          groups that open them, and their documents.
+#   program_work         — what the two programs do by themselves, each under its account.
+#   target_artifact      — the filed surveys: one file with the run's identifier, and its auditing.
+#   background_activity  — shared devices that log on and open the common files.
+#   scenario_ad02        — the exceptions that are in order, and the variant chosen with adlab_variant.
 phases:
   - common
   - ad_ds
   - synthetic_identities
   - domain_member
+  - program_accounts
+  - file_server
+  - program_work
+  - target_artifact
+  - background_activity
+  - scenario_ad02
 
-# The variants a run may select, with -e adlab_variant=<variant>. hardened is the default.
+# The variants a run may select, with -e adlab_variant=<variant>. hardened is the default. The other
+# one, `default`, joins this list when its tasks are written (roles/scenario_ad02/README.md).
 variants:
   - hardened     # the baseline stands, and every program of the firm can log on
-  - default      # the condition the briefing asks the student to assess
 
 # The engagement contract (ADR-0021) lives next to this file, in engagement.yaml.

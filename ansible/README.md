@@ -286,6 +286,30 @@ makes in each unit and deletes. The departments open their documents as in AD-04
 **These roles have not run on the lab yet.** They were tried twice in a row against stand-ins for the
 Windows modules and cmdlets, and the gate and the retest against a directory with one fault at a time.
 
+## AD-02 Ghost (plan day 80)
+
+After the same baseline, AD-02 has these phases:
+
+| Role | Host | Does |
+|---|---|---|
+| `program_accounts` | `dc[0]` | the unit `Services`, with an account for the nightly copy and one for the plotter station, each with its owner, its purpose and a random password that does not expire; the group `SG-PROGRAMS`; and the records of every ticket and every change of an account |
+| `file_server` | `dc[0]`, `files01` | the same plan of access as in AD-04, with the documents of a firm of surveyors. The nightly copy reads each department's folder, and the plotter station the folder `Plots` |
+| `program_work` | `files01`, `ws01` | a scheduled task for each program, under its account: a copy every night, and the plotter's queue every 18 minutes |
+| `target_artifact` | `files01` | the filed surveys, in the folder `Surveys`, for Operations |
+| `background_activity` | `dc[0]`, `files01`, `ws01` | the same shared devices as in AD-01; this family has no intranet |
+| `scenario_ad02` | `dc[0]` | the exceptions that are in order, and the variant. Only `hardened` exists; the maintainer writes `default` ([its README](./roles/scenario_ad02/README.md)) |
+
+`program_accounts` and `program_work` are for any family whose company has programs of its own. Who they are comes from
+the run's seed (`programs` in `identities.json`), and what each does is a command in `program_work_plan`. The tasks are
+made and tried once by `background_activity` (`stations.yml`, `once.yml`), as for a shared device.
+
+`playbooks/gate_ad02.yml` checks the result for gates G4 and G5. It asks the domain controller for a ticket without a
+proof in the name of every account and computer, runs the task of each program, and opens the documents as in AD-04.
+
+**These roles have not run on the lab yet.** They were tried twice in a row against stand-ins for the
+Windows modules and cmdlets, and the gate and the retest against a directory with one fault at a time. The request
+for a ticket was also tried against a real Kerberos server (MIT).
+
 ## Linting
 
 `ansible-lint` (production profile, strict) runs from the repository root, where

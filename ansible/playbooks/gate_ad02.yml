@@ -1,0 +1,206 @@
+---
+# What gates G4 and G5 judge of AD-02 (src/adlab/validation/curriculum.py). It changes nothing: each
+# play answers some of the checks, and the last one writes them to gate-scenario.json in the run's
+# directory, where `adlab` reads them. A check nobody answered stays UNKNOWN and blocks the run.
+#   ansible/run-playbook.sh RUN_ID playbooks/gate_ad02.yml -e adlab_variant=<variant>
+#
+# The evidence reaches the student in the guided mode. When a check passes, it must not give away
+# what the exercise asks them to find: who is excused from the proof is its first question.
+- name: Look at the accounts
+  hosts: dc[0]
+  gather_facts: false
+  ignore_unreachable: true
+  vars_files: [../roles/program_accounts/defaults/main.yml, ../roles/scenario_ad02/defaults/main.yml]
+  tasks:
+    - name: Ask for tickets without a proof
+      ansible.builtin.include_tasks: ../roles/scenario_ad02/tasks/answers.yml
+
+    - name: Read whether tickets and changes are recorded
+      ansible.windows.win_powershell:
+        error_action: stop
+        depth: 4 # gate, check, answer
+        parameters:
+          Server: "{{ inventory_hostname }}"
+          Subcategories: "{{ program_accounts_records }}"
+        script: |
+          param([string]$Server, [string[]]$Subcategories)
+          $Ansible.Changed = $false
+          $problems = @($Subcategories | Where-Object {
+                  $row = auditpol /get "/subcategory:$_" /r | Where-Object { $_ } | ConvertFrom-Csv
+                  "$($row.'Inclusion Setting')" -notmatch 'Success'
+              } | ForEach-Object { "the domain controller does not record: $_" })
+          @{ curriculum = @{ "audit-$Server" = @{
+                      passed = -not $problems
+                      evidence = if ($problems) { $problems -join '; ' } else { 'tickets and changes of accounts are recorded' }
+                  } } }
+      register: gate_ad02_audit
+      failed_when: false
+
+    - name: Look at the exceptions that are in order
+      ansible.windows.win_powershell:
+        error_action: stop
+        depth: 4 # gate, check, answer
+        parameters:
+          Server: "{{ inventory_hostname }}"
+          Needed: "{{ scenario_ad02_excused }}"
+          Forgotten: "{{ scenario_ad02_forgotten }}"
+          Programs: "{{ scenario_ad02_programs }}"
+        script: |
+          param([string]$Server, [string]$Needed, [string]$Forgotten, [string[]]$Programs)
+          $Ansible.Changed = $false
+          Import-Module ActiveDirectory
+          $problems = @()
+          foreach ($name in $Needed, $Forgotten) {
+              if (-not (Get-ADUser $name -Properties DoesNotRequirePreAuth).DoesNotRequirePreAuth) { $problems += "$name is not excused" }
+          }
+          if ((Get-ADUser $Forgotten).Enabled) { $problems += "$Forgotten is not disabled" }
+          foreach ($name in $Programs) {
+              $account = Get-ADUser $name -Properties PasswordNeverExpires, Manager, Description
+              if (-not $account.PasswordNeverExpires) { $problems += "the password of $name expires" }
+              if (-not $account.Manager -or -not $account.Description) { $problems += "$name has no owner or no purpose" }
+          }
+          @{ curriculum = @{ "distractors-$Server" = @{
+                      passed = -not $problems
+                      evidence = if ($problems) { $problems -join '; ' } else { 'in place' }
+                  } } }
+      register: gate_ad02_exceptions
+      failed_when: false
+
+- name: Look at the file server
+  hosts: survey_server
+  gather_facts: false
+  ignore_unreachable: true
+  vars_files: [../roles/file_server/defaults/main.yml, ../roles/target_artifact/defaults/main.yml]
+  tasks:
+    - name: Find every way to the documents
+      ansible.builtin.include_tasks: ../roles/file_server/tasks/ways.yml
+
+    - name: Look at the document itself
+      ansible.builtin.include_tasks: ../roles/target_artifact/tasks/check.yml
+
+- name: Let the programs do their work
+  hosts: windows:!dc
+  gather_facts: false
+  ignore_unreachable: true
+  vars_files: [../roles/program_work/defaults/main.yml]
+  tasks:
+    - name: Each program of this machine, once
+      vars:
+        background_activity_stations: "{{ program_work_jobs | selectattr('host', 'equalto', inventory_hostname) | list }}"
+      block:
+        - name: Try it
+          ansible.builtin.include_tasks: ../roles/background_activity/tasks/once.yml
+      rescue:
+        - name: The last play says which one did not work
+          ansible.builtin.debug:
+            msg: a program of this machine did not do its work
+
+- name: Ask for the documents from where people work
+  hosts: workstation[0]
+  gather_facts: false
+  ignore_unreachable: true
+  vars_files:
+    - ../roles/file_server/defaults/main.yml
+    - ../roles/target_artifact/defaults/main.yml
+    - ../roles/scenario_ad02/defaults/main.yml
+  tasks:
+    - name: Ask as somebody of each group, and as each program
+      ansible.builtin.include_tasks: ../roles/file_server/tasks/requests.yml
+      vars:
+        file_server_people: "{{ scenario_ad02_people }}"
+
+    # Only the request to the network is theirs (new_credentials).
+    - name: Open the document as each account that the variant names
+      ansible.windows.win_powershell:
+        parameters:
+          Name: "{{ gate_ad02_account }}"
+          Path: '\\{{ file_server_host }}.{{ adlab_domain }}\{{ gate_ad02_document.share }}\{{ gate_ad02_document.file }}'
+        script: |
+          param([string]$Name, [string]$Path)
+          $Ansible.Changed = $false
+          [IO.File]::OpenRead($Path).Dispose()
+          $Name
+      register: gate_ad02_opened
+      failed_when: false
+      become: true
+      become_method: ansible.builtin.runas
+      become_user: "{{ adlab_domain.split('.')[0] | upper }}\\{{ gate_ad02_account }}"
+      become_flags: logon_type=new_credentials logon_flags=netcredentials_only
+      vars:
+        ansible_become_password: "{{ scenario_ad02_known_passwords[gate_ad02_account] | default('') }}"
+        gate_ad02_document: "{{ target_artifact_documents.survey_server }}"
+      loop: "{{ scenario_ad02_left.opens }}"
+      loop_control:
+        loop_var: gate_ad02_account
+
+- name: Write the answers down
+  hosts: localhost
+  connection: local
+  gather_facts: false
+  vars_files:
+    - ../roles/file_server/defaults/main.yml
+    - ../roles/program_work/defaults/main.yml
+    - ../roles/scenario_ad02/defaults/main.yml
+  vars:
+    gate_ad02_unknown: { passed: null, evidence: nobody answered }
+    gate_ad02_dc: "{{ groups['dc'][0] }}"
+  tasks:
+    # G4 asks whether people and programs can work, whatever the variant. G5 asks whether anybody is answered
+    # without a proof whom neither the plan nor the variant excuses.
+    - name: Write gate-scenario.json
+      ansible.builtin.copy:
+        content: |
+          {% set answers = {'services': file_server_answers.services, 'curriculum': file_server_answers.curriculum,
+                            'look_alikes': scenario_ad02_look_alikes} %}
+          {% set judged = adlab_variant in scenario_ad02_variants %}
+          {% for job in program_work_jobs %}
+          {% set tried = (hostvars[job.host].background_activity_tried | default({})).results | default([])
+                         | selectattr('background_activity_station.sam', 'equalto', job.sam) | list %}
+          {% set _ = answers.services.update({'program-' ~ job.sam: gate_ad02_unknown if not tried
+               else {'passed': false, 'evidence': 'it did not do its work: ' ~ tried[0].msg | default('no reason was given')}
+                    if tried[0].failed | default(false)
+               else {'passed': true, 'evidence': 'it logs on and does its work'}}) %}
+          {% endfor %}
+          {% for check in ['document-' ~ file_server_host, 'artifact-' ~ file_server_host,
+                           'audit-' ~ gate_ad02_dc, 'distractors-' ~ gate_ad02_dc] %}
+          {% set _ = answers.curriculum.update({check: gate_ad02_unknown}) %}
+          {% endfor %}
+          {% for part in [hostvars[gate_ad02_dc].gate_ad02_audit, hostvars[gate_ad02_dc].gate_ad02_exceptions,
+                          hostvars[file_server_host].target_artifact_check] %}
+          {% for output in (part | default({})).output | default([]) %}
+          {% set _ = answers.curriculum.update(output.curriculum) %}
+          {% endfor %}
+          {% endfor %}
+          {% set opened = (hostvars[groups['workstation'][0]].gate_ad02_opened | default({})).results | default([])
+                          | map(attribute='output', default=[]) | flatten | list %}
+          {% set shut = scenario_ad02_left.opens | difference(opened) %}
+          {% if judged %}
+          {% set _ = answers.curriculum.update({'document-' ~ file_server_host: {
+               'passed': not shut, 'evidence': 'it should open for ' ~ shut | join(', ') if shut else 'as the variant leaves it'}}) %}
+          {% endif %}
+          {% set seen = scenario_ad02_seen %}
+          {% set expected = [scenario_ad02_excused] + scenario_ad02_left.answers %}
+          {% for group, accounts in scenario_ad02_accounts.items() %}
+          {% set problems = [] %}
+          {% for account in accounts if account in seen %}
+          {% if seen[account] == 'ticket' and account not in expected %}
+          {% set _ = problems.append(account ~ ' is given a ticket without a proof') %}
+          {% elif seen[account] != 'ticket' and account in expected %}
+          {% set _ = problems.append(account ~ ' should be given a ticket without a proof') %}
+          {% elif seen[account] not in ['ticket', 'proof', 'closed'] %}
+          {% set _ = problems.append('the answer for ' ~ account ~ ' was ' ~ seen[account]) %}
+          {% endif %}
+          {% endfor %}
+          {% set _ = answers.curriculum.update({'proof-' ~ group: gate_ad02_unknown if not judged or not seen or accounts | difference(seen.keys() | list)
+               else {'passed': not problems, 'evidence': problems | join('; ') or 'as the variant leaves it'}}) %}
+          {% endfor %}
+          {% if judged and seen and scenario_ad02_left.answers | difference(seen.keys() | list) %}
+          {% set _ = answers.curriculum.update({'proof-others': {
+               'passed': false, 'evidence': 'there is no account ' ~ scenario_ad02_left.answers | difference(seen.keys() | list) | join(', ')}}) %}
+          {% endif %}
+          {{ answers | to_json }}
+        dest: "{{ adlab_run_dir }}/gate-scenario.json"
+        mode: "0600"
+      vars:
+        file_server_people: "{{ scenario_ad02_people }}"
+        file_server_judged: "{{ adlab_variant in scenario_ad02_variants }}"
