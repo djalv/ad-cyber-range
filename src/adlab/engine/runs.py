@@ -72,6 +72,7 @@ class StepRun(BaseModel):
     Attributes:
         ended_at: ``None`` while it is under way, and for good if its process died.
         failure: Why it stopped, without secrets; empty if it did not.
+        code: The code of what stopped it; empty if nothing did, or if nobody wrote it down.
     """
 
     model_config = ConfigDict(extra="forbid", frozen=True)
@@ -80,6 +81,7 @@ class StepRun(BaseModel):
     started_at: AwareDatetime
     ended_at: AwareDatetime | None = None
     failure: str = ""
+    code: str = ""
 
 
 class RunRecord(BaseModel):
@@ -99,7 +101,7 @@ class RunRecord(BaseModel):
     # Validation errors reach the operator's screen; quoting the record would show the seed.
     model_config = ConfigDict(extra="forbid", frozen=True, hide_input_in_errors=True)
 
-    schema_version: Literal[3] = 3
+    schema_version: Literal[4] = 4
     run_id: str
     scenario: str
     revision: int
@@ -446,12 +448,13 @@ class RunWriter:
         steps = (*self._registry.get(run_id).steps, step)
         return self._annotate(run_id, {"steps": steps}, f"step {name} started")
 
-    def end_step(self, run_id: str, failure: str = "") -> RunRecord:
+    def end_step(self, run_id: str, failure: str = "", code: str = "") -> RunRecord:
         """Record that the step that started last ended.
 
         Args:
             run_id: The run's identifier.
             failure: Why it stopped, without secrets; empty if it did not.
+            code: The code of what stopped it.
 
         Returns:
             The persisted record.
@@ -460,7 +463,8 @@ class RunWriter:
             RunError: If the run is unknown, its record is unusable or the write fails.
         """
         *before, last = self._registry.get(run_id).steps
-        ended = last.model_copy(update={"ended_at": self._now(), "failure": failure})
+        update = {"ended_at": self._now(), "failure": failure, "code": code}
+        ended = last.model_copy(update=update)
         detail = f"step {last.name} {'stopped' if failure else 'ended'}"
         return self._annotate(run_id, {"steps": (*before, ended)}, detail)
 

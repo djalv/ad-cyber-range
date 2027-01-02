@@ -11,9 +11,10 @@ from pydantic import AwareDatetime, BaseModel, ConfigDict
 
 from adlab.engine.contract import find_retention_end
 from adlab.engine.runs import RunRegistry
+from adlab.engine.sanitizer import looks_secret
 from adlab.errors import ReportError, RunError
 from adlab.service.files import read_file, write_private
-from adlab.service.reports import load_accepted, looks_secret
+from adlab.service.reports import load_accepted
 from adlab.service.scenarios import load_engagement
 from adlab.service.vault import AGREEMENT_FILE, FACTS_FILE, REPORT_FILE
 from adlab.settings import runs_dir

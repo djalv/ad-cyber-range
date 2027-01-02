@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import UTC, datetime
 from importlib.util import find_spec
 from typing import TYPE_CHECKING
@@ -26,16 +26,7 @@ from adlab.preflight.platform import (
 )
 from adlab.providers.proxmox import build_api
 from adlab.providers.proxmox_survey import ProxmoxSurvey
-from adlab.service.checks import (
-    ACCOUNT_GUIDE,
-    CHANGES_GUIDE,
-    FILES_GUIDE,
-    GATEWAY_GUIDE,
-    IMAGES_GUIDE,
-    TOOLS_GUIDE,
-    TUNNEL_GUIDE,
-    ask,
-)
+from adlab.service.checks import ask, conclude
 from adlab.service.image_catalog import check_images
 from adlab.service.journal import require_settled_platform
 from adlab.service.scenarios import load_installation
@@ -92,9 +83,8 @@ def check_environment(
     try:
         installation = load_installation(installation_path())
     except InstallationError as exc:
-        fix = "run adlab init on the controller; a machine that only develops needs none"
-        return [*checks, Check("installation", Verdict.UNKNOWN, str(exc), fix=fix)]
-    checks.append(Check("installation", Verdict.PASS, installation.installation_id))
+        return [*checks, conclude("check.installation", Verdict.UNKNOWN, str(exc))]
+    checks.append(conclude("check.installation", Verdict.PASS, installation.installation_id))
     platform = platform or build_platform()
     return [
         *checks,
@@ -118,49 +108,48 @@ def environment_ready(checks: Iterable[Check]) -> bool:
 
 
 def _check_module(name: str) -> Check:
-    found = find_spec(name) is not None
-    if found:
-        return Check(f"python module: {name}", Verdict.PASS, "importable")
-    fix = 'run pip install -e ".[dev,tui,runner]"'
-    return Check(f"python module: {name}", Verdict.FAIL, "not installed", fix=fix)
+    is_found = find_spec(name) is not None
+    verdict, detail = (Verdict.PASS, "importable") if is_found else (Verdict.FAIL, "not installed")
+    return replace(
+        conclude("check.python-module", verdict, detail, name), name=f"python module: {name}"
+    )
 
 
 def _check_catalog(catalog_path: Path) -> Check:
     try:
         families = load_catalog(catalog_path)
     except CatalogError as exc:
-        return Check("catalog", Verdict.FAIL, str(exc), fix="see git status scenarios/")
-    return Check("catalog", Verdict.PASS, f"{len(families)} families")
+        return conclude("check.catalog", Verdict.FAIL, str(exc))
+    return conclude("check.catalog", Verdict.PASS, f"{len(families)} families")
 
 
 def _check_changes() -> Check:
     try:
         require_settled_platform()
     except ProviderError as exc:
-        return Check("platform changes", Verdict.FAIL, str(exc), fix=CHANGES_GUIDE)
-    return Check("platform changes", Verdict.PASS, "none is unfinished")
+        return conclude("check.platform-changes", Verdict.FAIL, str(exc))
+    return conclude("check.platform-changes", Verdict.PASS, "none is unfinished")
 
 
 def _check_run_files() -> Check:
     readable = list_readable_runs(runs_dir())
     if readable:
         detail = f"confidential files of {', '.join(readable)} are not encrypted"
-        return Check("files of the runs", Verdict.WARN, detail, fix=FILES_GUIDE)
-    return Check("files of the runs", Verdict.PASS, "nothing confidential is readable")
+        return conclude("check.run-files", Verdict.WARN, detail)
+    return conclude("check.run-files", Verdict.PASS, "nothing confidential is readable")
 
 
 def _check_provider(installation: Installation, platform: Platform) -> list[Check]:
     target = installation.deployment.targets[0]
-    fix = f"{ACCOUNT_GUIDE}, The secret store"
     try:
         survey = platform.provider()
         api = survey.get_api()
     except ProviderError as exc:
         # Nothing else is asked: every question would wait for the same time-out.
-        return [Check("proxmox api", Verdict.UNKNOWN, str(exc), fix=fix)]
+        return [conclude("check.proxmox-api", Verdict.UNKNOWN, str(exc))]
     return [
-        ask("proxmox api", fix, lambda: check_api(target, api, datetime.now(UTC))),
-        ask("proxmox rights", ACCOUNT_GUIDE, lambda: check_rights(target, survey.list_rights())),
+        ask("check.proxmox-api", lambda: check_api(target, api, datetime.now(UTC))),
+        ask("check.proxmox-rights", lambda: check_rights(target, survey.list_rights())),
         *(
             check
             for node in installation.resources.nodes
@@ -176,33 +165,24 @@ def _check_node(node: Node, installation: Installation, survey: ProviderSurvey) 
     images = {image.value: vm_id for image, vm_id in node.templates.items()}
     images[PROBE_IMAGE] = node.probe_template
     return [
+        ask("check.node-memory", lambda: check_memory(node, survey.get_memory(name)), name),
         ask(
-            f"memory of {name}",
-            f"{ACCOUNT_GUIDE}, Reading a node's memory",
-            lambda: check_memory(node, survey.get_memory(name)),
-        ),
-        ask(
-            f"storage of {name}",
-            "see docs/capacity.md",
+            "check.node-storage",
             lambda: check_storage(target, survey.get_storage(name, target.storage), min_free),
+            name,
         ),
-        ask(
-            f"templates of {name}",
-            IMAGES_GUIDE,
-            lambda: check_images(images, name, survey),
-        ),
+        ask("check.node-templates", lambda: check_images(images, name, survey), name),
     ]
 
 
 def _check_network(platform: Platform) -> list[Check]:
     controller = platform.controller
     return [
-        ask("tools", TOOLS_GUIDE, lambda: check_tools(controller.list_tools(TESTED_TOOLS))),
+        ask("check.tools", lambda: check_tools(controller.list_tools(TESTED_TOOLS))),
         ask(
-            "gateway api",
-            f"{GATEWAY_GUIDE}, The engine's API user",
+            "check.gateway-api",
             lambda: check_gateway(platform.gateway().list_open_ways()),
         ),
-        ask("tunnel", TUNNEL_GUIDE, lambda: check_tunnel(controller.get_handshake_age())),
-        ask("routes", TUNNEL_GUIDE, lambda: check_routes(controller.list_routes())),
+        ask("check.tunnel", lambda: check_tunnel(controller.get_handshake_age())),
+        ask("check.routes", lambda: check_routes(controller.list_routes())),
     ]

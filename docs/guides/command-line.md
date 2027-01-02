@@ -23,7 +23,7 @@ errors go to the standard error, so the two never mix.
 |---|---|
 | `adlab version` | `version` |
 | `adlab catalog` | `families[]`: the catalog's entry, `fits` (`true`, `false`, or `null` when nobody can tell) and `note` |
-| `adlab doctor` | `ready`, `checks[]`: `name`, `verdict`, `detail`, `mandatory`, `fix` |
+| `adlab doctor` | `ready`, `checks[]`: `name`, `verdict`, `detail`, `mandatory`, `fix`, `code`, `subject` |
 | `adlab init --config FILE` | `path`, `changed`, `previous` (where the replaced file is), `errors[]` |
 | `adlab install --plan` | `plan_id`, `installation_id`, `endpoint`, `changes[]`: `action`, `wanted`, `found`; `blockers[]`, `notes[]`, `checks[]` |
 | `adlab images list` | a list: `record` (`release`, `node`, `vm_id`, `storage`, `built_at`, `evaluation_end`, `sources[]`, `fingerprint`, …), `is_declared`, `families[]` |
@@ -31,7 +31,8 @@ errors go to the standard error, so the two never mix.
 | `adlab upgrade --plan`, `adlab uninstall --plan` | the same keys as `adlab install --plan`; for `uninstall`, `checks[]` is empty |
 | `adlab validate` | `valid`, `files[]`: `path`, `errors[]` |
 | `adlab plan` | `run_id`, `scenario`, `revision`, `domain`, `minutes`, `memory[]` for each node, `room`: `fits` (`null` when nobody can tell) and `note`, `vms[]` |
-| `adlab status` | `null` with no active run; otherwise `run_id`, `mode`, `scenario`, `state`, `access`, `failure`, `resumable`, `history[]`, `gates[]`, `steps[]`: `name`, `started_at`, `ended_at` (`null` if it never ended), `failure`; `images` and `tools` (name to VM id, name to version), `used_resources[]` |
+| `adlab status` | `null` with no active run; otherwise `run_id`, `mode`, `scenario`, `state`, `access`, `failure`, `resumable`, `history[]`, `gates[]`, `steps[]`: `name`, `started_at`, `ended_at` (`null` if it never ended), `failure`, `code`; `images` and `tools` (name to VM id, name to version), `used_resources[]` |
+| `adlab diagnostics show` | `operation`, or `null` ([schema](../../schemas/operation.schema.json)); `diagnostics[]` ([schema](../../schemas/diagnostic.schema.json)) |
 | `adlab runs` | `runs[]`, the newest first: `run_id`, `mode`, `scenario`, `variant`, `state`, `outcome`, `started_at`, `minutes_to_ready` (`null` if it never was), `minutes` |
 | `adlab logs RUN` | `run_id`, `logs[]`: `phase`, `updated_at` |
 | `adlab logs RUN PHASE` | `run_id`, `phase`, `text` |
@@ -411,6 +412,23 @@ debrief costs about as much as one review per answer.
 
 In the blind and exam modes, `adlab status` says only which step stopped, by its number. The logs name
 the family's phases and machines, so `adlab logs` asks for `--reveal`.
+
+## Tell somebody else what is wrong
+
+An error ends with its code, like `code: error.run-locked`. A code stays the same when the message changes, so it is what
+to search for, and what to cite in an issue.
+
+```bash
+adlab diagnostics show            # the environment and the current run; --json for programs
+adlab diagnostics show <run-id>
+```
+
+It says what `adlab doctor` and `adlab status` say, with what each finding means and what can be done. Passwords, keys and
+tokens are left out, and names and addresses become pseudonyms (`node-1`, `address-3f9a01bc`), the same in every answer of
+your installation ([ADR-0055](../adr/0055-a-diagnostic-has-a-code-and-leaves-clean.md)). Read it before you send it: a
+filter does not know every secret. Nothing is sent by itself.
+
+In the blind and exam modes it names no phase, no check and no reason.
 
 ## What stays of a run
 

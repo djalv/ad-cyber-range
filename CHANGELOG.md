@@ -8,6 +8,12 @@ uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 ## [Unreleased]
 
 ### Added
+- **`adlab diagnostics show`** (plan day 100): what is wrong with the environment and the run, with what it means and what
+  can be done, and without what must not leave the controller. Secrets are left out, and names and addresses become
+  pseudonyms ([ADR-0055](./docs/adr/0055-a-diagnostic-has-a-code-and-leaves-clean.md)). `schemas/` has the contract of a
+  diagnostic and of an operation, for the assistant to come.
+- Every check, gate and error has a stable code. Commands print it after an error, `adlab doctor --json` has it in
+  `checks[]`, and `adlab status --json` in `steps[]`.
 - **AD-07 Legacy's lab, without its exercise** (plan day 85): the reusable roles `legacy_service` (old programs that run as
   services behind a wrapper, each with a place, an identity and lists of its own, and the records of every change) and
   `remote_desktop` (an ordinary session for the people who are named), the payments to the farms as the target, the gate
@@ -490,6 +496,9 @@ uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   copied per node with node-coded IDs (91xx on `pve02`), and the RAM budget is counted per node.
 
 ### Changed
+- A run's record is in version 4: a step that stopped keeps the code of what stopped it. `adlab upgrade` rewrites the
+  older ones.
+- What `adlab doctor` and the wizard advise comes from one table, next to the meaning of each code.
 - The developer guide was followed in a clean clone, and its steps for a new scenario now name everything the contract needs,
   the study text that comes before the lab, and the retest playbook (plan day 67).
 - The host guide says [how to turn the host off](docs/guides/proxmox-host.md#turning-the-host-off) (plan day 60): the

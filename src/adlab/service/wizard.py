@@ -39,14 +39,7 @@ from adlab.preflight.platform import (
     check_tunnel,
 )
 from adlab.providers.proxmox import build_api
-from adlab.service.checks import (
-    ACCOUNT_GUIDE,
-    GATEWAY_GUIDE,
-    IMAGES_GUIDE,
-    TOOLS_GUIDE,
-    TUNNEL_GUIDE,
-    ask,
-)
+from adlab.service.checks import ask
 from adlab.service.configuration import STUDENT_TUNNEL, ProtectedMachine
 
 if TYPE_CHECKING:
@@ -61,8 +54,6 @@ if TYPE_CHECKING:
         HostNode,
     )
 
-HOST_GUIDE = "see docs/guides/proxmox-host.md"
-NETWORK_GUIDE = "see docs/network-plan.md"
 # A name in the installation file, and the port that shows whether it can be reached.
 ROUTER, HYPERVISOR = ("home router", 80), ("hypervisor", 8006)
 CONTROLLER, GATEWAY = ("controller", 22), ("gateway WAN", 443)
@@ -217,8 +208,8 @@ def choose_provider(host: HostFacts) -> Step[str]:
     Returns:
         The step; the choice is the topology.
     """
-    topology = ask("topology", HOST_GUIDE, lambda: check_topology(host.nodes))
-    version = ask("proxmox version", TOOLS_GUIDE, lambda: check_proxmox_version(host.version))
+    topology = ask("check.topology", lambda: check_topology(host.nodes))
+    version = ask("check.proxmox-version", lambda: check_proxmox_version(host.version))
     is_supported = topology.verdict is Verdict.PASS
     return Step("provider", (version, topology), "standalone" if is_supported else None)
 
@@ -234,16 +225,16 @@ def choose_node(host: HostFacts, controller: ControllerSurvey) -> Step[HostNode]
         The step; there is no choice among several nodes.
     """
     checks = [
-        ask("tools", TOOLS_GUIDE, lambda: check_tools(controller.list_tools(TESTED_TOOLS))),
-        ask("pool", ACCOUNT_GUIDE, lambda: check_pool(host.pools)),
+        ask("check.tools", lambda: check_tools(controller.list_tools(TESTED_TOOLS))),
+        ask("check.pool", lambda: check_pool(host.pools)),
     ]
     if len(host.nodes) != 1:
         return Step("discovery", tuple(checks), None)
     node = host.nodes[0]
-    checks.append(ask("node", HOST_GUIDE, lambda: check_node(node)))
+    checks.append(ask("check.node", lambda: check_node(node)))
     if not node.is_online:
         return Step("discovery", tuple(checks), None)
-    checks.append(ask("storage", HOST_GUIDE, lambda: check_lab_storage(node)))
+    checks.append(ask("check.lab-storage", lambda: check_lab_storage(node)))
     return Step("discovery", tuple(checks), node)
 
 
@@ -260,11 +251,10 @@ def choose_resources(host: HostFacts, node: HostNode | None) -> Step[Resources]:
     if node is None:
         return Step("resources", (), None)
     releases = find_releases(node, host.templates)
-    guide = f"{ACCOUNT_GUIDE}, Reading a node's memory"
     checks = (
-        ask("cpu", guide, lambda: check_cpu(node)),
-        ask("memory", guide, lambda: check_node_memory(node)),
-        ask("templates", IMAGES_GUIDE, lambda: check_releases(releases)),
+        ask("check.cpu", lambda: check_cpu(node)),
+        ask("check.node-memory", lambda: check_node_memory(node)),
+        ask("check.node-templates", lambda: check_releases(releases)),
     )
     # Rounded down: the installation may not declare more than there is.
     ram_gb = node.memory.total_mb * 10 // MIB_PER_GIB / 10 if node.memory else None
@@ -303,14 +293,13 @@ def choose_network(
         return Finding(Verdict.PASS, f"{name} is {controller.resolve(name)}, asking {resolvers}")
 
     checks = (
-        ask("lab bridge", NETWORK_GUIDE, lambda: check_lab_bridge(node.bridges if node else ())),
+        ask("check.lab-bridge", lambda: check_lab_bridge(node.bridges if node else ())),
         ask(
-            "address plan",
-            NETWORK_GUIDE,
+            "check.address-plan",
             lambda: check_address_plan(controller.list_routes(), addresses),
         ),
-        ask("dns", HOST_GUIDE, check_dns),
-        ask("clock", HOST_GUIDE, lambda: check_clock(host.clock_offset_seconds)),
+        ask("check.dns", check_dns),
+        ask("check.clock", lambda: check_clock(host.clock_offset_seconds)),
     )
     return Step("network", checks, (*protected, STUDENT_TUNNEL))
 
@@ -324,7 +313,7 @@ def choose_access(controller: ControllerSurvey) -> Step[str]:
     Returns:
         The step; WireGuard is the only choice.
     """
-    tunnel = ask("tunnel", TUNNEL_GUIDE, lambda: check_tunnel(controller.get_handshake_age()))
+    tunnel = ask("check.tunnel", lambda: check_tunnel(controller.get_handshake_age()))
     return Step("access", (tunnel,), "wireguard")
 
 
@@ -337,7 +326,7 @@ def choose_firewall(gateway: Callable[[], GatewaySurvey]) -> Step[str]:
     Returns:
         The step; an OPNsense of its own is the only choice.
     """
-    api = ask("gateway api", GATEWAY_GUIDE, lambda: check_gateway(gateway().list_open_ways()))
+    api = ask("check.gateway-api", lambda: check_gateway(gateway().list_open_ways()))
     return Step("firewall", (api,), "opnsense")
 
 

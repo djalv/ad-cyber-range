@@ -230,7 +230,7 @@ def test_upgrade_brings_the_records_and_the_host_up_to_date(tools, store, adopte
     plan = service.plan_upgrade(tools(adopted))
 
     assert plan.changes[0].wanted.name == "1 run record"
-    assert service.describe_change(plan.changes[0]) == ("schema version: 1 -> 3",)
+    assert service.describe_change(plan.changes[0]) == ("schema version: 1 -> 4",)
     assert len(plan.changes) > 1  # what adlab install would do, in the same plan
     assert path.read_text(encoding="utf-8") == before
     assert store.backups == {}
@@ -238,7 +238,7 @@ def test_upgrade_brings_the_records_and_the_host_up_to_date(tools, store, adopte
     left = service.apply_upgrade(plan.plan_id, tools(adopted))
 
     assert left.changes == ()
-    assert json.loads(path.read_text(encoding="utf-8"))["schema_version"] == 3
+    assert json.loads(path.read_text(encoding="utf-8"))["schema_version"] == 4
     ((name, content),) = store.backups.items()
     assert name.startswith("platform-")
     assert name.endswith(".json")
@@ -532,7 +532,7 @@ def test_upgrade_command_asks_and_says_what_is_left(command, adopted, old_run):
 
     assert result.exit_code == 0, result.output
     text = flat(result.output)
-    assert "change record 1 run record schema version: 1 -> 3" in text
+    assert "change record 1 run record schema version: 1 -> 4" in text
     assert "upgraded; what is left:" in text
     assert PASSWORD not in result.output
 

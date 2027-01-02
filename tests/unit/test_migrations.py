@@ -89,8 +89,20 @@ def test_access_nobody_wrote_down_is_not_taken_as_closed(tmp_path, old_record, s
 
     record = RunRegistry(tmp_path).get(RUN_ID)
 
-    assert (record.schema_version, record.access_open) == (3, is_open)
+    assert (record.schema_version, record.access_open) == (4, is_open)
     assert record.reservations == ()
+
+
+def test_step_of_a_record_without_codes_has_none(tmp_path, old_record):
+    path = old_record("CONFIGURING")
+    step = {"name": "ad_ds", "started_at": "2026-12-31T12:00:00Z", "failure": "no"}
+    record = {**json.loads(path.read_text(encoding="utf-8")), "schema_version": 3}
+    record |= {"steps": [step], "access_open": False, "reservations": []}
+    path.write_text(json.dumps(record), encoding="utf-8")
+
+    (read,) = RunRegistry(tmp_path).get(RUN_ID).steps
+
+    assert (read.failure, read.code) == ("no", "")
 
 
 def test_old_record_is_rewritten_only_when_asked(tmp_path, old_record):
@@ -107,7 +119,7 @@ def test_old_record_is_rewritten_only_when_asked(tmp_path, old_record):
     assert json.loads(path.read_text(encoding="utf-8"))["schema_version"] == 1 + len(RUN_STEPS)
     assert registry.list_outdated() == {}
     assert registry.get(RUN_ID) == before
-    assert "record migrated to version 3" in (path.parent / "events.jsonl").read_text(
+    assert "record migrated to version 4" in (path.parent / "events.jsonl").read_text(
         encoding="utf-8"
     )
 
@@ -116,5 +128,5 @@ def test_record_of_a_newer_version_stops_the_engine(tmp_path, old_record):
     path = old_record("ACTIVE")
     path.write_text(path.read_text(encoding="utf-8").replace('n": 1', 'n": 9', 1), encoding="utf-8")
 
-    with pytest.raises(RunError, match="this adlab knows up to 3"):
+    with pytest.raises(RunError, match="this adlab knows up to 4"):
         RunRegistry(tmp_path).find_active()
